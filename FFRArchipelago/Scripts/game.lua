@@ -2641,8 +2641,10 @@ local BOSS_ROWS_NO_STORY = {
 
 -- Story bosses whose triggers and talk rows originally check the story counter. Each entry
 -- rewrites the trigger condition to !{flag:N}, routes pre-fight talk through SubEv_C02_SymbolEnemy_Encount,
--- and finishes with sequence Gim_EV_Majipot_Delete_02 setting that boss's flag.
-local STORY_BOSS_FIGHT, STORY_BOSS_WIN, MAJIPOT_FLAG = "SubEv_C02_SymbolEnemy_Encount", "Gim_EV_Majipot_Delete_02", 915
+-- and finishes with sequence Gim_EV_Majipot_Delete_02 setting that boss's flag (or the boss's `win`).
+-- The win rows are the Magic Pots' own after-win rows; POT_FLAGS holds each one's own flag.
+local STORY_BOSS_FIGHT, STORY_BOSS_WIN, POT_FLAGS = "SubEv_C02_SymbolEnemy_Encount", "Gim_EV_Majipot_Delete_02",
+    { Gim_EV_Majipot_Delete_02 = 915, Gim_EV_Majipot_Delete_01 = 914 }
 -- Kind "list" patches only the matching event list entry (`field`) on actors of `class`, leaving
 -- doors functional once defeated. Flags 1240-1260 are unused by vanilla.
 G.STORY_BOSSES = {
@@ -2658,7 +2660,15 @@ G.STORY_BOSSES = {
     -- Dng_04Dir_41_02_GD, which has no story zones, but the event level Dng_04Dir_41_01_EV streams
     -- apart from it and holds the zone before the lift (C02_Moburizu_001_01, at 415, 13085, 1632).
     -- Flag 1252 was Behemoth's (round 72, taken out) and is used by nothing in the game.
-    [3060] = { group = 9016, flag = 1252, event = "C02_Moburizu_001_01", kind = "list", class = "BP_MapGimmick_EventTrigger_C", field = "m_EventList" },
+    -- Round 122: that zone is on the top floor, while the lift (75, in a pit at -400, 14400) is
+    -- reached on the ground floor, behind a blocking box at Y 14020. So the ground floor's zone 47
+    -- (C02_Moburizu_006_01, enemies from the lift) is moved in front of the box (`move`), and both
+    -- zones start the fight. The shipyard has its own Magic Pot, whose win row is STORY_BOSS_WIN:
+    -- beating the pot set flag 1252 and sent Adrastea's check. `win` gives this fight Siren's
+    -- Tower pot's row instead, as no pot of that row is on this map.
+    [3060] = { group = 9016, flag = 1252, event = "C02_Moburizu_001_01", also = "C02_Moburizu_006_01", kind = "list",
+               class = "BP_MapGimmick_EventTrigger_C", field = "m_EventList", win = "Gim_EV_Majipot_Delete_01",
+               move = { uid = 47, at = { X = -400, Y = 13780, Z = 40 }, size = { X = 8, Y = 8, Z = 4 } } },
     -- Tellus, Nameless Ruins: a door like The Hunger's. Its second entry goes nowhere (map -1), so
     -- after the win the first entry is a plain door again: the stairs to the upper floor (round 74).
     [3180] = { group = 9031, flag = 1245, event = "C05_510_01", point = 5000, kind = "transition", reopen = true },
@@ -2683,7 +2693,8 @@ G.STORY_BOSSES = {
 local STORY_BOSS_EVENTS, STORY_BOSS_GROUPS = {}, {}
 for _, b in pairs(G.STORY_BOSSES) do
     STORY_BOSS_EVENTS[b.event] = true
-    STORY_BOSS_GROUPS[b.group] = true
+    if b.also then STORY_BOSS_EVENTS[b.also] = true end
+    STORY_BOSS_GROUPS[b.group] = b.win or STORY_BOSS_WIN
 end
 -- Guard flag required by patched story boss triggers so returning from battle does not re-trigger
 -- before the victory row runs. main.lua enables it once the field has settled; flags 1430-1449 are unused.
@@ -2798,7 +2809,7 @@ function G.BossesPatch()
             dt:ForEachRow(function(_, row)
                 local id = Int(row.ID)
                 if STORY_BOSS_GROUPS[id] and not (bossTestSaved and bossTestSaved.group == id) then
-                    BossTestWriteGroup(row, STORY_BOSS_WIN)
+                    BossTestWriteGroup(row, STORY_BOSS_GROUPS[id])
                     written = written + 1
                 end
             end)
@@ -2868,28 +2879,23 @@ end
 
 -- Round 120 (round 117's finding): the dig rows of treasures 5, 9 and 13, the last of each tier in
 -- the game's order, go on to Lid's "the radar seems to have stopped picking up treasure"
--- (SubEv_C05_TreasureRadar_10_0n). 5's and 9's need step 30 and 40, which the mod holds, and
--- 13's needs nothing, so the line came while treasures were left. Each of those rows goes on to
--- the line only while the dig would leave none the radar can find (`level` Progressive Radars).
--- Flag 703 is set by every dig row, so RADAR_NEVER is never true. Returns the rows written.
-G.RADAR_LAST = { [5] = "{progress:49}==30", [9] = "{progress:49}==40", [13] = "" }
+-- (SubEv_C05_TreasureRadar_10_0n), and rows 1, 14 and 15 go on to her scene at step 20
+-- (SubEv_C05_TreasureRadar_05). Round 122 (the user): none of it is wanted in flight, so every dig
+-- row's next entry gets a condition that is never true. Flag 703 is set by every dig row, so
+-- RADAR_NEVER never holds. Returns the entries written.
+G.RADAR_DIG_ROWS = 15
 G.RADAR_NEVER = "{flag:703}&!{flag:703}"
-function G.RadarLidLines(level)
-    local want, keys = {}, {}
-    for n, line in pairs(G.RADAR_LAST) do
-        local last = true
-        for _, p in ipairs(G.RADAR) do
-            if p.n ~= n and p.tier <= level and G.GetFlag(p.flag) ~= true then last = false end
-        end
-        want[G.RADAR[n].row] = last and line or G.RADAR_NEVER
-        keys[#keys + 1] = G.RADAR[n].row
-    end
+function G.RadarLidLines()
+    local keys = {}
+    for n = 1, G.RADAR_DIG_ROWS do keys[n] = string.format("SubEv_C05_TreasureRadar_01_%02d", n) end
     local written = 0
-    EachTalkRow(function(key, row)
-        local entry = row.ContinuousEventList[1]
-        if ObjText(entry.Condition) ~= want[key] then
-            entry.Condition = want[key]
-            written = written + 1
+    EachTalkRow(function(_, row)
+        local list = row.ContinuousEventList
+        for i = 1, #list do
+            if ObjText(list[i].Condition) ~= G.RADAR_NEVER then
+                list[i].Condition = G.RADAR_NEVER
+                written = written + 1
+            end
         end
     end, keys)
     return written
@@ -3345,14 +3351,20 @@ function G.SyncStoryBossTrigger(say)
     local step = say or function() end
     local mapId = G.CurrentMap()
     local boss = mapId and G.STORY_BOSSES[mapId]
+    local winRow = boss and boss.win or STORY_BOSS_WIN
+    -- A pot row that is not this map's win row is the pot's again: its own flag, no stand-in.
+    local function potAgain(key, row)
+        local own = POT_FLAGS[key]
+        if #row.OnFlagList >= 1 and Int(row.OnFlagList[1]) ~= own then row.OnFlagList[1] = own end
+        G.StandIn(row, false)
+    end
+    local rowKeys = { STORY_BOSS_FIGHT }
+    for key in pairs(POT_FLAGS) do rowKeys[#rowKeys + 1] = key end
     if not boss then
         if not bossTestSaved then
-            EachTalkRow(function(_, row)
-                if #row.OnFlagList >= 1 and Int(row.OnFlagList[1]) ~= MAJIPOT_FLAG then
-                    row.OnFlagList[1] = MAJIPOT_FLAG
-                end
-                G.StandIn(row, false)
-            end, { STORY_BOSS_WIN })
+            EachTalkRow(function(key, row)
+                if POT_FLAGS[key] then potAgain(key, row) end
+            end, rowKeys)
         end
         return nil, "no story boss on map " .. tostring(mapId)
     end
@@ -3366,7 +3378,7 @@ function G.SyncStoryBossTrigger(say)
             if key == STORY_BOSS_FIGHT then
                 row.encountGroupId = boss.group
                 fightRows = fightRows + 1
-            elseif key == STORY_BOSS_WIN then
+            elseif key == winRow then
                 for i = 1, #row.OnFlagList do row.OnFlagList[i] = boss.flag end
                 G.StandIn(row, true)
                 winRows = winRows + 1
@@ -3374,8 +3386,10 @@ function G.SyncStoryBossTrigger(say)
                 -- whether the row held the stand-in that brings it.
                 local list = row.ObtainItemList
                 if #list >= 1 and Int(list[1].ID) == BOSS_STAND_IN then standIns = standIns + 1 end
+            elseif POT_FLAGS[key] then
+                potAgain(key, row)
             end
-        end, { STORY_BOSS_FIGHT, STORY_BOSS_WIN })
+        end, rowKeys)
         -- Round 118: the battle groups' table has no row names to find a group by, and a walk of
         -- it is slow, so it is written at the map's first pass and then every `every` passes,
         -- in case the game loaded it again.
@@ -3383,14 +3397,14 @@ function G.SyncStoryBossTrigger(say)
         if W.map ~= mapId then W.calls = 0 end
         if W.calls % W.every == 0 then
             EachGroupRow(boss.group, function(row)
-                BossTestWriteGroup(row, STORY_BOSS_WIN)
+                BossTestWriteGroup(row, winRow)
                 groupRows = groupRows + 1
             end)
             W.rows = groupRows
         end
         W.map, W.calls, groupRows = mapId, W.calls + 1, W.rows
     end
-    local triggers, transitions, npcs, walks, woken = 0, 0, 0, "", 0
+    local triggers, transitions, npcs, walks, woken, moved = 0, 0, 0, "", 0, nil
     if boss.kind == "trigger" then
         local ok, all = pcall(FindAllOf, "BP_MapGimmick_EventTrigger_C")
         for _, a in ipairs(ok and all or {}) do
@@ -3486,13 +3500,17 @@ function G.SyncStoryBossTrigger(say)
                     local list = a[boss.field]
                     for i = 1, #list do
                         local ev = ObjText(list[i].EventId)
-                        if ev == boss.event or ev == STORY_BOSS_FIGHT then
+                        if ev == boss.event or (boss.also and ev == boss.also) or ev == STORY_BOSS_FIGHT then
                             step("story boss: " .. boss.class .. " " .. boss.field .. "[" .. i .. "] -> " .. fightCond .. " / " .. STORY_BOSS_FIGHT)
                             list[i].Condition = fightCond
                             list[i].EventId = FName(STORY_BOSS_FIGHT)
                             if boss.size and not won then
                                 step(string.format("story boss: SetActorScale3D %s %s %s", boss.size.X, boss.size.Y, boss.size.Z))
                                 a:SetActorScale3D(boss.size)
+                            end
+                            if boss.move and not won and Int(a.m_UniqueId) == boss.move.uid then
+                                local okMove, what = pcall(G.MoveZone, a, boss.move, step)
+                                moved = okMove and what or ("zone " .. boss.move.uid .. " not moved: " .. tostring(what))
                             end
                             triggers = triggers + 1
                             -- The game judges a zone once, at the map's load, from the rows as
@@ -3520,7 +3538,21 @@ function G.SyncStoryBossTrigger(say)
     local detail = string.format("map %d group %d flag %d (won %s): %d fight, %d win (%d with the stand-in), %d group rows; %d triggers, %d transitions, %d npcs%s%s",
         mapId, boss.group, boss.flag, tostring(won), fightRows, winRows, standIns, groupRows, triggers, transitions, npcs, walks,
         woken > 0 and ("; " .. woken .. " zones turned on") or "")
+    if moved then detail = detail .. "; " .. moved end
     return true, detail
+end
+
+-- Round 122: puts a story zone where its boss's fight should start (`move.at`, the zone's centre,
+-- and `move.size`, its scale). Returns what was done, for the log.
+function G.MoveZone(a, move, step)
+    local at = a:K2_GetActorLocation()
+    local off = math.abs(at.X - move.at.X) + math.abs(at.Y - move.at.Y) + math.abs(at.Z - move.at.Z)
+    if off < 1 then return string.format("zone %d in place", move.uid) end
+    step(string.format("story boss: zone %d K2_SetActorLocation %d, %d, %d and SetActorScale3D", move.uid, move.at.X, move.at.Y, move.at.Z))
+    a:K2_SetActorLocation(move.at, false, {}, true)
+    a:SetActorScale3D(move.size)
+    local now = a:K2_GetActorLocation()
+    return string.format("zone %d moved from %.0f, %.0f, %.0f to %.0f, %.0f, %.0f", move.uid, at.X, at.Y, at.Z, now.X, now.Y, now.Z)
 end
 
 -- Grant Siren's esper summon ability directly to both Finas (units 1003 and 1006: command ability
@@ -3550,10 +3582,38 @@ end
 -- once its owner reaches the level a player has at that point of the story. Must match
 -- STORY_SKILLS in tools/gen_from_dump.py, which puts them in the logic's capabilities.
 G.STORY_ABILITIES = {
-    { unit = 1004, skill = 404030, level = 30, name = "Lid's Enterprise Airstrike" },   -- Lid_LB2_Get, after Lazarov
-    { unit = 1003, skill = 210190, level = 40, name = "Fina's Holy" },                  -- C06_608_01, before Lux
-    { unit = 1001, skill = 401130, level = 43, name = "Rain's The Power Within" },      -- C06_626_01, before Gelidus
+    { unit = 1004, skill = 404030, level = 30, name = "Lid's Enterprise Airstrike", levels = "Lid" },   -- Lid_LB2_Get, after Lazarov
+    { unit = 1003, skill = 210190, level = 40, name = "Fina's Holy", levels = "Fina" },                  -- C06_608_01, before Lux
+    { unit = 1001, skill = 401130, level = 43, name = "Rain's The Power Within", levels = "Rain" },      -- C06_626_01, before Gelidus
 }
+-- Round 122 (the user): each also goes in its owner's level table, in the row of its level, so the
+-- Level Up screen lists it with the rest and the game gives it at that level. Those rows have no
+-- skills (-1 in every slot). With `on` false (a save not linked to the seed) the slot is -1 again.
+-- Returns the number of rows written.
+G.LEVEL_TABLE = "/Game/Datatable/Unit/LevelParameter/Playable/DT_UnitLevelParameter%s.DT_UnitLevelParameter%s"
+function G.StoryLevelRows(on)
+    local written = 0
+    for _, a in ipairs(G.STORY_ABILITIES) do
+        for _, dt in ipairs(TableFamily(Find(string.format(G.LEVEL_TABLE, a.levels, a.levels)))) do
+            pcall(function()
+                local slots = dt:FindRow(tostring(a.level)).AddSkills
+                local at, free = nil, nil
+                for i = 1, #slots do
+                    local id = Int(slots[i])
+                    if id == a.skill then at = i elseif id == -1 and not free then free = i end
+                end
+                if on and not at and free then
+                    slots[free] = a.skill
+                    written = written + 1
+                elseif not on and at then
+                    slots[at] = -1
+                    written = written + 1
+                end
+            end)
+        end
+    end
+    return written
+end
 -- Returns the names of the skills added now.
 function G.GrantStoryAbilities()
     local sd, added = G.SaveData(), {}

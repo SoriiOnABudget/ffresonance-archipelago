@@ -1957,6 +1957,23 @@ assert list(L.eval("G.GrantStoryAbilities()").values()) == ["Fina's Holy"]
 assert L.eval("storySD.unitParameterList[1].activeSkillIdList[2]") == HOLY
 assert len(L.eval("G.GrantStoryAbilities()")) == 0, "once"
 L.execute("G.SaveData, G.UnitLevel = savedSaveData, savedUnitLevel")
+# Round 122 (the user): the skill goes in the owner's level table, so Level Up lists it at its level
+NO_SKILL = -1
+L.execute(f"""
+finaLevels = {{ ["{HOLY_LEVEL}"] = {{ Level = {HOLY_LEVEL}, AddSkills = {{ {NO_SKILL}, {NO_SKILL}, {NO_SKILL} }} }} }}
+finaDT = {{ IsValid = function() return true end, GetFullName = function() return "DataTable DT_UnitLevelParameterFina" end,
+  HasAnyInternalFlags = function() return false end, HasAnyFlags = function() return false end,
+  FindRow = function(_, key) return finaLevels[key] end }}
+local prevSFOs = StaticFindObject
+function StaticFindObject(p)
+  if p == string.format(G.LEVEL_TABLE, "Fina", "Fina") then return finaDT end
+  return prevSFOs(p)
+end
+""")
+fina_slots = f'finaLevels["{HOLY_LEVEL}"].AddSkills'
+assert L.eval("G.StoryLevelRows(true)") == 1 and L.eval(f"{fina_slots}[1]") == HOLY
+assert L.eval("G.StoryLevelRows(true)") == 0, "once"
+assert L.eval("G.StoryLevelRows(false)") == 1 and L.eval(f"{fina_slots}[1]") == NO_SKILL, "put back off the seed's save"
 sys.path.insert(0, str(paths.REPO / "tools"))
 import gen_from_dump
 lua_story = {(a["unit"], a["skill"]): a["level"] for a in L.eval("G.STORY_ABILITIES").values()}
@@ -2343,30 +2360,23 @@ assert L.eval("G.RadarPatch()") == 0
 assert L.eval("#G.RADAR") == 13 and L.eval("G.RADAR[13].flag") == 716
 print("radar rows: ok")
 
-# Round 120: Lid's "stopped picking up treasure" line comes after the dig of treasure 5, 9 or 13
-# only when that dig leaves nothing the radar can find
+# Round 122 (the user): no Lid lines in flight. Every dig row's next entry is turned off: the
+# "stopped picking up treasure" line after 5, 9 and 13, and her step-20 scene after 1, 14 and 15.
 RADAR_NEVER = "{flag:703}&!{flag:703}"
 L.execute(r"""
-for n, cond in pairs({ [5] = "{progress:49}==30", [9] = "{progress:49}==40", [13] = "" }) do
-  local row = gimTalk.rows[G.RADAR[n].row] or { ObtainItemList = {} }
-  row.ContinuousEventList = { { Condition = cond, EventId = FName("SubEv_C05_TreasureRadar_10") } }
-  gimTalk.rows[G.RADAR[n].row] = row
+for n, next in pairs({ [1] = "SubEv_C05_TreasureRadar_05", [5] = "SubEv_C05_TreasureRadar_10_01", [13] = "SubEv_C05_TreasureRadar_10_03" }) do
+  local key = string.format("SubEv_C05_TreasureRadar_01_%02d", n)
+  local row = gimTalk.rows[key] or { ObtainItemList = {} }
+  row.ContinuousEventList = { { Condition = "{progress:49}==20", EventId = FName(next) } }
+  gimTalk.rows[key] = row
 end
-radarDug = {}
-radarSavedGetFlag = G.GetFlag
-G.GetFlag = function(i) return radarDug[i] == true end
+gimTalk.rows.SubEv_C05_TreasureRadar_01_02 = gimTalk.rows.SubEv_C05_TreasureRadar_01_02 or { ObtainItemList = {} }
+gimTalk.rows.SubEv_C05_TreasureRadar_01_02.ContinuousEventList = {}
 """)
-lid_line = lambda n: L.eval(f"gimTalk.rows[G.RADAR[{n}].row].ContinuousEventList[1].Condition")
-assert L.eval("G.RadarLidLines(1)") == 3 and lid_line(5) == RADAR_NEVER, "treasures 1 to 4 left"
-L.execute("for n = 1, 4 do radarDug[G.RADAR[n].flag] = true end")
-assert L.eval("G.RadarLidLines(1)") == 1 and lid_line(5) == "{progress:49}==30", "5 is the last of tier 1"
-assert lid_line(9) == RADAR_NEVER and lid_line(13) == RADAR_NEVER
-L.execute("radarDug[G.RADAR[5].flag] = true")
-assert L.eval("G.RadarLidLines(2)") == 1 and lid_line(5) == RADAR_NEVER, "tier 2's treasures are left now"
-L.execute("for n = 6, 8 do radarDug[G.RADAR[n].flag] = true end")
-assert L.eval("G.RadarLidLines(2)") == 1 and lid_line(9) == "{progress:49}==40"
-assert L.eval("G.RadarLidLines(2)") == 0, "once"
-L.execute("G.GetFlag = radarSavedGetFlag")
+lid_line = lambda n: L.eval(f'gimTalk.rows.SubEv_C05_TreasureRadar_01_{n:02d}.ContinuousEventList[1].Condition')
+assert L.eval("G.RadarLidLines()") == 3
+assert lid_line(1) == RADAR_NEVER and lid_line(5) == RADAR_NEVER and lid_line(13) == RADAR_NEVER
+assert L.eval("G.RadarLidLines()") == 0, "once"
 print("radar lines: ok")
 
 # Round 78: a side quest's reward row loses the location's item (round 81: no stand-in Potion),

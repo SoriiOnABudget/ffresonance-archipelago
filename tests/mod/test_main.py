@@ -2274,6 +2274,14 @@ L.execute("function G.HeldCount(id) return 1 end")
 L.execute("""G.radarFlags = {}
 function G.GetFlag(i) return G.radarFlags[i] == true end
 function G.SetFlag(i, on) G.radarFlags[i] = on; return "ok", "" end""")
+# Round 122: ffrap_flag clears the flag the shipyard's Magic Pot set for Adrastea
+ADRASTEA_FLAG = 1252
+L.execute(f'commands["ffrap_flag"]("ffrap_flag", {{"{ADRASTEA_FLAG}", "on"}})')
+assert L.eval(f"G.radarFlags[{ADRASTEA_FLAG}]") is True
+L.execute(f'commands["ffrap_flag"]("ffrap_flag", {{"{ADRASTEA_FLAG}", "off"}})')
+assert L.eval(f"G.radarFlags[{ADRASTEA_FLAG}]") is False
+L.execute('commands["ffrap_flag"]("ffrap_flag", {"x"})')
+assert L.eval(f"G.radarFlags[{ADRASTEA_FLAG}]") is False, "a bad number changes nothing"
 G.chests = L.table()
 G.story = 8000
 tick(12)
@@ -3099,6 +3107,7 @@ assert body.split("\n") == [
     "Continents locked: Grandshelt, Kolobos",
     "Locations: chests, shinies, side quests",
     "Start: on foot on Lanzelt",
+    "Scaling: enemies follow your party's level, so no area is out of reach (Normal)",
 ], body
 inbox("cfg\tgoal\ttablet_shards\t7\t50\n")
 tick(2)
@@ -3108,7 +3117,13 @@ assert body.startswith("Goal: receive 50 Tablet Shards (7 so far)\n"), body
 inbox("cfg\tairship\t1\n")
 tick(2)
 body = list(L.eval("package.loaded.game.APMENU.paged").values())[1]
-assert body.split("\n")[-1] == "Start: on foot on Lanzelt, next to your airship", body
+assert body.split("\n")[-2] == "Start: on foot on Lanzelt, next to your airship", body
+# Round 122 (roadmap C.1): the scaling line follows the player's setting
+L.execute('commands["ffrap_set"]("ffrap_set", {"scaling", "off"})')
+tick(2)
+body = list(L.eval("package.loaded.game.APMENU.paged").values())[1]
+assert body.split("\n")[-1] == "Scaling: off, enemies keep the game's levels (Settings tab)", body
+L.execute('commands["ffrap_set"]("ffrap_set", {"reset"})')
 # Round 83: `state` logs the page's screens, `close` is a way out of one that will not close, and
 # `tree` writes the open page's widgets to ffrap_apmenu.txt
 L.execute('''

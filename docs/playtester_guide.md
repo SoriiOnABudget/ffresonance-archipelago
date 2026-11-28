@@ -6,7 +6,7 @@ Thanks for helping test the Final Fantasy Resonance Archipelago randomizer. This
 
 Selecting **New Game (Archipelago)** on the title screen skips the main story and drops you into an open-world start on your starting continent with your starting party. Continents are locked by airship landing restrictions, bridge blockers, and ferry routes until you receive their Unlock items.
 
-Locations in the pool include treasure chests, world-map shinies, Tablet Shard shinies, Sanctum crystals, story and cave bosses, and airship radar treasures. Party members, visions, key items, the Chocobo, the Airship, and Progressive Radars can all be shuffled depending on your YAML options.
+Locations in the pool include treasure chests, world-map shinies, Tablet Shard shinies, Sanctum crystals, story and cave bosses, airship radar treasures, and (on by default from v0.33.0) the rewards of 28 side quests from the quest log. Aileen's forge on the airship deck can be added with `include_aileens_forge`. Party members, visions, key items, the Chocobo, the Airship, and Progressive Radars can all be shuffled depending on your YAML options.
 
 Two goals are supported:
 - `final_boss`: collect the required party members, visions, and Crystal Fragments (dropped by story bosses) to open the top of the Crystal Tower and defeat the final boss.
@@ -15,7 +15,7 @@ Two goals are supported:
 Universal Tracker is supported if you want to check what is currently in logic while playing.
 
 Known work in progress:
-- Quests, NPCs and some pickup spots that hold key items or visions in the base game are not shuffled locations and still give their normal contents. You may get key items or visions that you have already received from the multiworld.
+- A few NPCs and pickup spots that hold key items or visions in the base game are not shuffled locations yet and still give their normal contents, so you may get a key item or vision you already received from the multiworld. A quest's own fetch items (Ruby Fragments and the like) also stay where they are.
 - Espers are all rewarded in their vanilla manner (with the exception of Siren, which is granted from the start).
 - Chamber of Arms and the Arena are not touched yet.
 
@@ -35,6 +35,7 @@ Download the `FFRArchipelago` mod zip and `ff_resonance.apworld` from the [lates
 - Known conflict: the `ModSettings` Lua mod (`Mods/ModSettings`) can crash the game a second or two after a map change. Turn off **Hint on map load** in its F10 panel, or set `ModSettings : 0` in `Mods/mods.txt`.
 - Connect the **Final Fantasy Resonance Client** to the server before starting a new game, and start the run from **New Game (Archipelago)** on the title screen (not the regular **New Game**).
 - You can change EXP, Gil, MRP, random encounters, encounter rate, enemy scaling, and scaling strength (`Casual`, `Normal`, `Expert`) at any time on the **Settings** tab of the **Archipelago** entry in the main menu. Note that `AP: Scaling strength` stacks with the game's own difficulty setting.
+- Scaling is not a gate. With it on, enemies follow your party's level, so no area is out of reach; the **Seed** tab of the same page says whether it is on. What gates you is continent unlocks, key items, and bosses that logic wants you to be able to beat.
 
 Feel free to play with whatever YAML settings look fun to you. Testing different combinations (`final_boss` vs. `tablet_shards`, starting with or without the Airship or Chocobo, different starting continents and party sizes, solo or multiworld) helps catch issues we have not hit yet.
 
@@ -69,7 +70,7 @@ Tell me anytime the randomizer's expectations do not match the actual game world
 
 Let me know how the experience felt from setup to goal:
 - Was anything in the installation, YAML setup, or client connection confusing?
-- How did the HUD item feed, chest pop-ups, and **Options > Gameplay** menu feel to use?
+- How did the HUD item feed, chest pop-ups, and the **Archipelago** page in the main menu (its **Seed** and **Settings** tabs) feel to use?
 - How was the pacing? Did progression feel too slow, too fast, or bottlenecked anywhere?
 - Did received items, party members, visions, vehicles, and continent unlocks work cleanly when they arrived?
 - What worked well, and what felt rough or frustrating?

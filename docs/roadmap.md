@@ -1,6 +1,6 @@
 # Roadmap
 
-What to build next, in order, and what goes together. The ideas themselves, with what is known, are in [IDEAS.md](../IDEAS.md); numbers below are its idea numbers (done ones are in [ideas_archive.md](ideas_archive.md)). This file says only the order and the reasons. Updated 2026-11-28, after round 120.
+What to build next, in order, and what goes together. The ideas themselves, with what is known, are in [IDEAS.md](../IDEAS.md); numbers below are its idea numbers (done ones are in [ideas_archive.md](ideas_archive.md)). This file says only the order and the reasons. Updated 2026-11-28, after round 122.
 
 ## Where we are
 
@@ -31,18 +31,18 @@ Work batches across tester builds (`0.32.1` / `0.63.1` onward) in three stages.
 
 #### Stage A: v0.32.0 follow-ups and dungeon/UI fixes
 
-Round 120 (mod build 3f446645) worked through this list. What is left waits for the next round's results.
+Rounds 120 to 122 worked through this list. What is left waits for the next round's results.
 
 1. Laptop `perf:` timings (55). Round 120 trimmed the quest colours hook, spread the 5-second steps over their own ticks, and asks `OnField()` once per run. Next: the laptop's timings again; Dragon's Maw is still to look at.
 2. ~~The `ffrap_visited` check (57).~~ Done in round 120: the Map screen refuses a place marked not visited. Idea 57 is in the archive.
-3. Story boss item pop-ups (15). Round 120 logs whether the win row held the stand-in; the next round says what the pop-up showed. Fix from that.
-4. Mobliz Shipyard's last lift (53). In the story it leads only to Adrastea (the user, round 121), so round 121 made the zone before it start Adrastea as a story boss. `ffrap_lift` stays as the probe.
-5. The radar (51). Lid's early "stopped finding treasure" line is fixed in round 120 (`G.RadarLidLines`). Left: digging right away when a Progressive Radar arrives in flight (the pinger's point list, probe next).
+3. Story boss item pop-ups (15). The win row holds the stand-in (round 122's logs), yet the mod has not found a story boss's pop-up. The next round says what the screen showed. Fix from that.
+4. Mobliz Shipyard's last lift (53). In the story it leads only to Adrastea (the user, round 121), so Adrastea is a story boss. Round 122 moved a zone to the lift's ground floor and gave the fight its own win row (the shipyard's Magic Pot shared the old one). To test.
+5. The radar (51). Round 122 turns off all of Lid's lines after digs (the user). Left: digging right away when a Progressive Radar arrives in flight (the pinger's point list, probe next).
 6. ~~Refresh the **New Game (Archipelago)** label live on the title screen (54).~~ Built in round 120, to test.
 
 #### Stage B: Finish core logic and turn side quests on by default
 
-Round 121 (mod build 3490441c, apworld build d62f58e9) built all three, to test in game.
+Round 121 (mod build 3490441c, apworld build d62f58e9) built all three. Side quests on by default passed in round 122. Round 122 also puts the story skills in the Level Up list (the user). The story skills and the late boss rules are still to see in game.
 
 1. Audit story-granted abilities skipped by the open start (`DT_TalkEventData_Chapter*` and `CharaEvent` second Limit Bursts) against `data/game/capabilities.tsv`, and grant what logic or pre-tower play expects (40).
 2. Add dump-verified per-boss `BOSS_NEEDS` rules for Tiers C and D in [boss_logic.py](../apworld/ff_resonance/boss_logic.py): Sephiroth (`9138` Phase 3 `light_physical`), Intangir (`7042`), Rogue Magitek Weapon (`7057`), the Sanctissimus gauntlet (`9071` to `9076` and `9044`), and endgame cave masters (`9110` to `9117`). Currently only Tiers A and B have per-boss `BOSS_NEEDS` rules.
@@ -52,11 +52,11 @@ Round 121 (mod build 3490441c, apworld build d62f58e9) built all three, to test 
 
 Ideas 49, 56, 58, 11, and 22, plus documentation updates. Most solve the same problem: the player cannot see or tune the seed's state cleanly in game.
 
-1. Add a scaling explanation line on the Seed tab ("Enemies scale to your party level, so no area is out of reach") and update stale sections of [playtester_guide.md](playtester_guide.md) (which still says quests and NPCs are unshuffled and points to `Options > Gameplay`).
+1. **Built in round 122, to test.** Add a scaling explanation line on the Seed tab ("Enemies scale to your party level, so no area is out of reach") and update stale sections of [playtester_guide.md](playtester_guide.md) (which still says quests and NPCs are unshuffled and points to `Options > Gameplay`).
 2. Build unified Enemy/Boss and Custom scaling on the Settings tab (49 + 56): a `Custom scaling` switch (default Off = Standard). In `Standard` mode, Enemies and Bosses get separate On/Off switches and separate `Casual`, `Normal`, and `Expert` preset rows (copied from `Difficulty`). Turning `Custom scaling` on hides the presets and shows the five percentage sliders from round 102 (`891e70d`: `elevel`, `ehp`, `eatk`, `blevel`, `bpower`), seeded from the active presets and logged on `battle: won`.
 3. Mark Archipelago saves on Load and Save slot cards (11): write `server <host:port>` and `player <name>` into `ap_in.txt`, keep a persistent per-slot summary record, and draw the seed/slot line in `WBP_SaveData_Entry_C` (`Vertical_Mid`). This answers "which save is which" without changing the engine's save folder path; look at a separate folder only if testers still mix saves up after the cards.
 4. Show a one-time welcome window on a new Archipelago game (22) via `CPP_BFL_Dialog.OpenDialog` on an existing `CDT_DialogBox` row (`Map_FastTravel_CanNot`), covering scaling, continent unlocks, and the **Archipelago** menu entry.
-5. Integrate Universal Tracker into Final Fantasy Resonance Client (58): subclass `TrackerGameContext` when `tracker.apworld` is installed (with a clean fallback to `CommonContext` when it is not) so players get the **Tracker** tab in the same client window instead of running two clients. Pure Python work in `client.py`, pairing with Stage B's logic completion.
+5. **Built in round 122, to test with UT installed.** Integrate Universal Tracker into Final Fantasy Resonance Client (58): subclass `TrackerGameContext` when `tracker.apworld` is installed (with a clean fallback to `CommonContext` when it is not) so players get the **Tracker** tab in the same client window instead of running two clients. Pure Python work in `client.py`, pairing with Stage B's logic completion.
 
 ### 2. More locations (`v0.34.0+`)
 

@@ -1863,3 +1863,36 @@ Not seen in game: whether the game's first placement reads `initSpawnPointId` as
 - **Per-boss rules for tiers C and D** (`BOSS_NEEDS` in `boss_logic.py`), from the dump. Archaeoaevis and Yakhanati join `MULTI_ACTION`. The Sanctissimus fights past the first three already need those three's rules (round 72), so no chain was added.
 - **Side quests are on by default** (`include_side_quests`, and the template yaml). The tests' small pool turns them off.
 - **Story skills:** the mod adds each of the three when its owner reaches its level (`G.STORY_ABILITIES`, every 5 s on the seed's save), with a notice "Learned from the story: ...". `tools/gen_from_dump.py` puts them in `capabilities.tsv` at the same levels (`STORY_SKILLS`).
+
+### Round 122 (rounds 120 and 121 tried: mod 0.63.1 build 3490441c, apworld 0.32.1 build d62f58e9; built: mod build 6e80d2ed, apworld build 17d001e0)
+
+**From the user (2026-11-28), on the laptop and the desktop:**
+- **Builds:** right (`version 0.63.1 (build 3490441c)`, client `world version 0.32.1 (build d62f58e9)`).
+- **The stutter:** "actually feels much better now". The desktop's `tick` line averaged 4.4 to 9.9 ms in each 2 minutes, with 0 to 4 runs over 25 ms, nearly all at map changes and level ups.
+- **Quest colours:** still work.
+- **The title label:** follows the client within about 3 s, both ways (`title: entry label now "..." on screen`).
+- **Side quests on by default:** the spoiler log has the quest locations.
+- **Lid's radar line:** Lid said nothing after the last treasure, but said something after the first dig. The user wants none of Lid's lines in flight.
+- **Adrastea:** the third lift's keypad is green (the mod turns lift 75 on), but walking up to it starts nothing. After the dungeon and back, still nothing.
+- **Story skills:** no character at those levels yet. The user asked for them in the Level Up screen's list, with their levels, like the rest.
+
+**What the logs show:**
+- **A story boss win** (Kolobos Ruins, `boss:9014`, laptop): the win row held the stand-in (`2 with the stand-in`), and the log has no `chest pop-up for boss:9014` line before it ends 20 s later. The desktop's 3060 fight (below) logged `chest pop-up for boss:9016: no chest pop-up on screen`. So the mod has still not seen a story boss's pop-up. What the screen showed is the next question.
+- **Adrastea's check went out from the wrong fight.** On the desktop, `check boss:9016` and `check fragment:9016` came at 15:18:53, after a 25 s battle near chests 1 and 3 on the top floor. Mobliz Shipyard has a Magic Pot (gimmick 85, `Gim_EV_Majipot_Encount_02`, flag 915, at 6130, 10205, 1600), and its after-win row is `Gim_EV_Majipot_Delete_02`: the shared story boss win row. On map 3060 the mod had written flag 1252 into that row, so the pot's win set Adrastea's flag. After that the zone counted as won and switched off.
+- **The zone was never in reach.** `ffrap_lift` at the lift put the player 1790 from lift 75 (-400, 14400, -1620): on the ground floor, in front of the shaft. A blocking box with no condition (uid 2 in `41_02`, at -400, 14020, 110, 200 x 20 x 100) stands on the lift's south side. The zone the mod used (`C02_Moburizu_001_01`, uid 48) is on the top floor (415, 13085, 1632), a line 870 wide.
+- **Lid after the first dig:** dig rows 1, 14 and 15 go on to `SubEv_C05_TreasureRadar_05` while step 49 is 20, which the mod sets at level 1. That is her scene that moves the step to 30 (`radar: level 1 (... step 30 ...)` after `check radar:1`).
+
+**Found off-line:**
+- **Trigger sizes** (`dump/assets/.../Dng_04Dir_41_01_EV.json`): zone 47 (`C02_Moburizu_006_01`, enemies from the lift) is a line across the ground floor at -940, 11500 to 12537. Zone 48 is a line across the top floor. Neither is at the lift. The trigger boxes are their actors' roots, 32 per side at scale 1.
+- **`Gim_EV_Majipot_Delete_01`** (Siren's Tower's pot, flag 914) has the same shape as `_02`: a Sequence row, one flag, no items.
+- **The Level Up list** is the playable level tables' `AddSkills` (`UNIT_LEVEL_PARAMETER`, a TArray of 3 with -1 for empty). The rows at Lid's 30, Fina's 40 and Rain's 43 are all -1.
+- **Universal Tracker's client** (`worlds/tracker/TrackerClient.py`, v0.3.8): `TrackerGameContext(CommonContext)`, `TrackerCommandProcessor`, `run_generator()` after the context is made, `make_gui` returns a Manager class, `on_package` does not call `CommonContext`'s, and a context with the `Tracker` tag connects with no game.
+
+**Built (mod 0.63.1 build 6e80d2ed, apworld 0.32.1 build 17d001e0):**
+- **Adrastea wins through `Gim_EV_Majipot_Delete_01`** (`win` in `G.STORY_BOSSES`), so the shipyard's pot keeps its own row and flag. Every pot row that is not the map's win row is the pot's again (`POT_FLAGS`).
+- **Zone 47 moves in front of the lift:** centre -400, 13780, 40, scale 8 x 8 x 4 (about 512 x 512 x 256), just south of the blocking box (`move` in `G.STORY_BOSSES`, `G.MoveZone`). Both zones start the fight now (`also`). The story line ends with `zone 47 moved from ... to ...` or `zone 47 in place`, or `not moved:` with the error.
+- **`ffrap_flag <n> [on|off]`** reads or sets a flag. The user's seed has flag 1252 on from the pot: `ffrap_flag 1252 off` brings the fight back for a test (its checks are already sent).
+- **No Lid lines in flight:** every dig row's next entry is turned off (`G.RadarLidLines`, round 120's version replaced). The log has `radar: Lid's lines after N digs turned off`.
+- **Story skills in the Level Up list:** each goes in its owner's level table at its level (`G.StoryLevelRows`), so the game lists it and gives it at that level. The rows are put back on a save not linked to the seed. The mod's own grant stays for a character already past the level.
+- **The Seed tab's scaling line** (roadmap C.1): "Scaling: enemies follow your party's level, so no area is out of reach (Normal)", or "Scaling: off, ...". The playtester guide is updated: side quests are locations, the Archipelago page replaces Options > Gameplay, and scaling is not a gate.
+- **Universal Tracker in the client** (idea 58, roadmap C.5): with `tracker.apworld` installed, the client's context is `TrackerGameContext` and its commands `TrackerCommandProcessor`, and it calls `run_generator()`. It keeps CommonContext's tags, so it still connects as the player and sends checks. Our `on_package` runs first, then UT's. Without UT, nothing changes.

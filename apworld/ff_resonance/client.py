@@ -13,7 +13,9 @@ The mod and this client talk through two text files in the mod folder (see the r
   * sends the goal once enough Tablet Shards have been received, or once a `story` report reaches
     the goal checkpoint, whichever the seed asks for;
   * rewrites ap_alive.txt every few seconds while connected to its slot, so the mod's title entry
-    starts a new game only with the client connected.
+    starts a new game only with the client connected;
+  * with Universal Tracker installed, shows its Tracker tab in this window, so no second client
+    is needed (idea 58).
 """
 
 from __future__ import annotations
@@ -35,6 +37,16 @@ from .data import FRAGMENT_ITEM, ITEMS
 from .items import CLASSIFICATIONS
 from .locations import LOCATION_KEY_TO_ID
 from .version import world_build, world_version
+
+# Idea 58: with Universal Tracker installed (tracker.apworld), this client is its context too, and
+# gets its Tracker tab and commands. Without it, a plain CommonContext.
+try:
+    from worlds.tracker.TrackerClient import TrackerCommandProcessor as BaseCommandProcessor
+    from worlds.tracker.TrackerClient import TrackerGameContext as BaseContext
+    TRACKER = True
+except ImportError:
+    BaseCommandProcessor, BaseContext = ClientCommandProcessor, CommonContext
+    TRACKER = False
 
 LOCATION_ID_TO_KEY = {location_id: key for key, location_id in LOCATION_KEY_TO_ID.items()}
 
@@ -81,7 +93,7 @@ def out_file_head(start: bytes) -> bytes:
     return b""
 
 
-class FFResonanceCommandProcessor(ClientCommandProcessor):
+class FFResonanceCommandProcessor(BaseCommandProcessor):
     ctx: FFResonanceContext
 
     def _cmd_modfolder(self, path: str = "") -> bool:
@@ -110,9 +122,12 @@ class FFResonanceCommandProcessor(ClientCommandProcessor):
         return True
 
 
-class FFResonanceContext(CommonContext):
+class FFResonanceContext(BaseContext):
     game = GAME
     items_handling = 0b111          # every item for this slot comes from the server, own items too
+    # Universal Tracker adds the "Tracker" tag, which connects with no game and sends no checks.
+    # This client plays the slot, so it keeps CommonContext's tags.
+    tags = set(CommonContext.tags)
     want_slot_data = True
     command_processor = FFResonanceCommandProcessor
 
@@ -472,6 +487,9 @@ class FFResonanceContext(CommonContext):
             if item is not None and item.player == self.slot and receiver != self.slot:
                 name = self.item_names.lookup_in_slot(item.item, receiver)
                 self.write_line("msg", f"Sent {name} to {self.player_names.get(receiver, receiver)}", name, item.flags)
+        # Universal Tracker builds its view here; CommonContext's is empty. After ours, so a tracker
+        # error never keeps the game's files from being written.
+        super().on_package(cmd, args)
 
     def reset_server_state(self) -> None:
         super().reset_server_state()
@@ -579,6 +597,9 @@ def launch_client(*args: str) -> None:
         if parsed.name:
             ctx.auth = parsed.name
         ctx.server_task = asyncio.create_task(server_loop(ctx), name="server loop")
+        if TRACKER:
+            ctx.run_generator()
+            logger.info("Universal Tracker found: its Tracker tab is in this window.")
         if gui_enabled and not getattr(parsed, "nogui", False):
             ctx.run_gui()
         ctx.run_cli()

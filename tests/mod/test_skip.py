@@ -634,6 +634,39 @@ ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
 mysidia = "storyActors.BP_MapGimmick_EventTrigger_C[3].m_EventList[1]"
 assert ok is True and detail.endswith("; walk off"), detail
 assert lua(mysidia + ".MoveInfo.MoveTargetPoint") is None and lua(mysidia + ".Condition") == "!{flag:1246}&{flag:1441}"
+# Round 122: Mobliz Shipyard has a Magic Pot of its own, whose after-win row is the shared win row,
+# so beating the pot sent Adrastea's check. Adrastea wins through Siren's Tower pot's row, and the
+# shipyard pot's row stays the pot's. The ground floor's zone 47 is moved in front of the lift.
+L.execute("""
+talkRows.Gim_EV_Majipot_Delete_01 = { EventType = 0, OnFlagList = arr({ 914 }), ObtainItemList = arr({}, { ID = 0, Num = 0 }) }
+local function shipyardZone(uid, event, x, y, z)
+  return { IsValid = function() return true end, HasAnyInternalFlags = function() return false end,
+    HasAnyFlags = function() return false end, m_UniqueId = uid, m_GimmickCondition = 0,
+    loc = { X = x, Y = y, Z = z }, K2_GetActorLocation = function(s) return s.loc end,
+    K2_SetActorLocation = function(s, v) s.loc = { X = v.X, Y = v.Y, Z = v.Z } end,
+    SetActorScale3D = function(s, v) s.size = v end,
+    m_EventList = arr({ { Condition = "x", EventId = nameOf(event) } }) }
+end
+storyActors.BP_MapGimmick_EventTrigger_C[4] = shipyardZone(47, "C02_Moburizu_006_01", -940, 12019, 0)
+storyActors.BP_MapGimmick_EventTrigger_C[5] = shipyardZone(48, "C02_Moburizu_001_01", 415, 13085, 1632)
+mockMap = 3060""")
+ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
+lift, upper = "storyActors.BP_MapGimmick_EventTrigger_C[4]", "storyActors.BP_MapGimmick_EventTrigger_C[5]"
+shipyard_win = "talkRows.Gim_EV_Majipot_Delete_01"
+assert ok is True and "1 win (1 with the stand-in)" in detail, detail
+assert lua(pot) == 915 and lua(f"#{potItems}") == 0, "the shipyard pot's own row: its flag, no stand-in"
+assert lua(shipyard_win + ".OnFlagList[1]") == 1252 and lua(f"{shipyard_win}.ObtainItemList[1].ID") == POTION
+for zone in (lift, upper):
+    assert lua(zone + ".m_EventList[1].Condition") == "!{flag:1252}&{flag:1441}"
+    assert lua(zone + ".m_EventList[1].EventId:ToString()") == "SubEv_C02_SymbolEnemy_Encount"
+assert (lua(lift + ".loc.X"), lua(lift + ".loc.Y"), lua(lift + ".loc.Z")) == (-400, 13780, 40)
+assert lua(lift + ".size.X") == 8 and lua(upper + ".loc.Y") == 13085 and lua(upper + ".size") is None
+assert "zone 47 moved from -940, 12019, 0 to -400, 13780, 40" in detail, detail
+ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
+assert detail.endswith("; zone 47 in place"), detail
+L.execute("mockMap = 1000")
+L.execute("G.SyncStoryBossTrigger(say)")
+assert lua(shipyard_win + ".OnFlagList[1]") == 914 and lua(f"#{shipyard_win}.ObtainItemList") == 0, "Siren's Tower pot's row again"
 L.execute("mockMap = 1000")   # the world map: no story boss (3060 has Adrastea since round 121)
 ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
 assert ok is None and lua(pot) == 915, "off a story boss map, magic pot win row restores flag 915"

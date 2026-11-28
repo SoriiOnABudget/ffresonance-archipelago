@@ -2552,6 +2552,13 @@ state.apMenuPage = function()
         (" on " .. seedCfg.continent:sub(1, 1):upper() .. seedCfg.continent:sub(2)) or "")
         .. (seedCfg.airship ~= false and ", next to your airship" or "")
         .. (seedCfg.chocobo == false and "; the Chocobo is an item" or "")
+    -- Round 122 (roadmap C.1): a tester took scaling for a gate at first.
+    if seedCfg.openworld then
+        local current = state.currentSettings()
+        lines[#lines + 1] = current.scaling
+            and "Scaling: enemies follow your party's level, so no area is out of reach (" .. ({ [0] = "Casual", "Normal", "Expert" })[current.strength] .. ")"
+            or "Scaling: off, enemies keep the game's levels (Settings tab)"
+    end
     return lines
 end
 command("ffrap_apmenu", function(p)
@@ -3213,8 +3220,8 @@ function radar.tick()
         local inBand = false
         for _, step in ipairs(band.steps) do inBand = inBand or now == step end
         if not inBand then now = game.SetProgressValue(game.RADAR_TIER_PROGRESS, band.steps[1]) end
-        local okLines, lines = pcall(game.RadarLidLines, level)
-        if okLines and lines > 0 then log("radar: " .. lines .. " of Lid's \"stopped picking up treasure\" lines set for what is left to dig") end
+        local okLines, lines = pcall(game.RadarLidLines)
+        if okLines and lines > 0 then log("radar: Lid's lines after " .. lines .. " digs turned off") end
     end
     local line = string.format("radar: level %d (flag %d %s, step %s, found %s)%s", level, game.RADAR_ON_FLAG,
         tostring(game.GetFlag(game.RADAR_ON_FLAG)), tostring(now), tostring(found),
@@ -3286,8 +3293,11 @@ seedExtrasTick = function()
     if seedSave and seedCfg.forge then pcall(state.forge.tick) end
     -- Round 121 (idea 40): story skills the open start skips, once their owner's level is there.
     state.mark("extras: story skills")
-    if seedSave and state.ticks % STATUS_EVERY == state.STATUS_AT.skills then
-        local okSkills, added = pcall(game.GrantStoryAbilities)
+    if state.ticks % STATUS_EVERY == state.STATUS_AT.skills then
+        local okRows, rows = pcall(game.StoryLevelRows, seedSave and true or false)
+        if okRows and rows > 0 then log("story skills: " .. rows .. " level table rows " .. (seedSave and "list them" or "put back")) end
+        local okSkills, added = false, {}
+        if seedSave then okSkills, added = pcall(game.GrantStoryAbilities) end
         if okSkills and #added > 0 then notify("Learned from the story: " .. table.concat(added, ", ")) end
     end
     state.mark("extras: key items")
@@ -4050,6 +4060,20 @@ command("ffrap_lift", function(p)
     local lines = game.LiftProbe(uid, action, stop, direction)
     for _, line in ipairs(lines) do log("lift: " .. line) end
     notify(lines[#lines])
+end)
+
+-- ffrap_flag <n> [on|off]: reads or sets a story flag, by the number {flag:N} uses. Round 122:
+-- the shipyard's Magic Pot set Adrastea's flag 1252, so a retest needs it off again.
+command("ffrap_flag", function(p)
+    local n, value = tonumber(p[1] or ""), p[2]
+    if not n or (value and value ~= "on" and value ~= "off") then
+        notify("Usage: ffrap_flag <n> [on|off]")
+        return
+    end
+    if value then game.SetFlag(n, value == "on") end
+    local line = string.format("flag %d is %s", n, tostring(game.GetFlag(n)))
+    log(line)
+    notify(line)
 end)
 
 -- ffrap_perf: the time each loop, step and object search took since the last summary.

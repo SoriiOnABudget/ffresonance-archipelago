@@ -119,6 +119,8 @@ The chapter-by-chapter progression (party, vehicles, gates, Visions, Espers) is 
 
 **Round 120 (the user):** many story bosses give no item, so maybe no pop-up came. But the mod gives the story bosses' shared win row (`Gim_EV_Majipot_Delete_02`) the stand-in Potion on their maps so that one comes, and in round 97 it did, with the item. The story boss line now says whether the row held the stand-in (`2 win (2 with the stand-in)`), and the next round asks what the pop-up said (mod build 3f446645).
 
+**Round 122 (the logs):** the win row held the stand-in each time (`2 with the stand-in`), yet the mod has still not found a story boss's pop-up: Kolobos Ruins' win has no pop-up line, and a win on map 3060 logged `no chest pop-up on screen`. The next round asks what the screen showed (mod build 6e80d2ed).
+
 ## 20. Trap items, banked until the next battle
 
 **Idea:** trap items that hit the party: "Bad Breath" (random status ailments), and stat downs such as Deprotect (defence down) and Deshell (magic defence down). Status ailments end with the battle. So a trap that arrives on a map or in a menu is banked by the mod and fires at the start of the next battle.
@@ -241,6 +243,8 @@ Along the same lines, I would also want an option for players to start with all 
 
 **Round 121 (off-line, mod build 3490441c):** of every `AbilitySettings` in the talk tables, three skills are kept for good and come from no level: Lid's Enterprise Airstrike (404030, `Lid_LB2_Get`, run by battle event 4400 after Lazarov), Fina's Holy (210190) and Rain's The Power Within (401130). The rest are taken away again (Last Resonance and Radiant Light, chapter 8), come with espers, or come with the Mechabo quests. The other characters' second Limit Bursts are learned by level. **Built:** the mod adds the three at levels 30, 40 and 43 (`G.STORY_ABILITIES`), and `capabilities.tsv` has them at the same levels (`STORY_SKILLS` in `tools/gen_from_dump.py`). To test in game; then this idea is done.
 
+**Round 122 (the user):** the skills should show in the Level Up screen's list like the rest. **Built (mod build 6e80d2ed):** each goes in its owner's level table at its level (`G.StoryLevelRows`), so the game lists it and gives it at that level; the mod's own grant stays for a character already past it. To test in game; then this idea is done.
+
 ## 41. Deathlink
 
 **Idea**: when the user's party falls in battle, send out a deathlink to the multiworld. Similarly, when a deathlink is received from the multiworld, the party falls.
@@ -345,6 +349,8 @@ Along the same lines, I would also want an option for players to start with all 
 
 **Round 120 (found off-line, mod build 3f446645):** Lid's line (`SubEv_C05_TreasureRadar_10_0n`) follows the dig rows of treasures 5, 9 and 13, the last of each tier in the game's order. 5's and 9's need step 30 and 40, which the mod holds, and 13's needs nothing. Each of the three rows now goes on to the line only while its dig would leave nothing the radar can find (`G.RadarLidLines`). To test in game. The dig points are `CPP_MapPingerPoint` actors with an `m_FlagCondition`, and the pinger keeps an `m_PingerPointList`, most likely made at the world map's load: that is the likely reason a radar received in flight works only after a map change. Next: `ffrap_inspect CPP_MapPinger` before and after a Progressive Radar arrives in flight, for the list's size and the pinger's functions.
 
+**Round 122 (the user):** Lid spoke after the first dig, and none of her lines are wanted in flight. Dig rows 1, 14 and 15 go on to her step-20 scene (`SubEv_C05_TreasureRadar_05`), and 5, 9 and 13 to the "stopped" line. **Built (mod build 6e80d2ed):** every dig row's next entry is turned off (`G.RadarLidLines`). Left of this idea: digging right away when a radar arrives in flight (the pinger probe).
+
 **Also round 108 (a player):** in the game the radar goes quiet once every treasure it can find is dug, until the next part. The mod kept it pinging, as it held the found count in the band. Now the count goes 2 past the band once the level's tiers are all found (docs/playtesting_archive.md, round 108).
 
 ## 52. A new game with no prologue (the new start)
@@ -397,6 +403,8 @@ Along the same lines, I would also want an option for players to start with all 
 **Round 120 (found off-line, mod build 3f446645):** 75 is the only lift in the Shipyard with no stops and no arrival points (`m_TransitionDataList`) in the level, at -400, 14400, -1620. The keypad Blueprint has `CallSwitch(stop, direction)` (Up 1, Down 2), which returns false when the lift is at that stop already, and `Execute_BP(stop)`. **Probe built:** `ffrap_lift [<uid> [call <stop> up|down | exec <stop> | on]]` lists the map's keypad lifts or calls one. To test in game (docs/playtesting.md).
 
 **Round 121 (the user, from the game without the mod):** the third lift leads to nothing else in the shipyard: to scenes, the cart escape and Adrastea, and then to Dwarven Forge. So the lift itself need not work. **Built (mod build 3490441c, apworld build d62f58e9):** Adrastea (group 9016, flag 1252) is a story boss. The zone before the lift (`C02_Moburizu_001_01`, in the event level `Dng_04Dir_41_01_EV`, which loads whatever the story) starts the fight, and the party stays in the shipyard after the win. `ffrap_lift` stays as the probe if the zone is not there. To test in game.
+
+**Round 122 (the user and the desktop log):** no fight at the lift. Two faults: the zone used is on the top floor, while the lift is reached on the ground floor behind a blocking box at Y 14020; and the shipyard's own Magic Pot shares the story bosses' win row, so beating the pot sent Adrastea's check. **Built (mod build 6e80d2ed):** Adrastea wins through Siren's Tower pot's row (`win`), and the ground floor's zone 47 moves in front of the blocking box (`move`, `G.MoveZone`). `ffrap_flag 1252 off` brings the fight back on the user's seed. To test in game.
 
 ## 54. A start that cannot go wrong
 
@@ -466,3 +474,5 @@ Along the same lines, I would also want an option for players to start with all 
 - The exact `worlds.tracker.TrackerClient` hooks in the current UT release (`TrackerGameContext`, `make_gui`, `run_generator` or startup tasks, and `server_auth` / `on_package` call order) against an installed `tracker.apworld`.
 - Making sure `client.py` runs cleanly both with `tracker.apworld` installed (showing the **Tracker** tab and updating reachable locations live) and without it (plain `CommonContext`, no import error).
 - Optional later tie-in: once `FFResonanceContext` holds UT's live `locations_available` list, the client could also write the in-logic check count to `ap_in.txt` for the in-game **Seed** tab.
+
+**Built in round 122 (apworld build 17d001e0, from UT's `TrackerClient.py` v0.3.8):** with `tracker.apworld` installed, the client's context is `TrackerGameContext` and its commands `TrackerCommandProcessor`, and it calls `run_generator()` at start. It keeps CommonContext's tags: UT's `Tracker` tag would connect with no game and send no checks. Our `on_package` runs first, then UT's. Without UT it is a plain `CommonContext` (`tests/client/test_tracker.py`). To test in game with UT installed.
