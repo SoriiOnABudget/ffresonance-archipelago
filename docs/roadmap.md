@@ -27,7 +27,7 @@ Each milestone is about one public release.
 
 ### 1. Next release: v0.33.0 (world 0.33.0, mod 0.64.0) - UX, scaling controls, and core logic
 
-Work batches across tester builds (`0.32.1` / `0.63.1` onward) in three stages.
+Work batches across tester builds (`0.32.1` / `0.63.1` onward, `0.32.2` / `0.63.2` since the v0.32.1 hotfix) in three stages.
 
 #### Stage A: v0.32.0 follow-ups and dungeon/UI fixes
 

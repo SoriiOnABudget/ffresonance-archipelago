@@ -2,13 +2,13 @@
 
 Only open items that still need to be tested in game live here. Once tested, record the results in [docs/playtesting_archive.md](playtesting_archive.md) and remove completed items from this file. Automated suite tests are documented in [tests/README.md](../tests/README.md).
 
-Current builds: mod `0.63.1` (`302a97a6`), world `0.32.1` (`17d001e0`), for rounds 122 and 123. Last release: v0.32.0 (public), mod `0.63.0` (`2a1d876c`), world `0.32.0` (`e0989726`), 2026-11-27.
+Current builds: mod `0.63.2` (`5c23f7b5`), world `0.32.2` (`17d001e0`), for rounds 122 and 123. Last release: v0.32.0 (public), mod `0.63.0` (`2a1d876c`), world `0.32.0` (`e0989726`), 2026-11-27. Hotfix v0.32.1 (mod `0.63.1` `a6a858dc`, world `0.32.1` `e0989726`) is packaged from `release/0.32`, not released yet.
 
 Install: copy `FFRArchipelago/Scripts`, and copy `dist/ff_resonance.apworld` into `custom_worlds`. The apworld changed only in the client (Universal Tracker), so round 121's seed still works; a new seed is fine too. Close the Launcher and every client window first. Send the `[FFRAP]` lines of `UE4SS.log`. If the game crashes, send `Mods/FFRArchipelago/ap_trace.txt`, the crash folder, and the log before starting the game again.
 
 ## Open from rounds 122 and 123
 
-- [ ] The builds: the log shows `version 0.63.1 (build 302a97a6)`, and the client `world version 0.32.1 (build 17d001e0)`.
+- [ ] The builds: the log shows `version 0.63.2 (build 5c23f7b5)`, and the client `world version 0.32.2 (build 17d001e0)`.
 - [ ] Grandshelt's capital on the Map screen (round 123, a tester's report). Walk into the capital from the world map and stand there for a few seconds. The log has `fast travel: map 2010 walked in`, `2011` and `2017`, and on a save that lost it, `fast travel: maps ... marked visited again`. Leave, open the Map screen: is the capital shown, and does fast travel go there? Do the same for the castle (`2012`, `3020`).
 - [ ] Adrastea in Mobliz Shipyard (map 3060). On round 121's seed, the shipyard's Magic Pot already set Adrastea's flag, so first type `ffrap_flag 1252 off` in the UE4SS console (the check stays sent). Then walk up to the third lift on the ground floor. Does the fight start just before the lift's blocking box? The log's `story boss: map 3060 ...` line should end with `zone 47 moved from -940, 12019, 0 to -400, 13780, 40` (or `in place`); send it either way. After the win: are you still in the shipyard, and what pop-up showed?
 - [ ] The shipyard's Magic Pot: beat it (top floor, near the chests). No `check boss:9016` this time, and the pot stays gone after leaving and coming back.
