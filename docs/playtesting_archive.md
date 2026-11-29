@@ -1896,3 +1896,19 @@ Not seen in game: whether the game's first placement reads `initSpawnPointId` as
 - **Story skills in the Level Up list:** each goes in its owner's level table at its level (`G.StoryLevelRows`), so the game lists it and gives it at that level. The rows are put back on a save not linked to the seed. The mod's own grant stays for a character already past the level.
 - **The Seed tab's scaling line** (roadmap C.1): "Scaling: enemies follow your party's level, so no area is out of reach (Normal)", or "Scaling: off, ...". The playtester guide is updated: side quests are locations, the Archipelago page replaces Options > Gameplay, and scaling is not a gate.
 - **Universal Tracker in the client** (idea 58, roadmap C.5): with `tracker.apworld` installed, the client's context is `TrackerGameContext` and its commands `TrackerCommandProcessor`, and it calls `run_generator()`. It keeps CommonContext's tags, so it still connects as the player and sends checks. Our `on_package` runs first, then UT's. Without UT, nothing changes.
+
+### Round 123 (a tester on v0.32.0; built: mod 0.63.1 build 302a97a6, apworld unchanged 17d001e0)
+
+**From a tester (Discord, 2026-11-28 and 29), on v0.32.0:**
+- Grandshelt's capital was not on the Map screen, though they had been there many times.
+- It showed once a side quest pointed there, but fast travel still refused it.
+
+**Found off-line:**
+- **`GetSameMapId` answers `DT_MapData`'s `sameMapId`, not the map's own ID.** The capital's maps 2010, 2011 and 2017 all have `sameMapId` 2001, and the castle's 2012 and 3020 have 2002. Lake Dorr's 2081 has 2080. Every other map has -1, and `GetSameMapId` then gives its own ID. `data/game/maps.tsv` has the column now (`same`).
+- Neither 2001 nor 2002 is a continent's map. So round 117's walk-in rule never counted the capital or the castle as walked in. And `G.UnvisitLocked` spares only the map the player is on, which it took to be 2001: it marked the capital's own rows unknown and not visited while the player stood in it. That is why it left the Map screen.
+- With story 8000, the world map's door into the capital goes to 2017 (`transitions.tsv`).
+
+**Built (mod build 302a97a6):**
+- `G.SAME_MAPS` holds the maps each shared id stands for, and `G.PlacesOf` gives the continent maps the player stands in. In the capital, 2010, 2011 and 2017 are walked in together, and none of them is cleared while the player is there.
+- A place walked in for the first time is marked known and visited again with the game's own calls (`G.MarkVisited`, as for the airship), because the mod may have cleared it before. The log has `fast travel: map <id> walked in` for each map, then `fast travel: maps ... marked visited again` when a row was put back.
+- A save hit by this gets the capital back after one walk in on foot. No new seed is needed.

@@ -1124,3 +1124,5 @@ Awakening a vision fully costs one of each tier, so 26 visions need 78. A defaul
 **Round 118 (the user):** the walk-in rule works: `fast travel: map <id> walked in` for each new place, and existing saves kept their places. The probe ran `unvisit` but not `unknown` (the log has the usage line in its place), and what the Map screen did is not recorded.
 
 **Round 120 (the user, `ffrap_visited 2170`):** with Sian marked not visited, the Map screen showed it grey and refused it ("Fast Travel cannot be used to go to a place you haven't visited yet"). Marked unknown, it still showed, grey, and was refused. So the refusal follows the visited mark, and the mod's marks (unknown and not visited) are right. Done.
+
+**Round 123 (a tester on v0.32.0):** Grandshelt's capital never came back to the Map screen. `GetSameMapId` gives the capital 2001 and the castle 2002 (`DT_MapData`'s `sameMapId`), which are no continent's maps, so they were never walked in and their own rows were cleared under the player. Fixed in mod build 302a97a6 (`G.SAME_MAPS`, `G.PlacesOf`); a walk in puts the rows back. A hotfix candidate for v0.32.0.
