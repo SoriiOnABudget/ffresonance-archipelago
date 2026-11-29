@@ -1938,3 +1938,13 @@ Not seen in game: whether the game's first placement reads `initSpawnPointId` as
 - **Story 8000 -> 8010 -> 8020** in the Crystal Tower (map 3280): the game's own tower steps (Behemoth's door is at 8020, docs/bosses.md).
 
 **Built (mod build 552df8ae):** the Seed tab's off line reads "Scaling: off, enemies keep the game's levels".
+
+**Round 125 build (mod 0.63.2 build 8a217013, apworld unchanged 17d001e0), ideas 49 and 56 (roadmap C.2):**
+- **Enemies and bosses apart.** The Settings tab has **AP: Enemy scaling** and **AP: Boss scaling** switches, and **AP: Enemy strength** and **AP: Boss strength** rows (Casual, Normal, Expert). The settings keys are `scaling` and `strength` for enemies (as before) and `bossscaling` and `bossstrength`. A boss strength never set follows the enemy strength, so a player's old strength holds for both.
+- **A kind switched off keeps the game's own stats.** `G.ScaleEnemies` leaves a kind as shipped when its band's knobs say `off`. Both off puts every row back, as scaling off did before.
+- **Custom scaling** (a switch, off by default). With it on, the page has five sliders in place of the two strengths: enemy level (50 to 120%), enemy HP and attack (30 to 150%), boss level (70 to 130%) and boss power (30 to 200%). Each slider is its value at party level 25 and up; below that it ramps from party level 5 as the strength's curve does (the strength's start-to-end ratio). Round 102's Custom was flat.
+- **Which rows show.** A row with `when` is in the table only in its mode (`G.OptionRowShown`). The page reads the table as it opens, so a flip of Custom shows at the next open; its help text says so. Rows are not added or taken out with the page open: no test yet of what an open list does then.
+- **The sliders follow the strengths while Custom is off.** At each open the mod writes the strengths' level-25 values into the sliders' option save entries (`G.SetOptionValues`), so Custom starts from the curve in force.
+- **Log names:** the scale and `battle: won` lines say `strength normal`, `strength enemies casual, bosses expert`, `strength enemies off, bosses normal` or `strength custom 92/85/100/103/105`. `ffrap_set` takes the new keys.
+- **The Seed tab's line** names enemies, bosses or both, with the strength or "Custom".
+- **Fixed with it:** a switch row seeded with no setting given took index 0 (On), not the row's default. Only the tests hit it.

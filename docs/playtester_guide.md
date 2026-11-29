@@ -34,7 +34,7 @@ Download the `FFRArchipelago` mod zip and `ff_resonance.apworld` from the [lates
 - If you have it, make sure `FFRRandomizer` is disabled. If you use `FFRS_QoL` for map markers, leave its encounter rate at `1` and turn off its EXP, Gil, MRP, and encounter overrides so they do not conflict with `FFRArchipelago`.
 - Known conflict: the `ModSettings` Lua mod (`Mods/ModSettings`) can crash the game a second or two after a map change. Turn off **Hint on map load** in its F10 panel, or set `ModSettings : 0` in `Mods/mods.txt`.
 - Connect the **Final Fantasy Resonance Client** to the server before starting a new game, and start the run from **New Game (Archipelago)** on the title screen (not the regular **New Game**).
-- You can change EXP, Gil, MRP, random encounters, encounter rate, enemy scaling, and scaling strength (`Casual`, `Normal`, `Expert`) at any time on the **Settings** tab of the **Archipelago** entry in the main menu. Note that `AP: Scaling strength` stacks with the game's own difficulty setting.
+- You can change EXP, Gil, MRP, random encounters, encounter rate, and enemy and boss scaling at any time on the **Settings** tab of the **Archipelago** entry in the main menu. Enemies and bosses each have a switch and a strength (`Casual`, `Normal`, `Expert`), and both strengths stack with the game's own difficulty setting. **AP: Custom scaling** swaps the strengths for five sliders the next time you open the page.
 - Scaling is not a gate. With it on, enemies follow your party's level, so no area is out of reach; the **Seed** tab of the same page says whether it is on. What gates you is continent unlocks, key items, and bosses that logic wants you to be able to beat.
 
 Feel free to play with whatever YAML settings look fun to you. Testing different combinations (`final_boss` vs. `tablet_shards`, starting with or without the Airship or Chocobo, different starting continents and party sizes, solo or multiworld) helps catch issues we have not hit yet.
@@ -44,7 +44,7 @@ Feel free to play with whatever YAML settings look fun to you. Testing different
 ### 1. Enemy and boss scaling
 
 Enemy levels and stats scale to your party level by default, with bosses scaling higher than regular encounters. We want to know how combat feels across the whole curve of a run:
-- Which **AP: Scaling strength** setting (`Casual`, `Normal`, `Expert`) and in-game difficulty did you use?
+- Which **AP: Enemy strength** and **AP: Boss strength** (or Custom slider values) and in-game difficulty did you use? The log's `scale:` and `battle: won` lines name them.
 - From v0.31.0 the log has a `battle: won` line per battle, with the time off the field. Sending `UE4SS.log` helps us see how long fights take.
 - How did fights feel early on (around levels 1 to 15 with a small party and limited gear), in the mid-game (around levels 20 to 35), and near the end?
 - Did any specific boss or regular enemy feel unfair, overly spongy, or trivial for the point where logic expected you to fight it?
