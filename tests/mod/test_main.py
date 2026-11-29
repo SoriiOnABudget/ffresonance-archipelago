@@ -3123,7 +3123,7 @@ assert body.split("\n")[-2] == "Start: on foot on Lanzelt, next to your airship"
 L.execute('commands["ffrap_set"]("ffrap_set", {"scaling", "off"})')
 tick(2)
 body = list(L.eval("package.loaded.game.APMENU.paged").values())[1]
-assert body.split("\n")[-1] == "Scaling: off, enemies keep the game's levels (Settings tab)", body
+assert body.split("\n")[-1] == "Scaling: off, enemies keep the game's levels", body
 L.execute('commands["ffrap_set"]("ffrap_set", {"reset"})')
 # Round 83: `state` logs the page's screens, `close` is a way out of one that will not close, and
 # `tree` writes the open page's widgets to ffrap_apmenu.txt

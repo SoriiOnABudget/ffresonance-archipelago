@@ -2557,7 +2557,7 @@ state.apMenuPage = function()
         local current = state.currentSettings()
         lines[#lines + 1] = current.scaling
             and "Scaling: enemies follow your party's level, so no area is out of reach (" .. ({ [0] = "Casual", "Normal", "Expert" })[current.strength] .. ")"
-            or "Scaling: off, enemies keep the game's levels (Settings tab)"
+            or "Scaling: off, enemies keep the game's levels"
     end
     return lines
 end
