@@ -1013,6 +1013,36 @@ Until then the Options rows stay, and on a save not linked to the seed they chan
 
 **Rounds 89 to 103 (`d1437b9`, `7108c46`, `19a087b`):** Seed tab Command rows became default, saves not linked to the seed receive none of the seed's writes, and in v0.31.0 the Seed tab moved to the Graphics tab for its monitor icon while rows are removed in reverse order so they keep their order on reopen.
 
+## 40. Abilities the story gives, which the open start skips
+
+**Status:** Implemented (rounds 121 and 122, mod 0.63.1 builds 3490441c and 6e80d2ed; passed in round 124, mod 0.63.2 build 5c23f7b5).
+
+**Found off-line, 2026-11-18 (round 86, looking at Lid).** Story rows add abilities through their `AbilitySettings` (`AddAbilities`, `AddCommandAbilities`), as the Siren row does for both Finas. The open start never plays them, and it adds only Siren's. From `DT_TalkEventData_Chapter*` (MainEvent):
+
+| Unit | Abilities | Rows |
+|---|---|---|
+| Every character (1001 to 1008) | 1471, and their own `40x300` (Rain 401300, Lasswell 402300, Fina 403300, Lid 404300, Nichol 405300, Jake 406300, Sakura 407300, Archwitch Fina 408300) | `C08_817_01` (and its `_A` to `_H`, `_Nama` copies) |
+| Rain (1001) | 1475 | `C06_624_01` |
+| Rain | 401130 | `C06_626_01` |
+| Rain | 401240 | `C08_820_03` |
+| Rain | 1259 | `C08_819_04` |
+| Rain | 401030, 401040 | `C08_821_01` |
+| Fina (1003) | 210190 | `C06_608_01` |
+| Lid (1004) | 404030 | `Lid_LB2_Get` (chapter 4; by its name, her second Limit Burst) |
+| Fina and Archwitch Fina | 6, 430980, and command ability 6 | `C01_037_01` (chapter 1) |
+| Archwitch Fina (1006) | 220110, 408030, 431120; command abilities 408010, 18, 400010, 7, 400020 | `C01_001D_01`, `C01_001D_02`, `C01_001F_02`; `C03_320_01` |
+
+**To find out:**
+- What each ability is (`data/game/capabilities.tsv` or the skill table), and which of them a player would miss. 1471 and the `40x300` set come at the end of chapter 8, just before the tower.
+- Whether the start should add them all, or only those a player could have before the tower.
+- The character events (`CharaEvent`) and other tables may add more, such as other characters' second Limit Bursts.
+
+**Round 121 (off-line, mod build 3490441c):** of every `AbilitySettings` in the talk tables, three skills are kept for good and come from no level: Lid's Enterprise Airstrike (404030, `Lid_LB2_Get`, run by battle event 4400 after Lazarov), Fina's Holy (210190) and Rain's The Power Within (401130). The rest are taken away again (Last Resonance and Radiant Light, chapter 8), come with espers, or come with the Mechabo quests. The other characters' second Limit Bursts are learned by level. **Built:** the mod adds the three at levels 30, 40 and 43 (`G.STORY_ABILITIES`), and `capabilities.tsv` has them at the same levels (`STORY_SKILLS` in `tools/gen_from_dump.py`). To test in game; then this idea is done.
+
+**Round 122 (the user):** the skills should show in the Level Up screen's list like the rest. **Built (mod build 6e80d2ed):** each goes in its owner's level table at its level (`G.StoryLevelRows`), so the game lists it and gives it at that level; the mod's own grant stays for a character already past it. To test in game; then this idea is done.
+
+**Round 124 (the user):** passed. The three skills are in the Level Up list at their levels.
+
 ## 42. Item names in Archipelago's colours
 
 **Status:** Implemented (`973554f`, `2f76f9b`, `c35c301`, `c725c2f`, `168240c`, mod 0.61.0 / world 0.30.0; `4f38161`, `19a087b`, mod 0.62.0 / world 0.31.0).
@@ -1106,6 +1136,41 @@ Awakening a vision fully costs one of each tier, so 26 visions need 78. A defaul
 
 **Round 104 result (the user, 2026-11-23): passed.** The spoiler had the gear and the extra Magicite, a healer was in sphere 1, a received Ribbon and an imbue charm went into the bag and could be equipped, and `extra_magicite: 0` with `early_healing_vision: false` gave the old pool. Whether the tester's status problem is gone needs their next seed.
 
+## 53. Lifts and rafts after fast travel, and Mobliz Shipyard's last lift
+
+**Status:** Implemented (lifts and rafts in v0.32.0, `c9588fc`; Adrastea at the last lift in rounds 121 and 122, passed in round 124, mod 0.63.2 build 5c23f7b5).
+
+**From the user, 2026-11-25 (round 113).** In the Tower of Mysidia, a ride up and a fast travel out left the lift at the top for good. Could it happen elsewhere? And Mobliz Shipyard's third lift still does not work.
+
+**Built in round 113 (mod build 3b66f1dc):** a lift that keeps its stop in the save is put back at its first-visit stop while the player is on another map, in the five dungeons where that is always safe: the Tower of Mysidia, the Wind Shrine, the Water Shrine, the Gronoa Shrine and the Sanctissimus Shrine (`G.LIFT_RESETS`). `tools/lift_audit.py` reads every lift's stops and arrival rules from the levels and writes `data/game/lifts.tsv`. The tower works (round 114). To test in game: the other four after a fast travel out (docs/playtesting.md).
+
+**Rafts (a player, round 114):** the boats in Cave of Waters and the Water Shrine stayed where they were left too. The save keeps the last raft ridden per map (`Map.lastRideRaftMap`); the mod takes that row out while the player is elsewhere (mod build 901ca04e). A survey of the rest of what keeps its place (round 114 in docs/playtesting_archive.md): switch floors and turning bridges (Cave of Waters, the Water Shrine, the Weapons Factory) and one falling floor (Kolobos Ruins) are left alone for now, as a reset would undo their puzzles. They are on the checklist.
+
+**Kolobos Ruins' floor (the user, round 117):** the floor falls under the player in a scene (flag 111), and Rain puts it back from the far side (flag 112, "elbow grease"). A fast travel out from the far side left the way in blocked. Off the ruins' map, the mod now sets flag 112 when 111 is on, as Rain's scene does (mod build afd9cf66). The switch floors and turning bridges still pass the checklist.
+
+**Round 118 (the user, shipped in v0.32.0):** the floor comes back, and the Water Shrine, Gronoa Shrine and Sanctissimus Shrine lifts and the switch floors and bridges all pass after a fast travel out. Lifts and rafts shipped in v0.32.0 (`c9588fc`); what is left of this idea for v0.33.0 is Mobliz Shipyard's last lift (elevator 75 on map 3060).
+
+**Known so far about the Shipyard (rounds 58 and 59, docs/playtesting_archive.md):**
+- Map 3060 has keypad lifts (`BP_MapGimmick_Floor_Elevator_Interact_002_C`) 72 to 75. 73 and 75 start switched off (`m_GimmickCondition 1`). The mod turns them on (`G.WakeShipyardElevators`).
+- 73 then works with a keypad beside it. 75 is on too, but it stands at the bottom and nothing at the top calls it, so chests 1 and 3 and shards 71 and 79 stay out of reach.
+- The lift's Blueprint has `CallSwitch(InArg, Direction)` and `m_IsCallSwitch`. In the level, 75's stops are not in the dump (no spline points read by the audit).
+- In the story, a scene with Lid asks for switch 16 (5 + 8 + 3 = 16, docs/progression.md), and a lift goes from off to on. That scene still plays.
+
+**The user's lead:** see what the switch 16 scene does to its lift (which rows and calls switch it on, and whether it calls the lift too), and do the same for 75.
+
+**To find out:**
+- Off-line: the switch 16 scene's talk rows (`C02_Moburizu_Switch_*`) and the switch actors in `Dng_04Dir_41_0*_GD` that target lifts (`switchData` in the save, `gimmickStateByTarget`). Which target list holds 75, if any.
+- In game: `ffrap_inspect` on 75 at the top, and `ffrap_snapshot` before and after the switch 16 scene (`tools/snapdiff.py`), to see which save rows change.
+- Whether a `CallSwitch` on 75 from Lua, with the player at the top, brings it up.
+
+**Round 120 (found off-line, mod build 3f446645):** 75 is the only lift in the Shipyard with no stops and no arrival points (`m_TransitionDataList`) in the level, at -400, 14400, -1620. The keypad Blueprint has `CallSwitch(stop, direction)` (Up 1, Down 2), which returns false when the lift is at that stop already, and `Execute_BP(stop)`. **Probe built:** `ffrap_lift [<uid> [call <stop> up|down | exec <stop> | on]]` lists the map's keypad lifts or calls one. To test in game (docs/playtesting.md).
+
+**Round 121 (the user, from the game without the mod):** the third lift leads to nothing else in the shipyard: to scenes, the cart escape and Adrastea, and then to Dwarven Forge. So the lift itself need not work. **Built (mod build 3490441c, apworld build d62f58e9):** Adrastea (group 9016, flag 1252) is a story boss. The zone before the lift (`C02_Moburizu_001_01`, in the event level `Dng_04Dir_41_01_EV`, which loads whatever the story) starts the fight, and the party stays in the shipyard after the win. `ffrap_lift` stays as the probe if the zone is not there. To test in game.
+
+**Round 122 (the user and the desktop log):** no fight at the lift. Two faults: the zone used is on the top floor, while the lift is reached on the ground floor behind a blocking box at Y 14020; and the shipyard's own Magic Pot shares the story bosses' win row, so beating the pot sent Adrastea's check. **Built (mod build 6e80d2ed):** Adrastea wins through Siren's Tower pot's row (`win`), and the ground floor's zone 47 moves in front of the blocking box (`move`, `G.MoveZone`). `ffrap_flag 1252 off` brings the fight back on the user's seed. To test in game.
+
+**Round 124 (the user and the log):** passed. Zone 47 moved in front of the lift, the fight started there, `check boss:9016` came after the win, and the party stayed in the shipyard. The Magic Pot's wins sent no `boss:9016`.
+
 ## 57. Fast travel to a place a scene took the player to
 
 **Status:** Implemented (round 117, mod builds afd9cf66 and b295fb0e, shipped in v0.32.0 `ed5c027`); the Map screen's refusal confirmed in round 120.
@@ -1126,3 +1191,23 @@ Awakening a vision fully costs one of each tier, so 26 visions need 78. A defaul
 **Round 120 (the user, `ffrap_visited 2170`):** with Sian marked not visited, the Map screen showed it grey and refused it ("Fast Travel cannot be used to go to a place you haven't visited yet"). Marked unknown, it still showed, grey, and was refused. So the refusal follows the visited mark, and the mod's marks (unknown and not visited) are right. Done.
 
 **Round 123 (a tester on v0.32.0):** Grandshelt's capital never came back to the Map screen. `GetSameMapId` gives the capital 2001 and the castle 2002 (`DT_MapData`'s `sameMapId`), which are no continent's maps, so they were never walked in and their own rows were cleared under the player. Fixed in mod build 302a97a6 (`G.SAME_MAPS`, `G.PlacesOf`); a walk in puts the rows back. Released as the v0.32.1 hotfix (2026-11-29).
+
+## 58. Universal Tracker in the client
+
+**Status:** Implemented (round 122, apworld 0.32.1 build 17d001e0; passed in round 124). Not built: the in-logic count on the Seed tab (the optional tie-in below).
+
+**From the user, 2026-11-27.** Embed Universal Tracker directly inside **Final Fantasy Resonance Client** when the player has `tracker.apworld` installed, as other Archipelago custom clients do, so players get the **Tracker** tab and UT commands in one window instead of connecting two separate clients to the same slot. Planned for v0.33.0 ([docs/roadmap.md](docs/roadmap.md), milestone 1).
+
+**Known so far (from `apworld/ff_resonance/world.py` and `client.py`):**
+- `FFResonanceWorld` already supports Universal Tracker without a YAML (`ut_can_gen_without_yaml = True`, `interpret_slot_data`, `re_gen_passthrough`, and `take_slot_data`, built in round 72).
+- Custom clients integrate UT by importing `TrackerGameContext` (and `TrackerCommandProcessor`, if UT commands are wanted) from `worlds.tracker.TrackerClient` inside a `try / except ImportError`, falling back to `CommonContext` and `ClientCommandProcessor` when `tracker.apworld` is not installed.
+- In `apworld/ff_resonance/client.py`, `FFResonanceContext.on_package` currently does not call `super().on_package(cmd, args)` (`CommonContext.on_package` is empty, while `TrackerGameContext.on_package` drives UT's world rebuild and location updates), and `make_gui` sets `ui.base_title` on `super().make_gui()`.
+
+**To find out:**
+- The exact `worlds.tracker.TrackerClient` hooks in the current UT release (`TrackerGameContext`, `make_gui`, `run_generator` or startup tasks, and `server_auth` / `on_package` call order) against an installed `tracker.apworld`.
+- Making sure `client.py` runs cleanly both with `tracker.apworld` installed (showing the **Tracker** tab and updating reachable locations live) and without it (plain `CommonContext`, no import error).
+- Optional later tie-in: once `FFResonanceContext` holds UT's live `locations_available` list, the client could also write the in-logic check count to `ap_in.txt` for the in-game **Seed** tab.
+
+**Built in round 122 (apworld build 17d001e0, from UT's `TrackerClient.py` v0.3.8):** with `tracker.apworld` installed, the client's context is `TrackerGameContext` and its commands `TrackerCommandProcessor`, and it calls `run_generator()` at start. It keeps CommonContext's tags: UT's `Tracker` tag would connect with no game and send no checks. Our `on_package` runs first, then UT's. Without UT it is a plain `CommonContext` (`tests/client/test_tracker.py`). To test in game with UT installed.
+
+**Round 124 (the user):** passed. With `tracker.apworld` installed the client has the **Tracker** tab and lists locations in logic; checks and items still flow. Without it, the client works as before.

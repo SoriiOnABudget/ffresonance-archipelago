@@ -121,6 +121,8 @@ The chapter-by-chapter progression (party, vehicles, gates, Visions, Espers) is 
 
 **Round 122 (the logs):** the win row held the stand-in each time (`2 with the stand-in`), yet the mod has still not found a story boss's pop-up: Kolobos Ruins' win has no pop-up line, and a win on map 3060 logged `no chest pop-up on screen`. The next round asks what the screen showed (mod build 6e80d2ed).
 
+**Round 124 (the user):** after The Hunger, nothing showed on screen, and the user takes that as right: the item comes in the feed. Adrastea's win was the same (`no chest pop-up on screen`). Story bosses need nothing more. Left of this idea: an Archipelago pop-up of our own (way 3), not planned yet.
+
 ## 20. Trap items, banked until the next battle
 
 **Idea:** trap items that hit the party: "Bad Breath" (random status ailments), and stat downs such as Deprotect (defence down) and Deshell (magic defence down). Status ailments end with the battle. So a trap that arrives on a map or in a menu is banked by the mod and fires at the start of the next battle.
@@ -218,32 +220,6 @@ Along the same lines, I would also want an option for players to start with all 
 
 
 **Idea:** Each shop slot becomes an Archipelago location (see: Crystal Project, Cross-Code, ALttP, etc.) - you have to buy the item to trigger the send, afterwards that shop slot is removed (or replaced with its original vanilla item).
-
-## 40. Abilities the story gives, which the open start skips
-
-**Found off-line, 2026-11-18 (round 86, looking at Lid).** Story rows add abilities through their `AbilitySettings` (`AddAbilities`, `AddCommandAbilities`), as the Siren row does for both Finas. The open start never plays them, and it adds only Siren's. From `DT_TalkEventData_Chapter*` (MainEvent):
-
-| Unit | Abilities | Rows |
-|---|---|---|
-| Every character (1001 to 1008) | 1471, and their own `40x300` (Rain 401300, Lasswell 402300, Fina 403300, Lid 404300, Nichol 405300, Jake 406300, Sakura 407300, Archwitch Fina 408300) | `C08_817_01` (and its `_A` to `_H`, `_Nama` copies) |
-| Rain (1001) | 1475 | `C06_624_01` |
-| Rain | 401130 | `C06_626_01` |
-| Rain | 401240 | `C08_820_03` |
-| Rain | 1259 | `C08_819_04` |
-| Rain | 401030, 401040 | `C08_821_01` |
-| Fina (1003) | 210190 | `C06_608_01` |
-| Lid (1004) | 404030 | `Lid_LB2_Get` (chapter 4; by its name, her second Limit Burst) |
-| Fina and Archwitch Fina | 6, 430980, and command ability 6 | `C01_037_01` (chapter 1) |
-| Archwitch Fina (1006) | 220110, 408030, 431120; command abilities 408010, 18, 400010, 7, 400020 | `C01_001D_01`, `C01_001D_02`, `C01_001F_02`; `C03_320_01` |
-
-**To find out:**
-- What each ability is (`data/game/capabilities.tsv` or the skill table), and which of them a player would miss. 1471 and the `40x300` set come at the end of chapter 8, just before the tower.
-- Whether the start should add them all, or only those a player could have before the tower.
-- The character events (`CharaEvent`) and other tables may add more, such as other characters' second Limit Bursts.
-
-**Round 121 (off-line, mod build 3490441c):** of every `AbilitySettings` in the talk tables, three skills are kept for good and come from no level: Lid's Enterprise Airstrike (404030, `Lid_LB2_Get`, run by battle event 4400 after Lazarov), Fina's Holy (210190) and Rain's The Power Within (401130). The rest are taken away again (Last Resonance and Radiant Light, chapter 8), come with espers, or come with the Mechabo quests. The other characters' second Limit Bursts are learned by level. **Built:** the mod adds the three at levels 30, 40 and 43 (`G.STORY_ABILITIES`), and `capabilities.tsv` has them at the same levels (`STORY_SKILLS` in `tools/gen_from_dump.py`). To test in game; then this idea is done.
-
-**Round 122 (the user):** the skills should show in the Level Up screen's list like the rest. **Built (mod build 6e80d2ed):** each goes in its owner's level table at its level (`G.StoryLevelRows`), so the game lists it and gives it at that level; the mod's own grant stays for a character already past it. To test in game; then this idea is done.
 
 ## 41. Deathlink
 
@@ -351,6 +327,8 @@ Along the same lines, I would also want an option for players to start with all 
 
 **Round 122 (the user):** Lid spoke after the first dig, and none of her lines are wanted in flight. Dig rows 1, 14 and 15 go on to her step-20 scene (`SubEv_C05_TreasureRadar_05`), and 5, 9 and 13 to the "stopped" line. **Built (mod build 6e80d2ed):** every dig row's next entry is turned off (`G.RadarLidLines`). Left of this idea: digging right away when a radar arrives in flight (the pinger probe).
 
+**Round 124 (the user):** passed. Lid said nothing after any dig, and the radar went quiet once all it could find were dug. Still left: the radar received in flight.
+
 **Also round 108 (a player):** in the game the radar goes quiet once every treasure it can find is dug, until the next part. The mod kept it pinging, as it held the found count in the band. Now the count goes 2 past the band once the level's tiers are all found (docs/playtesting_archive.md, round 108).
 
 ## 52. A new game with no prologue (the new start)
@@ -374,37 +352,6 @@ Along the same lines, I would also want an option for players to start with all 
 **Round 118 (the user):** a seed that starts with the airship had none at the start until a map change. The game places the airship at the first map load, before the mod parks it in the save. Every start on foot is an airship landing point, so the start now points `DT_MapAirShip`'s `initSpawnPointId` (9000, no point) at the start's landing point for that first load (mod build 2a4f7fce). It works (round 119): the game placed its airship by the landing point at the first load, and the move put it at the arrival.
 
 **Shipped in v0.32.0 (`c9588fc`):** the direct open start is live. Left: take out the old autosave prologue skip fallback (still present with `ffrap_newstart off` or before a seed is heard) once v0.32.0 playtesting settles.
-
-## 53. Lifts and rafts after fast travel, and Mobliz Shipyard's last lift
-
-**From the user, 2026-11-25 (round 113).** In the Tower of Mysidia, a ride up and a fast travel out left the lift at the top for good. Could it happen elsewhere? And Mobliz Shipyard's third lift still does not work.
-
-**Built in round 113 (mod build 3b66f1dc):** a lift that keeps its stop in the save is put back at its first-visit stop while the player is on another map, in the five dungeons where that is always safe: the Tower of Mysidia, the Wind Shrine, the Water Shrine, the Gronoa Shrine and the Sanctissimus Shrine (`G.LIFT_RESETS`). `tools/lift_audit.py` reads every lift's stops and arrival rules from the levels and writes `data/game/lifts.tsv`. The tower works (round 114). To test in game: the other four after a fast travel out (docs/playtesting.md).
-
-**Rafts (a player, round 114):** the boats in Cave of Waters and the Water Shrine stayed where they were left too. The save keeps the last raft ridden per map (`Map.lastRideRaftMap`); the mod takes that row out while the player is elsewhere (mod build 901ca04e). A survey of the rest of what keeps its place (round 114 in docs/playtesting_archive.md): switch floors and turning bridges (Cave of Waters, the Water Shrine, the Weapons Factory) and one falling floor (Kolobos Ruins) are left alone for now, as a reset would undo their puzzles. They are on the checklist.
-
-**Kolobos Ruins' floor (the user, round 117):** the floor falls under the player in a scene (flag 111), and Rain puts it back from the far side (flag 112, "elbow grease"). A fast travel out from the far side left the way in blocked. Off the ruins' map, the mod now sets flag 112 when 111 is on, as Rain's scene does (mod build afd9cf66). The switch floors and turning bridges still pass the checklist.
-
-**Round 118 (the user, shipped in v0.32.0):** the floor comes back, and the Water Shrine, Gronoa Shrine and Sanctissimus Shrine lifts and the switch floors and bridges all pass after a fast travel out. Lifts and rafts shipped in v0.32.0 (`c9588fc`); what is left of this idea for v0.33.0 is Mobliz Shipyard's last lift (elevator 75 on map 3060).
-
-**Known so far about the Shipyard (rounds 58 and 59, docs/playtesting_archive.md):**
-- Map 3060 has keypad lifts (`BP_MapGimmick_Floor_Elevator_Interact_002_C`) 72 to 75. 73 and 75 start switched off (`m_GimmickCondition 1`). The mod turns them on (`G.WakeShipyardElevators`).
-- 73 then works with a keypad beside it. 75 is on too, but it stands at the bottom and nothing at the top calls it, so chests 1 and 3 and shards 71 and 79 stay out of reach.
-- The lift's Blueprint has `CallSwitch(InArg, Direction)` and `m_IsCallSwitch`. In the level, 75's stops are not in the dump (no spline points read by the audit).
-- In the story, a scene with Lid asks for switch 16 (5 + 8 + 3 = 16, docs/progression.md), and a lift goes from off to on. That scene still plays.
-
-**The user's lead:** see what the switch 16 scene does to its lift (which rows and calls switch it on, and whether it calls the lift too), and do the same for 75.
-
-**To find out:**
-- Off-line: the switch 16 scene's talk rows (`C02_Moburizu_Switch_*`) and the switch actors in `Dng_04Dir_41_0*_GD` that target lifts (`switchData` in the save, `gimmickStateByTarget`). Which target list holds 75, if any.
-- In game: `ffrap_inspect` on 75 at the top, and `ffrap_snapshot` before and after the switch 16 scene (`tools/snapdiff.py`), to see which save rows change.
-- Whether a `CallSwitch` on 75 from Lua, with the player at the top, brings it up.
-
-**Round 120 (found off-line, mod build 3f446645):** 75 is the only lift in the Shipyard with no stops and no arrival points (`m_TransitionDataList`) in the level, at -400, 14400, -1620. The keypad Blueprint has `CallSwitch(stop, direction)` (Up 1, Down 2), which returns false when the lift is at that stop already, and `Execute_BP(stop)`. **Probe built:** `ffrap_lift [<uid> [call <stop> up|down | exec <stop> | on]]` lists the map's keypad lifts or calls one. To test in game (docs/playtesting.md).
-
-**Round 121 (the user, from the game without the mod):** the third lift leads to nothing else in the shipyard: to scenes, the cart escape and Adrastea, and then to Dwarven Forge. So the lift itself need not work. **Built (mod build 3490441c, apworld build d62f58e9):** Adrastea (group 9016, flag 1252) is a story boss. The zone before the lift (`C02_Moburizu_001_01`, in the event level `Dng_04Dir_41_01_EV`, which loads whatever the story) starts the fight, and the party stays in the shipyard after the win. `ffrap_lift` stays as the probe if the zone is not there. To test in game.
-
-**Round 122 (the user and the desktop log):** no fight at the lift. Two faults: the zone used is on the top floor, while the lift is reached on the ground floor behind a blocking box at Y 14020; and the shipyard's own Magic Pot shares the story bosses' win row, so beating the pot sent Adrastea's check. **Built (mod build 6e80d2ed):** Adrastea wins through Siren's Tower pot's row (`win`), and the ground floor's zone 47 moves in front of the blocking box (`move`, `G.MoveZone`). `ffrap_flag 1252 off` brings the fight back on the user's seed. To test in game.
 
 ## 54. A start that cannot go wrong
 
@@ -460,19 +407,3 @@ Along the same lines, I would also want an option for players to start with all 
 - Separate On/Off switches for Enemy scaling and Boss scaling on the Settings tab.
 - Separate `Casual`, `Normal`, and `Expert` preset rows for Enemies and Bosses (copied from `Difficulty`) in `Standard` mode, swapping to the 5 percentage sliders (`elevel`, `ehp`, `eatk`, `blevel`, `bpower`) when `Custom scaling` is turned on.
 - `game.lua` already tells boss battle groups (`G.BOSSES` and Arena `9705` to `9721`) apart from regular field enemies, so no new engine probes are needed.
-
-## 58. Universal Tracker in the client
-
-**From the user, 2026-11-27.** Embed Universal Tracker directly inside **Final Fantasy Resonance Client** when the player has `tracker.apworld` installed, as other Archipelago custom clients do, so players get the **Tracker** tab and UT commands in one window instead of connecting two separate clients to the same slot. Planned for v0.33.0 ([docs/roadmap.md](docs/roadmap.md), milestone 1).
-
-**Known so far (from `apworld/ff_resonance/world.py` and `client.py`):**
-- `FFResonanceWorld` already supports Universal Tracker without a YAML (`ut_can_gen_without_yaml = True`, `interpret_slot_data`, `re_gen_passthrough`, and `take_slot_data`, built in round 72).
-- Custom clients integrate UT by importing `TrackerGameContext` (and `TrackerCommandProcessor`, if UT commands are wanted) from `worlds.tracker.TrackerClient` inside a `try / except ImportError`, falling back to `CommonContext` and `ClientCommandProcessor` when `tracker.apworld` is not installed.
-- In `apworld/ff_resonance/client.py`, `FFResonanceContext.on_package` currently does not call `super().on_package(cmd, args)` (`CommonContext.on_package` is empty, while `TrackerGameContext.on_package` drives UT's world rebuild and location updates), and `make_gui` sets `ui.base_title` on `super().make_gui()`.
-
-**To find out:**
-- The exact `worlds.tracker.TrackerClient` hooks in the current UT release (`TrackerGameContext`, `make_gui`, `run_generator` or startup tasks, and `server_auth` / `on_package` call order) against an installed `tracker.apworld`.
-- Making sure `client.py` runs cleanly both with `tracker.apworld` installed (showing the **Tracker** tab and updating reachable locations live) and without it (plain `CommonContext`, no import error).
-- Optional later tie-in: once `FFResonanceContext` holds UT's live `locations_available` list, the client could also write the in-logic check count to `ap_in.txt` for the in-game **Seed** tab.
-
-**Built in round 122 (apworld build 17d001e0, from UT's `TrackerClient.py` v0.3.8):** with `tracker.apworld` installed, the client's context is `TrackerGameContext` and its commands `TrackerCommandProcessor`, and it calls `run_generator()` at start. It keeps CommonContext's tags: UT's `Tracker` tag would connect with no game and send no checks. Our `on_package` runs first, then UT's. Without UT it is a plain `CommonContext` (`tests/client/test_tracker.py`). To test in game with UT installed.

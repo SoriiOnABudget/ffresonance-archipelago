@@ -1916,3 +1916,25 @@ Not seen in game: whether the game's first placement reads `initSpawnPointId` as
 **Hotfix v0.32.1 (the user, 2026-11-29):** the fix was cherry-picked onto v0.32.0's commit (c9588fc) on branch `release/0.32` and packaged as apworld 0.32.1 (build e0989726, unchanged, so v0.32.0 seeds work) and mod 0.63.1 (build a6a858dc). The suite passed there. `main` moved to world 0.32.2 and mod 0.63.2 (build 5c23f7b5) so its tester builds don't share the hotfix's numbers.
 
 **Released (the user, 2026-11-29):** v0.32.1 "Map/Fast Travel Bugfix", a pre-release on GitHub from tag `0.32.1` (ec14134). The `0.32.0` tag was moved to c9588fc, the commit v0.32.0 was packaged from.
+
+### Round 124 (rounds 122 and 123 tried: mod 0.63.2 build 5c23f7b5, apworld 0.32.2 build 17d001e0; built: mod build 552df8ae, apworld unchanged)
+
+**From the user (2026-11-29), two runs on new seeds (a Mysidia start and a Kolobos start):** every check passed.
+- **Builds:** right (`version 0.63.2 (build 5c23f7b5)`, client `world version 0.32.2 (build 17d001e0)`).
+- **Grandshelt's capital and castle:** both on the Map screen, and fast travel goes there. The log has `fast travel: map 2010 walked in`, `2011` and `2017` together (08:07:38), then `2012` and `3020` in the castle. The seed was new, so no `marked visited again`.
+- **Adrastea** (the Kolobos run): `zone 47 moved from -940, 12019, -0 to -400, 13780, 40`, the fight started at the lift, `check boss:9016` and `check fragment:9016` came after it (113.5 s off the field), and the party stayed in the shipyard.
+- **The shipyard's Magic Pot** (the Mysidia run): four wins on map 3060 sent no `check boss:9016`.
+- **A story boss's pop-up:** after The Hunger, nothing showed on screen. The user takes that as right. The log has `chest pop-up for boss:9012: no chest pop-up on screen`, and the same for `boss:9016`; both items came in the feed. So a story boss shows no pop-up, and nothing needs to change.
+- **Lid in flight:** said nothing after any dig. `radar: Lid's lines after 12 digs turned off` came once. Nine radar treasures went out, and the radar went quiet once all it could find were dug.
+- **Story skills:** listed in Level Up (`story skills: 3 level table rows list them`). The party in these logs got to level 21.
+- **The Seed tab's scaling line:** right, with scaling on and off. The user asked for "(Settings tab)" to come off the off line.
+- **Universal Tracker in the client:** passed.
+
+**Also in the logs (none needs a fix now):**
+- **The airship's shadow list** grew by 24 null entries at a time on one world map visit (133, then 157 with 24 null, 181 with 48, 205 with 72) and was back to 133 with 0 null after the next map change. The nulls are the game's own entries: the mod adds only its boxes not on the list, and the box count stayed at 19.
+- **63 `shiny 1000:N: GetUniqueId says 0` lines** came at once (08:54:30, Kolobos run). The live shinies read uid 0 that one time. No check came from it: the mod takes a shiny's id from the level's shiny (round 72). The line is only a note.
+- **`apmenu: setting rows: DT_OP_GameSetting could not be loaded`** came once (09:04:33) while the user changed scaling on the Archipelago page, as in earlier rounds. It came back by itself; the next settings changes were read as normal.
+- **One tick of 341 ms** (09:05:57, `patches: quest colours 330`), 4 s after the Quests screen coloured its rewards. Likely the screen closing and the mod putting its rows back. Once in 30 minutes; to watch.
+- **Story 8000 -> 8010 -> 8020** in the Crystal Tower (map 3280): the game's own tower steps (Behemoth's door is at 8020, docs/bosses.md).
+
+**Built (mod build 552df8ae):** the Seed tab's off line reads "Scaling: off, enemies keep the game's levels".
