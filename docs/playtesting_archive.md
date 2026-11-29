@@ -1914,3 +1914,5 @@ Not seen in game: whether the game's first placement reads `initSpawnPointId` as
 - A save hit by this gets the capital back after one walk in on foot. No new seed is needed.
 
 **Hotfix v0.32.1 (the user, 2026-11-29):** the fix was cherry-picked onto v0.32.0's commit (c9588fc) on branch `release/0.32` and packaged as apworld 0.32.1 (build e0989726, unchanged, so v0.32.0 seeds work) and mod 0.63.1 (build a6a858dc). The suite passed there. `main` moved to world 0.32.2 and mod 0.63.2 (build 5c23f7b5) so its tester builds don't share the hotfix's numbers.
+
+**Released (the user, 2026-11-29):** v0.32.1 "Map/Fast Travel Bugfix", a pre-release on GitHub from tag `0.32.1` (ec14134). The `0.32.0` tag was moved to c9588fc, the commit v0.32.0 was packaged from.
