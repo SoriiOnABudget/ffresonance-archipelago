@@ -1,13 +1,19 @@
 """Builds a release's three files into dist/release/v<world version>/.
 
     python tools/package_release.py
+    python tools/package_release.py --check    (before publishing the GitHub release)
 
 - FFRArchipelago.zip: the mod folder (enabled.txt, Scripts, Assets), to extract into ue4ss\\Mods.
 - ff_resonance.apworld: built by tools/build_apworld.py.
 - Final Fantasy Resonance.yaml: the template player yaml.
 
 It stops when the shipped files (FFRArchipelago/ and apworld/) have changes that are not committed,
-so every release is a commit. It prints the versions, the builds and the release's title.
+so every release is a commit. It prints the versions, the builds and the release's title, and the
+commands that push the commit and tag it.
+
+--check compares the tag on GitHub with this checkout: the tag must exist and ship the same mod and
+apworld files. v0.32.0 was published before its commit was pushed, so GitHub put the tag on an
+older commit (ed5c027, not c9588fc).
 """
 
 import json
@@ -44,10 +50,42 @@ def world_version() -> str:
     return json.loads((build_apworld.SRC / "archipelago.json").read_text(encoding="utf-8"))["world_version"]
 
 
+SHIPPED = ("FFRArchipelago", "apworld")
+
+
+def git(*args: str, check: bool = True) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", *args], capture_output=True, text=True, check=check, cwd=ROOT)
+
+
 def uncommitted() -> list[str]:
-    status = subprocess.run(["git", "status", "--porcelain", "--", "FFRArchipelago", "apworld"],
-                            capture_output=True, text=True, check=True, cwd=ROOT)
-    return status.stdout.splitlines()
+    return git("status", "--porcelain", "--", *SHIPPED).stdout.splitlines()
+
+
+def ships_same(a: str, b: str) -> bool:
+    """True when commits a and b hold the same mod and apworld files."""
+    return git("diff", "--quiet", a, b, "--", *SHIPPED, check=False).returncode == 0
+
+
+def remote_tag(tag: str) -> str | None:
+    """The commit the tag points at on origin, or None when origin has no such tag."""
+    lines = git("ls-remote", "origin", f"refs/tags/{tag}", f"refs/tags/{tag}^{{}}").stdout.splitlines()
+    refs = dict(reversed(line.split("\t")) for line in lines)
+    return refs.get(f"refs/tags/{tag}^{{}}") or refs.get(f"refs/tags/{tag}")
+
+
+def check(world: str) -> int:
+    commit = remote_tag(world)
+    if not commit:
+        print(f"GitHub has no tag {world} yet. Push the commit, then: git tag {world} <commit>; git push origin {world}")
+        return 1
+    if git("cat-file", "-e", f"{commit}^{{commit}}", check=False).returncode != 0:
+        git("fetch", "--no-tags", "origin", f"refs/tags/{world}")
+    if not ships_same(commit, "HEAD"):
+        print(f"Tag {world} on GitHub is {commit[:7]}, which ships different files from this checkout "
+              f"({git('rev-parse', '--short', 'HEAD').stdout.strip()}). Move the tag before publishing.")
+        return 1
+    print(f"Tag {world} on GitHub is {commit[:7]} and ships the same files as this checkout: ok")
+    return 0
 
 
 def package(out: Path) -> dict[str, str]:
@@ -66,6 +104,8 @@ def package(out: Path) -> dict[str, str]:
 
 
 def main() -> int:
+    if "--check" in sys.argv[1:]:
+        return check(world_version())
     changed = uncommitted()
     if changed:
         print("Commit these first, so the release is a commit:\n  " + "\n  ".join(changed))
@@ -83,6 +123,16 @@ def main() -> int:
     # version into its requires block; an older one means it was not made again for this release.
     if f"Final Fantasy Resonance: {world} " not in TEMPLATE.read_text(encoding="utf-8-sig"):
         print(f"  the template yaml does not require world {world}: generate it again from the Launcher")
+    commit = git("rev-parse", "--short", "HEAD").stdout.strip()
+    branch = git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
+    pushed = bool(git("branch", "-r", "--contains", commit).stdout.strip())
+    print(f"Packaged from {commit} on {branch}" + ("" if pushed else ", not pushed yet") + ". Before the GitHub release:")
+    if not pushed:
+        print(f"  git push origin {branch}")
+    print(f"  git tag {world} {commit}")
+    print(f"  git push origin {world}")
+    print("  python tools/package_release.py --check")
+    print(f"  then make the release from the existing tag {world}.")
     return 0
 
 

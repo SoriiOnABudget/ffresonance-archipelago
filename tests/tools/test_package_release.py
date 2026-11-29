@@ -34,3 +34,10 @@ with zipfile.ZipFile(out / "ff_resonance.apworld") as z:
 assert manifest["build"] == release["world_build"] and manifest["world_version"] == release["world"]
 assert release["mod"] == package_release.mod_version()
 print("package release:", release, "ok")
+
+# --check compares a tag's files with the checkout's. v0.32.0 was packaged from c9588fc, but its tag
+# landed on ed5c027, three commits earlier with other mod files. aa3e24c changed only docs.
+V0320_PACKAGED, V0320_TAGGED, ROUND_123_FIX, ROUND_123_DOCS = "c9588fc", "ed5c027", "8e57375", "aa3e24c"
+assert not package_release.ships_same(V0320_TAGGED, V0320_PACKAGED)
+assert package_release.ships_same(ROUND_123_FIX, ROUND_123_DOCS)
+print("tag check: ok")
