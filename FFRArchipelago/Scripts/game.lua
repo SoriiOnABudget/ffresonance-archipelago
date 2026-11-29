@@ -5252,14 +5252,15 @@ function G.ScaleEnemies(mode, a, b, withBosses, knobs, bossBand)
                         scaleOriginals[id] = orig
                     end
                     local want, mrpLevel = orig, nil
-                    if mode ~= "off" then
+                    local band = (isBoss and bossBand) or { a = a, b = b, knobs = knobs }
+                    -- Idea 56: a band whose knobs say `off` keeps that kind at the game's own stats.
+                    if mode ~= "off" and not (band.knobs and band.knobs.off) then
                         local base = orig
                         if bossUnits[id] and orig.Experience == 0 then
                             base = {}
                             for k, v in pairs(orig) do base[k] = v end
                             base.Experience = math.floor(BOSS_EXP * G.CurveRatio("Experience", BOSS_EXP_LEVEL, orig.Level) + 0.5)
                         end
-                        local band = (isBoss and bossBand) or { a = a, b = b, knobs = knobs }
                         want = G.ScaledStats(base, G.ScaledLevel(orig.Level, mode, band.a, band.b), band.knobs,
                                              isBoss and G.BOSS_CURVE or nil)
                         local lift = band.knobs and band.knobs.mrpLift or 0
@@ -6417,12 +6418,36 @@ G.OPTION_ROWS = {
     -- (0.5-3.0). Renamed row avoids misreading old whole-rate saved values as half steps.
     { key = "encounterrate", row = "FFRAP_EncounterHalves", copy = OPTION_SLIDER, min = 1, max = 6, default = 2, step = 0.5,
       label = "AP: Encounter rate (x0.5)", help = "How often random battles come, in halves: 1 is half as often, 2 is normal, 6 is three times as often." },
+    -- Ideas 49 and 56: `when` rows are in the table only in that mode (Custom scaling on or off).
+    -- The page reads the table as it opens, so a flip shows at the next open. Round 103: help
+    -- past about 140 characters is cut off.
+    { key = "custom", row = "FFRAP_CustomScaling", copy = OPTION_SWITCH, default = 1,
+      label = "AP: Custom scaling", help = "On: set enemy and boss levels and power with sliders. Open this page again to see them." },
     { key = "scaling", row = "FFRAP_Scaling", copy = OPTION_SWITCH, default = 0,
       label = "AP: Enemy scaling", help = "Enemies follow your party's level. Off: the game's own levels." },
     -- RadioButton labels come from referenced DT_RadioButton tables, keeping labels within UI bounds.
-    { key = "strength", row = "FFRAP_ScalingStrength", copy = OPTION_CHOICE, choices = 3, default = 1,
-      label = "AP: Scaling strength", help = "How strong scaled enemies and bosses are. It stacks with the game's own difficulty." },
+    { key = "strength", row = "FFRAP_ScalingStrength", copy = OPTION_CHOICE, choices = 3, default = 1, when = "standard",
+      label = "AP: Enemy strength", help = "How strong scaled enemies are. It stacks with the game's own difficulty." },
+    { key = "elevel", row = "FFRAP_EnemyLevel", copy = OPTION_SLIDER, min = 50, max = 120, default = 92, when = "custom",
+      label = "AP: Enemy level (%)", help = "Enemies' level as a % of your party's. It ramps up to this from party level 5 to 25." },
+    { key = "ehp", row = "FFRAP_EnemyHp", copy = OPTION_SLIDER, min = 30, max = 150, default = 85, when = "custom",
+      label = "AP: Enemy HP (%)", help = "Enemies' HP as a % of the game's for their level." },
+    { key = "eatk", row = "FFRAP_EnemyAttack", copy = OPTION_SLIDER, min = 30, max = 150, default = 100, when = "custom",
+      label = "AP: Enemy attack (%)", help = "Enemies' Attack and Intelligence as a % of the game's for their level." },
+    { key = "bossscaling", row = "FFRAP_BossScaling", copy = OPTION_SWITCH, default = 0,
+      label = "AP: Boss scaling", help = "Bosses follow your party's level. Off: the game's own levels." },
+    { key = "bossstrength", row = "FFRAP_BossStrength", copy = OPTION_CHOICE, choices = 3, default = 1, when = "standard",
+      label = "AP: Boss strength", help = "How strong scaled bosses are. It stacks with the game's own difficulty." },
+    { key = "blevel", row = "FFRAP_BossLevel", copy = OPTION_SLIDER, min = 70, max = 130, default = 103, when = "custom",
+      label = "AP: Boss level (%)", help = "Bosses' level as a % of your party's. It ramps up to this from party level 5 to 25." },
+    { key = "bpower", row = "FFRAP_BossPower", copy = OPTION_SLIDER, min = 30, max = 200, default = 105, when = "custom",
+      label = "AP: Boss power (%)", help = "Bosses' HP, Attack and Intelligence as a % of the game's. Small parties get less." },
 }
+-- Whether row `o` belongs on the page for these settings.
+function G.OptionRowShown(o, current)
+    if not o.when then return true end
+    return (o.when == "custom") == (current.custom == true)
+end
 
 local ENTRY_SLIDER, ENTRY_RADIO = 1, 2
 
@@ -6447,6 +6472,7 @@ local function SeedOptionEntries(current)
                 local steps = tonumber(v) and math.floor(tonumber(v) / (o.step or 1) + 0.5) or o.default
                 value = math.min(o.max, math.max(o.min, steps))
             elseif o.choices then value = math.min(o.choices - 1, math.max(0, math.floor(tonumber(v) or o.default)))
+            elseif v == nil then value = o.default
             else value = (v == false) and 1 or 0 end
             if pcall(function()
                 save.m_EntrySaveDataList:Add({ TagName = FName(tag) }, { Value = value, IsDisplay = true, Type = o.min and ENTRY_SLIDER or ENTRY_RADIO })
@@ -6477,6 +6503,7 @@ function G.AddOptionRows(say, current)
     local done, added = {}, 0
     for _, o in ipairs(G.OPTION_ROWS) do
         local row = have[o.row]
+        if not G.OptionRowShown(o, current or {}) then goto nextRow end
         if not row and templates[o.copy] then
             say("menu: AddRow " .. o.row)
             if pcall(function() dt:AddRow(o.row, templates[o.copy]) end) then
@@ -6501,6 +6528,7 @@ function G.AddOptionRows(say, current)
         else
             done[#done + 1] = o.row .. " (not added)"
         end
+        ::nextRow::
     end
     say("menu: option save entries")
     local seeded = SeedOptionEntries(current or {})
@@ -6545,6 +6573,34 @@ function G.ReadOptionValues()
         end)
     end)
     return out
+end
+
+-- Writes `values` (setting key -> number) into our slider rows' option save entries that exist,
+-- so a slider opens at that value. Returns how many it wrote, or nil when the option save is not
+-- found.
+function G.SetOptionValues(values)
+    local save = Live("CPP_MuchaOptionSaveData")
+    if not save then return nil end
+    local byTag = {}
+    for _, o in ipairs(G.OPTION_ROWS) do
+        if o.min and values[o.key] then byTag[OPTION_TAG .. o.row] = o end
+    end
+    local wrote = 0
+    pcall(function()
+        save.m_EntrySaveDataList:ForEach(function(k, v)
+            pcall(function()
+                local o = byTag[ObjText(k:get().TagName)]
+                if not o then return end
+                local steps = math.min(o.max, math.max(o.min, math.floor(values[o.key] / (o.step or 1) + 0.5)))
+                local entry = v:get()
+                if entry.Value ~= steps then
+                    entry.Value = steps
+                    wrote = wrote + 1
+                end
+            end)
+        end)
+    end)
+    return wrote
 end
 
 -- Diagnostic dump for ffrap_menu dump: lists every option save object's entries and open Options

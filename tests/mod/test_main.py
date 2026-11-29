@@ -158,6 +158,7 @@ function G.EnsureOptionRows(current)
   G.menuRowsIn = true; G.menuAdds = (G.menuAdds or 0) + 1; return 6, "rows"
 end
 function G.AddOptionRows(say, current) return true, "rows", 6 end
+function G.SetOptionValues(values) G.sliderWrites = values; return 5 end
 G.SHIPYARD_MAP = 3060
 function G.WakeShipyardElevators() G.shipyardCalls = (G.shipyardCalls or 0) + 1; return 0 end
 G.LIFT_RESETS = { [3200] = { [13] = 0 } }
@@ -1908,7 +1909,8 @@ function G.ScaleEnemies(mode, a, b, boss, knobs, bossBand)
   G.scaleCalls[#G.scaleCalls + 1] = string.format("%s %s %s %s hp%d atk%d mag%d", mode, tostring(a), tostring(b),
     tostring(boss), knobs.hp, knobs.attack, knobs.magic) ..
     (bossBand and string.format("; bosses %d %d hp%d", bossBand.a, bossBand.b, bossBand.knobs.hp) or "") ..
-    (bossBand and string.format("; MRP +%d/+%d", knobs.mrpLift or 0, bossBand.knobs.mrpLift or 0) or "")
+    (bossBand and string.format("; MRP +%d/+%d", knobs.mrpLift or 0, bossBand.knobs.mrpLift or 0) or "") ..
+    (knobs.off and "; enemies off" or "") .. (bossBand and bossBand.knobs.off and "; bosses off" or "")
   return 3, "sample", {}, 0
 end
 """
@@ -1945,6 +1947,7 @@ G.partyLv = 60
 tick(10)
 assert calls()[-1] == "clamp 47 49 true hp85 atk100 mag100; bosses 52 56 hp105; MRP +5/+0", calls()
 L.execute('commands["ffrap_set"]("ffrap_set", {"strength", "casual"})')
+L.execute('commands["ffrap_set"]("ffrap_set", {"bossstrength", "casual"})')
 tick(10)
 assert calls()[-1] == "clamp 45 47 true hp75 atk90 mag90; bosses 51 55 hp100; MRP +7/+0", "casual at 60: bosses at 53, under the game's own 55"
 L.execute('commands["ffrap_set"]("ffrap_set", {"reset"})')
@@ -1956,14 +1959,61 @@ assert calls()[-1] == NORMAL_3, "below the ramp: centre 85% (3), HP 70%, attack 
 # HP: centre 90% (3), HP 80%, attack 90%, 3 over; bosses 105%, 105%. Casual: centre 80% (2),
 # HP 60%, attack 75%; bosses 95% (3), 90%, and MRP paid 1 level up.
 L.execute('commands["ffrap_set"]("ffrap_set", {"strength", "expert"})')
+L.execute('commands["ffrap_set"]("ffrap_set", {"bossstrength", "expert"})')
 tick(10)
 assert calls()[-1] == "clamp 2 6 true hp80 atk90 mag90; bosses 1 5 hp105; MRP +0/+0", calls()
 L.execute('commands["ffrap_set"]("ffrap_set", {"strength", "casual"})')
+L.execute('commands["ffrap_set"]("ffrap_set", {"bossstrength", "casual"})')
 tick(10)
 assert calls()[-1] == "clamp 1 3 true hp60 atk75 mag75; bosses 1 5 hp90; MRP +1/+0", calls()
 L.execute('commands["ffrap_set"]("ffrap_set", {"reset"})')
 tick(10)
 assert calls()[-1] == NORMAL_3, "back to normal"
+# Ideas 49 and 56: enemies and bosses each have a strength and a switch. Expert enemies, Normal
+# bosses at level 3: enemies as expert above, bosses as normal.
+SET = lambda *a: L.execute('commands["ffrap_set"]("ffrap_set", {%s})' % ", ".join('"%s"' % x for x in a))
+SET("strength", "expert")
+SET("bossstrength", "normal")
+tick(10)
+assert calls()[-1] == "clamp 2 6 true hp80 atk90 mag90; bosses 1 5 hp100; MRP +0/+0", calls()
+# A player who has only ever set the one strength (before idea 56) keeps it for bosses too
+SET("reset")
+SET("strength", "expert")
+tick(10)
+assert calls()[-1] == "clamp 2 6 true hp80 atk90 mag90; bosses 1 5 hp105; MRP +0/+0", calls()
+SET("reset")
+SET("bossscaling", "off")
+tick(10)
+assert calls()[-1] == NORMAL_3 + "; bosses off", "bosses keep the game's stats"
+SET("bossscaling", "on")
+SET("scaling", "off")
+tick(10)
+assert calls()[-1] == NORMAL_3 + "; enemies off", "only the bosses are scaled"
+SET("bossscaling", "off")
+tick(10)
+assert calls()[-1].startswith("off "), "both off: every row back"
+SET("reset")
+tick(10)
+assert calls()[-1] == NORMAL_3, calls()
+# Custom: each slider is its pair's level-25 end. At party level 30, enemies at 100% (30), HP and
+# attack 100%; bosses at 110% (33), power 120%.
+L.execute(CAPTURE)
+G.partyLv = 30
+for key, value in (("custom", "on"), ("elevel", "100"), ("ehp", "100"), ("eatk", "100"), ("blevel", "110"), ("bpower", "120")):
+    SET(key, value)
+tick(10)
+assert calls()[-1] == "clamp 29 31 true hp100 atk100 mag100; bosses 31 35 hp120; MRP +0/+0", calls()
+assert any("strength custom 100/100/100/110/120:" in l for l in L.eval("logged").values()), "the scale line names the curve"
+# Below the ramp each value keeps Normal's ratio: enemies at 100 x 85/92 = 92% (3), HP 100 x 70/85
+# = 82%, attack 100 x 85/100 = 85%; bosses 110 x 100/103 = 107% (3), power 120 x 100/105 = 114%.
+G.partyLv = 3
+tick(10)
+assert calls()[-1] == "clamp 2 4 true hp82 atk85 mag85; bosses 1 5 hp114; MRP +0/+0", calls()
+SET("elevel", "500")
+assert any("elevel 120%" in l for l in L.eval("logged").values()), "a slider is held to its range"
+SET("reset")
+tick(10)
+assert calls()[-1] == NORMAL_3, calls()
 # Round 77: bosses lose 12% power for each empty slot of four. Two in the party: 100% x 76%.
 G.party = L.table_from([1001, 1002])
 tick(10)
@@ -2880,6 +2930,7 @@ set_("exp", "2")
 set_("encounters", "off")
 set_("encounterrate", "9")
 set_("scaling", "off")
+set_("bossscaling", "off")
 set_("gil", "lots")
 tick(10)
 assert list(G.rates.values()) == [2, 1, 1] and list(G.encounterTables.values()) == [False, 5], "held to the range"
@@ -2888,7 +2939,7 @@ saved = read("settings.txt")
 assert "exp 2" in saved and "encounters off" in saved and "encounterrate 5" in saved and "gil" not in saved, saved
 G.story = 8000
 tick(20)
-assert list(G.scaleCalls.values()) == [], "scaling off: the seed does not scale"
+assert list(G.scaleCalls.values()) == [], "enemy and boss scaling off: the seed does not scale"
 # Round 84 (the user): a save not linked to the seed plays as the game made it (round 57 had the
 # settings apply to it), and the linked save gets them back
 # Round 85: there the continent locks come off once (the boxes, the crossings and the ferry), and
@@ -3119,11 +3170,21 @@ inbox("cfg\tairship\t1\n")
 tick(2)
 body = list(L.eval("package.loaded.game.APMENU.paged").values())[1]
 assert body.split("\n")[-2] == "Start: on foot on Lanzelt, next to your airship", body
-# Round 122 (roadmap C.1): the scaling line follows the player's setting
-L.execute('commands["ffrap_set"]("ffrap_set", {"scaling", "off"})')
-tick(2)
-body = list(L.eval("package.loaded.game.APMENU.paged").values())[1]
-assert body.split("\n")[-1] == "Scaling: off, enemies keep the game's levels", body
+# Round 122 (roadmap C.1): the scaling line follows the player's settings. Ideas 49 and 56:
+# enemies and bosses each on or off, a strength each, or Custom.
+def scaling_line(*settings):
+    L.execute('commands["ffrap_set"]("ffrap_set", {"reset"})')
+    for key, value in settings:
+        L.execute('commands["ffrap_set"]("ffrap_set", {"%s", "%s"})' % (key, value))
+    tick(2)
+    return list(L.eval("package.loaded.game.APMENU.paged").values())[1].split("\n")[-1]
+assert scaling_line(("strength", "casual"), ("bossstrength", "normal")) == \
+    "Scaling: enemies follow your party's level, so no area is out of reach (enemies Casual, bosses Normal)"
+assert scaling_line(("custom", "on")) == "Scaling: enemies follow your party's level, so no area is out of reach (Custom)"
+assert scaling_line(("bossscaling", "off"), ("strength", "expert")) == \
+    "Scaling: enemies follow your party's level, bosses keep the game's levels (Expert)"
+assert scaling_line(("scaling", "off")) == "Scaling: bosses follow your party's level, other enemies keep the game's levels (Normal)"
+assert scaling_line(("scaling", "off"), ("bossscaling", "off")) == "Scaling: off, enemies keep the game's levels"
 L.execute('commands["ffrap_set"]("ffrap_set", {"reset"})')
 # Round 83: `state` logs the page's screens, `close` is a way out of one that will not close, and
 # `tree` writes the open page's widgets to ffrap_apmenu.txt
@@ -3165,6 +3226,22 @@ L.execute("""
 L.execute('commands["ffrap_apmenu"]("ffrap_apmenu", {"mode", "ap"})')
 assert list(L.eval("package.loaded.game.APMENU.modeAsked").values())[0] == "ap"
 assert list(L.eval("package.loaded.game.APMENU.modeAsked").values())[1] > 0, "the page's lines"
+# Ideas 49 and 56: with Custom scaling off, the sliders are set from the strengths as the page
+# opens (Casual enemies, Expert bosses: their level-25 ends), and the rows are seeded with them
+L.execute('commands["ffrap_set"]("ffrap_set", {"strength", "casual"})')
+L.execute('commands["ffrap_set"]("ffrap_set", {"bossstrength", "expert"})')
+L.execute('commands["ffrap_apmenu"]("ffrap_apmenu", {"mode", "ap"})')
+CASUAL_EXPERT = {"elevel": 88, "ehp": 75, "eatk": 90, "blevel": 110, "bpower": 110}
+assert dict(L.eval("package.loaded.game.sliderWrites")) == CASUAL_EXPERT, dict(L.eval("package.loaded.game.sliderWrites"))
+assert L.eval("package.loaded.game.menuSeed.blevel") == 110, "the rows are seeded with them"
+assert any("the Custom sliders follow the strengths: 88/75/90/110/110" in s for s in logged())
+L.execute("package.loaded.game.sliderWrites = nil")
+L.execute('commands["ffrap_set"]("ffrap_set", {"custom", "on"})')
+L.execute('commands["ffrap_set"]("ffrap_set", {"elevel", "60"})')
+L.execute('commands["ffrap_apmenu"]("ffrap_apmenu", {"mode", "ap"})')
+assert L.eval("package.loaded.game.sliderWrites") is None and L.eval("package.loaded.game.menuSeed.elevel") == 60, \
+    "with Custom on, the player's sliders are left alone"
+L.execute('commands["ffrap_set"]("ffrap_set", {"reset"})')
 set_scene = L.eval('hooks["/Script/mucha.CPP_MainMenuSubsystem:SetScene"]')
 L.execute("logged = {}")
 set_scene(None, L.eval("{ get = function() return { TagName = { ToString = function() return 'UI.MainMenu.Scene.FFRAP' end } } end }"))

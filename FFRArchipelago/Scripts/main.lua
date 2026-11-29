@@ -2413,8 +2413,20 @@ state.quietly = function() end
 -- Round 88: our setting rows are in the table only while the page is open (the user: not on the
 -- title screen), so they are added here, into whichever copy of the table the game has now.
 state.apMenuWrite = function(say)
+    -- Ideas 49 and 56: with Custom scaling off, the hidden sliders follow the strengths, so
+    -- turning Custom on starts from the curve in force.
+    local sliders = nil
+    if not state.currentSettings().custom then
+        sliders = state.presetSliders()
+        for k, v in pairs(sliders) do state.setSetting(k, v) end
+    end
     local added, why = game.EnsureOptionRows(state.currentSettings())
     if added == nil then log("apmenu: setting rows: " .. tostring(why)) end
+    local wrote = sliders and game.SetOptionValues(sliders)
+    if wrote and wrote > 0 then
+        log(string.format("apmenu: the Custom sliders follow the strengths: %d/%d/%d/%d/%d (%d entries written)",
+            sliders.elevel, sliders.ehp, sliders.eatk, sliders.blevel, sliders.bpower, wrote))
+    end
     return game.APMENU.Mode("ap", state.apMenuPage(), say)
 end
 state.apMenuScene = function(name)
@@ -2553,11 +2565,23 @@ state.apMenuPage = function()
         .. (seedCfg.airship ~= false and ", next to your airship" or "")
         .. (seedCfg.chocobo == false and "; the Chocobo is an item" or "")
     -- Round 122 (roadmap C.1): a tester took scaling for a gate at first.
+    -- Ideas 49 and 56: enemies and bosses each on or off, with a strength each or Custom.
     if seedCfg.openworld then
-        local current = state.currentSettings()
-        lines[#lines + 1] = current.scaling
-            and "Scaling: enemies follow your party's level, so no area is out of reach (" .. ({ [0] = "Casual", "Normal", "Expert" })[current.strength] .. ")"
-            or "Scaling: off, enemies keep the game's levels"
+        local c = state.currentSettings()
+        local names = { [0] = "Casual", "Normal", "Expert" }
+        local e, b = names[c.strength] or "?", names[c.bossstrength] or "?"
+        local how = c.custom and "Custom"
+            or (c.scaling and c.bossscaling and (e == b and e or ("enemies " .. e .. ", bosses " .. b)))
+            or (c.scaling and e) or b
+        if c.scaling and c.bossscaling then
+            lines[#lines + 1] = "Scaling: enemies follow your party's level, so no area is out of reach (" .. how .. ")"
+        elseif c.scaling then
+            lines[#lines + 1] = "Scaling: enemies follow your party's level, bosses keep the game's levels (" .. how .. ")"
+        elseif c.bossscaling then
+            lines[#lines + 1] = "Scaling: bosses follow your party's level, other enemies keep the game's levels (" .. how .. ")"
+        else
+            lines[#lines + 1] = "Scaling: off, enemies keep the game's levels"
+        end
     end
     return lines
 end
@@ -3004,13 +3028,21 @@ local scaleChecks = 0
 -- enemy scaling toggle/strength. These persist per player in settings.txt across all saves and
 -- record only explicit changes via ffrap_set or the Options screen.
 local SETTINGS_FILE = MOD_DIR .. "settings.txt"
-local SETTING_DEFAULTS = { exp = 1, gil = 1, mrp = 1, encounters = true, encounterrate = 1, scaling = true, strength = 1 }
-local SETTING_RANGES = { exp = { 0, 10 }, gil = { 0, 10 }, mrp = { 0, 10 }, encounterrate = { 0.1, 5 }, strength = { 0, 2 } }
+-- Ideas 49 and 56: `scaling` and `strength` are the enemies' (the keys predate boss scaling of
+-- its own). The five Custom sliders default to Normal's level-25 end.
+local SETTING_DEFAULTS = { exp = 1, gil = 1, mrp = 1, encounters = true, encounterrate = 1, scaling = true, strength = 1,
+                           bossscaling = true, bossstrength = 1, custom = false,
+                           elevel = 92, ehp = 85, eatk = 100, blevel = 103, bpower = 105 }
+local SETTING_RANGES = { exp = { 0, 10 }, gil = { 0, 10 }, mrp = { 0, 10 }, encounterrate = { 0.1, 5 }, strength = { 0, 2 },
+                         bossstrength = { 0, 2 }, elevel = { 50, 120 }, ehp = { 30, 150 }, eatk = { 30, 150 },
+                         blevel = { 70, 130 }, bpower = { 30, 200 } }
 -- Options row button labels match the game's difficulty preset names.
 local STRENGTH_NAMES = { [0] = "casual", [1] = "normal", [2] = "expert" }
 local settingsSet = {}   -- what the player has set
 local function setting(key)
     if settingsSet[key] ~= nil then return settingsSet[key] end
+    -- Before idea 56 one strength was for bosses too: a player who set it keeps it for both.
+    if key == "bossstrength" then return setting("strength") end
     return SETTING_DEFAULTS[key]
 end
 do
@@ -3038,11 +3070,13 @@ local function writeSettings()
 end
 local function settingsText()
     local parts = {}
-    for _, k in ipairs({ "exp", "gil", "mrp", "encounters", "encounterrate", "scaling", "strength" }) do
+    for _, k in ipairs({ "exp", "gil", "mrp", "encounters", "encounterrate", "scaling", "strength", "bossscaling",
+                         "bossstrength", "custom", "elevel", "ehp", "eatk", "blevel", "bpower" }) do
         local v = setting(k)
         local text
-        if k == "strength" then text = STRENGTH_NAMES[v] or tostring(v)
+        if k == "strength" or k == "bossstrength" then text = STRENGTH_NAMES[v] or tostring(v)
         elseif type(v) == "boolean" then text = v and "on" or "off"
+        elseif SETTING_RANGES[k] and SETTING_RANGES[k][2] > 10 then text = tostring(v) .. "%"
         else text = "x" .. tostring(v) end
         parts[#parts + 1] = k .. " " .. text
     end
@@ -3069,6 +3103,8 @@ local function currentSettings()
     return current
 end
 state.currentSettings = currentSettings
+-- For the Custom sliders that follow the strengths (state.apMenuWrite).
+function state.setSetting(k, v) settingsSet[k] = v end
 -- Since round 88 our Options rows are added only while the Archipelago page is open
 -- (state.apMenuWrite), and kept there by its tick.
 menuTick = function()
@@ -3437,7 +3473,7 @@ end
 -- back to the defaults.
 command("ffrap_set", function(p)
     local key, value = tostring(p[1] or ""):lower(), tostring(p[2] or ""):lower()
-    if key == "strength" then
+    if key == "strength" or key == "bossstrength" then
         for n, name in pairs(STRENGTH_NAMES) do
             if value == name then value = tostring(n) end
         end
@@ -3448,7 +3484,8 @@ command("ffrap_set", function(p)
     elseif key ~= "" then
         local default = SETTING_DEFAULTS[key]
         if default == nil then
-            notify("Usage: ffrap_set [exp|gil|mrp|encounterrate <number>] [encounters|scaling <on|off>] [strength casual|normal|expert] [reset]")
+            notify("Usage: ffrap_set [exp|gil|mrp|encounterrate <number>] [encounters|scaling|bossscaling|custom <on|off>] " ..
+                "[strength|bossstrength casual|normal|expert] [elevel|ehp|eatk|blevel|bpower <percent>] [reset]")
             return
         end
         if type(default) == "boolean" then
@@ -3464,7 +3501,7 @@ command("ffrap_set", function(p)
                 return
             end
             n = math.min(range[2], math.max(range[1], n))
-            if key == "strength" then n = math.floor(n + 0.5) end
+            if range[2] > 10 or key == "strength" or key == "bossstrength" then n = math.floor(n + 0.5) end
             settingsSet[key] = n
         end
         writeSettings()
@@ -3514,8 +3551,50 @@ local SEED_SCALES = {
 local SEED_RAMP = { below = 1, bossRange = 2, rampFrom = 5, rampTo = 25, slots = 4, emptySlotCut = 12,
                     slowFrom = 30, slowRate = 0.75 }
 
+-- Ideas 49 and 56: enemies take their strength's rows and bosses theirs. With Custom scaling
+-- each slider sets its pair's level-25 end, and the start keeps the enemy or boss strength's
+-- ratio, so the early game ramps as before.
 local function seedScale()
-    return SEED_SCALES[setting("strength")] or SEED_SCALES[1]
+    local e = SEED_SCALES[setting("strength")] or SEED_SCALES[1]
+    local b = SEED_SCALES[setting("bossstrength")] or SEED_SCALES[1]
+    local s = { at = e.at, hp = e.hp, attack = e.attack, above = e.above, bossAt = b.bossAt, bossPower = b.bossPower }
+    if setting("custom") then
+        local function top(pair, value) return { math.floor(value * pair[1] / pair[2] + 0.5), value } end
+        s.at, s.hp, s.attack = top(e.at, setting("elevel")), top(e.hp, setting("ehp")), top(e.attack, setting("eatk"))
+        s.bossAt, s.bossPower = top(b.bossAt, setting("blevel")), top(b.bossPower, setting("bpower"))
+    end
+    return s
+end
+-- The sliders' values for the enemy and boss strengths, so Custom starts from them.
+function state.presetSliders()
+    local e = SEED_SCALES[setting("strength")] or SEED_SCALES[1]
+    local b = SEED_SCALES[setting("bossstrength")] or SEED_SCALES[1]
+    return { elevel = e.at[2], ehp = e.hp[2], eatk = e.attack[2], blevel = b.bossAt[2], bpower = b.bossPower[2] }
+end
+-- The scaling in force, for the log lines: "normal", "enemies casual, bosses expert",
+-- "custom 92/85/100/103/105", "enemies off, bosses normal".
+function state.scaleName()
+    local enemies, bosses = setting("scaling"), setting("bossscaling")
+    if setting("custom") then
+        local v = {}
+        for _, k in ipairs({ "elevel", "ehp", "eatk", "blevel", "bpower" }) do v[#v + 1] = tostring(setting(k)) end
+        local name = "custom " .. table.concat(v, "/")
+        if enemies and bosses then return name end
+        return name .. (enemies and ", bosses off" or ", enemies off")
+    end
+    local e, b = STRENGTH_NAMES[setting("strength")] or "?", STRENGTH_NAMES[setting("bossstrength")] or "?"
+    if enemies and bosses and e == b then return e end
+    return "enemies " .. (enemies and e or "off") .. ", bosses " .. (bosses and b or "off")
+end
+-- Everything the seed's scaling reads from the settings; a change rescales at once. The sliders
+-- count only with Custom on: off, the page moves them to follow the strengths.
+function state.scaleKey()
+    local parts = {}
+    for _, k in ipairs({ "scaling", "bossscaling", "strength", "bossstrength", "custom" }) do parts[#parts + 1] = tostring(setting(k)) end
+    if setting("custom") then
+        for _, k in ipairs({ "elevel", "ehp", "eatk", "blevel", "bpower" }) do parts[#parts + 1] = tostring(setting(k)) end
+    end
+    return table.concat(parts, " ")
 end
 
 local function ramp(pair, lv)
@@ -3541,10 +3620,10 @@ local function seedScaleToParty()
     local _, _, even = game.LevelBand(counted, 0, 100)
     local mrpLift, bossMrpLift = math.max(0, even - c), math.max(0, even - bc)
     log(string.format("scale: party level %d (%s), counted as %g, strength %s: enemies centre %d (%d%%), %d to %d, HP %d%%, attack %d%%; bosses centre %d (%d%%), power %d%%; MRP as level %d (%d in the party)",
-        lv, detail, counted, STRENGTH_NAMES[setting("strength")] or "?", c, at, math.max(1, a), b, hp, attack, bc, bossAt,
+        lv, detail, counted, state.scaleName(), c, at, math.max(1, a), b, hp, attack, bc, bossAt,
         bossPower, even, size))
-    local knobs = { hp = hp, attack = attack, magic = attack, mrpLift = mrpLift }
-    local bossKnobs = { hp = bossPower, attack = bossPower, magic = bossPower, mrpLift = bossMrpLift }
+    local knobs = { hp = hp, attack = attack, magic = attack, mrpLift = mrpLift, off = not setting("scaling") }
+    local bossKnobs = { hp = bossPower, attack = bossPower, magic = bossPower, mrpLift = bossMrpLift, off = not setting("bossscaling") }
     local n, err = applyScale("clamp", a, b, true, knobs, { a = ba, b = bb, knobs = bossKnobs })
     return n, err, lv, size
 end
@@ -3564,15 +3643,15 @@ local function seedScaleTick()
         return
     end
     if not seedCfg.openworld or scaleByHand then return end
-    if not sessionSave() or not setting("scaling") then
+    if not sessionSave() or not (setting("scaling") or setting("bossscaling")) then
         if seedScaleOn then
             seedScaleOn, scaleFollow = false, nil
             applyScale("off", nil, nil, false, { hp = 100, attack = 100, magic = 100 })
         end
         return
     end
-    -- A new strength from the Options screen rescales at once.
-    if scaleFollow and scaleFollow.seed and scaleFollow.strength ~= setting("strength") then scaleFollow = nil end
+    -- A new strength, switch or slider from the Options screen rescales at once.
+    if scaleFollow and scaleFollow.seed and scaleFollow.key ~= state.scaleKey() then scaleFollow = nil end
     if scaleFollow or (game.StoryCounter() or 0) < game.OPEN_START.story then return end
     local n, err, lv, size = seedScaleToParty()
     if n == nil then
@@ -3581,7 +3660,7 @@ local function seedScaleTick()
         return
     end
     seedScaleOn = true
-    scaleFollow = { seed = true, last = lv, size = size, strength = setting("strength") }
+    scaleFollow = { seed = true, last = lv, size = size, key = state.scaleKey() }
     log("scale: the seed's scaling is on, following the party's level")
 end
 
@@ -3602,7 +3681,7 @@ state.fightTick = function()
     local wins = game.WinCount()
     if f.since and wins and f.wins and wins > f.wins then
         log(string.format("battle: won (save's win count %d), %.1f s off the field; strength %s, party level %s",
-            wins, (state.ticks - f.since) * TICK_MS / 1000, STRENGTH_NAMES[setting("strength")] or "?",
+            wins, (state.ticks - f.since) * TICK_MS / 1000, state.scaleName(),
             tostring(scaleFollow and scaleFollow.last)))
     end
     f.since, f.wins = nil, wins
