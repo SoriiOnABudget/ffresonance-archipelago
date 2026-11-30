@@ -3882,14 +3882,17 @@ function G.SyncStoryBossTrigger(say)
     return true, table.concat(details, " | ")
 end
 
--- Round 135 probe (Stage B.2b, the user: every boss shown on the map). Only six story bosses have a
--- pawn in their level, and a spawned pawn self-destructs or crashes (idea 16). This tries to give
--- the nearest NPC pawn a boss's field sprite: its map unit id (DT_MapUnitAsset) is written, then
--- CPP_Unit.ChangeAnimationAsset picks asset `index` of it, and an idle plays. Boss field sprites use
--- the townsfolk's animation names (npc0380, Elfdrit: idle2 to idle8, move2 to move8). Each step is
--- said before it runs. `inspect(obj)` gets the pawn's sprite component, for its fields and functions.
--- Returns a summary.
-function G.BossPawnProbe(unitId, index, say, inspect)
+-- Stage B.2b probe (the user: every boss shown on the map). Only six story bosses have a pawn in
+-- their level, and a spawned pawn self-destructs or crashes (idea 16), so a pawn the level has
+-- takes the boss's field sprite. Round 134's first try wrote m_MapUnitId and called
+-- ChangeAnimationAsset(0), the asset the pawn had already: nothing changed. Two ways now, on the
+-- nearest NPC pawn, each step said before it runs:
+--   force: write m_MapUnitId `unit`, then ChangeAnimationAsset(1) and (0), in case a change of
+--     asset reads the DT_MapUnitAsset row again.
+--   project: load the sprite project `path`, put it in the pawn's SpriteStudio component
+--     (`SsProject`, with AutoPlayAnimPackName/AnimationName) and Play(`pack`, `anim`).
+-- After each step the component's project and animation are said. Returns a summary.
+function G.BossPawnProbe(mode, args, say)
     local pose, why = G.PlayerPose()
     if not pose then return "no player: " .. tostring(why) end
     local ok, all = pcall(FindAllOf, "BP_MapUnit_NPC_C")
@@ -3904,27 +3907,45 @@ function G.BossPawnProbe(unitId, index, say, inspect)
         end
     end
     if not best then return "no NPC pawn on this map" end
-    local before, uid, anim = "?", "?", "?"
-    pcall(function() before, uid, anim = Int(best.m_MapUnitId), Int(best.m_UniqueId), best.m_AnimationName:ToString() end)
-    say(string.format("pawn uid %s, map unit %s, asset index %s, animation %s, %.0f away", tostring(uid), tostring(before),
-        tostring(Int(best.m_AnimationAssetIndex)), tostring(anim), bestDist))
     local comp
     pcall(function() comp = best.m_pSsPlayerComponent end)
-    if comp and Alive(comp) then inspect(comp, "before") end
-    say("write m_MapUnitId " .. unitId)
-    pcall(function() best.m_MapUnitId = unitId end)
-    say("ChangeAnimationAsset " .. index)
-    local okChange, err = pcall(function() best:ChangeAnimationAsset(index) end)
-    say("ChangeAnimationAsset " .. (okChange and "returned" or ("failed: " .. tostring(err))))
-    say("PlayAnimation idle2")
-    local okPlay = pcall(function() best:PlayAnimation("idle2", true) end)
+    if not (comp and Alive(comp)) then return "the pawn has no sprite component" end
+    local function shows()
+        local project, pack, anim, index = "?", "?", "?", "?"
+        pcall(function() project = G.PathOf(comp.SsProject) or "nil" end)
+        pcall(function() pack, anim = comp.AutoPlayAnimPackName:ToString(), comp.AutoPlayAnimationName:ToString() end)
+        pcall(function() index = tostring(Int(best.m_AnimationAssetIndex)) end)
+        return string.format("project %s, auto play %s/%s, asset index %s", project, pack, anim, index)
+    end
+    local unit = "?"
+    pcall(function() unit = tostring(Int(best.m_MapUnitId)) end)
+    say(string.format("pawn uid %s, map unit %s, %.0f away: %s", tostring(Int(best.m_UniqueId)), unit, bestDist, shows()))
+    if mode == "force" then
+        say("write m_MapUnitId " .. args.unit)
+        pcall(function() best.m_MapUnitId = args.unit end)
+        for _, index in ipairs({ 1, 0 }) do
+            say("ChangeAnimationAsset " .. index)
+            local okChange, err = pcall(function() best:ChangeAnimationAsset(index) end)
+            say("ChangeAnimationAsset " .. index .. (okChange and " returned: " or (" failed (" .. tostring(err) .. "): ")) .. shows())
+        end
+    elseif mode == "project" then
+        local project = G.LoadObject(args.path)
+        say("loaded " .. args.path .. ": " .. tostring(project and G.PathOf(project)))
+        if not project then return "could not load " .. args.path end
+        say("write SsProject")
+        pcall(function() comp.SsProject = project end)
+        say("write AutoPlayAnimPackName and AutoPlayAnimationName")
+        pcall(function()
+            comp.AutoPlayAnimPackName = FName(args.pack)
+            comp.AutoPlayAnimationName = FName(args.anim)
+        end)
+        say("Play " .. args.pack .. "/" .. args.anim)
+        local okPlay, played = pcall(function() return comp:Play(FName(args.pack), FName(args.anim), 0, 1.0, 0, false) end)
+        say("Play " .. (okPlay and ("returned " .. tostring(played)) or ("failed: " .. tostring(played))) .. ": " .. shows())
+    end
     say("SetActorHiddenInGame false")
     pcall(function() best:SetActorHiddenInGame(false) end)
-    if comp and Alive(comp) then inspect(comp, "after") end
-    local now = "?"
-    pcall(function() now = tostring(Int(best.m_AnimationAssetIndex)) .. ", animation " .. best.m_AnimationName:ToString() end)
-    return string.format("pawn uid %s: map unit %s -> %s, ChangeAnimationAsset %s, PlayAnimation %s, now asset %s",
-        tostring(uid), tostring(before), tostring(unitId), okChange and "ok" or "failed", okPlay and "ok" or "failed", now)
+    return mode .. " done: " .. shows()
 end
 
 -- Round 122: puts a story zone where its boss's fight should start (`move.at`, the zone's centre,

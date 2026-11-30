@@ -2756,24 +2756,21 @@ command("ffrap_radar", function(p)
     end)
     notify("Radar probe " .. label .. ": " .. lines .. " lines in the log")
 end)
--- Round 135 probe (Stage B.2b): the nearest NPC pawn takes a boss's field sprite
--- (ffrap_bosspawn <map unit id> [asset index]). Its sprite component's fields and functions go to
--- inspect_bosspawn_before.tsv and _after.tsv.
+-- Stage B.2b probe: the nearest NPC pawn takes a boss's field sprite (game.BossPawnProbe).
+--   ffrap_bosspawn force <map unit id>
+--   ffrap_bosspawn project <sprite project path> <anim pack> <animation>
 command("ffrap_bosspawn", function(p)
-    local unit, index = tonumber(p and p[1]), tonumber(p and p[2]) or 0
-    if not unit then
-        notify("Usage: ffrap_bosspawn <map unit id> [asset index], e.g. ffrap_bosspawn 380 (Elfdrit)")
+    local mode = p and p[1]
+    local args
+    if mode == "force" and tonumber(p[2]) then
+        args = { unit = tonumber(p[2]) }
+    elseif mode == "project" and p[2] and p[3] and p[4] then
+        args = { path = p[2], pack = p[3], anim = p[4] }
+    else
+        notify("Usage: ffrap_bosspawn force 380 | ffrap_bosspawn project /Game/Chara/Field_Unit/npc0380/npc0380.npc0380 npc0380 idle2")
         return
     end
-    local function inspect(obj, label)
-        local f = io.open(MOD_DIR .. "inspect_bosspawn_" .. label .. ".tsv", "w")
-        if not f then return end
-        pcall(game.Inspect, game.PathOf(obj), function(key, value)
-            f:write(key, "\t", (tostring(value):gsub("[\t\r\n]", " ")), "\n")
-        end)
-        f:close()
-    end
-    local line = game.BossPawnProbe(unit, index, function(step) log("boss pawn: " .. step) end, inspect)
+    local line = game.BossPawnProbe(mode, args, function(step) log("boss pawn: " .. step) end)
     log("boss pawn: " .. line)
     notify("Boss pawn: " .. line)
 end)
