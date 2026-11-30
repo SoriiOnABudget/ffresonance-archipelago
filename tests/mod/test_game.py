@@ -2483,6 +2483,40 @@ assert L.eval("G.RadarShowPoints()") == 0, "once"
 L.execute("FindAllOf = prevFindAllOfShow; G.GetFlag, G.ProgressValue = prevGetFlagShow, prevProgressShow")
 print("radar points shown: ok")
 
+# Round 135 probe (Stage B.2b): the nearest NPC pawn takes a boss's field sprite. Each step is said
+# before it runs, and the sprite component is inspected before and after.
+ELFDRIT_MAP_UNIT = 380
+L.execute(f"""
+local function pawn(uid, x)
+  local p = {{ m_UniqueId = uid, m_MapUnitId = 30, m_AnimationAssetIndex = 1, m_AnimationName = {{ ToString = function() return "idle4" end }},
+    at = {{ X = x, Y = 0, Z = 0 }}, m_pSsPlayerComponent = {{ IsValid = function() return true end,
+      HasAnyInternalFlags = function() return false end, HasAnyFlags = function() return false end }},
+    IsValid = function() return true end, HasAnyInternalFlags = function() return false end, HasAnyFlags = function() return false end }}
+  function p:K2_GetActorLocation() return self.at end
+  function p:ChangeAnimationAsset(i) self.changedTo = {{ unit = self.m_MapUnitId, index = i }}; self.m_AnimationAssetIndex = i end
+  function p:PlayAnimation(name, same) self.played = name end
+  function p:SetActorHiddenInGame(h) self.hidden = h end
+  return p
+end
+probePawns = {{ pawn(4, 900), pawn(9, 120) }}
+prevPoseProbe, prevFindAllOfPawn = G.PlayerPose, FindAllOf
+G.PlayerPose = function() return {{ x = 100, y = 0 }} end
+function FindAllOf(c) if c == "BP_MapUnit_NPC_C" then return probePawns end return prevFindAllOfPawn(c) end
+pawnSteps, pawnInspected = {{}}, {{}}
+pawnLine = G.BossPawnProbe({ELFDRIT_MAP_UNIT}, 0, function(s) pawnSteps[#pawnSteps + 1] = s end,
+  function(obj, label) pawnInspected[#pawnInspected + 1] = label end)
+G.PlayerPose, FindAllOf = prevPoseProbe, prevFindAllOfPawn
+""")
+assert L.eval("probePawns[2].changedTo.unit") == ELFDRIT_MAP_UNIT and L.eval("probePawns[2].changedTo.index") == 0, \
+    "the nearest pawn: its unit id is written before the asset changes"
+assert L.eval("probePawns[1].changedTo") is None and L.eval("probePawns[2].played") == "idle2"
+steps = [L.eval(f"pawnSteps[{i}]") for i in range(1, L.eval("#pawnSteps") + 1)]
+assert steps[0].startswith("pawn uid 9, map unit 30, asset index 1, animation idle4"), steps
+assert steps.index(f"write m_MapUnitId {ELFDRIT_MAP_UNIT}") < steps.index("ChangeAnimationAsset 0"), steps
+assert [L.eval("pawnInspected[1]"), L.eval("pawnInspected[2]")] == ["before", "after"]
+assert L.eval("pawnLine") == f"pawn uid 9: map unit 30 -> {ELFDRIT_MAP_UNIT}, ChangeAnimationAsset ok, PlayAnimation ok, now asset 0, animation idle4"
+print("boss pawn probe: ok")
+
 # Round 78: a side quest's reward row loses the location's item (round 81: no stand-in Potion),
 # and keeps its gil and a second item. A vision comes out too. The list here behaves like the engine's array: Empty() clears it, and reading one index
 # past the end adds an element.

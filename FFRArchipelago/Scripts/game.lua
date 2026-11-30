@@ -3882,6 +3882,51 @@ function G.SyncStoryBossTrigger(say)
     return true, table.concat(details, " | ")
 end
 
+-- Round 135 probe (Stage B.2b, the user: every boss shown on the map). Only six story bosses have a
+-- pawn in their level, and a spawned pawn self-destructs or crashes (idea 16). This tries to give
+-- the nearest NPC pawn a boss's field sprite: its map unit id (DT_MapUnitAsset) is written, then
+-- CPP_Unit.ChangeAnimationAsset picks asset `index` of it, and an idle plays. Boss field sprites use
+-- the townsfolk's animation names (npc0380, Elfdrit: idle2 to idle8, move2 to move8). Each step is
+-- said before it runs. `inspect(obj)` gets the pawn's sprite component, for its fields and functions.
+-- Returns a summary.
+function G.BossPawnProbe(unitId, index, say, inspect)
+    local pose, why = G.PlayerPose()
+    if not pose then return "no player: " .. tostring(why) end
+    local ok, all = pcall(FindAllOf, "BP_MapUnit_NPC_C")
+    local best, bestDist
+    for _, a in ipairs(ok and all or {}) do
+        if Alive(a) then
+            pcall(function()
+                local at = a:K2_GetActorLocation()
+                local d = math.abs(at.X - pose.x) + math.abs(at.Y - pose.y)
+                if not bestDist or d < bestDist then best, bestDist = a, d end
+            end)
+        end
+    end
+    if not best then return "no NPC pawn on this map" end
+    local before, uid, anim = "?", "?", "?"
+    pcall(function() before, uid, anim = Int(best.m_MapUnitId), Int(best.m_UniqueId), best.m_AnimationName:ToString() end)
+    say(string.format("pawn uid %s, map unit %s, asset index %s, animation %s, %.0f away", tostring(uid), tostring(before),
+        tostring(Int(best.m_AnimationAssetIndex)), tostring(anim), bestDist))
+    local comp
+    pcall(function() comp = best.m_pSsPlayerComponent end)
+    if comp and Alive(comp) then inspect(comp, "before") end
+    say("write m_MapUnitId " .. unitId)
+    pcall(function() best.m_MapUnitId = unitId end)
+    say("ChangeAnimationAsset " .. index)
+    local okChange, err = pcall(function() best:ChangeAnimationAsset(index) end)
+    say("ChangeAnimationAsset " .. (okChange and "returned" or ("failed: " .. tostring(err))))
+    say("PlayAnimation idle2")
+    local okPlay = pcall(function() best:PlayAnimation("idle2", true) end)
+    say("SetActorHiddenInGame false")
+    pcall(function() best:SetActorHiddenInGame(false) end)
+    if comp and Alive(comp) then inspect(comp, "after") end
+    local now = "?"
+    pcall(function() now = tostring(Int(best.m_AnimationAssetIndex)) .. ", animation " .. best.m_AnimationName:ToString() end)
+    return string.format("pawn uid %s: map unit %s -> %s, ChangeAnimationAsset %s, PlayAnimation %s, now asset %s",
+        tostring(uid), tostring(before), tostring(unitId), okChange and "ok" or "failed", okPlay and "ok" or "failed", now)
+end
+
 -- Round 122: puts a story zone where its boss's fight should start (`move.at`, the zone's centre,
 -- and `move.size`, its scale). Returns what was done, for the log.
 function G.MoveZone(a, move, step)

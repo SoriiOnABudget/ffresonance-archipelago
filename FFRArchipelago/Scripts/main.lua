@@ -2756,6 +2756,27 @@ command("ffrap_radar", function(p)
     end)
     notify("Radar probe " .. label .. ": " .. lines .. " lines in the log")
 end)
+-- Round 135 probe (Stage B.2b): the nearest NPC pawn takes a boss's field sprite
+-- (ffrap_bosspawn <map unit id> [asset index]). Its sprite component's fields and functions go to
+-- inspect_bosspawn_before.tsv and _after.tsv.
+command("ffrap_bosspawn", function(p)
+    local unit, index = tonumber(p and p[1]), tonumber(p and p[2]) or 0
+    if not unit then
+        notify("Usage: ffrap_bosspawn <map unit id> [asset index], e.g. ffrap_bosspawn 380 (Elfdrit)")
+        return
+    end
+    local function inspect(obj, label)
+        local f = io.open(MOD_DIR .. "inspect_bosspawn_" .. label .. ".tsv", "w")
+        if not f then return end
+        pcall(game.Inspect, game.PathOf(obj), function(key, value)
+            f:write(key, "\t", (tostring(value):gsub("[\t\r\n]", " ")), "\n")
+        end)
+        f:close()
+    end
+    local line = game.BossPawnProbe(unit, index, function(step) log("boss pawn: " .. step) end, inspect)
+    log("boss pawn: " .. line)
+    notify("Boss pawn: " .. line)
+end)
 -- Round 128: the save cards' records (ffrap_cards), or their line on or off.
 command("ffrap_cards", function(p)
     local what = tostring(p and p[1] or ""):lower()
