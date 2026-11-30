@@ -3689,6 +3689,7 @@ seedExtrasTick = function()
     state.mark("extras: story boss")
     local onBossMap = false
     if seedSave and seedCfg.bosses and game.OnField() and game.SyncStoryBossTrigger then
+        game.BOSS_SPRITE.ready = storyBossFieldTicks >= STORY_BOSS_READY_TICKS
         local ok, detail = game.SyncStoryBossTrigger()
         if ok and detail ~= storyBossLogged then log("story boss: " .. detail) end
         storyBossLogged = ok and detail or nil

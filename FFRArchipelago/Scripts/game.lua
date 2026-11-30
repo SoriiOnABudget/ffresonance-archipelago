@@ -3930,6 +3930,7 @@ G.BOSS_SPRITE = {
     gimmicks = "/Game/Datatable/Asset/Map/DT_MapGimmickAsset.DT_MapGimmickAsset",
     pkg = "/Game/BP/Map/Gimmick/BP_MapGimmick_DotObject", name = "BP_MapGimmick_DotObject",
     spawned = {},   -- battle group -> the sprite's path (a path, never the object)
+    ready = false,  -- the field has been up a while on this boss map (main.lua)
 }
 
 -- Copies the sprite row of `id` from the `source` table ("map" or "battle") into the gimmick table.
@@ -3989,7 +3990,10 @@ function G.BossSpriteTick(boss, won, spot, step)
         pcall(function() live:K2_DestroyActor() end)
         return "sprite removed (won)"
     end
-    if live or not spot then return nil end
+    -- Round 134, part eleven: spawned during a save's load (before the field was up), the sprite
+    -- drew as a white square. It waits until the field has been up about 2 s (`ready`, from
+    -- main.lua's own count: the ready flag is in the save, and a load brings it back on).
+    if live or not spot or not S.ready then return nil end
     local pose = G.PlayerPose()
     if not pose or math.abs(pose.x - spot.X) + math.abs(pose.y - spot.Y) > S.near then return nil end
     local source = sprite.map and "map" or "battle"

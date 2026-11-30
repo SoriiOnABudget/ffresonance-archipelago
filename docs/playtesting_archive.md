@@ -2125,3 +2125,7 @@ Planned 2026-11-30 with the user (docs/roadmap.md, milestone 2): Stage A carry-o
 **Round 134, part ten tried (mod build 456ec3f6), the user, in the Cave of Waters (3080):** Wave Lopros's sprite stands in the back chamber's doorway, and walking into it starts the fight (screenshot). But on the first visit it was not there: the sprite spawned at the player's height (`at 3150, 100, 102`) while the player was on the floor below, about 800 under the door (Z 900), so it was under the floor. After a load near the door it spawned at 902 and showed.
 
 **Round 134, part eleven (built: mod build 6afec709, apworld unchanged):** a sprite stands at its trigger's own height, which is the player's standing there (the door at 900, the player at it 902), whatever floor the player is on. `sprite.z` can raise or lower one boss's sprite.
+
+**Round 134, part eleven tried (mod build 6afec709), the user:** loading a save in the Cave of Waters showed Wave Lopros as a large white square in the doorway (screenshot). The sprite spawned during the save's load (12:56:55.62, before the mod saw the map, `map nil -> 3080`): too early for its material and textures. The ready flag (1441) did not stop it, as it is in the save and a load brings it back on.
+
+**Round 134, part twelve (built: mod build 50b46d4b, apworld unchanged):** a sprite spawns only once the field has been up about 2 s on the boss map (`BOSS_SPRITE.ready`, set by main.lua from its own count, which a load and a map change reset).

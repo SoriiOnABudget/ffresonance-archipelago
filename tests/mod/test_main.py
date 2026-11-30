@@ -226,6 +226,7 @@ function G.SyncStoryBossTrigger(say)
   return nil, "no story boss on map " .. tostring(G.map)
 end
 function G.SetStoryBossReady(on) G.storyBossReady = on; return true end
+G.BOSS_SPRITE = { ready = false }   -- Stage B.2b: main.lua says when the field has been up a while
 function G.BlankFieldItem(s) G.blanked = (G.blanked or 0) + 1; return true end
 function G.SyncSlotLevel() G.slotSyncs = (G.slotSyncs or 0) + 1; return false end
 function G.SetUnitLevel(id, level) G.leveled = { id = id, level = level }; return true, "level " .. level end
@@ -3126,6 +3127,7 @@ assert G.sealed is False, "open with both fragments"
 G.map = 3000
 tick(12)
 assert any("story boss: group 9004: 2 triggers" in x for x in logs()), logs()
+assert L.eval("G.BOSS_SPRITE.ready") is True, "round 134: boss sprites wait for the field to be up a while"
 # Round 62: the boss's fight waits for the field to be up a while, so coming back from the
 # fight does not start it again before its win row runs
 assert G.storyBossReady is True

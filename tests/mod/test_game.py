@@ -2528,7 +2528,9 @@ spriteBoss = { group = 9040, sprite = { map = 380, anim = "idle2" } }
 spriteSpot = { X = 1000, Y = 2000, Z = 400 }
 function spriteTick(won) return G.BossSpriteTick(spriteBoss, won, spriteSpot, function() end) end
 """)
-L.execute("playerAt.x, playerAt.y = 9000, 9000")
+L.execute("G.BOSS_SPRITE.ready = false; playerAt.x, playerAt.y = 1500, 2500")
+assert L.eval("spriteTick(false)") is None and L.eval("spriteCount") == 0, "near, but the field is not ready: a white square"
+L.execute("G.BOSS_SPRITE.ready = true; playerAt.x, playerAt.y = 9000, 9000")
 assert L.eval("spriteTick(false)") is None and L.eval("spriteCount") == 0, "too far: nothing yet"
 L.execute("playerAt.x, playerAt.y = 1500, 2500")
 assert L.eval("spriteTick(false)") == "sprite map 380 at 1000, 2000, 400", "at the trigger, at its own height (the player is at 50)"
@@ -2540,7 +2542,7 @@ assert L.eval("spriteTick(true)") == "sprite removed (won)" and L.eval("spriteAc
 assert L.eval("spriteTick(true)") is None and L.eval("spriteCount") == 2, "won: never again"
 L.execute('spriteBoss.sprite.z = -30; spriteBoss.group = 9041')
 assert L.eval("spriteTick(false)").endswith("at 1000, 2000, 370"), "a boss's own nudge"
-L.execute("G.PlayerPose, G.PathOf = prevPoseSprite, prevPathOfSprite")
+L.execute("G.PlayerPose, G.PathOf, G.BOSS_SPRITE.ready = prevPoseSprite, prevPathOfSprite, false")
 print("boss sprites: ok")
 
 # Round 78: a side quest's reward row loses the location's item (round 81: no stand-in Potion),
