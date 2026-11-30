@@ -2485,8 +2485,9 @@ print("radar points shown: ok")
 
 # Stage B.2b: a boss sprite. The boss's sprite row is copied into the gimmick table, and a sprite
 # gimmick spawns in two steps with that ID written before it starts up (UE 5.6: six and three
-# parameters). The sprite stands at the boss's trigger, at the player's height, once the player is
-# near; a map load frees it and it spawns again; the win removes it.
+# parameters). The sprite stands at the boss's trigger, at the trigger's own height (round 134:
+# the player's height buried it under the floor), once the player is near; a map load frees it
+# and it spawns again; the win removes it.
 ELFDRIT_MAP_UNIT, WAVE_LOPROS_BATTLE_UNIT = 380, 2013
 L.execute(f"""
 local function live(t) t.IsValid = function() return true end; t.HasAnyInternalFlags = function() return false end
@@ -2530,13 +2531,15 @@ function spriteTick(won) return G.BossSpriteTick(spriteBoss, won, spriteSpot, fu
 L.execute("playerAt.x, playerAt.y = 9000, 9000")
 assert L.eval("spriteTick(false)") is None and L.eval("spriteCount") == 0, "too far: nothing yet"
 L.execute("playerAt.x, playerAt.y = 1500, 2500")
-assert L.eval("spriteTick(false)") == "sprite map 380 at 1000, 2000, 50", "at the trigger, at the player's height"
+assert L.eval("spriteTick(false)") == "sprite map 380 at 1000, 2000, 400", "at the trigger, at its own height (the player is at 50)"
 assert L.eval("spriteActors[1].startedWith") == ELFDRIT_MAP_UNIT and L.eval("spriteActors[1].played") == "idle2"
 assert L.eval("spriteTick(false)") is None and L.eval("spriteCount") == 1, "once"
 L.execute('fakePaths["sprite1"] = nil')   # a map load frees it
 assert L.eval("spriteTick(false)") is not None and L.eval("spriteCount") == 2, "spawned again"
 assert L.eval("spriteTick(true)") == "sprite removed (won)" and L.eval("spriteActors[2].destroyed") is True
 assert L.eval("spriteTick(true)") is None and L.eval("spriteCount") == 2, "won: never again"
+L.execute('spriteBoss.sprite.z = -30; spriteBoss.group = 9041')
+assert L.eval("spriteTick(false)").endswith("at 1000, 2000, 370"), "a boss's own nudge"
 L.execute("G.PlayerPose, G.PathOf = prevPoseSprite, prevPathOfSprite")
 print("boss sprites: ok")
 

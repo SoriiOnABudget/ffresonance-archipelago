@@ -3918,11 +3918,13 @@ end
 --     door, and the sprite stands on it. It has no collision: a fight that failed to start must not
 --     leave it blocking a path.
 -- `sprite` in G.STORY_BOSSES: `map` (DT_MapUnitAsset) or `battle` (DT_BtlUnitAsset) id, and `anim`
--- (field sprites idle2, monsters and summons idle). It stands where the boss's trigger is (or its
--- moved zone), at the player's height once the player is within `near` of it and `rise` above or
--- below: a zone's or a door's own height says little about the floor.
+-- (field sprites idle2, monsters and summons idle), and `z` to raise or lower it. It stands where
+-- the boss's trigger is (or its moved zone), at the trigger's own height, which is the player's
+-- standing there (Wave Lopros's door: 900, the player at it 902), once the player is within `near`.
+-- Round 134, part ten took the player's own height instead: from the floor below the door the
+-- sprite went 800 under the floor, out of sight.
 G.BOSS_SPRITE = {
-    near = 3000, rise = 1000,
+    near = 3000,
     tables = { map = "/Game/Datatable/Asset/Map/DT_MapUnitAsset.DT_MapUnitAsset",
                battle = "/Game/Datatable/Asset/Battle/Unit/DT_BtlUnitAsset.DT_BtlUnitAsset" },
     gimmicks = "/Game/Datatable/Asset/Map/DT_MapGimmickAsset.DT_MapGimmickAsset",
@@ -3989,13 +3991,11 @@ function G.BossSpriteTick(boss, won, spot, step)
     end
     if live or not spot then return nil end
     local pose = G.PlayerPose()
-    if not pose or math.abs(pose.x - spot.X) + math.abs(pose.y - spot.Y) > S.near or math.abs(pose.z - spot.Z) > S.rise then
-        return nil
-    end
+    if not pose or math.abs(pose.x - spot.X) + math.abs(pose.y - spot.Y) > S.near then return nil end
     local source = sprite.map and "map" or "battle"
     local id, why = G.BossSpriteRow(source, sprite.map or sprite.battle)
     if not id then return "sprite: " .. why end
-    local at = { X = spot.X, Y = spot.Y, Z = pose.z }
+    local at = { X = spot.X, Y = spot.Y, Z = spot.Z + (sprite.z or 0) }
     path, why = G.SpawnBossSprite(id, sprite.anim, at, step)
     if not path then return "sprite: " .. why end
     S.spawned[boss.group] = path
