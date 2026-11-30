@@ -2761,6 +2761,8 @@ G.BOSSES = {
     -- Round 134 (v0.34.0 Stage B, docs/bosses.md section 4b)
     { group = 9018, flag = 1253 }, { group = 9061, flag = 1254 }, { group = 9027, flag = 1255 },
     { group = 9035, flag = 1256 }, { group = 9050, flag = 1257 },
+    -- Round 134, Stage B.2a: bosses on a map with another boss
+    { group = 9904, flag = 1258 }, { group = 9042, flag = 1259 },
 }
 -- Win rows whose own reward is the location's item now: the 15 cave masters' Magicite, and
 -- Sephiroth's vision.
@@ -2787,7 +2789,8 @@ local BOSS_ROWS_NO_STORY = {
 -- and finishes with sequence Gim_EV_Majipot_Delete_02 setting that boss's flag (or the boss's `win`).
 -- The win rows are the Magic Pots' own after-win rows; POT_FLAGS holds each one's own flag.
 local STORY_BOSS_FIGHT, STORY_BOSS_WIN, POT_FLAGS = "SubEv_C02_SymbolEnemy_Encount", "Gim_EV_Majipot_Delete_02",
-    { Gim_EV_Majipot_Delete_02 = 915, Gim_EV_Majipot_Delete_01 = 914 }
+    { Gim_EV_Majipot_Delete_02 = 915, Gim_EV_Majipot_Delete_01 = 914, Gim_EV_Majipot_Delete_03 = 916,
+      Gim_EV_Majipot_Delete_05 = 918 }
 -- Kind "list" patches only the matching event list entry (`field`) on actors of `class`, leaving
 -- doors functional once defeated. Flags 1240-1260 are unused by vanilla.
 G.STORY_BOSSES = {
@@ -2809,9 +2812,17 @@ G.STORY_BOSSES = {
     -- zones start the fight. The shipyard has its own Magic Pot, whose win row is STORY_BOSS_WIN:
     -- beating the pot set flag 1252 and sent Adrastea's check. `win` gives this fight Siren's
     -- Tower pot's row instead, as no pot of that row is on this map.
-    [3060] = { group = 9016, flag = 1252, event = "C02_Moburizu_001_01", also = "C02_Moburizu_006_01", kind = "list",
-               class = "BP_MapGimmick_EventTrigger_C", field = "m_EventList", win = "Gim_EV_Majipot_Delete_01",
-               move = { uid = 47, at = { X = -400, Y = 13780, Z = 40 }, size = { X = 8, Y = 8, Z = 4 } } },
+    -- Round 134 (Stage B.2a): Guardian too, on the ground floor (zone 50). A second boss on a map
+    -- has a fight row and a win row of its own: here an Arcane Library shelf's fight row, whose
+    -- shelves show only at story 5090 to 5108, and the Wind Shrine pot's after-win row.
+    -- Epimetheus (9905) is left out: his zone, 47, is the one moved for Adrastea, whom he leads to.
+    [3060] = {
+        { group = 9016, flag = 1252, event = "C02_Moburizu_001_01", also = "C02_Moburizu_006_01", kind = "list",
+          class = "BP_MapGimmick_EventTrigger_C", field = "m_EventList", win = "Gim_EV_Majipot_Delete_01",
+          move = { uid = 47, at = { X = -400, Y = 13780, Z = 40 }, size = { X = 8, Y = 8, Z = 4 } } },
+        { group = 9904, flag = 1258, event = "C02_Moburizu_008_01", kind = "list", class = "BP_MapGimmick_EventTrigger_C",
+          field = "m_EventList", fight = "C05_Library_EncountA", win = "Gim_EV_Majipot_Delete_03" },
+    },
     -- Tellus, Nameless Ruins: a door like The Hunger's. Its second entry goes nowhere (map -1), so
     -- after the win the first entry is a plain door again: the stairs to the upper floor (round 74).
     [3180] = { group = 9031, flag = 1245, event = "C05_510_01", point = 5000, kind = "transition", reopen = true },
@@ -2824,8 +2835,14 @@ G.STORY_BOSSES = {
     -- level's own scale is replaced, not multiplied: round 73's 4 x 4 x 4 made the long, thin lines
     -- shorter (2 x 25 x 2 here; round 75).
     [3240] = { group = 9040, flag = 1248, event = "C06_616_01", kind = "list", class = "CPP_MapGimmick_EventTrigger", field = "m_EventList", size = { X = 6, Y = 30, Z = 4 } },
-    -- Gelidus, Sanctissimus Shrine: an automatic door
-    [3250] = { group = 9044, flag = 1249, event = "C06_627_01", kind = "list", class = "BP_MapTransitionTrigger_C", field = "m_EventList2" },
+    -- Gelidus, Sanctissimus Shrine: an automatic door. Round 134 (Stage B.2a): Lasswell's first duel
+    -- too, at his own pawn (unit 20, uid 8, shown in the story at 6150), talked to as Mom Bomb is.
+    -- The duel is Rain alone in the story; the shared fight row has no fixed party (the user's call).
+    [3250] = {
+        { group = 9044, flag = 1249, event = "C06_627_01", kind = "list", class = "BP_MapTransitionTrigger_C", field = "m_EventList2" },
+        { group = 9042, flag = 1259, event = "C06_623_01", unit = 20, uid = 8, kind = "npc",
+          fight = "C05_Library_EncountB", win = "Gim_EV_Majipot_Delete_05" },
+    },
     -- Ignis, Mt. Reizan
     [3260] = { group = 9046, flag = 1250, event = "C07_707_01", kind = "list", class = "BP_MapGimmick_EventTrigger_C", field = "m_EventList" },
     -- Tellus, Forest Path (3271, at -1215, 40122, a line across the path, 14.1 x 0.44 x 3). The
@@ -2847,11 +2864,20 @@ G.STORY_BOSSES = {
     -- Dante, Crystal Tower: the door before Behemoth's floor
     [3280] = { group = 9050, flag = 1257, event = "C08_803_01", kind = "data" },
 }
+-- Round 134: a map's entry is one boss or a list of them, as several bosses can share a map, each
+-- with its own fight row (`fight`) and win row (`win`). G.STORY_BOSSES_ON is each map's list.
+-- STORY_BOSS_EVENTS sends each story row on to its boss's fight row.
 local STORY_BOSS_EVENTS, STORY_BOSS_GROUPS = {}, {}
-for _, b in pairs(G.STORY_BOSSES) do
-    STORY_BOSS_EVENTS[b.event] = true
-    if b.also then STORY_BOSS_EVENTS[b.also] = true end
-    STORY_BOSS_GROUPS[b.group] = b.win or STORY_BOSS_WIN
+G.STORY_BOSSES_ON, G.STORY_BOSS_FIGHTS = {}, { [STORY_BOSS_FIGHT] = true }
+for map, b in pairs(G.STORY_BOSSES) do
+    local list = b.group and { b } or b
+    G.STORY_BOSSES_ON[map] = list
+    for _, one in ipairs(list) do
+        STORY_BOSS_EVENTS[one.event] = one.fight or STORY_BOSS_FIGHT
+        if one.also then STORY_BOSS_EVENTS[one.also] = one.fight or STORY_BOSS_FIGHT end
+        STORY_BOSS_GROUPS[one.group] = one.win or STORY_BOSS_WIN
+        G.STORY_BOSS_FIGHTS[one.fight or STORY_BOSS_FIGHT] = true
+    end
 end
 -- Guard flag required by patched story boss triggers so returning from battle does not re-trigger
 -- before the victory row runs. main.lua enables it once the field has settled; flags 1430-1449 are unused.
@@ -2957,7 +2983,7 @@ function G.BossesPatch()
             local list = row.ContinuousEventList
             if #list < 1 then local _ = list[1] end
             list[1].Condition = ""
-            list[1].EventId = FName(STORY_BOSS_FIGHT)
+            list[1].EventId = FName(STORY_BOSS_EVENTS[key])
             written = written + 1
         end
     end)
@@ -3609,25 +3635,26 @@ function G.QuestPrizes(labels)
     return written
 end
 
--- Rewrites the current map's story boss trigger, NPC pawn and shared encounter/win rows so the
--- boss can be fought at story 8000 until its flag is set. When `say` is given (ffrap_bossfight
--- trigger), each step is logged before its engine write runs. Returns true and a summary on a
--- story boss map, or nil and why on any other map.
-G.STORY_BOSS_GROUP_WRITE = { map = nil, calls = 0, rows = 0, every = 10 }
+-- Rewrites the current map's story boss triggers, NPC pawns and their fight and win rows so each
+-- boss can be fought at story 8000 until its flag is set. A map can hold several bosses (round
+-- 134): each has a fight row and a win row of its own. When `say` is given (ffrap_bossfight
+-- trigger), each step is logged before its engine write runs. Returns true and a summary per boss
+-- on a story boss map, or nil and why on any other map.
+G.STORY_BOSS_GROUP_WRITE = { map = nil, calls = 0, rows = {}, every = 10 }
 function G.SyncStoryBossTrigger(say)
     local step = say or function() end
     local mapId = G.CurrentMap()
-    local boss = mapId and G.STORY_BOSSES[mapId]
-    local winRow = boss and boss.win or STORY_BOSS_WIN
-    -- A pot row that is not this map's win row is the pot's again: its own flag, no stand-in.
+    local bosses = mapId and G.STORY_BOSSES_ON[mapId] or {}
+    -- A pot row that is not a win row on this map is the pot's again: its own flag, no stand-in.
     local function potAgain(key, row)
         local own = POT_FLAGS[key]
         if #row.OnFlagList >= 1 and Int(row.OnFlagList[1]) ~= own then row.OnFlagList[1] = own end
         G.StandIn(row, false)
     end
-    local rowKeys = { STORY_BOSS_FIGHT }
+    local rowKeys = {}
+    for key in pairs(G.STORY_BOSS_FIGHTS) do rowKeys[#rowKeys + 1] = key end
     for key in pairs(POT_FLAGS) do rowKeys[#rowKeys + 1] = key end
-    if not boss then
+    if #bosses == 0 then
         if not bossTestSaved then
             EachTalkRow(function(key, row)
                 if POT_FLAGS[key] then potAgain(key, row) end
@@ -3635,24 +3662,28 @@ function G.SyncStoryBossTrigger(say)
         end
         return nil, "no story boss on map " .. tostring(mapId)
     end
-    local won = G.GetFlag(boss.flag) == true
-    local cond = "!{flag:" .. boss.flag .. "}"
-    local fightCond = cond .. "&{flag:" .. G.STORY_BOSS_READY_FLAG .. "}"
-    local fightRows, winRows, groupRows, standIns = 0, 0, 0, 0
+    local fightOf, winOf, counts = {}, {}, {}
+    for _, boss in ipairs(bosses) do
+        fightOf[boss.fight or STORY_BOSS_FIGHT] = boss
+        winOf[boss.win or STORY_BOSS_WIN] = boss
+        counts[boss] = { fight = 0, win = 0, group = 0, standIn = 0 }
+    end
     if not bossTestSaved then
-        step(string.format("story boss: tables for group %d, flag %d (won %s)", boss.group, boss.flag, tostring(won)))
         EachTalkRow(function(key, row)
-            if key == STORY_BOSS_FIGHT then
+            local boss = fightOf[key] or winOf[key]
+            if fightOf[key] then
                 row.encountGroupId = boss.group
-                fightRows = fightRows + 1
-            elseif key == winRow then
+                -- A borrowed Arcane Library row sets its shelf's flag; the fight must set none.
+                if #row.OnFlagList > 0 then row.OnFlagList:Empty() end
+                counts[boss].fight = counts[boss].fight + 1
+            elseif winOf[key] then
                 for i = 1, #row.OnFlagList do row.OnFlagList[i] = boss.flag end
                 G.StandIn(row, true)
-                winRows = winRows + 1
+                counts[boss].win = counts[boss].win + 1
                 -- Round 120: round 119's win showed no pop-up for the mod to write. This says
                 -- whether the row held the stand-in that brings it.
                 local list = row.ObtainItemList
-                if #list >= 1 and Int(list[1].ID) == BOSS_STAND_IN then standIns = standIns + 1 end
+                if #list >= 1 and Int(list[1].ID) == BOSS_STAND_IN then counts[boss].standIn = counts[boss].standIn + 1 end
             elseif POT_FLAGS[key] then
                 potAgain(key, row)
             end
@@ -3662,179 +3693,193 @@ function G.SyncStoryBossTrigger(say)
         -- in case the game loaded it again.
         local W = G.STORY_BOSS_GROUP_WRITE
         if W.map ~= mapId then W.calls = 0 end
-        if W.calls % W.every == 0 then
-            EachGroupRow(boss.group, function(row)
-                BossTestWriteGroup(row, winRow)
-                groupRows = groupRows + 1
-            end)
-            W.rows = groupRows
-        end
-        W.map, W.calls, groupRows = mapId, W.calls + 1, W.rows
-    end
-    local triggers, transitions, npcs, walks, woken, moved = 0, 0, 0, "", 0, nil
-    if boss.kind == "trigger" then
-        local ok, all = pcall(FindAllOf, "BP_MapGimmick_EventTrigger_C")
-        for _, a in ipairs(ok and all or {}) do
-            if Alive(a) then
-                local match = false
-                pcall(function()
-                    local ev = ObjText(a.m_EventList[1].EventId)
-                    match = (ev == boss.event or ev == STORY_BOSS_FIGHT)
+        for _, boss in ipairs(bosses) do
+            if W.calls % W.every == 0 then
+                local written = 0
+                EachGroupRow(boss.group, function(row)
+                    BossTestWriteGroup(row, boss.win or STORY_BOSS_WIN)
+                    written = written + 1
                 end)
-                if match then
-                    step("story boss: trigger m_EventList[1] -> " .. fightCond .. " / " .. STORY_BOSS_FIGHT)
-                    pcall(function()
-                        a.m_EventList[1].Condition = fightCond
-                        a.m_EventList[1].EventId = FName(STORY_BOSS_FIGHT)
-                    end)
-                    step("story boss: trigger m_FlagCondition and VisibleCondition -> " .. cond)
-                    pcall(function()
-                        a.m_FlagCondition = cond
-                        a.VisibleCondition = cond
-                    end)
-                    step("story boss: trigger SetGimmickCondition, SetVisible, SetActorEnableCollision")
-                    pcall(function() a:SetGimmickCondition(won and 1 or 0, false) end)
-                    pcall(function() a:SetVisible(not won) end)
-                    pcall(function() a:SetActorEnableCollision(not won) end)
-                    triggers = triggers + 1
-                end
+                W.rows[boss.group] = written
             end
+            counts[boss].group = W.rows[boss.group] or 0
         end
-    elseif boss.kind == "transition" then
-        local ok, all = pcall(FindAllOf, "BP_MapTransitionTrigger_C")
-        for _, a in ipairs(ok and all or {}) do
-            if Alive(a) then
-                local d, match = nil, false
-                pcall(function()
-                    d = a.mTransitionDataList[1]
-                    local ev = #d.EventList >= 1 and ObjText(d.EventList[1].EventId) or nil
-                    match = (Int(d.pointId) == boss.point or ev == boss.event or ev == STORY_BOSS_FIGHT)
-                end)
-                if match and d and won and boss.reopen then
-                    step("story boss: transition mTransitionDataList[1] -> a door again (won), fight row only on " .. cond)
-                    pcall(function()
-                        d.FlagCondition = ""
-                        d.isEventOnly = false
-                        d.EventList[1].Condition = cond
-                        d.EventList[1].EventId = FName(STORY_BOSS_FIGHT)
-                    end)
-                    transitions = transitions + 1
-                elseif match and d then
-                    step("story boss: transition mTransitionDataList[1] -> " .. fightCond .. ", isEventOnly true, " .. STORY_BOSS_FIGHT)
-                    pcall(function()
-                        d.FlagCondition = fightCond
-                        d.isEventOnly = true
-                        d.EventList[1].Condition = ""
-                        d.EventList[1].EventId = FName(STORY_BOSS_FIGHT)
-                    end)
-                    transitions = transitions + 1
-                end
-            end
-        end
+        W.map, W.calls = mapId, W.calls + 1
     end
-    if boss.unit then
-        local ok, all = pcall(FindAllOf, "BP_MapUnit_NPC_C")
-        for _, a in ipairs(ok and all or {}) do
-            if Alive(a) then
-                local uid
-                pcall(function() uid = Int(a.m_MapUnitId) end)
-                if uid == boss.unit then
-                    step("story boss: npc " .. boss.unit .. " m_VisiblFlagCondition -> " .. cond)
-                    pcall(function() a.m_VisiblFlagCondition = cond end)
-                    if boss.kind == "npc" then
-                        step("story boss: npc " .. boss.unit .. " m_EventSettings.EventList[1] -> " .. fightCond .. " / " .. STORY_BOSS_FIGHT)
+    local details = {}
+    for _, boss in ipairs(bosses) do
+        local fight = boss.fight or STORY_BOSS_FIGHT
+        local won = G.GetFlag(boss.flag) == true
+        local cond = "!{flag:" .. boss.flag .. "}"
+        local fightCond = cond .. "&{flag:" .. G.STORY_BOSS_READY_FLAG .. "}"
+        step(string.format("story boss: group %d, flag %d (won %s), fight row %s", boss.group, boss.flag, tostring(won), fight))
+        local fightRows, winRows, groupRows, standIns = counts[boss].fight, counts[boss].win, counts[boss].group, counts[boss].standIn
+        local triggers, transitions, npcs, walks, woken, moved = 0, 0, 0, "", 0, nil
+        if boss.kind == "trigger" then
+            local ok, all = pcall(FindAllOf, "BP_MapGimmick_EventTrigger_C")
+            for _, a in ipairs(ok and all or {}) do
+                if Alive(a) then
+                    local match = false
+                    pcall(function()
+                        local ev = ObjText(a.m_EventList[1].EventId)
+                        match = (ev == boss.event or ev == fight)
+                    end)
+                    if match then
+                        step("story boss: trigger m_EventList[1] -> " .. fightCond .. " / " .. fight)
                         pcall(function()
-                            local entry = a.m_EventSettings.EventList[1]
-                            entry.Condition = fightCond
-                            entry.EventList[1].Condition = ""
-                            entry.EventList[1].EventId = FName(STORY_BOSS_FIGHT)
+                            a.m_EventList[1].Condition = fightCond
+                            a.m_EventList[1].EventId = FName(fight)
                         end)
+                        step("story boss: trigger m_FlagCondition and VisibleCondition -> " .. cond)
+                        pcall(function()
+                            a.m_FlagCondition = cond
+                            a.VisibleCondition = cond
+                        end)
+                        step("story boss: trigger SetGimmickCondition, SetVisible, SetActorEnableCollision")
+                        pcall(function() a:SetGimmickCondition(won and 1 or 0, false) end)
+                        pcall(function() a:SetVisible(not won) end)
+                        pcall(function() a:SetActorEnableCollision(not won) end)
+                        triggers = triggers + 1
                     end
-                    step("story boss: npc " .. boss.unit .. " SetVisible, SetActorHiddenInGame, SetActorEnableCollision")
-                    pcall(function() a:SetVisible(not won) end)
-                    pcall(function() a:SetActorHiddenInGame(won) end)
-                    pcall(function() a:SetActorEnableCollision(not won) end)
-                    npcs = npcs + 1
+                end
+            end
+        elseif boss.kind == "transition" then
+            local ok, all = pcall(FindAllOf, "BP_MapTransitionTrigger_C")
+            for _, a in ipairs(ok and all or {}) do
+                if Alive(a) then
+                    local d, match = nil, false
+                    pcall(function()
+                        d = a.mTransitionDataList[1]
+                        local ev = #d.EventList >= 1 and ObjText(d.EventList[1].EventId) or nil
+                        match = (Int(d.pointId) == boss.point or ev == boss.event or ev == fight)
+                    end)
+                    if match and d and won and boss.reopen then
+                        step("story boss: transition mTransitionDataList[1] -> a door again (won), fight row only on " .. cond)
+                        pcall(function()
+                            d.FlagCondition = ""
+                            d.isEventOnly = false
+                            d.EventList[1].Condition = cond
+                            d.EventList[1].EventId = FName(fight)
+                        end)
+                        transitions = transitions + 1
+                    elseif match and d then
+                        step("story boss: transition mTransitionDataList[1] -> " .. fightCond .. ", isEventOnly true, " .. fight)
+                        pcall(function()
+                            d.FlagCondition = fightCond
+                            d.isEventOnly = true
+                            d.EventList[1].Condition = ""
+                            d.EventList[1].EventId = FName(fight)
+                        end)
+                        transitions = transitions + 1
+                    end
                 end
             end
         end
-    end
-    if boss.kind == "data" then
-        local ok, all = pcall(FindAllOf, "BP_MapTransitionTrigger_C")
-        for _, a in ipairs(ok and all or {}) do
-            if Alive(a) then
-                pcall(function()
-                    local data = a.mTransitionDataList
-                    for i = 1, #data do
-                        local list = data[i].eventList2
-                        local ev = #list >= 1 and ObjText(list[1].EventId) or nil
-                        if ev == boss.event or ev == STORY_BOSS_FIGHT then
-                            step("story boss: transition mTransitionDataList[" .. i .. "] -> " .. fightCond .. ", eventList2[1] " .. STORY_BOSS_FIGHT)
-                            data[i].FlagCondition = fightCond
-                            data[i].isEventOnly = true
-                            list[1].Condition = ""
-                            list[1].EventId = FName(STORY_BOSS_FIGHT)
-                            transitions = transitions + 1
+        if boss.unit then
+            local ok, all = pcall(FindAllOf, "BP_MapUnit_NPC_C")
+            for _, a in ipairs(ok and all or {}) do
+                if Alive(a) then
+                    local uid, placed
+                    pcall(function() uid, placed = Int(a.m_MapUnitId), Int(a.m_UniqueId) end)
+                    if uid == boss.unit and (boss.uid == nil or placed == boss.uid) then
+                        step("story boss: npc " .. boss.unit .. " m_VisiblFlagCondition -> " .. cond)
+                        pcall(function() a.m_VisiblFlagCondition = cond end)
+                        if boss.kind == "npc" then
+                            step("story boss: npc " .. boss.unit .. " m_EventSettings.EventList[1] -> " .. fightCond .. " / " .. fight)
+                            pcall(function()
+                                local entry = a.m_EventSettings.EventList[1]
+                                entry.Condition = fightCond
+                                entry.EventList[1].Condition = ""
+                                entry.EventList[1].EventId = FName(fight)
+                            end)
                         end
+                        step("story boss: npc " .. boss.unit .. " SetVisible, SetActorHiddenInGame, SetActorEnableCollision")
+                        pcall(function() a:SetVisible(not won) end)
+                        pcall(function() a:SetActorHiddenInGame(won) end)
+                        pcall(function() a:SetActorEnableCollision(not won) end)
+                        npcs = npcs + 1
                     end
-                end)
+                end
             end
         end
-    end
-    if boss.kind == "list" then
-        local ok, all = pcall(FindAllOf, boss.class)
-        for _, a in ipairs(ok and all or {}) do
-            if Alive(a) then
-                pcall(function()
-                    local list = a[boss.field]
-                    for i = 1, #list do
-                        local ev = ObjText(list[i].EventId)
-                        if ev == boss.event or (boss.also and ev == boss.also) or ev == STORY_BOSS_FIGHT then
-                            step("story boss: " .. boss.class .. " " .. boss.field .. "[" .. i .. "] -> " .. fightCond .. " / " .. STORY_BOSS_FIGHT)
-                            list[i].Condition = fightCond
-                            list[i].EventId = FName(STORY_BOSS_FIGHT)
-                            if boss.size and not won then
-                                step(string.format("story boss: SetActorScale3D %s %s %s", boss.size.X, boss.size.Y, boss.size.Z))
-                                a:SetActorScale3D(boss.size)
-                            end
-                            if boss.move and not won and Int(a.m_UniqueId) == boss.move.uid then
-                                local okMove, what = pcall(G.MoveZone, a, boss.move, step)
-                                moved = okMove and what or ("zone " .. boss.move.uid .. " not moved: " .. tostring(what))
-                            end
-                            triggers = triggers + 1
-                            if boss.show then
-                                step("story boss: VisibleCondition -> " .. cond .. ", SetActorHiddenInGame, SetActorEnableCollision")
-                                a.VisibleCondition = cond
-                                a:SetActorHiddenInGame(won)
-                                a:SetActorEnableCollision(not won)
-                            end
-                            -- The game judges a zone once, at the map's load, from the rows as
-                            -- they were then, and turns it off (m_GimmickCondition 1). It looks
-                            -- again only when a flag changes in the game's own way, such as a
-                            -- shiny taken, so the first pass did nothing (round 76). Doors are
-                            -- left alone: they have always worked.
-                            if not won and boss.class:find("EventTrigger", 1, true) and a.m_GimmickCondition ~= 0 then
-                                step("story boss: SetGimmickCondition 0 (active)")
-                                a:SetGimmickCondition(0, false)
-                                woken = woken + 1
-                            end
-                            if boss.nowalk then
-                                step("story boss: " .. boss.field .. "[" .. i .. "].MoveInfo.MoveTargetPoint -> none")
-                                pcall(function() list[i].MoveInfo.MoveTargetPoint = nil end)
-                                local target = list[i].MoveInfo.MoveTargetPoint
-                                walks = "; walk " .. ((target == nil or not target:IsValid()) and "off" or "kept")
+        if boss.kind == "data" then
+            local ok, all = pcall(FindAllOf, "BP_MapTransitionTrigger_C")
+            for _, a in ipairs(ok and all or {}) do
+                if Alive(a) then
+                    pcall(function()
+                        local data = a.mTransitionDataList
+                        for i = 1, #data do
+                            local list = data[i].eventList2
+                            local ev = #list >= 1 and ObjText(list[1].EventId) or nil
+                            if ev == boss.event or ev == fight then
+                                step("story boss: transition mTransitionDataList[" .. i .. "] -> " .. fightCond .. ", eventList2[1] " .. fight)
+                                data[i].FlagCondition = fightCond
+                                data[i].isEventOnly = true
+                                list[1].Condition = ""
+                                list[1].EventId = FName(fight)
+                                transitions = transitions + 1
                             end
                         end
-                    end
-                end)
+                    end)
+                end
             end
         end
+        if boss.kind == "list" then
+            local ok, all = pcall(FindAllOf, boss.class)
+            for _, a in ipairs(ok and all or {}) do
+                if Alive(a) then
+                    pcall(function()
+                        local list = a[boss.field]
+                        for i = 1, #list do
+                            local ev = ObjText(list[i].EventId)
+                            if ev == boss.event or (boss.also and ev == boss.also) or ev == fight then
+                                step("story boss: " .. boss.class .. " " .. boss.field .. "[" .. i .. "] -> " .. fightCond .. " / " .. fight)
+                                list[i].Condition = fightCond
+                                list[i].EventId = FName(fight)
+                                if boss.size and not won then
+                                    step(string.format("story boss: SetActorScale3D %s %s %s", boss.size.X, boss.size.Y, boss.size.Z))
+                                    a:SetActorScale3D(boss.size)
+                                end
+                                if boss.move and not won and Int(a.m_UniqueId) == boss.move.uid then
+                                    local okMove, what = pcall(G.MoveZone, a, boss.move, step)
+                                    moved = okMove and what or ("zone " .. boss.move.uid .. " not moved: " .. tostring(what))
+                                end
+                                triggers = triggers + 1
+                                if boss.show then
+                                    step("story boss: VisibleCondition -> " .. cond .. ", SetActorHiddenInGame, SetActorEnableCollision")
+                                    a.VisibleCondition = cond
+                                    a:SetActorHiddenInGame(won)
+                                    a:SetActorEnableCollision(not won)
+                                end
+                                -- The game judges a zone once, at the map's load, from the rows as
+                                -- they were then, and turns it off (m_GimmickCondition 1). It looks
+                                -- again only when a flag changes in the game's own way, such as a
+                                -- shiny taken, so the first pass did nothing (round 76). Doors are
+                                -- left alone: they have always worked.
+                                if not won and boss.class:find("EventTrigger", 1, true) and a.m_GimmickCondition ~= 0 then
+                                    step("story boss: SetGimmickCondition 0 (active)")
+                                    a:SetGimmickCondition(0, false)
+                                    woken = woken + 1
+                                end
+                                if boss.nowalk then
+                                    step("story boss: " .. boss.field .. "[" .. i .. "].MoveInfo.MoveTargetPoint -> none")
+                                    pcall(function() list[i].MoveInfo.MoveTargetPoint = nil end)
+                                    local target = list[i].MoveInfo.MoveTargetPoint
+                                    walks = "; walk " .. ((target == nil or not target:IsValid()) and "off" or "kept")
+                                end
+                            end
+                        end
+                    end)
+                end
+            end
+        end
+        local detail = string.format("map %d group %d flag %d (won %s): %d fight, %d win (%d with the stand-in), %d group rows; %d triggers, %d transitions, %d npcs%s%s",
+            mapId, boss.group, boss.flag, tostring(won), fightRows, winRows, standIns, groupRows, triggers, transitions, npcs, walks,
+            woken > 0 and ("; " .. woken .. " zones turned on") or "")
+        if moved then detail = detail .. "; " .. moved end
+        details[#details + 1] = detail
     end
-    local detail = string.format("map %d group %d flag %d (won %s): %d fight, %d win (%d with the stand-in), %d group rows; %d triggers, %d transitions, %d npcs%s%s",
-        mapId, boss.group, boss.flag, tostring(won), fightRows, winRows, standIns, groupRows, triggers, transitions, npcs, walks,
-        woken > 0 and ("; " .. woken .. " zones turned on") or "")
-    if moved then detail = detail .. "; " .. moved end
-    return true, detail
+    return true, table.concat(details, " | ")
 end
 
 -- Round 122: puts a story zone where its boss's fight should start (`move.at`, the zone's centre,

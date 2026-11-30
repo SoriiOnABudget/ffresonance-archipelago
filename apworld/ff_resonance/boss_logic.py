@@ -128,6 +128,9 @@ BOSS_NEEDS: dict[int, Callable[[Callable[[str], bool]], bool]] = {
     9027: lambda has: has("water"),                                                         # Emperor of Zoldaad
     9035: lambda has: has("fire") or has("dark"),                                           # Byblos
     9050: lambda has: has("earth") or has("light"),                                         # Dante
+    9904: lambda has: has("lightning"),                                                     # Guardian
+    # No weakness, and his first duel has 5000 HP: tier C's baseline is the rule.
+    9042: lambda has: True,                                                                 # Lasswell
 }
 
 

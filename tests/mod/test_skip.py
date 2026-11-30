@@ -706,10 +706,53 @@ assert (lua(lift + ".loc.X"), lua(lift + ".loc.Y"), lua(lift + ".loc.Z")) == (-4
 assert lua(lift + ".size.X") == 8 and lua(upper + ".loc.Y") == 13085 and lua(upper + ".size") is None
 assert "zone 47 moved from -940, 12019, 0 to -400, 13780, 40" in detail, detail
 ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
-assert detail.endswith("; zone 47 in place"), detail
+assert detail.split(" | ")[0].endswith("; zone 47 in place"), detail
+# Round 134 (Stage B.2a): Guardian on the same map, at zone 50, with a fight row and a win row of
+# his own, so his win sets his flag and Adrastea's sets hers. His fight row is a borrowed Arcane
+# Library shelf's, whose own shelf flag is emptied.
+L.execute("""
+talkRows.C05_Library_EncountA = { EventType = 0, encountGroupId = 9033, OnFlagList = arr({ 535 }) }
+talkRows.Gim_EV_Majipot_Delete_03 = { EventType = 0, OnFlagList = arr({ 916 }), ObtainItemList = arr({}, { ID = 0, Num = 0 }) }
+storyActors.BP_MapGimmick_EventTrigger_C[6] = { IsValid = function() return true end, HasAnyInternalFlags = function() return false end,
+  HasAnyFlags = function() return false end, m_UniqueId = 50, m_GimmickCondition = 0,
+  m_EventList = arr({ { Condition = "{progress:0}==2095", EventId = nameOf("C02_Moburizu_008_01") } }) }""")
+ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
+adrastea, guardian = detail.split(" | ")
+guardian_zone, guardian_win = "storyActors.BP_MapGimmick_EventTrigger_C[6].m_EventList[1]", "talkRows.Gim_EV_Majipot_Delete_03"
+assert adrastea.startswith("map 3060 group 9016") and guardian.startswith("map 3060 group 9904"), detail
+assert "1 fight, 1 win (1 with the stand-in)" in guardian and "1 triggers" in guardian, guardian
+assert lua(guardian_zone + ".Condition") == "!{flag:1258}&{flag:1441}"
+assert lua(guardian_zone + ".EventId:ToString()") == "C05_Library_EncountA", "his own fight row"
+assert lua("talkRows.C05_Library_EncountA.encountGroupId") == 9904 and lua("#talkRows.C05_Library_EncountA.OnFlagList") == 0
+assert lua(guardian_win + ".OnFlagList[1]") == 1258 and lua(shipyard_win + ".OnFlagList[1]") == 1252, "each win its own flag"
+assert lua(lift + ".m_EventList[1].EventId:ToString()") == "SubEv_C02_SymbolEnemy_Encount", "Adrastea's zones keep the shared row"
 L.execute("mockMap = 1000")
 L.execute("G.SyncStoryBossTrigger(say)")
 assert lua(shipyard_win + ".OnFlagList[1]") == 914 and lua(f"#{shipyard_win}.ObtainItemList") == 0, "Siren's Tower pot's row again"
+assert lua(guardian_win + ".OnFlagList[1]") == 916, "the Wind Shrine pot's row again"
+# Lasswell's pawn (unit 20, uid 8) on Gelidus's map: only that pawn, not the other Lasswell (uid 7)
+L.execute("""
+talkRows.C05_Library_EncountB = { EventType = 0, encountGroupId = 9097, OnFlagList = arr({ 536 }) }
+talkRows.Gim_EV_Majipot_Delete_05 = { EventType = 0, OnFlagList = arr({ 918 }), ObtainItemList = arr({}, { ID = 0, Num = 0 }) }
+local function lasswell(uid, cond)
+  return { IsValid = function() return true end, HasAnyInternalFlags = function() return false end,
+    HasAnyFlags = function() return false end, m_MapUnitId = 20, m_UniqueId = uid, m_VisiblFlagCondition = cond,
+    m_EventSettings = { EventList = arr({ { Condition = "", EventList = arr({ { Condition = "", EventId = nameOf("C06_623_01") } }) } }) },
+    SetVisible = function(s, v) s.vis = v end, SetActorHiddenInGame = function(s, v) s.bHidden = v end,
+    SetActorEnableCollision = function(s, v) s.col = v end }
+end
+storyActors.BP_MapUnit_NPC_C[3] = lasswell(7, "{progress:0}==6140")
+storyActors.BP_MapUnit_NPC_C[4] = lasswell(8, "{progress:0}==6150")
+mockMap = 3250""")
+ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
+gelidus_part, lasswell_part = detail.split(" | ")
+assert "1 npcs" in lasswell_part and "1 fight, 1 win" in lasswell_part, lasswell_part
+pawn = "storyActors.BP_MapUnit_NPC_C[4]"
+assert lua(pawn + ".m_VisiblFlagCondition") == "!{flag:1259}" and lua(pawn + ".bHidden") is False
+assert lua(pawn + ".m_EventSettings.EventList[1].Condition") == "!{flag:1259}&{flag:1441}"
+assert lua(pawn + ".m_EventSettings.EventList[1].EventList[1].EventId:ToString()") == "C05_Library_EncountB"
+assert lua("storyActors.BP_MapUnit_NPC_C[3].m_VisiblFlagCondition") == "{progress:0}==6140", "the other pawn stays the story's"
+assert lua("talkRows.Gim_EV_Majipot_Delete_05.OnFlagList[1]") == 1259 and lua(pot) == 1249, "Gelidus keeps the shared win row"
 L.execute("mockMap = 1000")   # the world map: no story boss (3060 has Adrastea since round 121)
 ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
 assert ok is None and lua(pot) == 915, "off a story boss map, magic pot win row restores flag 915"

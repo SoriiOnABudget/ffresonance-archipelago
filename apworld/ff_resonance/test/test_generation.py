@@ -28,7 +28,7 @@ QUEST_LOCATIONS = 31    # the quest log's 33, less two boss quests (round 133: t
 QUEST_SECOND_REWARDS = 17   # round 98: 9 quests give a second item or a vision, 8 give gil
 # Quest items the game never tests (docs/side_quests.md, section 2): out of the pool.
 QUEST_ONLY_ITEMS = (20020, 20023, 20024, 20025, 20026, 20027, 20028, 20029, 20030, 20031, 20032)
-CAVE_MASTERS, STORY_BOSSES, OPTIONAL_BOSSES = 15, 27, 4   # round 71: ten more; round 72: Behemoth out; round 121: Adrastea; round 134: five more
+CAVE_MASTERS, STORY_BOSSES, OPTIONAL_BOSSES = 15, 29, 4   # round 71: ten more; round 72: Behemoth out; round 121: Adrastea; round 134: seven more
 FRAGMENT_BOSSES = CAVE_MASTERS + STORY_BOSSES + OPTIONAL_BOSSES   # round 97: every boss gives one
 # Round 97: the NPC gifts are always locations, but the Magi-tenna's, which goes with the radar.
 GIFTS_ON = [g for g in GIFTS if not g.get("radar_part")]
