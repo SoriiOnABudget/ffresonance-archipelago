@@ -279,6 +279,12 @@ Where the base weapons come from:
 - A rank's first clear can be seen: flags 116 to 119, with the rank's Proof of Victory. So the Arena is four locations, one per rank.
 - Levels by rank: 27 to 37, 40 to 48, 55 to 70, and 75 to 99 (Shinryu 95, Omega 99). Rank 2's first clear also gives the Gaia Hammer.
 
+### Decided with the user (2026-11-30)
+
+- Lasswell's and Evan's duels are fought by the whole party, through the shared fight row.
+- Every new boss gives a Crystal Fragment as well as its shuffled item, Twelve Arms and the Arena included when their options are on.
+- The Gaia Hammer is a key item in the pool, so Titan needs only the hammer.
+
 ### Not bosses
 
 The 12 magic pots (9122 to 9133, flags 914 to 925, levels 15 to 55) are event fights too. They are item puzzles; they could be locations later.
