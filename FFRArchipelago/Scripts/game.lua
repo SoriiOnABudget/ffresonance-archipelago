@@ -3992,8 +3992,8 @@ end
 -- the spawned gimmick out. Returns the object's path and a summary.
 G.BOSS_DOT = { pkg = "/Game/BP/Map/Gimmick/BP_MapGimmick_DotObject", name = "BP_MapGimmick_DotObject",
     units = "/Game/Datatable/Asset/Map/DT_MapUnitAsset.DT_MapUnitAsset",
-    gimmicks = "/Game/Datatable/Asset/Map/DT_MapGimmickAsset.DT_MapGimmickAsset" }
-function G.BossDotSpawn(unitId, anim, say, inspect)
+    gimmicks = "/Game/Datatable/Asset/Map/DT_MapGimmickAsset.DT_MapGimmickAsset", fight = "C05_Library_EncountE" }
+function G.BossDotSpawn(unitId, anim, say, inspect, group)
     local D = G.BOSS_DOT
     local pose, why = G.PlayerPose()
     if not pose then return nil, "no player: " .. tostring(why) end
@@ -4030,6 +4030,26 @@ function G.BossDotSpawn(unitId, anim, say, inspect)
             actor.m_GimmickId = unitId
             actor.m_AnimationName = FName(anim)
         end)
+        -- Part nine: with `group`, interacting with the gimmick starts that battle. Its event list
+        -- runs a spare Arcane Library fight row (story-only shelves) set to the group, and its
+        -- interact type is Battle (eMapInteractType 10; it is Check, 4, as shipped).
+        if group then
+            say("fight row " .. G.BOSS_DOT.fight .. " -> group " .. group .. "; m_EventList[1] and m_MapInteractType 10")
+            EachTalkRow(function(_, row)
+                row.encountGroupId = group
+                if #row.OnFlagList > 0 then row.OnFlagList:Empty() end
+            end, { G.BOSS_DOT.fight })
+            pcall(function()
+                local list = actor.m_EventList
+                local _ = list[1]
+                list[1].Condition = ""
+                list[1].EventId = FName(G.BOSS_DOT.fight)
+                actor.m_MapInteractType = 10
+            end)
+            local events = "?"
+            pcall(function() events = tostring(#actor.m_EventList) .. " " .. ObjText(actor.m_EventList[1].EventId) end)
+            say("m_EventList reads " .. events)
+        end
         local readId = "?"
         pcall(function() readId = tostring(Int(actor.m_GimmickId)) end)
         say("m_GimmickId reads " .. readId .. "; FinishSpawningActor")
@@ -4047,6 +4067,14 @@ function G.BossDotSpawn(unitId, anim, say, inspect)
         end)
     end
     if not (actor and Alive(actor)) then return nil, "the gimmick is gone" end
+    -- Part nine: a body the player cannot walk through, about a pawn's size.
+    say("collision: SetBoxExtent 60, 60, 100, SetCollisionProfileName BlockAllDynamic, SetActorEnableCollision")
+    pcall(function()
+        local box = actor.m_pRootBoxComponent
+        box:SetBoxExtent({ X = 60, Y = 60, Z = 100 }, true)
+        box:SetCollisionProfileName(FName("BlockAllDynamic"), true)
+        actor:SetActorEnableCollision(true)
+    end)
     local path = G.PathOf(actor)
     local id, project = "?", "?"
     pcall(function() id = tostring(Int(actor.m_GimmickId)) end)

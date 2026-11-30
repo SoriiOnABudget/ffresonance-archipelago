@@ -2580,6 +2580,25 @@ assert L.eval(f'dotAdded["FFRAP_Boss_{ELFDRIT_MAP_UNIT}"] == dotUnitRow') is Tru
 assert L.eval("dotSpawned.startedWith") == ELFDRIT_MAP_UNIT and L.eval("dotSpawned.anim") == "idle2", "written before it starts up"
 assert L.eval("dotSpawned.at.Y") == 200, "200 in front of the player"
 assert L.eval("dotInspected") == "dot" and f"with gimmick id {ELFDRIT_MAP_UNIT}" in L.eval("dotLine"), L.eval("dotLine")
+# Part nine: with a battle group, interacting with it starts the fight (its event list runs the
+# spare fight row; interact type Battle), and its box is solid.
+IPOOH_GROUP = 2010
+L.execute(f"""
+local items = {{}}
+dotSpawned.m_EventList = setmetatable({{}}, {{ __len = function() return #items end,
+  __index = function(_, i) if i == #items + 1 then items[i] = {{}} end return items[i] end }})
+dotSpawned.m_pRootBoxComponent = {{ SetBoxExtent = function(self, e) self.extent = e end,
+  SetCollisionProfileName = function(self, n) self.profile = n:ToString() end }}
+function dotSpawned:SetActorEnableCollision(on) self.collision = on end
+prevPoseDot = G.PlayerPose
+G.PlayerPose = function() return {{ x = 0, y = 0, z = 0, fx = 0, fy = 1, world = {{}} }} end
+fightPath, fightLine = G.BossDotSpawn({ELFDRIT_MAP_UNIT}, "idle2", function() end, nil, {IPOOH_GROUP})
+G.PlayerPose = prevPoseDot
+""")
+assert L.eval("dotSpawned.m_EventList[1].EventId:ToString()") == L.eval("G.BOSS_DOT.fight") and L.eval("dotSpawned.m_EventList[1].Condition") == ""
+assert L.eval("dotSpawned.m_MapInteractType") == 10, "Battle"
+assert L.eval("dotSpawned.m_pRootBoxComponent.profile") == "BlockAllDynamic" and L.eval("dotSpawned.collision") is True
+assert L.eval("dotSpawned.m_pRootBoxComponent.extent.Z") == 100
 print("boss dot spawn: ok")
 
 # Round 78: a side quest's reward row loses the location's item (round 81: no stand-in Potion),

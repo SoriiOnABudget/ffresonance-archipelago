@@ -2760,7 +2760,7 @@ end)
 --   ffrap_bosspawn force <map unit id>
 --   ffrap_bosspawn project <sprite project path> <anim pack> <animation>
 --   ffrap_bosspawn spawn <map unit id> [BP_MapUnit_NPC | BP_MapUnit_NPC_Fixation] (crashes: round 134)
---   ffrap_bosspawn dot <map unit id> [animation]
+--   ffrap_bosspawn dot <map unit id> [animation] [battle group]
 command("ffrap_bosspawn", function(p)
     local mode = p and p[1]
     local args
@@ -2775,7 +2775,7 @@ command("ffrap_bosspawn", function(p)
                     f:write(key, "\t", (tostring(value):gsub("[\t\r\n]", " ")), "\n")
                 end)
                 f:close()
-            end)
+            end, tonumber(p[4]))
         else
             path, line = game.BossPawnSpawn(tonumber(p[2]), p[3] or "BP_MapUnit_NPC", say)
         end
@@ -2788,7 +2788,7 @@ command("ffrap_bosspawn", function(p)
     elseif mode == "project" and p[2] and p[3] and p[4] then
         args = { path = p[2], pack = p[3], anim = p[4] }
     else
-        notify("Usage: ffrap_bosspawn force 380 | dot 380 [idle2] | spawn 380 | project <path> <pack> <anim>")
+        notify("Usage: ffrap_bosspawn dot 380 [idle2] [battle group] | force 380 | project <path> <pack> <anim>")
         return
     end
     local line = game.BossPawnProbe(mode, args, function(step) log("boss pawn: " .. step) end)
