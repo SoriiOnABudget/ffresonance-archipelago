@@ -31,6 +31,7 @@
 --   ffrap_apmenu options|text|tabs [only|all]|mode ap|game  rounds 85-86 probe: the Options screen as the page
 --   ffrap_apmenu split on|off  the page's two tabs, Settings and Seed (on), or one (off)
 --   ffrap_apmenu seedrows command|heading  the Seed tab's lines as rows the cursor can take (the default) or headings
+--   ffrap_cards [on|off]      round 128: the save cards' records, or their Archipelago line on or off
 --   ffrap_apmenu live on|off  round 126 test: a flip of Custom scaling builds the Settings list again at once
 --   ffrap_logo                   place the Archipelago logo on the mod's title line manually
 --   ffrap_layout <text>          log the panels holding some on-screen text
@@ -212,6 +213,9 @@ local state = {
 -- every 5 s). Each has its own tick of the ten now; settings and the chest blanking take odd ticks,
 -- away from the locks and the loot scan.
 state.STATUS_AT = { scale = 0, status = 2, level = 4, settings = 5, blank = 7, skills = 9 }
+-- Round 128 (IDEAS.md idea 11): which Archipelago game each save slot holds, for the slot cards.
+state.cards = require("cards")
+state.cardsOn = true   -- ffrap_cards off leaves the cards as the game draws them
 
 -- Round 77: a crash about a second after a map change, in a game-thread Lua loop (FName::ToString
 -- on a freed object, as in round 71). The stack does not say which mod's loop: FFRS_QoL runs eight.
@@ -531,7 +535,7 @@ local function newSession(key)
     state.scouts, state.walked, state.walkMap = {}, nil, nil
     seedCfg.party, seedCfg.finalboss, seedCfg.chocobo, seedCfg.airship, seedCfg.continent, seedCfg.radar = nil, nil, nil, nil, nil, nil
     seedCfg.quests, seedCfg.quest2, seedCfg.goal, seedCfg.checks, seedCfg.hidequests = nil, nil, nil, nil, nil
-    seedCfg.forge, seedCfg.keyitems = nil, nil
+    seedCfg.forge, seedCfg.keyitems, seedCfg.server, seedCfg.player = nil, nil, nil, nil
     game.blankRadarParts = false
     if save.apObj ~= nil and save.apObj == save.obj and save.autoDone then save.reskip = true end
     save.obj = nil     -- judge the loaded save again for this session
@@ -629,6 +633,9 @@ local function readInbox(initial)
                 state.scouts[key] = { item = item, player = player or "", flags = tonumber(flags) or 0,
                                       own = own == "1" }
             end
+        elseif f[1] == "server" or f[1] == "player" then
+            -- Round 128: the server and the slot name, for the save cards.
+            seedCfg[f[1]] = (f[2] and f[2] ~= "") and f[2] or nil
         elseif f[1] == "client" then
             -- The client's world version, written each time it connects.
             local client = tostring(f[2]) .. " (build " .. tostring(f[3] or "?") .. ")"
@@ -1389,8 +1396,35 @@ local function bindLoaded()
     if save.slot ~= nil then linkSlot(save.slot, state.applied) end
     saveState()
     setOk(true)
+    state.cardFor(save.slot, save.ticks)
     state.syncPending = true   -- whatever this save has already looted counts
     notify("Archipelago: this save is linked to the seed" .. (save.slot and (" (slot " .. save.slot .. ")") or ""))
+end
+
+-- Round 128: the card record of the save in `slot` with timestamp `ticks`. The session's save
+-- gets one. A save of another game just written (`saved`) takes the slot's record away; a load
+-- of one leaves it, as an older seed's save keeps its own record.
+state.cardFor = function(slot, ticks, saved)
+    if slot == nil or ticks == nil then return end
+    if state.seed and save.ok then
+        if state.cards.set(slot, ticks, state.seed, seedCfg.server, seedCfg.player) then
+            log("save cards: slot " .. slot .. " holds " .. state.seed .. " (" .. tostring(seedCfg.player) ..
+                " on " .. tostring(seedCfg.server) .. ")")
+        end
+    elseif saved and state.cards.clear(slot) then
+        log("save cards: slot " .. slot .. " now holds another game")
+    end
+end
+-- The Load and Save screens' cards (game.SaveCards): on the tick, and on the fast tick while
+-- cards are on screen, so a card scrolled into view gets its line at once.
+state.cardsTick = function(fast)
+    if not state.cardsOn or (fast and not state.cardsOpen) then return end
+    local seen, lined = game.SaveCards(state.cards.line, log)
+    state.cardsOpen = #seen > 0
+    local text = #seen > 0 and ("save cards: the Archipelago line on slots [" .. table.concat(lined, ",") ..
+        "] of [" .. table.concat(seen, ",") .. "]") or nil
+    if text and text ~= state.cardsLogged then log(text) end
+    state.cardsLogged = text
 end
 
 -- Follows the loaded save: a new save object is a load or a new game, and a new timestamp on
@@ -1431,6 +1465,7 @@ local function followSave()
         end
         log("save loaded: slot " .. tostring(save.slot) .. ", session slots [" .. slotsText(true) .. "]")
         judgeSave()
+        state.cardFor(save.slot, ticks)
         waitingDirty = true
         if save.newStartDue then
             save.newStartDue = false
@@ -1442,9 +1477,11 @@ local function followSave()
         save.ticks, save.pending, save.pendingItems = ticks, ticks, state.applied
     end
     if save.pending then
-        local slot = game.SlotForTicks(save.pending)   -- the summary can catch up a moment later
+        local savedTicks = save.pending
+        local slot = game.SlotForTicks(savedTicks)   -- the summary can catch up a moment later
         if slot ~= nil then
             save.pending, save.slot = nil, slot
+            state.cardFor(slot, savedTicks, true)
             if state.seed and save.ok then
                 local new = not state.slots[slot]
                 linkSlot(slot, save.pendingItems or state.applied)
@@ -1948,6 +1985,8 @@ local function tick()
     end
     state.mark("menu")
     if titleReady or game.InGame() then pcall(menuTick) end
+    state.mark("cards")
+    pcall(state.cardsTick, false)
     -- Apply the seed's airship spawn condition before a map loads so a new game starts hidden if needed.
     -- Round 100: only for the seed's save; a save of the game's own gets the game's condition back.
     if state.ticks % LOCKS_EVERY == 0 then
@@ -2624,6 +2663,26 @@ state.apMenuPage = function()
     end
     return lines
 end
+-- Round 128: the save cards' records (ffrap_cards), or their line on or off.
+command("ffrap_cards", function(p)
+    local what = tostring(p and p[1] or ""):lower()
+    if what == "on" or what == "off" then
+        state.cardsOn = what == "on"
+        if not state.cardsOn then
+            game.SaveCards(function() return nil end, log)
+            state.cardsOpen = false
+        end
+        notify("Save cards: the Archipelago line " .. what)
+        return
+    end
+    local n = 0
+    for slot, r in pairs(state.cards.slots) do
+        n = n + 1
+        log(string.format("save cards: slot %d, save %s, session %s, player %s, server %s", slot, r.ticks, r.session,
+            r.player, r.server))
+    end
+    notify("Save cards: " .. n .. " slots recorded (in the log)")
+end)
 command("ffrap_apmenu", function(p)
     local A = game.APMENU
     local what = tostring(p and p[1] or ""):lower()
@@ -4247,6 +4306,7 @@ end)
 
 bridge.init(MOD_DIR)
 loadState()
+state.cards.load(MOD_DIR .. "ap_saves.txt")
 loadSeen()
 readCrossings()
 for _, f in ipairs(bridge.readOut()) do
@@ -4265,6 +4325,10 @@ local function fastTick()
     if state.apMenu then
         state.mark("fast: page")
         pcall(state.apMenuFast)
+    end
+    if state.cardsOpen then
+        state.mark("fast: cards")
+        pcall(state.cardsTick, true)
     end
     if not game.InGame() or state.inGameTicks <= SETTLE_TICKS or not sessionSave() then return end
     state.mark("fast: pop-up")

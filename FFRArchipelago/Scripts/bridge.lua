@@ -9,6 +9,8 @@
 --                                                 2 useful, 4 trap); name: the item's name as the label shows it
 --     msg  <text>                                 shown on screen, not stored
 --     client <world version> <build>              the client that wrote the file
+--     server <host:port>                          the server the client is connected to, for the save cards
+--     player <name>                               the slot's name, for the save cards
 --     cfg blank <0|1>                             chest blanking
 --     cfg openworld <0|1>                         the open world start and continent locks
 --     cfg party <unit,unit,...>                   the starting party, leader first
@@ -48,7 +50,7 @@ local B = {}
 -- Round 74: the mod's version changes once per release, so its build (an FNV-1a hash of its
 -- scripts) tells test installs apart. Carriage returns are skipped: a CRLF and an LF copy match.
 -- tests/mod/test_main.py checks it against a Python copy of the same hash.
-B.SCRIPTS = { "main.lua", "game.lua", "bridge.lua", "field_items.lua", "quests.lua", "gifts.lua" }
+B.SCRIPTS = { "main.lua", "game.lua", "bridge.lua", "field_items.lua", "quests.lua", "gifts.lua", "cards.lua" }
 
 function B.build(dir)
     if B.buildId then return B.buildId end

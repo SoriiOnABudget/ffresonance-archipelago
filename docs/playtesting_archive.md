@@ -1988,3 +1988,9 @@ Not seen in game: whether the game's first placement reads `initSpawnPointId` as
 - **The presets do not change:** each strength's boss HP pair is its old power pair (`bossHp` in `SEED_SCALES`). The small-party cut (12% a missing member) applies to both.
 - **A player who had Custom on keeps the bosses' HP:** a Boss HP never set follows Boss power.
 - **Log:** the custom curve has six numbers (`custom 92/85/100/103/105/105`), and the scale line reads `bosses centre N (L%), HP H%, power P%`.
+
+**Round 128 build, part two (mod 0.63.2 build 9e12a974, apworld 0.32.2 build 061daaa7): the save cards (idea 11, roadmap C.3).**
+- **The client** writes `server <host:port>` (without `ws://` or `wss://`) and `player <slot name>` into `ap_in.txt` at each session start.
+- **The mod keeps a record per slot** in `ap_saves.txt` (new module `cards.lua`): the save's timestamp, the session, the server and the player. A save by the linked game writes it; a save by another game takes it away; loading the linked save writes it too, so older saves get one. A record shows only while the slot's summary still has its timestamp, so a slot saved over without the mod shows nothing.
+- **The card** (`WBP_SaveData_Entry_C`, from its Blueprint: `SlotIndex`, `Vertical_Mid` with the chapter and place names, 1100 x 240) gets a TextBlock of ours at the end of `Vertical_Mid`, in `Text_PlaceName`'s font at size 22, gold. The list reuses cards as it scrolls, so each pass reads the card's slot and shows or hides the line; the line is found again by its name (`FFRAP_Card_N`), never kept. The tick looks for cards (also on the title screen), and the fast tick keeps them current while they are on screen. The first line made in a run logs each step.
+- **`ffrap_cards`** lists the records; `ffrap_cards off|on` hides or shows the lines.

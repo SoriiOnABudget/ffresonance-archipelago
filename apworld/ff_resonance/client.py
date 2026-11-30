@@ -67,6 +67,11 @@ def clean(text: Any) -> str:
     return " ".join(str(text).split())
 
 
+def server_label(address: str) -> str:
+    """The server as a save card shows it: archipelago.gg:38281, without ws:// or wss://."""
+    return address.split("://", 1)[-1].rstrip("/")
+
+
 def with_count(name: str, held: int, need: int) -> str:
     """An item's name with its goal count. Past the need, only the count shows."""
     return f"{name} ({held}/{need})" if held <= need else f"{name} ({held})"
@@ -220,6 +225,12 @@ class FFResonanceContext(BaseContext):
             self.scouts_written = False
         # Record the client version for the mod's log.
         self.write_line("client", world_version(), world_build())
+        # Round 128: the save cards name the server and the slot.
+        if self.server_address:
+            self.write_line("server", server_label(self.server_address))
+        player = self.player_names.get(self.slot) if self.slot is not None else None
+        if player or self.auth:
+            self.write_line("player", player or self.auth)
         self.out_offset = 0
         self.out_scope = None
         self.out_head = b""

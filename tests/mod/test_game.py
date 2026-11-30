@@ -3317,6 +3317,86 @@ gameSetting.rows.FFRAP_ScalingStrength, gameSetting.rows.FFRAP_EnemyLevel = nil,
 """)
 print("custom rows on the open page: ok")
 
+# Round 128 (IDEAS.md idea 11): a line on each Load and Save card whose slot holds an Archipelago
+# save. The cards are reused as the list scrolls, so each pass reads the card's slot again; the
+# line is made once per card, in Text_PlaceName's font, and found again by its name.
+L.execute(r"""
+local function obj(t)
+  t.IsValid = function() return true end
+  t.HasAnyInternalFlags = function() return false end
+  t.HasAnyFlags = function() return false end
+  return t
+end
+local function named(n) return { ToString = function() return n end } end
+cardTextClass = obj({})
+local prevCardSFO, prevCardSCO = StaticFindObject, StaticConstructObject
+function StaticFindObject(p) if p == "/Script/UMG.TextBlock" then return cardTextClass end return prevCardSFO(p) end
+function StaticConstructObject(cls, outer, name)
+  if cls ~= cardTextClass then return prevCardSCO(cls, outer, name) end
+  local tb = obj({ name = name:ToString(), vis = 0, outer = outer, Font = { Size = 24 },
+    ShadowColorAndOpacity = { R = 0, G = 0, B = 0, A = 0 }, ShadowOffset = { X = 0, Y = 0 },
+    ColorAndOpacity = { SpecifiedColor = { R = 1, G = 1, B = 1, A = 1 } }, Justification = 2 })
+  function tb:GetFName() return named(self.name) end
+  function tb:SetText(f) self.text = f:ToString() end
+  function tb:GetText() return named(self.text) end
+  function tb:GetVisibility() return self.vis end
+  function tb:SetVisibility(v) self.vis = v end
+  cardLinesMade = (cardLinesMade or 0) + 1
+  return tb
+end
+local placeFont = obj({ GetFullName = function() return "Font /Game/UI/Font/ChapterTitleText.ChapterTitleText" end })
+function card(slot)
+  local box = obj({ kids = { obj({ GetFName = function() return named("Text_ChapterName") end }),
+                             obj({ GetFName = function() return named("Text_PlaceName") end }) } })
+  function box:GetChildrenCount() return #self.kids end
+  function box:GetChildAt(i) return self.kids[i + 1] end
+  function box:AddChildToVerticalBox(tb) self.kids[#self.kids + 1] = tb; return {} end
+  local c = obj({ SlotIndex = slot, Vertical_Mid = box, WidgetTree = obj({}), shown = true,
+    Text_PlaceName = { Font = { FontObject = placeFont, TypefaceFontName = "Default" } } })
+  function c:IsVisible() return self.shown end
+  return c
+end
+cards = { card(0), card(1), card(2) }
+template = card(5); template.shown = false   -- the list's template is never drawn
+local prevCardFAO = FindAllOf
+function FindAllOf(c) if c == "WBP_SaveData_Entry_C" then return { template, cards[1], cards[2], cards[3] } end return prevCardFAO(c) end
+local function summary(ticks) return { get = function() return { bExists = true, DateTime = { Ticks = ticks } } end } end
+mgr.GameSaveDataSummaryMap = { ForEach = function(_, fn)
+  for slot, ticks in pairs({ [0] = 100, [1] = 200, [2] = 300 }) do fn({ get = function() return slot end }, summary(ticks)) end
+end }
+-- the Archipelago game is in slot 1 (save 200), and an old record for slot 2 is for a save since overwritten
+function cardText(slot, ticks)
+  if slot == 1 and ticks == "200" then return "Archipelago: Jones on archipelago.gg:38281" end
+  if slot == 2 and ticks == "250" then return "Archipelago: stale" end
+end
+says = {}
+""")
+seen, lined = (list(t.values()) for t in L.execute("return G.SaveCards(cardText, say)"))
+assert seen == [0, 1, 2] and lined == [1], (seen, lined)
+line = "cards[2].Vertical_Mid.kids[3]"
+assert L.eval(f"{line}.text") == "Archipelago: Jones on archipelago.gg:38281" and L.eval(f"{line}.vis") == 4
+assert L.eval(f"{line}.name").startswith("FFRAP_Card_") and L.eval(f"{line}.outer == cards[2].WidgetTree")
+assert L.eval(f"{line}.Font.FontObject == cards[2].Text_PlaceName.Font.FontObject"), "the place name's font"
+assert L.eval(f"{line}.Font.Size") == 22 and L.eval(f"{line}.Justification") == 0, "smaller, and left"
+assert L.eval("#cards[1].Vertical_Mid.kids") == 2 and L.eval("#cards[3].Vertical_Mid.kids") == 2, "no line on the others"
+assert "apmenu" not in " ".join(L.eval("says").values()) and \
+    "save card: add the line to Vertical_Mid (AddChildToVerticalBox)" in list(L.eval("says").values()), \
+    "the first line made logs each step"
+L.execute("says = {}")
+L.execute("G.SaveCards(cardText, say)")
+assert L.eval("cardLinesMade") == 1 and L.eval("#says") == 0, "found again, not made again, and no steps told"
+# The list scrolls: the card that showed slot 1 now shows slot 0, so its line is hidden
+L.execute("cards[2].SlotIndex = 0")
+seen, lined = (list(t.values()) for t in L.execute("return G.SaveCards(cardText, say)"))
+assert lined == [] and L.eval(f"{line}.vis") == 1, (lined, L.eval(f"{line}.vis"))
+L.execute("cards[2].SlotIndex = 1")
+L.execute("G.SaveCards(cardText, say)")
+assert L.eval(f"{line}.vis") == 4 and L.eval("cardLinesMade") == 1, "shown again, the same line"
+L.execute("FindAllOf = function() return nil end")
+seen, lined = (list(t.values()) for t in L.execute("return G.SaveCards(cardText, say)"))
+assert seen == [] and lined == [], "no cards on screen"
+print("save cards: ok")
+
 # Round 120 probe: ffrap_lift lists the keypad lifts and calls one's CallSwitch or Execute_BP
 SHIPYARD_TOP_LIFT, TOP_STOP, UP = 75, 1, 1
 L.execute(f'''

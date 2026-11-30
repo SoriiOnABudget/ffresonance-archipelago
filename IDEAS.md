@@ -83,6 +83,8 @@ The chapter-by-chapter progression (party, vehicles, gates, Visions, Espers) is 
 - **The mod** keeps a per-slot record that outlives the session: slot, seed, host:port, slot name. It is updated when a linked game saves, and cleared when another game saves over the slot.
 - **The card itself:** round 17's `ffrap_layout` found it: `WBP_SaveData_Entry_C`, with `Text_ChapterName` and `Text_PlaceName` in a `VerticalBox` (`Vertical_Mid`), and `Text_PlayLevel` beside them in `Overlay_Content`. A line could go in `Vertical_Mid` under the place name, the way the feed's lines are added.
 
+**Built in round 128 (mod build 9e12a974, apworld build 061daaa7):** the client sends `server` and `player`; `cards.lua` keeps a record per slot in `ap_saves.txt` with the save's timestamp, written by the linked game's saves and loads and taken away by another game's save; each card's `SlotIndex` picks the record, and a gold line "Archipelago: <slot> on <server>" goes under the place name. To test: the look, scrolling, and a slot saved over.
+
 ## 12. The client inside the game
 
 **Idea:** no separate client window. The player types the server, slot name and password in the game and connects from there.

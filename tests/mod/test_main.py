@@ -159,6 +159,7 @@ function G.EnsureOptionRows(current)
 end
 function G.AddOptionRows(say, current) return true, "rows", 6 end
 function G.SetOptionValues(values) G.sliderWrites = values; return 5 end
+function G.SaveCards(lineFor) G.cardPasses = (G.cardPasses or 0) + 1; return {}, {} end
 G.SHIPYARD_MAP = 3060
 function G.WakeShipyardElevators() G.shipyardCalls = (G.shipyardCalls or 0) + 1; return 0 end
 G.LIFT_RESETS = { [3200] = { [13] = 0 } }
@@ -601,12 +602,21 @@ print("sessions: ok")
 
 
 # 5. 0.5.0: each session belongs to one save
-for name in ("ap_in.txt", "ap_out.txt", "ap_state.txt", "seen.tsv"):
+for name in ("ap_in.txt", "ap_out.txt", "ap_state.txt", "seen.tsv", "ap_saves.txt"):
     if os.path.exists(path(name)):
         os.remove(path(name))
 open(path("seen.tsv"), "w", encoding="utf-8", newline="\n").write("chest\t2002\t7\t3020:1\t209\t3\t-1\t\n")
+# Round 128: the client names the server and the slot, for the save cards
+SERVER, PLAYER = "archipelago.gg:38281", "Jones"
 open(path("ap_in.txt"), "w", encoding="utf-8", newline="\n").write(
-    "seed\tS5:0:1\ncfg\tblank\t1\nitem\t0\titem\t1\t1\tPotion\n")
+    f"seed\tS5:0:1\ncfg\tblank\t1\nserver\t{SERVER}\nplayer\t{PLAYER}\nitem\t0\titem\t1\t1\tPotion\n")
+
+
+def card_records():
+    """ap_saves.txt as slot -> (save ticks, session, server, player)."""
+    if not os.path.exists(path("ap_saves.txt")):
+        return {}
+    return {int(f[0]): tuple(f[1:]) for f in (line.split("\t") for line in read("ap_saves.txt").splitlines())}
 
 
 def boot5(obj, ticks, slots):
@@ -652,6 +662,7 @@ assert list(G.log.values()) == ["item1x1"], list(G.log.values())
 assert "check\tchest:3020:1\n" in out and "story\t1020\n" in out, out
 assert list(G.blankCalls.values())[-1] is True
 assert state_slots() == "2", state_slots()
+assert card_records() == {2: ("500", "S5:0:1", SERVER, PLAYER)}, "round 128: the linked slot's card"
 
 # c: another save (slot 3) pauses again and unblanks; nothing from it is reported
 G.saveOpen = L.table_from({"2002:7": True, "2002:63": True})
@@ -661,6 +672,7 @@ load(G, "SD_B", "600")
 out = read("ap_out.txt")
 assert "chest:3020:3" not in out, out
 assert list(G.blankCalls.values())[-1] is False
+assert list(card_records()) == [2], "loading another game's save leaves the records alone"
 assert "chest\t2002\t63\t3020:3" in read("seen.tsv"), "seen.tsv still records any save"
 # ffrap_sync refuses in an unlinked save
 L.execute('commands["ffrap_sync"]("ffrap_sync", {})')
@@ -696,6 +708,8 @@ tick(1)
 G.slotOf = L.table_from({"500": 2, "600": 3, "700": 4})
 tick(1)
 assert state_slots() == "2,4", state_slots()
+assert card_records()[4] == ("700", "S5:0:1", SERVER, PLAYER), card_records()
+assert L.eval("package.loaded.game.cardPasses") > 0, "the cards are looked at on the tick"
 
 # f: another game saves over slot 4: slot 4 is no longer linked
 load(G, "SD_D", "600")
@@ -703,6 +717,7 @@ G.slotOf = L.table_from({"500": 2, "600": 3, "700": 4, "900": 4})
 G.saveTicks = "900"
 tick(2)
 assert state_slots() == "2", state_slots()
+assert list(card_records()) == [2], "another game saved over slot 4: no line for it"
 
 # g: a new game while the session has a save: paused, not linked
 load(G, "SD_E", "0")
@@ -3424,7 +3439,7 @@ build = mod_build(Path(WORK))
 assert any(f"version {VERSION} (build {build})" in x for x in list(L.eval("logged").values())), "logged on load"
 crlf = tempfile.mkdtemp(prefix="ffrap_crlf_")
 os.makedirs(os.path.join(crlf, "Scripts"))
-for name in ("main.lua", "game.lua", "bridge.lua", "field_items.lua", "quests.lua", "gifts.lua"):
+for name in ("main.lua", "game.lua", "bridge.lua", "field_items.lua", "quests.lua", "gifts.lua", "cards.lua"):
     text = open(os.path.join(WORK, "Scripts", name), "rb").read().replace(b"\r\n", b"\n")
     open(os.path.join(crlf, "Scripts", name), "wb").write(text.replace(b"\n", b"\r\n"))
 B = runtime()

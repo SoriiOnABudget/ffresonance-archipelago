@@ -182,6 +182,20 @@ function G.SlotForTicks(ticks)
     return found
 end
 
+-- Each saved slot's timestamp, as slot -> ticks (a string), from the same summary map.
+function G.SlotTicks()
+    local mgr = Live("CPP_MuchaSaveDataManager")
+    local out = {}
+    if not mgr then return out end
+    pcall(function()
+        mgr.GameSaveDataSummaryMap:ForEach(function(key, value)
+            local sum = value:get()
+            if sum.bExists then out[Int(key:get())] = tostring(sum.DateTime.Ticks) end
+        end)
+    end)
+    return out
+end
+
 -- True when a save is loaded and the field is running (safe to grant). The title screen may
 -- have save data too, so the map manager is the decisive check.
 function G.InGame()
@@ -1612,15 +1626,20 @@ end
 -- fields directly onto the TextBlock's Font and ShadowColorOffset/Color instead of calling
 -- SetFont(FSlateFontInfo) or passing FSlateColor structs, which crash UE4SS Lua (round 20).
 -- `look`: size (FEED_FONT_SIZE), justify (right), spacing (letter spacing), shadow (opacity, 0.85),
--- offset ({ X, Y }, the shadow's), bold (the font's Bold typeface), color ({ R, G, B }).
+-- offset ({ X, Y }, the shadow's), bold (the font's Bold typeface), color ({ R, G, B }),
+-- fontFrom (a text widget whose font to take, in place of the key guide's).
 local function StyleLine(tb, look)
     -- Key guide uses a CommonTextBlock whose style may supply the font while Font.FontObject is
     -- nil; copying an empty FontObject renders invisible text, so only copy when present.
     local fontObject, typeface
     pcall(function()
-        local guide = ShownInstance("WBP_KeyGuide_C")
-        if guide then
-            local f = guide.Text_Name.Font
+        local source = look.fontFrom
+        if not source then
+            local guide = ShownInstance("WBP_KeyGuide_C")
+            source = guide and guide.Text_Name
+        end
+        if source then
+            local f = source.Font
             if f.FontObject and f.FontObject:IsValid() then
                 fontObject, typeface = f.FontObject, f.TypefaceFontName
             end
@@ -1725,6 +1744,83 @@ function G.FeedLine(text, now, opts)
         table.remove(feed.lines, 1)
     end
     return true
+end
+
+-- Round 128 (IDEAS.md idea 11): a line on each Load and Save slot card whose save is an
+-- Archipelago game. The cards (WBP_SaveData_Entry_C) are reused as the list scrolls, so each pass
+-- reads a card's SlotIndex and writes its line again. The line is a TextBlock of ours at the end
+-- of the card's Vertical_Mid, under the place name, in Text_PlaceName's font, made once per card
+-- and found again by its name. `lineFor(slot, ticks)` gives the text, or nil for no line. The
+-- first line made in a run logs each step to `say` before it runs. Returns the slots of the cards
+-- on screen and the slots with a line, each sorted.
+G.CARD_LINE = { size = 22, color = { R = 1.0, G = 0.82, B = 0.45 }, prefix = "FFRAP_Card_" }
+G.cardLinesMade, G.cardTraced = 0, false
+do
+local COLLAPSED, SELF_HIT_TEST_INVISIBLE = 1, 4
+local function cardLineOf(box)
+    local n = 0
+    pcall(function() n = box:GetChildrenCount() end)
+    for i = 0, n - 1 do
+        local w
+        pcall(function() w = box:GetChildAt(i) end)
+        local name
+        if w then pcall(function() name = w:GetFName():ToString() end) end
+        if name and name:sub(1, #G.CARD_LINE.prefix) == G.CARD_LINE.prefix then return w end
+    end
+end
+function G.SaveCards(lineFor, say)
+    local okAll, all = pcall(FindAllOf, "WBP_SaveData_Entry_C")
+    local seen, lined = {}, {}
+    if not (okAll and all) then return seen, lined end
+    local ticks
+    for _, card in ipairs(all) do
+        if Alive(card) and Shown(card) then
+            local slot, box
+            pcall(function() slot = Int(card.SlotIndex) end)
+            pcall(function() box = card.Vertical_Mid end)
+            if slot and Alive(box) then
+                seen[#seen + 1] = slot
+                ticks = ticks or G.SlotTicks()
+                local text = lineFor(slot, ticks[slot])
+                local tb = cardLineOf(box)
+                if text and not tb then
+                    local was = G.feedTrace
+                    if not G.cardTraced then G.feedTrace = say end
+                    G.cardLinesMade = G.cardLinesMade + 1
+                    local look = { size = G.CARD_LINE.size, color = G.CARD_LINE.color, justify = JUSTIFY_LEFT }
+                    pcall(function() look.fontFrom = card.Text_PlaceName end)
+                    local cls = Find("/Script/UMG.TextBlock")
+                    step("save card: make the line (StaticConstructObject TextBlock) for slot " .. slot)
+                    if cls then pcall(function() tb = StaticConstructObject(cls, card.WidgetTree, FName(G.CARD_LINE.prefix .. G.cardLinesMade)) end) end
+                    if tb and tb:IsValid() then
+                        step("save card: the line's text")
+                        pcall(function() tb:SetText(FText(text)) end)
+                        StyleLine(tb, look)
+                        step("save card: add the line to Vertical_Mid (AddChildToVerticalBox)")
+                        if not pcall(function() box:AddChildToVerticalBox(tb) end) then tb = nil end
+                        step("save card: line done")
+                        G.cardTraced = G.cardTraced or tb ~= nil
+                    else
+                        tb = nil
+                    end
+                    G.feedTrace = was
+                end
+                if tb then
+                    local now, vis
+                    pcall(function() now = tb:GetText():ToString() end)
+                    pcall(function() vis = tb:GetVisibility() end)
+                    if text and now ~= text then pcall(function() tb:SetText(FText(text)) end) end
+                    local want = text and SELF_HIT_TEST_INVISIBLE or COLLAPSED
+                    if vis ~= want then pcall(function() tb:SetVisibility(want) end) end
+                end
+                if text then lined[#lined + 1] = slot end
+            end
+        end
+    end
+    table.sort(seen)
+    table.sort(lined)
+    return seen, lined
+end
 end
 
 -- Diagnostic dump of the feed box and each line's size, visibility, and font for ffrap_feed check.

@@ -34,6 +34,7 @@ async def main():
     ctx.send_msgs = fake_send
     ctx.session_key, ctx.slot, ctx.team = SESSION_KEY, 1, 0
     ctx.player_names = {1: "Jones"}
+    ctx.server_address = "wss://archipelago.gg:38281"
     ctx.slot_data = SLOT_DATA
     ctx.start_session()
     ctx.write_config(SLOT_DATA)
@@ -50,6 +51,8 @@ async def main():
     assert "cfg\topenworld\t1" in lines and "cfg\tparty\t1004,1005" in lines, lines
     assert "cfg\tforge\t0" in lines, "round 105: a seed without the option has no forge locations"
     assert "cfg\tkeyitems\t1" in lines, "round 107: key items are shuffled by default, also in old seeds"
+    assert "server\tarchipelago.gg:38281" in lines and "player\tJones" in lines, \
+        "round 128: the save cards name the server (no wss://) and the slot"
     items = [line.split("\t")[1] for line in lines if line.startswith("item\t")]
     assert items == ["0", "1"], "every item again, from index 0: " + str(items)
     print("ok  ap_in.txt written again after a delete")
