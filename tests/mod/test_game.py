@@ -2550,6 +2550,15 @@ assert L.eval("spriteTick(true)") == "sprite removed (won)" and L.eval("spriteAc
 assert L.eval("spriteTick(true)") is None and L.eval("spriteCount") == 2, "won: never again"
 L.execute('spriteBoss.sprite.z = -30; spriteBoss.group = 9041')
 assert L.eval("spriteTick(false)").endswith("at 1000, 2000, 370"), "a boss's own nudge"
+# A row whose colour texture is in another sprite's folder: it is loaded first, else a white square
+OUTSIDE_TEXTURE = "/Game/Chara/monster/monster199/monster199_tex.monster199_tex"
+L.execute(f"""spriteBoss.group = 9018; spriteBoss.sprite.load = {{ "{OUTSIDE_TEXTURE}" }}
+prevLoadOutside, outsideLoads = G.LoadObject, {{}}
+G.LoadObject = function(path) outsideLoads[#outsideLoads + 1] = path; return prevLoadOutside(path) end""")
+assert L.eval("spriteTick(false)") == f"sprite: could not load {OUTSIDE_TEXTURE}", "not spawned without it"
+L.execute(f'fakePaths["{OUTSIDE_TEXTURE}"] = {{ IsValid = function() return true end }}')
+assert "sprite map 380" in L.eval("spriteTick(false)") and L.eval("outsideLoads[1]") == OUTSIDE_TEXTURE
+L.execute("G.LoadObject = prevLoadOutside")
 L.execute("G.PlayerPose, G.PathOf, G.BOSS_SPRITE.ready = prevPoseSprite, prevPathOfSprite, false")
 print("boss sprites: ok")
 

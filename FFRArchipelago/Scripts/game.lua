@@ -2866,7 +2866,8 @@ G.STORY_BOSSES = {
     -- entry's condition becomes the fight's, so once won the door takes its next entry, a door.
     -- Wave Lopros, the Cave of Waters' back chamber (the user's scratchpad)
     -- Its sprite is the Lesser Lopros field row: the same monster198, with the field material.
-    [3080] = { group = 9018, flag = 1253, event = "C03_307_01", kind = "data", sprite = { map = 10049, anim = "idle" } },
+    [3080] = { group = 9018, flag = 1253, event = "C03_307_01", kind = "data", sprite = { map = 10049, anim = "idle",
+               load = { "/Game/Chara/monster/monster199/monster199_tex.monster199_tex" } } },
     -- Alluvion, Water Shrine
     [3110] = { group = 9061, flag = 1254, event = "C03_326_01", kind = "data", sprite = { map = 130, anim = "idle2" } },
     -- The Emperor of Zoldaad, at the throne room's door (the Throne Room Key in logic)
@@ -2876,7 +2877,8 @@ G.STORY_BOSSES = {
                class = "BP_MapGimmick_InteractEventTrigger_C", field = "m_EventList", show = true,
                sprite = { battle = 428, anim = "idle" } },
     -- Dante, Crystal Tower: the door before Behemoth's floor
-    [3280] = { group = 9050, flag = 1257, event = "C08_803_01", kind = "data", sprite = { map = 10079, anim = "idle" } },
+    [3280] = { group = 9050, flag = 1257, event = "C08_803_01", kind = "data", sprite = { map = 10079, anim = "idle",
+               load = { "/Game/Chara/monster/monster161/monster161_tex.monster161_tex" } } },
 }
 -- Round 134: a map's entry is one boss or a list of them, as several bosses can share a map, each
 -- with its own fight row (`fight`) and win row (`win`). G.STORY_BOSSES_ON is each map's list.
@@ -3919,7 +3921,11 @@ end
 --     door, and the sprite stands on it. It has no collision: a fight that failed to start must not
 --     leave it blocking a path.
 -- `sprite` in G.STORY_BOSSES: `map` (DT_MapUnitAsset) or `battle` (DT_BtlUnitAsset) id, and `anim`
--- (field sprites idle2, monsters and summons idle), and `z` to raise or lower it. It stands where
+-- (field sprites idle2, monsters and summons idle), `z` to raise or lower it, and `load`: assets the
+-- row names outside its sprite project's folder. The gimmick draws only what is in memory, and a
+-- project brings its own folder's textures; Wave Lopros's row takes its colour from monster199,
+-- and was a white square until a fight with it had loaded that (round 134, parts eleven to
+-- thirteen). It stands where
 -- the boss's trigger is (or its moved zone), at the trigger's own height, which is the player's
 -- standing there (Wave Lopros's door: 900, the player at it 902), once the player is within `near`.
 -- Round 134, part ten took the player's own height instead: from the floor below the door the
@@ -4001,6 +4007,9 @@ function G.BossSpriteTick(boss, won, spot, step)
     if live or not spot or not S.ready then return nil end
     local pose = G.PlayerPose()
     if not pose or math.abs(pose.x - spot.X) + math.abs(pose.y - spot.Y) > S.near then return nil end
+    for _, asset in ipairs(sprite.load or {}) do
+        if not G.LoadObject(asset) then return "sprite: could not load " .. asset end
+    end
     local source = sprite.map and "map" or "battle"
     local id, why = G.BossSpriteRow(source, sprite.map or sprite.battle)
     if not id then return "sprite: " .. why end
