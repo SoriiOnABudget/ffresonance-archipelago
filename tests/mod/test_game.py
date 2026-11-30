@@ -3399,6 +3399,52 @@ seen, lined = L.execute("return G.SaveCards(cardText, say)")
 assert list(seen.values()) == [] and list(lined.values()) == [], "no cards on screen"
 print("save cards: ok")
 
+# Round 130 (IDEAS.md idea 22): the welcome window borrows the fast travel "prohibited" dialog row:
+# its Message is written in the composite table and its Map part, the window opened by tag with no
+# parent (as the game's own calls), and the message emptied once no dialog is open.
+L.execute(r"""
+local function obj(t)
+  t.IsValid = function() return true end
+  t.HasAnyInternalFlags = function() return false end
+  t.HasAnyFlags = function() return false end
+  return t
+end
+local function dialogTable()
+  local t = obj({ rows = { Map_FastTravel_CanNot = { Message = FText("") } } })
+  function t:FindRow(n) return self.rows[n] end
+  return t
+end
+compositeDialogs, mapDialogs = dialogTable(), dialogTable()
+dialogLib = obj({ active = false, opened = {} })
+function dialogLib:IsDialogActive() return self.active end
+function dialogLib:OpenDialog(tag, parent)
+  self.opened[#self.opened + 1] = { tag = tag.TagName:ToString(), parent = parent }
+  self.active = true
+end
+local prevDialogSFO = StaticFindObject
+function StaticFindObject(p)
+  if p == "/Game/Datatable/UI/Common/Dialog/CDT_DialogBox.CDT_DialogBox" then return compositeDialogs end
+  if p == "/Game/Datatable/UI/Common/Dialog/DialogBox/DT_DialogBox_Map.DT_DialogBox_Map" then return mapDialogs end
+  if p == "/Script/mucha.Default__CPP_BFL_Dialog" then return dialogLib end
+  return prevDialogSFO(p)
+end
+says = {}
+""")
+WELCOME = "Welcome to Archipelago!\nThe main menu's Archipelago entry has your progress and settings."
+L.globals().welcomeText = WELCOME
+message = lambda t: L.eval(f"{t}.rows.Map_FastTravel_CanNot.Message:ToString()")
+assert L.execute('return G.OpenWelcome(welcomeText, say)') is True
+assert message("compositeDialogs") == WELCOME and message("mapDialogs") == WELCOME
+assert L.eval("dialogLib.opened[1].tag") == "UI.Dialog.Box.Map.FastTravel.Prohibited" and L.eval("dialogLib.opened[1].parent") is None
+assert [s for s in L.eval("says").values()][:2] == ["welcome: write the message into Map_FastTravel_CanNot",
+    "welcome: OpenDialog UI.Dialog.Box.Map.FastTravel.Prohibited (2 rows written)"], "each step told before it runs"
+ok, why = L.execute('return G.OpenWelcome(welcomeText, say)')
+assert ok is False and why == "another dialog is open" and L.eval("#dialogLib.opened") == 1
+assert L.eval("G.WelcomeRestore()") is False and message("mapDialogs") == WELCOME, "kept while the window is open"
+L.execute("dialogLib.active = false")
+assert L.eval("G.WelcomeRestore()") is True and message("compositeDialogs") == "" and message("mapDialogs") == ""
+print("welcome window: ok")
+
 # Round 120 probe: ffrap_lift lists the keypad lifts and calls one's CallSwitch or Execute_BP
 SHIPYARD_TOP_LIFT, TOP_STOP, UP = 75, 1, 1
 L.execute(f'''

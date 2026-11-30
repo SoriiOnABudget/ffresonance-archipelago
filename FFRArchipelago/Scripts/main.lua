@@ -31,6 +31,7 @@
 --   ffrap_apmenu options|text|tabs [only|all]|mode ap|game  rounds 85-86 probe: the Options screen as the page
 --   ffrap_apmenu split on|off  the page's two tabs, Settings and Seed (on), or one (off)
 --   ffrap_apmenu seedrows command|heading  the Seed tab's lines as rows the cursor can take (the default) or headings
+--   ffrap_welcome              round 130: the welcome window, now (it opens by itself after a new start)
 --   ffrap_cards [on|off]      round 128: the save cards' records, or their Archipelago line on or off
 --   ffrap_apmenu live on|off  round 126 test: a flip of Custom scaling builds the Settings list again at once
 --   ffrap_logo                   place the Archipelago logo on the mod's title line manually
@@ -1583,6 +1584,49 @@ function save.newStartTick()
     end
     save.releaseMove(dist and "at the arrival" or "not on the arrival's map")
     save.newStart = nil
+    state.welcomeAt = state.ticks + state.WELCOME_DELAY_TICKS
+end
+
+-- Round 130 (IDEAS.md idea 22): a welcome window once the new start has the player at the
+-- arrival (a second after), or at once with ffrap_welcome. Its text comes from what the client
+-- has sent. The game's dialog row it borrows is emptied again once the window has closed.
+state.WELCOME_DELAY_TICKS = 2
+state.welcomeText = function()
+    local lines = { "Welcome to Archipelago" .. (seedCfg.player and (", " .. seedCfg.player) or "") .. "!" }
+    local goal = seedCfg.goal
+    if goal and goal.kind == "tablet_shards" then
+        lines[#lines + 1] = string.format("Your goal: receive %d Tablet Shards.", goal.needShards)
+    elseif goal and goal.kind == "final_boss" then
+        lines[#lines + 1] = "Your goal: win the last battle at the top of the Crystal Tower."
+    end
+    local c = state.currentSettings()
+    if seedCfg.openworld and (c.scaling or c.bossscaling) then
+        lines[#lines + 1] = "Enemies follow your party's level, so no area is out of reach."
+    end
+    if locksOn() then lines[#lines + 1] = "Continents open as their items arrive." end
+    lines[#lines + 1] = "The main menu's Archipelago entry has your progress and settings."
+    return table.concat(lines, "\n")
+end
+state.welcomeTick = function()
+    if state.welcomeOpen and game.WelcomeRestore() then
+        state.welcomeOpen = false
+        log("welcome: closed; the borrowed row's message emptied")
+    end
+    if not (state.welcomeAt and state.ticks >= state.welcomeAt) then return end
+    if not sessionSave() then
+        state.welcomeAt = nil
+        return
+    end
+    local ok, why = game.OpenWelcome(state.welcomeText(), log)
+    if ok then
+        state.welcomeAt, state.welcomeOpen = nil, true
+        log("welcome: shown")
+    elseif why == "another dialog is open" then
+        state.welcomeAt = state.ticks + state.WELCOME_DELAY_TICKS
+    else
+        state.welcomeAt = nil
+        log("welcome: not shown: " .. why)
+    end
 end
 
 -- Title menu entries use ETitleFunctionType; the Archipelago entry uses type 5 as a copy of New Game
@@ -2019,6 +2063,7 @@ local function tick()
             state.mark("skip")
             autoSkip()
             pcall(save.newStartTick)
+            pcall(state.welcomeTick)
             if save.reskip and save.ok and save.slot ~= nil then
                 save.reskip = false
                 skipped = save.obj
@@ -2665,6 +2710,11 @@ state.apMenuPage = function()
     end
     return lines
 end
+-- Round 130: the welcome window now, on the loaded Archipelago save (ffrap_welcome).
+command("ffrap_welcome", function()
+    state.welcomeAt = state.ticks
+    notify("Archipelago: the welcome window opens on the next tick, on a save linked to the seed")
+end)
 -- Round 128: the save cards' records (ffrap_cards), or their line on or off.
 command("ffrap_cards", function(p)
     local what = tostring(p and p[1] or ""):lower()

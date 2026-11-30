@@ -69,24 +69,6 @@ The chapter-by-chapter progression (party, vehicles, gates, Visions, Espers) is 
 - **A compatibility list** in the README: done (`README.md` now has a "Mod compatibility" section covering `FFRRandomizer`, `FFRS_QoL`, and `ModSettings`, kept updated as new clashes turn up).
 - The other conflicts you have seen outside this project: which mods, and what happened.
 
-## 11. Archipelago details on the save-slot cards
-
-**Idea:** the Load and Save screens show, on each slot's card, that it is an Archipelago save: the server (host:port) and the slot name.
-
-**Known so far:**
-- The mod already knows which slots belong to the session (`slots` in `ap_state.txt`). It does not keep that for older sessions.
-- The game's slot summaries are `MuchaGameSaveDataSummary` rows in `CPP_MuchaSaveDataManager.GameSaveDataSummaryMap`. The cards are probably drawn from them.
-- Saves now stamp their seed tag and applied-item count into event flags (mod 0.60.0, idea 35), so linking survives restarts and Steam Cloud, while `host:port` and slot name still need a per-slot record for the Load and Save cards.
-
-**What it needs:**
-- **The client** writes the server address and the slot name into `ap_in.txt` (`server <host:port>`, `player <name>`), next to the `seed` line.
-- **The mod** keeps a per-slot record that outlives the session: slot, seed, host:port, slot name. It is updated when a linked game saves, and cleared when another game saves over the slot.
-- **The card itself:** round 17's `ffrap_layout` found it: `WBP_SaveData_Entry_C`, with `Text_ChapterName` and `Text_PlaceName` in a `VerticalBox` (`Vertical_Mid`), and `Text_PlayLevel` beside them in `Overlay_Content`. A line could go in `Vertical_Mid` under the place name, the way the feed's lines are added.
-
-**Built in round 128 (mod build 9e12a974, apworld build 061daaa7):** the client sends `server` and `player`; `cards.lua` keeps a record per slot in `ap_saves.txt` with the save's timestamp, written by the linked game's saves and loads and taken away by another game's save; each card's `SlotIndex` picks the record, and a gold line "Archipelago: <slot> on <server>" goes under the place name. To test: the look, scrolling, and a slot saved over.
-
-**Round 128 in game:** the records worked, but no card showed a line: `SlotIndex` is on the card's view model (`CPP_VM_SaveData`), not the card. **Round 129 (mod build 85f036b5):** the card's save is read from its view model, and its summary's timestamp picks the record. To test.
-
 ## 12. The client inside the game
 
 **Idea:** no separate client window. The player types the server, slot name and password in the game and connects from there.
@@ -165,6 +147,8 @@ The chapter-by-chapter progression (party, vehicles, gates, Visions, Espers) is 
 - Which of the game's own windows can show our text. The game's dialog rows are the first to try (idea 54), then the notices and tutorial windows (idea 8's notes on `CPP_WBP_ChatNotice` and the quest notice).
 - When to show it: after the reload on the world map, once per save, and not while the item feed is busy.
 - What to say: how to connect the client, what the airship and continents do, and where the checks are.
+
+**Built in round 130 (mod build 14e1934e):** the game's own dialog, borrowing `Map_FastTravel_CanNot` (OK only, no message of its own): our text goes into its `Message` before `OpenDialog`, and is emptied once no dialog is open. It opens about a second after the new start gives move input back, and with `ffrap_welcome`. It says the slot name, the goal, the scaling and continents lines for the seed, and where the Archipelago entry is. To test in game: the call itself, the fit, and the game's own fast travel window afterwards.
 
 ## 25. Making the run more than picking up checks
 

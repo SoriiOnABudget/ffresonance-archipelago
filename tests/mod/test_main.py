@@ -160,6 +160,12 @@ end
 function G.AddOptionRows(say, current) return true, "rows", 6 end
 function G.SetOptionValues(values) G.sliderWrites = values; return 5 end
 function G.SaveCards(lineFor) G.cardPasses = (G.cardPasses or 0) + 1; return {}, {} end
+G.welcomes, G.welcomeBusy, G.welcomeOpen = {}, 0, false
+function G.OpenWelcome(text, say)
+  if G.welcomeBusy > 0 then G.welcomeBusy = G.welcomeBusy - 1; return false, "another dialog is open" end
+  G.welcomes[#G.welcomes + 1] = text; G.welcomeOpen = true; return true
+end
+function G.WelcomeRestore() if G.welcomeOpen then return false end return true end
 G.SHIPYARD_MAP = 3060
 function G.WakeShipyardElevators() G.shipyardCalls = (G.shipyardCalls or 0) + 1; return 0 end
 G.LIFT_RESETS = { [3200] = { [13] = 0 } }
@@ -1078,6 +1084,27 @@ assert G.moves == 0, "near the arrival: not moved"
 # Round 115: move input is held from the arrival until the player stands there, then given back
 assert list(G.holds.values()) == ["true", "false"], list(G.holds.values())
 assert any("move input given back (at the arrival)" in m for m in logged())
+# Round 130 (idea 22): the welcome window, once the player stands at the arrival, with the seed's
+# own lines (an open world with locks; no goal or slot name sent here)
+welcomes = lambda: list(G.welcomes.values())
+assert welcomes() == ["Welcome to Archipelago!\n"
+                      "Enemies follow your party's level, so no area is out of reach.\n"
+                      "Continents open as their items arrive.\n"
+                      "The main menu's Archipelago entry has your progress and settings."], welcomes()
+assert any("welcome: shown" in m for m in logged())
+assert not any("welcome: closed" in m for m in logged()), "the row keeps our text while the window is open"
+G.welcomeOpen = False
+tick(1)
+assert any("welcome: closed; the borrowed row's message emptied" in m for m in logged())
+# ffrap_welcome shows it again; a dialog already open makes it wait. With the slot name and goal.
+inbox("player\tJones\ncfg\tgoal\ttablet_shards\t3\t20\n")
+G.welcomeBusy = 1
+L.execute('commands["ffrap_welcome"]("ffrap_welcome", {})')
+tick(1)
+assert len(welcomes()) == 1, "another dialog was open: it waits"
+tick(3)
+assert len(welcomes()) == 2 and welcomes()[-1].startswith("Welcome to Archipelago, Jones!\nYour goal: receive 20 Tablet Shards.\n"), welcomes()
+G.welcomeOpen = False
 # Round 109: far from the arrival (where the world map puts a new game): moved. Found below the
 # arrival after it (its island not loaded yet): moved again, but only once more.
 G.whereDist, G.sink = 28023, True

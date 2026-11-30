@@ -1211,3 +1211,23 @@ Awakening a vision fully costs one of each tier, so 26 visions need 78. A defaul
 **Built in round 122 (apworld build 17d001e0, from UT's `TrackerClient.py` v0.3.8):** with `tracker.apworld` installed, the client's context is `TrackerGameContext` and its commands `TrackerCommandProcessor`, and it calls `run_generator()` at start. It keeps CommonContext's tags: UT's `Tracker` tag would connect with no game and send no checks. Our `on_package` runs first, then UT's. Without UT it is a plain `CommonContext` (`tests/client/test_tracker.py`). To test in game with UT installed.
 
 **Round 124 (the user):** passed. With `tracker.apworld` installed the client has the **Tracker** tab and lists locations in logic; checks and items still flow. Without it, the client works as before.
+
+## 11. Archipelago details on the save-slot cards
+
+**Status:** Implemented (round 128, fixed in round 129, passed in round 129; mod 0.63.2 build 85f036b5, apworld 0.32.2 build 061daaa7).
+
+**Idea:** the Load and Save screens show, on each slot's card, that it is an Archipelago save: the server (host:port) and the slot name.
+
+**Known so far:**
+- The mod already knows which slots belong to the session (`slots` in `ap_state.txt`). It does not keep that for older sessions.
+- The game's slot summaries are `MuchaGameSaveDataSummary` rows in `CPP_MuchaSaveDataManager.GameSaveDataSummaryMap`. The cards are probably drawn from them.
+- Saves now stamp their seed tag and applied-item count into event flags (mod 0.60.0, idea 35), so linking survives restarts and Steam Cloud, while `host:port` and slot name still need a per-slot record for the Load and Save cards.
+
+**What it needs:**
+- **The client** writes the server address and the slot name into `ap_in.txt` (`server <host:port>`, `player <name>`), next to the `seed` line.
+- **The mod** keeps a per-slot record that outlives the session: slot, seed, host:port, slot name. It is updated when a linked game saves, and cleared when another game saves over the slot.
+- **The card itself:** round 17's `ffrap_layout` found it: `WBP_SaveData_Entry_C`, with `Text_ChapterName` and `Text_PlaceName` in a `VerticalBox` (`Vertical_Mid`), and `Text_PlayLevel` beside them in `Overlay_Content`. A line could go in `Vertical_Mid` under the place name, the way the feed's lines are added.
+
+**Built in round 128 (mod build 9e12a974, apworld build 061daaa7):** the client sends `server` and `player`; `cards.lua` keeps a record per slot in `ap_saves.txt` with the save's timestamp, written by the linked game's saves and loads and taken away by another game's save; each card's `SlotIndex` picks the record, and a gold line "Archipelago: <slot> on <server>" goes under the place name. To test: the look, scrolling, and a slot saved over.
+
+**Round 128 in game:** the records worked, but no card showed a line: `SlotIndex` is on the card's view model (`CPP_VM_SaveData`), not the card. **Round 129 (mod build 85f036b5):** the card's save is read from its view model, and its summary's timestamp picks the record. To test.

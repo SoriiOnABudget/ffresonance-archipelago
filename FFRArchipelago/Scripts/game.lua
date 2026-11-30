@@ -1816,6 +1816,57 @@ function G.SaveCards(lineFor, say)
 end
 end
 
+-- Round 130 (IDEAS.md idea 22): the welcome window. The game's dialogs are rows opened by tag
+-- (CPP_BFL_Dialog.OpenDialog), and a tag cannot be made up, so ours borrows the fast travel
+-- "prohibited" row: OK only, and no message of its own. Its Message is written before the window
+-- opens and emptied again once the window has closed (G.WelcomeRestore). The composite table and
+-- its Map part are both written, as either may be the one read. The game's own calls pass no
+-- parent (WBP_OptionLayout, WBP_ItemLayout).
+G.WELCOME = { tag = "UI.Dialog.Box.Map.FastTravel.Prohibited", row = "Map_FastTravel_CanNot",
+              tables = { "/Game/Datatable/UI/Common/Dialog/CDT_DialogBox.CDT_DialogBox",
+                         "/Game/Datatable/UI/Common/Dialog/DialogBox/DT_DialogBox_Map.DT_DialogBox_Map" } }
+-- Writes `text` into the borrowed row's Message in each table. Returns how many rows it wrote.
+function G.WelcomeMessage(text)
+    local wrote = 0
+    for _, path in ipairs(G.WELCOME.tables) do
+        local dt, row = G.LoadObject(path), nil
+        if dt then pcall(function() row = dt:FindRow(G.WELCOME.row) end) end
+        if row and pcall(function() row.Message = FText(text) end) then wrote = wrote + 1 end
+    end
+    return wrote
+end
+-- Whether a game dialog is open: true, false, or nil when the dialog library is not found.
+function G.DialogActive()
+    local lib = Lib("CPP_BFL_Dialog")
+    if not lib then return nil end
+    local ok, active = pcall(function() return lib:IsDialogActive() end)
+    return ok and active == true
+end
+-- Opens the welcome window with `text`. Each step is told to `say` before it runs. Returns true,
+-- or false and why not.
+function G.OpenWelcome(text, say)
+    local lib = Lib("CPP_BFL_Dialog")
+    if not lib then return false, "CPP_BFL_Dialog not found" end
+    if G.DialogActive() then return false, "another dialog is open" end
+    say("welcome: write the message into " .. G.WELCOME.row)
+    local rows = G.WelcomeMessage(text)
+    if rows == 0 then return false, "the row " .. G.WELCOME.row .. " was not found" end
+    say("welcome: OpenDialog " .. G.WELCOME.tag .. " (" .. rows .. " rows written)")
+    local ok, err = pcall(function() lib:OpenDialog({ TagName = FName(G.WELCOME.tag) }, nil) end)
+    if not ok then
+        G.WelcomeMessage("")
+        return false, "OpenDialog failed: " .. tostring(err)
+    end
+    say("welcome: open " .. tostring(G.DialogActive()))
+    return true
+end
+-- Empties the borrowed row's Message once no dialog is open. Returns true when it did.
+function G.WelcomeRestore()
+    if G.DialogActive() then return false end
+    G.WelcomeMessage("")
+    return true
+end
+
 -- Diagnostic dump of the feed box and each line's size, visibility, and font for ffrap_feed check.
 function G.FeedReport()
     local out = {}
