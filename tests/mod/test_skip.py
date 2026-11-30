@@ -618,7 +618,7 @@ L.execute("""storyActors.BP_MapTransitionTrigger_C[3] = { IsValid = function() r
   mTransitionDataList = arr({
     { FlagCondition = "{progress:0}==3030", isEventOnly = true, mapId = -1,
       eventList2 = arr({ { Condition = "{progress:0}==3030", EventId = nameOf("C03_307_01") } }) },
-    { FlagCondition = "", isEventOnly = false, mapId = 3080, eventList2 = arr({}) } }) }
+    { FlagCondition = "", isEventOnly = false, mapId = 3080, pointId = 7, eventList2 = arr({}) } }) }
 mockMap = 3080""")
 L.execute("""prevSpriteTick = G.BossSpriteTick
 G.BossSpriteTick = function(boss, won, spot) spriteSpot = spot; return "sprite here" end""")
@@ -635,6 +635,19 @@ assert lua(lopros + "[2].FlagCondition") == "" and lua(lopros + "[2].isEventOnly
 assert lua(pot) == 1253 and lua("talkRows.SubEv_C02_SymbolEnemy_Encount.encountGroupId") == 9018
 ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
 assert "1 transitions" in detail, "found again by the fight row's name"
+# Round 134: once Dante was won, his teleporter did nothing. The fight's entry becomes the door's own
+LOPROS_DOOR_POINT = 7
+L.execute("sd.Progress.eventFlag[1254] = true")
+ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
+assert "won true" in detail and "1 transitions" in detail, detail
+assert lua(lopros + "[1].FlagCondition") == "" and lua(lopros + "[1].isEventOnly") is False
+assert lua(lopros + "[1].mapId") == 3080 and lua(lopros + "[1].pointId") == LOPROS_DOOR_POINT
+assert lua(lopros + "[1].eventList2[1].Condition") == "!{flag:1253}", "the fight never plays again"
+door = "storyActors.BP_MapTransitionTrigger_C[3]"
+assert lua(door + ".m_IsEventOnly") is False and lua(door + ".m_PointID") == LOPROS_DOOR_POINT
+ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
+assert "1 transitions" in detail, "still found, by the fight row's name"
+L.execute("sd.Progress.eventFlag[1254] = false")
 # Byblos's bookshelf shows only at story 5108: `show` shows it until the win
 L.execute("""storyActors.BP_MapGimmick_InteractEventTrigger_C = { { IsValid = function() return true end,
   HasAnyInternalFlags = function() return false end, HasAnyFlags = function() return false end,
@@ -694,7 +707,7 @@ local function shipyardZone(uid, event, x, y, z)
     loc = { X = x, Y = y, Z = z }, K2_GetActorLocation = function(s) return s.loc end,
     K2_SetActorLocation = function(s, v) s.loc = { X = v.X, Y = v.Y, Z = v.Z } end,
     SetActorScale3D = function(s, v) s.size = v end,
-    m_EventList = arr({ { Condition = "x", EventId = nameOf(event) } }) }
+    m_EventList = arr({ { Condition = "x", EventId = nameOf(event), MoveInfo = { MoveTargetPoint = { IsValid = function() return true end } } } }) }
 end
 storyActors.BP_MapGimmick_EventTrigger_C[4] = shipyardZone(47, "C02_Moburizu_006_01", -940, 12019, 0)
 storyActors.BP_MapGimmick_EventTrigger_C[5] = shipyardZone(48, "C02_Moburizu_001_01", 415, 13085, 1632)
@@ -711,6 +724,7 @@ for zone in (lift, upper):
 assert (lua(lift + ".loc.X"), lua(lift + ".loc.Y"), lua(lift + ".loc.Z")) == (-400, 13780, 40)
 assert lua(lift + ".size.X") == 8 and lua(upper + ".loc.Y") == 13085 and lua(upper + ".size") is None
 assert "zone 47 moved from -940, 12019, 0 to -400, 13780, 40" in detail, detail
+assert lua(lift + ".m_EventList[1].MoveInfo.MoveTargetPoint") is None, "round 134: no walk back to the story's spot"
 ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
 assert detail.split(" | ")[0].endswith("; zone 47 in place"), detail
 # Round 134 (Stage B.2a): Guardian on the same map, at zone 50, with a fight row and a win row of

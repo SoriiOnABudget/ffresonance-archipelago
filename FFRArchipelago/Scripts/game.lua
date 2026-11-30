@@ -2823,7 +2823,8 @@ G.STORY_BOSSES = {
         { group = 9016, flag = 1252, event = "C02_Moburizu_001_01", also = "C02_Moburizu_006_01", kind = "list",
           class = "BP_MapGimmick_EventTrigger_C", field = "m_EventList", win = "Gim_EV_Majipot_Delete_01",
           move = { uid = 47, at = { X = -400, Y = 13780, Z = 40 }, size = { X = 8, Y = 8, Z = 4 } },
-          sprite = { map = 10014, anim = "idle" } },
+          -- The moved zone's walk still led to the story's spot, back towards the entrance (round 134).
+          nowalk = true, sprite = { map = 10014, anim = "idle" } },
         { group = 9904, flag = 1258, event = "C02_Moburizu_008_01", kind = "list", class = "BP_MapGimmick_EventTrigger_C",
           field = "m_EventList", fight = "C05_Library_EncountA", win = "Gim_EV_Majipot_Delete_03",
           sprite = { map = 10022, anim = "idle" } },
@@ -3839,7 +3840,20 @@ function G.SyncStoryBossTrigger(say)
                         for i = 1, #data do
                             local list = data[i].eventList2
                             local ev = #list >= 1 and ObjText(list[1].EventId) or nil
-                            if ev == boss.event or ev == fight then
+                            local plain = won and G.PlainTransition(data, i)
+                            if (ev == boss.event or ev == fight) and plain then
+                                seen(a)
+                                step("story boss: transition mTransitionDataList[" .. i .. "] -> a door again (won), to "
+                                    .. plain.mapId .. ":" .. plain.pointId)
+                                data[i].FlagCondition = ""
+                                data[i].isEventOnly = false
+                                data[i].mapId, data[i].pointId = plain.mapId, plain.pointId
+                                list[1].Condition = cond
+                                list[1].EventId = FName(fight)
+                                a.m_IsEventOnly = false
+                                a.m_MapId, a.m_PointID = plain.mapId, plain.pointId
+                                transitions = transitions + 1
+                            elseif ev == boss.event or ev == fight then
                                 seen(a)
                                 step("story boss: transition mTransitionDataList[" .. i .. "] -> " .. fightCond .. ", eventList2[1] " .. fight)
                                 data[i].FlagCondition = fightCond
@@ -4025,6 +4039,19 @@ function G.BossSpriteTick(boss, won, spot, step)
     if not path then return "sprite: " .. why end
     S.spawned[boss.group] = path
     return string.format("sprite %s %d at %.0f, %.0f, %.0f", source, id, at.X, at.Y, at.Z)
+end
+
+-- The door's own destination for a boss entry `i` of a `data` boss: the first other entry that is a
+-- plain door. Round 134: once Dante was won, the Crystal Tower's teleporter did nothing, though its
+-- second entry (point 10001) held. As Tellus's door (round 74), the fight's entry becomes that door.
+function G.PlainTransition(data, i)
+    for j = 1, #data do
+        local d = data[j]
+        if j ~= i and not d.isEventOnly and Int(d.mapId) >= 0 then
+            return { mapId = Int(d.mapId), pointId = Int(d.pointId) }
+        end
+    end
+    return nil
 end
 
 -- A boss fight is drawn in the field's own level, and Wave Lopros's sprite stood behind its battle

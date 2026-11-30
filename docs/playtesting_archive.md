@@ -2144,3 +2144,16 @@ The door is not judged by place, so the lift's height is not it. The fight's con
 
 **Round 134, part fifteen (built: mod build 254af6ff, apworld unchanged):** the guard is turned around. Flag 1441 is now the fought flag: each story boss fight row sets it (`OnFlagList`), a fight needs it off (`!{flag:<boss>}&!{flag:1441}`), and main.lua clears it once the field has been up about 2 s on a boss map, or at once on any other map. On arrival it is off, so the fight is live. A save from an older build on a boss map can hold 1441 on: the first pass there may miss once. Boss sprites hide while the field is away (battles, scenes, menus) and come back once it has been up 2 s.
 
+**Round 134, leg 1 (mod build 254af6ff, apworld e22cc0ea, 2026-11-30), the user:** testing is going well so far.
+- Builds: right.
+- Location names: passed ("Mysidia - Magiapolis - Potion Factory Chest" and the four Dilmagia Shipyard names).
+- Wave Lopros and Alluvion: passed. Each fight started, and the door worked as a door after the win. Alluvion started on the first walk-in with part fifteen's fought flag.
+- Mobliz Shipyard: Guardian passed. Adrastea's zone works, but on touching it the player walked back towards the entrance before the fight. The zone was moved in front of the lift (round 122), and its event's walk still led to the story's spot.
+- Boss sprites: every one met looked right and showed on the map as expected.
+- **Dante: the fight and sprite were fine, but after the win the Crystal Tower's teleporter did nothing**, which blocks the climb and the end of the game. The log: won at 14:52:14, then `won true` lines until the player left at 14:52:49. The door (uid 2, not auto) has two entries: the fight at story 8010 (`isEventOnly`, map -1), and the teleporter to point 10001 at any other story. The mod made the first the fight (`!{flag:1257}&!{flag:1441}`). Once won, the first entry fails and the second holds, yet the door did not take it in that visit. Tellus's door (round 74) needed the same: its fight entry became a plain door again after the win.
+- In the log: bosses won were Mom Bomb, Siren, Guardian, Aether, Wave Lopros and Dante; the fought flag was cleared after each (6 times), and no fight started twice. `final boss lock: the last climb's trigger was not found` on arrival in the Crystal Tower is the known line from round 57 (the trigger loads only near the climb).
+
+**Round 134, part sixteen (built: mod build 27295d91, apworld unchanged):**
+- A `data` boss door (Wave Lopros, Alluvion, Dante): once the boss is won, its fight entry becomes a plain door to the door's own destination (the first other entry that is not event-only: `mapId`, `pointId`), with no condition, and the fight event's condition is the boss's `!{flag:N}`. The door's own `m_IsEventOnly`, `m_MapId` and `m_PointID` are written to match.
+- Adrastea's zone has `nowalk`: its event's walk target is cleared, so the fight starts where the player stands.
+
