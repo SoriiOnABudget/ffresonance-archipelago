@@ -184,17 +184,19 @@ The chapter-by-chapter progression (party, vehicles, gates, Visions, Espers) is 
 **v0.30.0 to v0.32.0:** all 40 bosses (story bosses, cave masters, and optional bosses) are now locations giving both a shuffled item and a Crystal Fragment (`9edc8ae`), boss capability logic is in place (idea 29, `640712a`, `862f260`), enemy/boss scaling plus MRP retention were tuned in v0.31.0 (`a336275`, `1734ad6`, `19a087b`), and v0.32.0 shipped the item pool pass (2 Ribbons, 13 enemy-only accessories, `extra_magicite`, `early_healing_vision`) and `include_aileens_forge`.
 
 **Ideas, the strongest first:**
-1. **Boss fights as checks.** 40 story, cave master, and optional bosses are done; Twelve Arms, Arena, and non-Siren Espers remain untouched.
+1. **Boss fights as checks.** 40 story, cave master, and optional bosses are done; Twelve Arms, Arena, and non-Siren Espers remain untouched. Planned for v0.34.0, Stage B (2026-11-30): the Tier 3 leftovers and Tier 2, with Twelve Arms and the Arena each behind its own option.
 2. **Bosses pay for growth.** Enemy and boss scaling and MRP retention are in (v0.31.0); dedicated bonus boss EXP and MRP payouts remain open.
 3. **Bosses in a shuffled order.** Level sync makes any order fair. What you hold when you meet a boss is the puzzle. (Open.)
 4. **Random objectives each seed.** Configurable static objectives (characters, visions, Crystal Fragments) are in (idea 24); random per-seed objective rolls remain open.
-5. **Hints bought with gil,** at shops or the moogle, to give gil a use. Shops could be checks too (`shops.tsv`, idea 31). (Open.)
+5. **Hints bought with gil,** at shops or the moogle, to give gil a use. Shops could be checks too (`shops.tsv`, idea 31). (Open; planned for v0.34.0, Stage C.)
 6. **Traps and DeathLink** for multiworld spice (ideas 20 and 41). (Open.)
 7. **Party slots as items.** Start with one or two slots and find the others, if the party limit can be changed. (Open.)
 
 ## 28. Character abilities as checks
 
 **Idea:** party member abilities (Fire, Provoke, etc.) are locked until found in the multiworld. When characters level up and would normal get one or more abilities on that level, instead we would send checks to the server.
+
+**Deferred to v0.35.0 (the user, 2026-11-30),** with 30 and 45: hundreds of locations need a filler design first ([docs/roadmap.md](docs/roadmap.md)).
 
 ## 30. Libra options
 
@@ -204,12 +206,16 @@ The chapter-by-chapter progression (party, vehicles, gates, Visions, Espers) is 
 
 Along the same lines, I would also want an option for players to start with all enemies already scanned. If this option is enabled, it would need to disable Librasanity though, otherwise the player would send out hundreds of checks immediately - unless we could set it up where the game needed to "see" the enemy to trigger the check. That's probably more work, but probably doable. Eventually I think I would also want an Enemysanity option, very similar where you get a check for each time you defeat a unique enemy.
 
+**Deferred to v0.35.0 (the user, 2026-11-30),** with 28 and 45.
+
 ## 31. Shopsanity
 
 **Round 71 (the user):** the merchant ships on the ocean, which the airship can visit, sell things such as Adamantite and the Ancient Tome. They could be locations that need the Airship. The game data has them as talk rows `GimEv_MerchantShip_01` to `_05` (`_Talk`, `_Buy_0N`, `_BuyAll`), found while looking at the ferry (round 67).
 
 
 **Idea:** Each shop slot becomes an Archipelago location (see: Crystal Project, Cross-Code, ALttP, etc.) - you have to buy the item to trigger the send, afterwards that shop slot is removed (or replaced with its original vanilla item).
+
+**Planned for v0.34.0, Stage C (2026-11-30):** probe how a purchase is seen and how a slot is rewritten, then the merchant ships, then the town shops, with hints bought with gil (25, item 5). Behind its own option, off by default.
 
 ## 41. Deathlink
 
@@ -229,7 +235,7 @@ Along the same lines, I would also want an option for players to start with all 
 
 **Round 106 (mod build 5f911663, shipped in v0.32.0 `c2e8b3a`):** the pop-up's two names touched (the user). The second now has 10 px of space above it.
 
-**To find out (stat bonuses only; second rewards and pop-up spacing shipped):** what writes a character quest's stat bonus ("Attribute Bonus: Fina" in the Rewards list, an ID 0 entry). If it is a field of the reward row, a stat bonus could be an item the mod applies when it comes in. Not looked at yet.
+**To find out (stat bonuses only; second rewards and pop-up spacing shipped):** what writes a character quest's stat bonus ("Attribute Bonus: Fina" in the Rewards list, an ID 0 entry). If it is a field of the reward row, a stat bonus could be an item the mod applies when it comes in. Not looked at yet. Deferred to v0.35.0 with 28 and 30 (the user, 2026-11-30).
 
 ## 46. Supporting custom vision mods
 

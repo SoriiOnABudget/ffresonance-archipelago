@@ -19,7 +19,7 @@ What they said: fun and well-rounded; early and mid game fast, late game fine; s
 
 In **v0.32.0** (`2026-11-27`, world `0.32.0`, mod `0.63.0`), we shipped the item pool pass (2 Ribbons, 13 enemy-only accessories, `extra_magicite`, `early_healing_vision`, Proofs of Victory out, Lid's airship line gone), `include_aileens_forge` (8 airship-deck forge locations), and the rounds 106 to 119 stabilization wave: the direct open start with no prologue or slot reload (52), held move input and the `ap_alive.txt` client heartbeat on the title screen (54), the key-item audit and logic fixes (51), lift/raft/Kolobos floor resets after fast travel out (53), walked-in fast travel (57), and the main-loop stutter pass (55).
 
-So the core loop and the opening are solid. The next big release (v0.33.0) focuses on v0.32.0 follow-ups, finishing core progression logic with side quests on by default, and clear in-game UX and scaling controls.
+So the core loop and the opening are solid. **v0.33.0** (2026-11-30) followed up v0.32.0, finished the core logic with side quests on by default, and added the in-game UX and scaling controls. The next release (v0.34.0) adds the rest of the bosses, the Mechabo quests and shops as locations.
 
 ## The order
 
@@ -58,15 +58,45 @@ Ideas 49, 56, 58, 11, and 22, plus documentation updates. Most solve the same pr
 4. **Built in round 130 (passed); round 131 shows the seed's own settings (passed); round 132 spaces the lines (to test).** Show a one-time welcome window on a new Archipelago game (22) via `CPP_BFL_Dialog.OpenDialog` on an existing `CDT_DialogBox` row (`Map_FastTravel_CanNot`), covering scaling, continent unlocks, and the **Archipelago** menu entry.
 5. **Done (round 122, passed in round 124; idea 58 is in the archive).** Integrate Universal Tracker into Final Fantasy Resonance Client (58): subclass `TrackerGameContext` when `tracker.apworld` is installed (with a clean fallback to `CommonContext` when it is not) so players get the **Tracker** tab in the same client window instead of running two clients. Pure Python work in `client.py`, pairing with Stage B's logic completion.
 
-### 2. More locations (`v0.34.0+`)
+### 2. Next: v0.34.0 (world 0.34.0, mod 0.65.0) - the rest of the bosses, Mechabo, shops
 
-Add the remaining locations once core logic and default side quests are settled. Most valuable first:
+Planned 2026-11-30 with the user. Three stages, with a tester build after each (world 0.33.x, mod 0.64.x). Two rules for the whole cycle:
 
-1. The rest of the bosses: Tier 3 story bosses still missing, then Tier 2 (espers, Gilgamesh, Odin, Ultima Weapon, Chamber of Arms, Arena). This also closes the "not done yet" known issue ([bosses.md](bosses.md), section 5).
-2. Mechabo upgrade quests as locations (33). The mod already starts and runs the quest chain (`side_quests.md`).
-3. Character-quest stat bonuses as items (45), once we find what writes them.
-4. Shopsanity (31), with the ocean merchant ships and hints bought with gil (25, item 5). Gil has little use now, and this gives it one.
-5. Librasanity and enemysanity (30), and character abilities as checks (28). Hundreds of locations, so they need lots of filler.
+- **Batch the in-game probes.** Do the off-line surveys for Stages B and C together at the start, so one test plan carries several probes.
+- **New location groups get their own option, off by default** (Twelve Arms, the Arena, shops), as side quests were before round 121. Default seeds grow only by what we turn on after testing.
+
+#### Stage A: carry-overs and small wins
+
+1. Round 132's welcome window spacing (C.4 of v0.33.0), open in [playtesting.md](playtesting.md).
+2. The late boss rules of v0.33.0's Stage B, seen in game.
+3. A Progressive Radar received in flight: dig at once, with no map change (51, the pinger's point list).
+4. The laptop's `perf:` timings, and Dragon's Maw (55).
+5. The three Mechabo quests as locations (`quest:17`, `quest:26`, `quest:27`). The mod already starts and runs the chain (idea 33 in the archive, [side_quests.md](side_quests.md) section 5).
+6. Names for the 3 Research Center Ruins lab key card shinies (`shiny:3220:32`, `33`, `37`) in [data/location_names.tsv](../data/location_names.tsv).
+7. Lid's "We already found Mysidia but I think I can..." line on the airship (the scratchpad).
+
+#### Stage B: the rest of the bosses
+
+This closes the "not done yet" known issue ([bosses.md](bosses.md), section 5).
+
+1. An off-line survey of every Tier 2 fight and the Tier 3 leftovers, as round 71 did ([bosses.md](bosses.md), section 4a): trigger, condition, win flag, scripted events, level and tier.
+2. Tier 3 leftovers: the Emperor of Zoldaad (9027), Byblos (9035), Lasswell (9042, 9043), both Alluvions (9047, 9061), the Wandering Lands Umbra (9049). Still left out: the scripted fights (Umbra 9001, Ignis 9024 and 9025, Archwitch Fina 9037), Behemoth (9051) and the final battle.
+3. Tier 2, espers first (Ramuh, Titan, Ifrit, Shiva, Bahamut, Odin's Shadow), then Gilgamesh, Ultima Weapon and the character-quest bosses.
+4. The Chamber of Arms (24 fights) and the Arena (20 fights), each behind its own option. A Twelve Arms fight needs its weapon in the bag, so that weapon becomes a logic item.
+5. A tier and, for C and D, a `BOSS_NEEDS` rule for each new boss in [boss_logic.py](../apworld/ff_resonance/boss_logic.py). Settle Sephiroth's rule here: the user wants him out of early logic (the scratchpad).
+
+#### Stage C: Shopsanity and hints bought with gil
+
+1. Probe how a purchase can be seen and how a shop slot can be rewritten (`shops.tsv`).
+2. The merchant ships on the ocean first (`GimEv_MerchantShip_01` to `_05`), which need the Airship (31). Then the town shops.
+3. Hints bought with gil (25, item 5). Gil has little use now, and this gives it one.
+
+#### Deferred to v0.35.0
+
+Decided 2026-11-30: they need a filler design first, and they would make 0.34.0 too big to test.
+
+- Librasanity and enemysanity (30), and character abilities as checks (28). Hundreds of locations.
+- Character-quest stat bonuses as items (45). Still unknown what writes them.
 
 ### 3. Multiworld features: DeathLink and traps
 
@@ -98,7 +128,6 @@ Small items to pick up when a round has room:
 - The two missing gifts, `1407` and `1409` (43).
 - Test the Nexus "Change field Leader" mod, Party Members Only version, with ours, and list it in the README if it works (50, way 1). Its permissions do not let us take its code.
 - Remove the old autosave prologue-skip fallback once the direct open start (`ffrap_newstart`, v0.32.0) has full playtest mileage (52).
-- Fill the `name` column for the 3 Research Center Ruins lab key card shinies (`shiny:3220:32`, `33`, `37`) in [data/location_names.tsv](../data/location_names.tsv).
 - Artifacts: parked (26).
 
 ## What goes together
@@ -111,7 +140,8 @@ Small items to pick up when a round has room:
 | Logic | 40, Tier C/D `BOSS_NEEDS`, side quests default on | the capability matrix and default seed pool |
 | Battle start | 20, 41 | the banked-effect hook and queue |
 | Gil | 31, hints (25.5) | a reason to spend gil |
-| Big location counts | 28, 30 | lots of filler |
+| Bosses | Tier 2, Tier 3 leftovers, Twelve Arms, Arena | the boss survey, `G.STORY_BOSSES`, tiers and `BOSS_NEEDS` |
+| Big location counts | 28, 30, 45 | lots of filler (v0.35.0) |
 | Enemy data | 7, 8, boss logic | the logic must read the rolled weaknesses |
 | Names | 34, 47 | final location names before a pack |
 | Trackers | 47, 58 | `slot_data` rebuild (`take_slot_data`) and client/map tracking |
