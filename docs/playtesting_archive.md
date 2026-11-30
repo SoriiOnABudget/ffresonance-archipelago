@@ -2024,3 +2024,5 @@ Not seen in game: whether the game's first placement reads `initSpawnPointId` as
 **Round 132 build (mod 0.63.2 build b2010ab2, apworld unchanged f487fd9c):** the welcome's items are joined with a blank line between them, and the last line is the user's wording.
 
 **Round 132 (mod 0.63.2 build b2010ab2):** the user: "Perfect!", and asked to package the release. No screenshot of the spaced window came, so its fit on the screen stays open in docs/playtesting.md.
+
+**Released (the user, 2026-11-30):** v0.33.0, the sixth public playtest build, from tag `0.33.0` (65c50d3): apworld 0.33.0 build f487fd9c, mod 0.64.0 build ccc8887b. Rounds 120 to 132 are in it, with v0.32.1's capital fix. Notes: docs/releases/v0.33.0.md.

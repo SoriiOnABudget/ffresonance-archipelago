@@ -1,6 +1,6 @@
 # Roadmap
 
-What to build next, in order, and what goes together. The ideas themselves, with what is known, are in [IDEAS.md](../IDEAS.md); numbers below are its idea numbers (done ones are in [ideas_archive.md](ideas_archive.md)). This file says only the order and the reasons. Updated 2026-11-30, after round 132.
+What to build next, in order, and what goes together. The ideas themselves, with what is known, are in [IDEAS.md](../IDEAS.md); numbers below are its idea numbers (done ones are in [ideas_archive.md](ideas_archive.md)). This file says only the order and the reasons. Updated 2026-11-30, after the v0.33.0 release.
 
 ## Where we are
 
@@ -25,9 +25,9 @@ So the core loop and the opening are solid. The next big release (v0.33.0) focus
 
 Each milestone is about one public release.
 
-### 1. Next release: v0.33.0 (world 0.33.0, mod 0.64.0) - UX, scaling controls, and core logic
+### 1. Released: v0.33.0 (world 0.33.0, mod 0.64.0, 2026-11-30) - UX, scaling controls, and core logic
 
-Work batches across tester builds (`0.32.1` / `0.63.1` onward, `0.32.2` / `0.63.2` since the v0.32.1 hotfix) in three stages.
+Work batched across tester builds (`0.32.1` / `0.63.1` onward, `0.32.2` / `0.63.2` since the v0.32.1 hotfix) in three stages. Left over for the next cycle: Stage A items 1 (the laptop's timings) and 5 (a Progressive Radar received in flight), Stage B's late boss rules in game, and the welcome window's spacing on screen (C.4).
 
 #### Stage A: v0.32.0 follow-ups and dungeon/UI fixes
 
