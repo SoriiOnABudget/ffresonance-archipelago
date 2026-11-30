@@ -3017,6 +3017,54 @@ function G.RadarPatch()
     return written
 end
 
+-- Round 133 probe (idea 51): a Progressive Radar received in flight turns the radar on, but its
+-- treasures can be dug only after a map change. The pinger keeps m_PingerPointList and a storage
+-- object keeps point and box lists, most likely built at the world map's load. One line per
+-- pinger, storage and point, through out(line), taken before and after a radar arrives in flight.
+-- Reads only.
+function G.RadarProbe(out)
+    local function uids(list)
+        local found = {}
+        pcall(function()
+            list:ForEach(function(_, e)
+                local p = e:get()
+                local uid
+                pcall(function() uid = Alive(p) and Int(p.m_UniqueId) end)
+                found[#found + 1] = tostring(uid or "?")
+            end)
+        end)
+        return #found .. " [" .. table.concat(found, " ") .. "]"
+    end
+    for _, class in ipairs({ "CPP_MapPinger", "CPP_MapPingerPointStorage" }) do
+        local ok, all = pcall(FindAllOf, class)
+        local n = 0
+        for _, a in ipairs(ok and all or {}) do
+            if Alive(a) then
+                n = n + 1
+                if class == "CPP_MapPinger" then
+                    out(string.format("pinger %d (%s): points %s", n, ClassName(a), uids(a.m_PingerPointList)))
+                else
+                    local okBoxes, boxes = pcall(function() return #a.m_MapPingerBoxList end)
+                    out(string.format("storage %d: points %s, boxes %s", n, uids(a.m_MapPingerPointList),
+                        okBoxes and tostring(boxes) or "?"))
+                end
+            end
+        end
+        out(class .. ": " .. n .. " live")
+    end
+    local ok, points = pcall(FindAllOf, "CPP_MapPingerPoint")
+    for _, p in ipairs(ok and points or {}) do
+        if Alive(p) then
+            pcall(function()
+                local collide
+                pcall(function() collide = p:GetActorEnableCollision() end)
+                out(string.format("point %s: condition %s, hidden %s, collision %s, events %d", tostring(Int(p.m_UniqueId)),
+                    p.m_FlagCondition:ToString(), tostring(p.bHidden == true), tostring(collide), #p.m_EventList))
+            end)
+        end
+    end
+end
+
 -- Round 120 (round 117's finding): the dig rows of treasures 5, 9 and 13, the last of each tier in
 -- the game's order, go on to Lid's "the radar seems to have stopped picking up treasure"
 -- (SubEv_C05_TreasureRadar_10_0n), and rows 1, 14 and 15 go on to her scene at step 20

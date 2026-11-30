@@ -1,0 +1,9 @@
+board	quest	name	condition	target	count	event
+1000	1000	後方支援でヨーソロー！	{progress:28}==20	20	4	SubEv_C01_Zairu_03
+1000	1001	Arise, Mechabo!	{progress:16}==10	55	2	C02_MechaboLvUp_00_ItemGet
+1000	1002	Mechabo Evolved	{progress:16}==30	128	3	C02_MechaboLvUp_02_ItemGet
+1000	1003	Mechabo Evolved	{progress:16}==40	107	3	C02_MechaboLvUp_03_ItemGet
+1000	1004	Mechabo Evolved	{progress:16}==50	119	3	C02_MechaboLvUp_04_ItemGet
+1000	1005	Mechabo Evolved	{progress:16}==60	431	3	C02_MechaboLvUp_05_ItemGet
+1000	1006	Mechabo Unleashed	{progress:16}==80	402	3	C02_MechaboLvUp_08_ItemGet
+1000	1007	Mechabo Unleashed	{progress:16}==90	257	3	C02_MechaboLvUp_09_ItemGet

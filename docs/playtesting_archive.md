@@ -2023,6 +2023,23 @@ Not seen in game: whether the game's first placement reads `initSpawnPointId` as
 
 **Round 132 build (mod 0.63.2 build b2010ab2, apworld unchanged f487fd9c):** the welcome's items are joined with a blank line between them, and the last line is the user's wording.
 
-**Round 132 (mod 0.63.2 build b2010ab2):** the user: "Perfect!", and asked to package the release. No screenshot of the spaced window came, so its fit on the screen stays open in docs/playtesting.md.
+**Round 132 (mod 0.63.2 build b2010ab2):** the user: "Perfect!", and asked to package the release. No screenshot of the spaced window came, so its fit on the screen stays open in docs/playtesting.md. **Passed (the user, 2026-11-30, tested in another session):** the spaced window fits.
 
 **Released (the user, 2026-11-30):** v0.33.0, the sixth public playtest build, from tag `0.33.0` (65c50d3): apworld 0.33.0 build f487fd9c, mod 0.64.0 build ccc8887b. Rounds 120 to 132 are in it, with v0.32.1's capital fix. Notes: docs/releases/v0.33.0.md.
+
+## v0.34.0 cycle
+
+Planned 2026-11-30 with the user (docs/roadmap.md, milestone 2): Stage A carry-overs and small wins, Stage B the rest of the bosses, Stage C Shopsanity and gil hints. Librasanity, enemysanity, ability checks and stat bonuses wait for v0.35.0. Versions: world 0.33.1, mod 0.64.1 from the first change.
+
+### Round 133 (off-line, Stage A; built: mod 0.64.1 build aa8f6f0b, apworld 0.33.1 build 4de507a2)
+
+**Found off-line:**
+- **The Mechabo steps are quest board hunts** (`DT_Request_QuestData`, board 1000): 1001 two Ipooh (unit 55), 1002 three Dhorme Chimera (128), 1003 three Medusa (107), 1004 three Destroyer (119), 1005 three Sandworm (431), 1006 three Mahadeva (402), 1007 three Malbodoom (257). Each shows at one counter value (10, 30 to 60, 80, 90). Board quest 1000 (Rear Support) is a delivery of four Turbo Ethers (item 20); the table does not tell a hunt from a delivery.
+- **Where the hunted units are met** (the area tables in `Datatable/Encount/<continent>/`): Ipooh and Medusa in Dirnado, Dhorme Chimera in Lanzelt, Destroyer in Olderion (world map and one dungeon), Sandworm in Zoldaad, Mahadeva in Mysidia, Malbodoom in Gronoa. All on the world maps.
+- **Lid's "We already found Mysidia" line** (the scratchpad) was done in round 105: a seed's save starts the radar step at 10. It passed in round 108.
+
+**Built:**
+- **`tools/gen_from_dump.py`** writes two new tables: `data/game/board_quests.tsv` (each board quest's condition, target and count) and `data/game/encounters.tsv` (each area's random battles and their units).
+- **The three Mechabo quests are locations** (`quest:17`, `quest:26`, `quest:27`, idea 33): their reward rows `C02_MechaboLvUp_01`, `_06` and `_10` lose the Magicite Shard, Magicite and Magicite Cryst to the pool. A hunt needs one of the continents where its unit is met (`HUNT_BOARD_QUESTS` in `tools/gen_apworld_data.py`): Arise needs Dirnado; Evolved Dirnado, Lanzelt, Olderion and Zoldaad; Unleashed those and Mysidia, Gronoa and the Airship. All three are past Liquid Thunder on foot, as the Dwarven Forge is. 31 quest locations now.
+- **The Research Center Ruins' three lab key card shinies** keep their suggested names in `data/location_names.tsv` ("Level 1 Lab Key Card Shiny" and so on). Each card is one of a kind, so the names are clear without a room.
+- **`ffrap_radar [label]`** (idea 51 probe): logs the radar flag, step and found count, each pinger's `m_PingerPointList` (the points' uids), the point storage's lists, and each live pinger point's condition, hidden state, collision and event count. Reads only.

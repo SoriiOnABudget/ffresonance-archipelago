@@ -57,7 +57,7 @@
 -- follows the save slots the linked game is saved to. While any other save is loaded, the mod
 -- grants nothing, reports nothing and leaves the chests vanilla.
 
-local VERSION = "0.64.0"
+local VERSION = "0.64.1"
 local PROTOCOL = 2        -- the bridge protocol; the apworld's MOD_PROTOCOL
 
 local MOD_DIR = (debug.getinfo(1, "S").source:gsub("^@", ""):gsub("\\", "/"):match("^(.*/)Scripts/[^/]+$"))
@@ -2739,6 +2739,20 @@ end
 command("ffrap_welcome", function()
     state.welcomeAt = state.ticks
     notify("Archipelago: the welcome window opens on the next tick, on a save linked to the seed")
+end)
+-- Round 133 probe (idea 51): the radar's pinger, its point lists and each point, to the log
+-- (ffrap_radar [label]). Taken in flight before and after a Progressive Radar arrives.
+command("ffrap_radar", function(p)
+    local label = tostring(p and p[1] or "now")
+    log("radar probe " .. label .. ": radar flag " .. tostring(game.GetFlag(game.RADAR_ON_FLAG)) .. ", step "
+        .. tostring(game.ProgressValue(game.RADAR_TIER_PROGRESS)) .. ", found count "
+        .. tostring(game.ProgressValue(game.RADAR_FOUND_PROGRESS)) .. ", map " .. tostring(game.MapId()))
+    local lines = 0
+    game.RadarProbe(function(line)
+        log("radar probe " .. label .. ": " .. line)
+        lines = lines + 1
+    end)
+    notify("Radar probe " .. label .. ": " .. lines .. " lines in the log")
 end)
 -- Round 128: the save cards' records (ffrap_cards), or their line on or off.
 command("ffrap_cards", function(p)

@@ -1,11 +1,4 @@
 # Scratchpad
 
-## Logic stuff
-* Will need to work through logic for side-quests, specifically those that send you to other continents.
-* Sephiroth should not be in logic right away - goes along with other boss logic stuff
-
-## Artifacts - OUT FOR NOW, WILL REVISIT LATER
-* We're able to obtain them via AP items but they don't seem to work - do we need to enable them somehow? Are they even an enabled thing in the vanilla game?
-
-## Other notes
-* "Get rid of Lid's "We already found Mysidia but I think I can..." dialogue when flying on the airship
+## Bosses to add
+- In Cave of Waters, when you enter the back chamber originally, you get a "boss" battle with Wave Lopros, Azure Snapper, and Land Snapper

@@ -2399,6 +2399,7 @@ print("radar rows: ok")
 # Round 122 (the user): no Lid lines in flight. Every dig row's next entry is turned off: the
 # "stopped picking up treasure" line after 5, 9 and 13, and her step-20 scene after 1, 14 and 15.
 RADAR_NEVER = "{flag:703}&!{flag:703}"
+RADAR_FIRST_UID = 1     # a pinger point's m_UniqueId (made up: the real ones are seen by the probe)
 L.execute(r"""
 for n, next in pairs({ [1] = "SubEv_C05_TreasureRadar_05", [5] = "SubEv_C05_TreasureRadar_10_01", [13] = "SubEv_C05_TreasureRadar_10_03" }) do
   local key = string.format("SubEv_C05_TreasureRadar_01_%02d", n)
@@ -2414,6 +2415,42 @@ assert L.eval("G.RadarLidLines()") == 3
 assert lid_line(1) == RADAR_NEVER and lid_line(5) == RADAR_NEVER and lid_line(13) == RADAR_NEVER
 assert L.eval("G.RadarLidLines()") == 0, "once"
 print("radar lines: ok")
+
+# Round 133 probe (idea 51): the pinger's point list, the storage's lists, and each point's
+# condition and state, one line each. A dead point in a list reads "?", not a crash.
+L.execute(f"""
+local function live(t)
+  t.IsValid = function() return true end
+  t.HasAnyInternalFlags = function() return false end
+  t.HasAnyFlags = function() return false end
+  return t
+end
+local function objList(objs)
+  return setmetatable({{}}, {{ __len = function() return #objs end, __index = {{ ForEach = function(_, fn)
+    for i, o in ipairs(objs) do fn(i, {{ get = function() return o end }}) end end }} }})
+end
+local dead = {{ IsValid = function() return false end }}
+local p704 = live({{ m_UniqueId = {RADAR_FIRST_UID}, m_FlagCondition = {{ ToString = function() return "!{{flag:704}}" end }},
+  bHidden = false, m_EventList = {{ 1 }}, GetActorEnableCollision = function() return true end }})
+local pinger = live({{ m_PingerPointList = objList({{ p704, dead }}), GetClass = function() return nil end }})
+local storage = live({{ m_MapPingerPointList = objList({{ p704 }}), m_MapPingerBoxList = objList({{ 1, 2 }}) }})
+prevFindAllOfRadar = FindAllOf
+function FindAllOf(c)
+  if c == "CPP_MapPinger" then return {{ pinger }} end
+  if c == "CPP_MapPingerPointStorage" then return {{ storage }} end
+  if c == "CPP_MapPingerPoint" then return {{ p704, dead }} end
+  return prevFindAllOfRadar(c)
+end
+probeLines = {{}}
+G.RadarProbe(function(line) probeLines[#probeLines + 1] = line end)
+FindAllOf = prevFindAllOfRadar
+""")
+probe = [L.eval(f"probeLines[{i}]") for i in range(1, L.eval("#probeLines") + 1)]
+assert probe[0].endswith(f"points 2 [{RADAR_FIRST_UID} ?]"), probe
+assert probe[1] == "CPP_MapPinger: 1 live" and probe[2] == f"storage 1: points 1 [{RADAR_FIRST_UID}], boxes 2", probe
+assert probe[3] == "CPP_MapPingerPointStorage: 1 live", probe
+assert probe[4:] == [f"point {RADAR_FIRST_UID}: condition !{{flag:704}}, hidden false, collision true, events 1"], probe
+print("radar probe: ok")
 
 # Round 78: a side quest's reward row loses the location's item (round 81: no stand-in Potion),
 # and keeps its gil and a second item. A vision comes out too. The list here behaves like the engine's array: Empty() clears it, and reading one index
@@ -2482,8 +2519,8 @@ assert L.eval("rewards('FEV_Town_01Gra_05_981_01')") == STAND_IN_POTION, "the Lu
 assert L.eval("rewards('FEV_Town_08Gro_01_1540_01')") == "27006x1", "no radar treasures: the Magi-tenna stays"
 assert L.eval("G.GiftsPatch(true)") == 1 and L.eval("rewards('FEV_Town_08Gro_01_1540_01')") == STAND_IN_POTION
 assert L.eval("G.GiftsPatch(true)") == 0, "once"
-# quests.lua, generated from data/quests.tsv: 28 quests, each with a counter, a value and rows
-assert L.eval("#G.QUESTS") == 28
+# quests.lua, generated from data/quests.tsv: 31 quests (round 133: the three Mechabo quests), each with a counter, a value and rows
+assert L.eval("#G.QUESTS") == 31
 assert L.eval("G.QUESTS[1].key") == "quest:0" and L.eval("G.QUESTS[1].counter") == 1 and L.eval("G.QUESTS[1].value") == 50
 assert L.eval("G.MECHABO.counter") == 16 and L.eval("G.MECHABO.start") == 10
 assert L.eval("G.QUESTS[1].item") == 12050, "the location's item, which the rows lose"

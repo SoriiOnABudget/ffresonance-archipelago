@@ -24,6 +24,10 @@ Outputs (data/game/):
     quest_steps.tsv  each talk row that moves a side-quest counter, with the map actor leading to it
     gifts.tsv        each one-time NPC gift (a talk row that gives items and sets a flag of 1400 to
                      1413), with the map actor leading to it
+    board_quests.tsv the quest board's quests: board, quest, name, condition, target (a unit to
+                     defeat or an item to deliver), count, the talk row run when it is done
+    encounters.tsv   each area's random battles: the area's table (04Dir_Wld_03), battle group,
+                     ratio, and the units in the group
 """
 
 import argparse
@@ -529,6 +533,42 @@ def quests(starts):
                                   "start", "visible", "condition", "chain", "fights", "gifts", "at"], out)
 
 
+BOARD_QUESTS = "Request/DT_Request_QuestData"
+ENCOUNTERS = "Encount"
+
+
+def board_quests():
+    """
+    Round 133: the Mechabo quests' steps are board quests to defeat a unit (round 95), and Rear
+    Support's is one to deliver an item. The table does not say which: `target` is either.
+    """
+    rows = []
+    for q in table_rows(BOARD_QUESTS).values():
+        if q["QuestId"] < 0:
+            continue
+        targets = [c for c in q.get("ClearConditionList") or [] if c["ID"] >= 0]
+        event = " ".join((q.get("RequestData") or {}).get("EventList") or [])
+        for c in targets:
+            rows.append([q["QuestBoardID"], q["QuestId"], text(q.get("QuestName")), q.get("Condition", ""),
+                         c["ID"], c["DeliveryQuantity"], event])
+    rows.sort(key=lambda r: (r[0], r[1], r[4]))
+    write_tsv("board_quests.tsv", ["board", "quest", "name", "condition", "target", "count", "event"], rows)
+
+
+def encounters():
+    """The area tables in Encount/<continent>/ (DT_04Dir_Wld_03_Encount); rows with only a
+    `thresholdList` are the area's step counts, not battles."""
+    units_of = {g["ID"]: g.get("UnitIdList") or [] for g in table_rows(BATTLE_GROUPS).values()}
+    rows = []
+    for path in sorted(glob.glob(os.path.join(DUMP, TABLES, ENCOUNTERS, "*", "DT_*_Encount.json"))):
+        area = os.path.basename(path)[len("DT_"):-len("_Encount.json")]
+        for r in (load(os.path.relpath(path, DUMP)).get("Rows") or {}).values():
+            if "battleGroupId" in r:
+                group = r["battleGroupId"]
+                rows.append([area, group, r["encountRatio"], " ".join(str(u) for u in units_of.get(group, []))])
+    write_tsv("encounters.tsv", ["area", "group", "ratio", "units"], rows)
+
+
 # Round 97 (the user): the game's one-time NPC gifts (the old man in the Commercial District with
 # the Lunar Sword and the Brigandine). Each gift row sets its own flag in this range.
 GIFT_FLAGS = set(range(1400, 1414))
@@ -655,6 +695,8 @@ def main():
     chest_rows = chests(box_rows)
     quests(starts)
     npc_gifts(starts)
+    board_quests()
+    encounters()
     if args.check:
         problems = check(item_rows, chest_rows, field_rows, box_rows)
         print(f"\n{problems} differences")

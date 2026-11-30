@@ -65,9 +65,9 @@ All 33 from the quest log. "Done" is the test that reports the check: the counte
 | 13 | Rear Support, Ahoy! | 28 | `>=40` | Magicite Shard, 500 gil | Lanzelt | 4 Turbo Ethers (quest board) | yes |
 | 14 | Dream of an Idealist | 31 | `>=60` | Flamberge, 500 gil | Grandshelt, Lanzelt | | yes |
 | 16 | Secrets Unearthed | 30 | `>=90` | Monk's Prayer Beads, Magicite Shard | Kolobos | Chocobo? | yes |
-| 17 | Arise, Mechabo! | 16 | `>=20` | Magicite Shard | Dirnado | the start fix (idea 33) | after the fix |
-| 26 | Mechabo Evolved | 16 | `>=70` | Magicite | Dirnado | enemy drops | after the fix |
-| 27 | Mechabo Unleashed | 16 | `>=100` | Magicite Cryst | Dirnado, airship | Airship, enemy drops | after the fix |
+| 17 | Arise, Mechabo! | 16 | `>=20` | Magicite Shard | Dirnado | the start fix (idea 33); hunt Ipooh | yes, round 133 |
+| 26 | Mechabo Evolved | 16 | `>=70` | Magicite | Dirnado | hunts in Lanzelt, Dirnado, Olderion, Zoldaad | yes, round 133 |
+| 27 | Mechabo Unleashed | 16 | `>=100` | Magicite Cryst | Dirnado, airship | Airship; hunts in Mysidia, Gronoa | yes, round 133 |
 | 18 | Lyrical Riddles | 32 | `>=40` | Magicite Shard, 800 gil | Dirnado | | yes |
 | 19 | Elven Maven | 34 | `>=40` | Magicite Shard, 800 gil | Dirnado | | yes |
 | 20 | The Weight of Mercy | 33 | `>=50` | Iwakirimaru, 500 gil | Lanzelt, Kolobos | | yes |
@@ -88,7 +88,7 @@ All 33 from the quest log. "Done" is the test that reports the check: the counte
 | 37 | Battle at the Big Bridge | 54 | | Genji Gloves (twice), Genji Armor | Lanzelt, Olderion, Zoldaad | Gilgamesh's fights | no: bosses.md tier 2 |
 | 38 | Iron Splitter | 17 | | Odin | Gronoa, Mysidia | Odin's Shadow | no: bosses.md tier 2 |
 
-That is 31 locations in the first pass: 28 now, and the three Mechabo quests once their start is fixed.
+That is 31 locations: 28 from round 78, and the three Mechabo quests from round 133.
 
 **Notes from the data:**
 - **Every accept test holds at story 8000** (`{progress:0}>=N`), except Arise, Mechabo!. Its start row `C02_219_02` tests `{progress:0}==2120` (idea 33).
@@ -128,6 +128,7 @@ The quest rows that give quest items are not touched.
 - **A quest needs every continent its steps use.** Each step's map gives a continent, by its doors (as for chests). A world-map step gets one from its position (`data/continents.tsv`). This answers the scratchpad's note about quests that send you to other continents.
 - **Where one event starts a step in several places, any of them does** (Token Legacy starts at any inn). **Where different events start it, all are needed** (Forger of Wills: three NPCs on three continents, each moving the counter on by one, in any order). `quest_steps.tsv` keeps each step's starting event (`start`) for this.
 - **Airship maps** (20001 Airship, 20002 Deck) need the Airship.
+- **Hunts (round 133):** the Mechabo steps are quest board hunts (`data/game/board_quests.tsv`, board quests 1001 to 1007). A hunt shown below the reward's counter value needs one of the continents where its unit is met in random battles (`data/game/encounters.tsv`). The generator treats only those seven as hunts (`HUNT_BOARD_QUESTS`): board quest 1000 (Rear Support) is a delivery of an item, and the table does not tell them apart.
 - **Quest chains** are rules on the earlier quest's location: Errand's End needs Token Legacy, O General! needs The Call from Beyond, "Reunion" needs Elven Maven and Lyrical Riddles.
 - **Past a boss on foot** (round 97, the user): a step on a map past Liquid Thunder (Dirnado but Dilmagia) gives the quest the same rule as the chests there: Liquid Thunder's needs, or the Airship. Lyrical Riddles and Elven Maven end in the Dwarven Forge, and were in logic from the start. The fix also caught Beyond the Blue (a step in the Mobliz Shipyard), The Admirable Apprentice (a step on Mt. Thunderclap's upper ledge) and "Reunion" (it needs the first two).
 - **Fights:** the groups listed in section 3. First pass: no rule beyond the region. Look at their levels against the scaling once the list is in; boss logic may want some of them.
@@ -162,7 +163,7 @@ The quest rows that give quest items are not touched.
    - Mechabo: Verun is at the Dwarven Forge, and whether the forge plays his first meeting.
    - The Phantom Train (map 3121) and the Weapons Factory (3130) can be reached on our start.
    - **Round 78 results:** six quests sent their checks, and the normal ones showed only the Archipelago item. The character quests with a stat bonus (Nichol's Duty, Last Respite, A New Leaf) showed the stand-in Potion: their counter moves at the start of a long reward scene, and the mod gave up on the pop-up after 30 s, or wrote into the stat bonus dialog, which says "obtained" but has no item line. Round 79: the wait counts only time on the field, and only a dialog with the item line is written (`docs/playtesting.md`).
-5. **Later rounds:** the Mechabo quests as locations, then section 7.
+5. **Round 133:** the Mechabo quests as locations (section 5, hunts). Next: section 7.
 
 ## 9. To find out
 

@@ -465,6 +465,10 @@ FORGER_OF_WILLS = 23
 FORGE_WEAPONS = 8
 ADAMANTITE_ITEM = 20016 * 1000 + 1
 AIRSHIP_MAPS = {20001, 20002}            # the airship's cabin and deck
+# Round 133: the Mechabo quests' steps are quest board hunts (round 95: Ipooh kills counted once the
+# board quest was ordered). A hunt needs one of the continents where its unit is met in random
+# battles (data/game/encounters.tsv). Board quest 1000 (Rear Support) is a delivery of an item.
+HUNT_BOARD_QUESTS = set(range(1001, 1008))
 # Quest items the game never tests: each gift row moves the quest's counter, and the next step
 # tests the counter (side_quests.md, section 2). They stay vanilla and out of the pool.
 QUEST_ONLY_ITEMS = {20020, 20023, 20024, 20025, 20026, 20027, 20028, 20029, 20030, 20031, 20032}
@@ -829,19 +833,35 @@ def main() -> None:
                 return group
         return None
 
+    met_in: dict[int, set[str]] = collections.defaultdict(set)
+    for r in read_tsv("game/encounters.tsv"):
+        for unit in r["units"].split():
+            # 04Dir_Wld_03 (a world map's area) or Dng_04Dir_41 (a dungeon's)
+            met_in[int(unit)].add(REGION_NAMES[re.search(r"\d\d([A-Z][a-z]{2})", r["area"])[1]])
+    hunts = []
+    for r in read_tsv("game/board_quests.tsv"):
+        if int(r["quest"]) in HUNT_BOARD_QUESTS:
+            found = re.fullmatch(r"\{progress:(\d+)\}==(\d+)", r["condition"])
+            assert found and met_in[int(r["target"])], f"board quest {r['quest']}: no counter or no area"
+            hunts.append((int(found[1]), int(found[2]), f"hunt:{r['quest']}", met_in[int(r["target"])]))
+
     def quest_needs(counter: int, value: int) -> tuple[set[tuple[str, ...]], set[int]]:
         """
         Groups of places, one of each group needed, and the bosses a step lies past on foot.
         Where one event starts a step in several places (an inn's rest), any of them does. Where
         different events start it (Forger of Wills: three NPCs, each moving the counter on by one,
-        in any order), all of them are needed.
+        in any order), all of them are needed. A hunt (shown at a counter value below the reward's)
+        needs one of the continents where its unit is met.
         """
-        by_value: dict[int, set[tuple[str, str, int | None]]] = collections.defaultdict(set)
+        by_value: dict[int | str, set[tuple[str, str, int | None]]] = collections.defaultdict(set)
         for r in quest_steps:
             if int(r["counter"]) == counter and 0 < int(r["value"]) <= value:
                 area = step_area(r)
                 if area is not None:
                     by_value[int(r["value"])].add((r["start"], area, step_past_boss(r, area)))
+        for hunt_counter, shown_at, start, areas in hunts:
+            if hunt_counter == counter and shown_at < value:
+                by_value[start] = {(start, area, step_past_boss({"map": WORLD_MAP}, area)) for area in areas}
         groups: set[tuple[str, ...]] = set()
         past: set[int] = set()
         for found in by_value.values():

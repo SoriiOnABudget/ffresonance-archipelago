@@ -797,7 +797,7 @@ The "Back" prompt that menus and the chest pop-up show at the bottom right also 
 
 ## 33. The Mechabo upgrade quests cannot start
 
-**Status:** Implemented (`6bf4953`, `8b979d5`, `04dba04`, `98a0a1c`, verified in `c35c301`, mod 0.61.0). Turning the three Mechabo quests into locations remains a future item in [side_quests.md](side_quests.md).
+**Status:** Implemented (`6bf4953`, `8b979d5`, `04dba04`, `98a0a1c`, verified in `c35c301`, mod 0.61.0). Round 133 (mod build aa8f6f0b, apworld build 4de507a2): the three Mechabo quests are locations, with their hunts in logic ([side_quests.md](side_quests.md), section 5). To test in game.
 
 **Known issue in v0.28.0 (found off-line, 2026-11-16).** The three Mechabo quests from Verun cannot be reached on our start. Verun never appears at the Dwarven Forge or on the airship. This goes with the other side-quest work ([side_quests.md](side_quests.md), idea 36).
 

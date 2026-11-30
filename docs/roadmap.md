@@ -67,20 +67,20 @@ Planned 2026-11-30 with the user. Three stages, with a tester build after each (
 
 #### Stage A: carry-overs and small wins
 
-1. Round 132's welcome window spacing (C.4 of v0.33.0), open in [playtesting.md](playtesting.md).
+1. ~~Round 132's welcome window spacing (C.4 of v0.33.0).~~ Passed (the user, 2026-11-30).
 2. The late boss rules of v0.33.0's Stage B, seen in game.
-3. A Progressive Radar received in flight: dig at once, with no map change (51, the pinger's point list).
+3. A Progressive Radar received in flight: dig at once, with no map change (51, the pinger's point list). Round 133: the `ffrap_radar` probe is built, to run in game.
 4. The laptop's `perf:` timings, and Dragon's Maw (55).
-5. The three Mechabo quests as locations (`quest:17`, `quest:26`, `quest:27`). The mod already starts and runs the chain (idea 33 in the archive, [side_quests.md](side_quests.md) section 5).
-6. Names for the 3 Research Center Ruins lab key card shinies (`shiny:3220:32`, `33`, `37`) in [data/location_names.tsv](../data/location_names.tsv).
-7. Lid's "We already found Mysidia but I think I can..." line on the airship (the scratchpad).
+5. The three Mechabo quests as locations (`quest:17`, `quest:26`, `quest:27`). Built in round 133, with their hunts in logic; to test in game.
+6. ~~Names for the 3 Research Center Ruins lab key card shinies (`shiny:3220:32`, `33`, `37`).~~ Done in round 133: they keep their suggested names.
+7. ~~Lid's "We already found Mysidia but I think I can..." line on the airship (the scratchpad).~~ Done in round 105 (a seed's save starts the radar step at 10, `G.RADAR_LID_HEARD`) and passed in round 108; the scratchpad note is older than that.
 
 #### Stage B: the rest of the bosses
 
 This closes the "not done yet" known issue ([bosses.md](bosses.md), section 5).
 
 1. An off-line survey of every Tier 2 fight and the Tier 3 leftovers, as round 71 did ([bosses.md](bosses.md), section 4a): trigger, condition, win flag, scripted events, level and tier.
-2. Tier 3 leftovers: the Emperor of Zoldaad (9027), Byblos (9035), Lasswell (9042, 9043), both Alluvions (9047, 9061), the Wandering Lands Umbra (9049). Still left out: the scripted fights (Umbra 9001, Ignis 9024 and 9025, Archwitch Fina 9037), Behemoth (9051) and the final battle.
+2. Tier 3 leftovers: the Emperor of Zoldaad (9027), Byblos (9035), Lasswell (9042, 9043), both Alluvions (9047, 9061), the Wandering Lands Umbra (9049). Also Wave Lopros, met in the Cave of Waters' back chamber (map 3080; the user's scratchpad, 2026-11-30), and the other Tier 3 names in [bosses.md](bosses.md) section 2 that round 71's table does not list: Guardian, Epimetheus, Water Dragon, Slagworm, Malboro, Dante. Still left out: the scripted fights (Umbra 9001, Ignis 9024 and 9025, Archwitch Fina 9037), Behemoth (9051) and the final battle.
 3. Tier 2, espers first (Ramuh, Titan, Ifrit, Shiva, Bahamut, Odin's Shadow), then Gilgamesh, Ultima Weapon and the character-quest bosses.
 4. The Chamber of Arms (24 fights) and the Arena (20 fights), each behind its own option. A Twelve Arms fight needs its weapon in the bag, so that weapon becomes a logic item.
 5. A tier and, for C and D, a `BOSS_NEEDS` rule for each new boss in [boss_logic.py](../apworld/ff_resonance/boss_logic.py). Settle Sephiroth's rule here: the user wants him out of early logic (the scratchpad).
@@ -104,7 +104,7 @@ Ideas 41 and 20, together. Both need the same piece: something to bank until the
 
 ### 4. PopTracker pack (47)
 
-After milestones 1 and 2, not before. A pack copies the logic and the location list, so each logic change or location rename means a pack update. `data/location_names.tsv` names are already filled apart from the 3 Research Center Ruins lab key card shinies, and Universal Tracker (especially once built into the client in idea 58) covers text and logic tracking in one window until map tracking lands.
+After milestones 1 and 2, not before. A pack copies the logic and the location list, so each logic change or location rename means a pack update. `data/location_names.tsv` names are all filled (round 133), and Universal Tracker (especially once built into the client in idea 58) covers text and logic tracking in one window until map tracking lands.
 
 ### 5. Randomizer extras
 

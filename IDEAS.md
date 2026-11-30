@@ -259,7 +259,7 @@ Along the same lines, I would also want an option for players to start with all 
 - Generating the pack's locations and rules from `data.py` and the apworld's rules, so the pack does not drift from the logic. Boss rules (`boss_logic.py`) are the hard part: they count party, visions and Magicite, which suits `$func` rules.
 - The options that change the location list (`include_side_quests` and the like), read from slot data in the clear handler.
 
-**Order:** after idea 40, side quests on by default, and the last location renames, so the pack is not rebuilt each round. `data/location_names.tsv` names are filled apart from the 3 Research Center Ruins lab key card shinies (`shiny:3220:32`, `33`, `37`), which still fall back to `suggested`.
+**Order:** after idea 40, side quests on by default, and the last location renames, so the pack is not rebuilt each round. `data/location_names.tsv` names are all filled (the last three, the Research Center Ruins lab key card shinies, in round 133).
 
 ## 49. Standard or custom scaling on the Settings page
 
@@ -332,6 +332,8 @@ Along the same lines, I would also want an option for players to start with all 
 **Round 122 (the user):** Lid spoke after the first dig, and none of her lines are wanted in flight. Dig rows 1, 14 and 15 go on to her step-20 scene (`SubEv_C05_TreasureRadar_05`), and 5, 9 and 13 to the "stopped" line. **Built (mod build 6e80d2ed):** every dig row's next entry is turned off (`G.RadarLidLines`). Left of this idea: digging right away when a radar arrives in flight (the pinger probe).
 
 **Round 124 (the user):** passed. Lid said nothing after any dig, and the radar went quiet once all it could find were dug. Still left: the radar received in flight.
+
+**Round 133 (mod build aa8f6f0b):** the probe, `ffrap_radar [label]`. It logs each pinger's point list by uid, the point storage's lists (`CPP_MapPingerPointStorage`), and each point's condition, hidden state and collision. Taken in flight before a Progressive Radar arrives, after it, and after a map change, it shows what the game does not refresh. In the v0.34.0 test plan.
 
 **Also round 108 (a player):** in the game the radar goes quiet once every treasure it can find is dug, until the next part. The mod kept it pinging, as it held the found count in the band. Now the count goes 2 past the band once the level's tiers are all found (docs/playtesting_archive.md, round 108).
 

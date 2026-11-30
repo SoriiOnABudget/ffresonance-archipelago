@@ -24,7 +24,7 @@ LAST_PALACE_CHEST = "chest:2031:24"   # Oblivion Palace's 4-Star Chamber: all 99
 PALACE_SHARDS = 99
 MARAUDER, LIQUID_THUNDER, ANTLION = 9079, 9083, 9060   # battle groups: a cave master, a story boss, an optional boss
 TARTAROSAURUS, BELMODAR, THE_HUNGER = 9112, 9004, 9012   # tier D, and two tier A with no needs
-QUEST_LOCATIONS = 28    # round 78: the quest log's 33, less the Mechabo three and two boss quests
+QUEST_LOCATIONS = 31    # the quest log's 33, less two boss quests (round 133: the Mechabo three are in)
 QUEST_SECOND_REWARDS = 17   # round 98: 9 quests give a second item or a vision, 8 give gil
 # Quest items the game never tests (docs/side_quests.md, section 2): out of the pool.
 QUEST_ONLY_ITEMS = (20020, 20023, 20024, 20025, 20026, 20027, 20028, 20029, 20030, 20031, 20032)
@@ -579,6 +579,28 @@ class TestSideQuests(FFResonanceTestBase):
         self.assertFalse(self.quest("Forger of Wills").can_reach(state))
         self.collect_by_name(["Zoldaad Unlock"])
         self.assertTrue(self.quest("Forger of Wills").can_reach(state))
+
+    def test_mechabo_hunts_need_their_continents(self) -> None:
+        """Round 133: each Mechabo step is a quest board hunt of an enemy met on one continent
+        (data/game/encounters.tsv): Ipooh in Dirnado; then Dhorme Chimera, Medusa, Destroyer and
+        Sandworm in Lanzelt, Dirnado, Olderion and Zoldaad; then Mahadeva and Malbodoom in Mysidia
+        and Gronoa, with Verun on the airship. Verun's forge is past Liquid Thunder on foot."""
+        by_key = {q["key"]: q for q in SIDE_QUESTS}
+        self.assertEqual(by_key["quest:17"]["steps"], [("Dirnado",)])
+        self.assertEqual(by_key["quest:26"]["steps"], [("Dirnado",), ("Lanzelt",), ("Olderion",), ("Zoldaad",)])
+        self.assertEqual(set(by_key["quest:27"]["steps"]) - set(by_key["quest:26"]["steps"]),
+                         {("Airship",), ("Gronoa",), ("Mysidia",)})
+        self.assertTrue(all(by_key[k]["past_boss"] == LIQUID_THUNDER for k in ("quest:17", "quest:26", "quest:27")))
+        state = self.multiworld.state
+        self.collect_by_name(["Airship", "Dirnado Unlock", "Lanzelt Unlock", "Olderion Unlock"])
+        self.assertTrue(self.quest("Arise, Mechabo!").can_reach(state))
+        self.assertFalse(self.quest("Mechabo Evolved").can_reach(state), "Sandworm is in Zoldaad")
+        self.collect_by_name(["Zoldaad Unlock"])
+        self.assertTrue(self.quest("Mechabo Evolved").can_reach(state))
+        self.collect_by_name(["Mysidia Unlock"])
+        self.assertFalse(self.quest("Mechabo Unleashed").can_reach(state), "Malbodoom is in Gronoa")
+        self.collect_by_name(["Gronoa Unlock"])
+        self.assertTrue(self.quest("Mechabo Unleashed").can_reach(state))
 
     def test_a_step_aboard_needs_the_airship(self) -> None:
         # Last Respite is in Grandshelt, the start, but its last step is on the airship's deck.

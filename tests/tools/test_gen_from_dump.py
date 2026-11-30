@@ -22,6 +22,8 @@ spec.loader.exec_module(gen)
 T = "tables/FFRS/Content/Datatable"
 QUEST_COUNTER = 28      # Rear Support, Ahoy!
 QUEST_FIGHT = 9001
+IPOOH = 55             # Arise, Mechabo!'s hunt (board quest 1001)
+IPOOH_GROUP = 2010
 
 
 def ftext(en, ja="名前"):
@@ -154,7 +156,23 @@ def make_dump(root):
         "Zairu_Hello": {"OnFlagList": [1402]},
     }})
     write(root, f"{T}/Event/TalkEvent/CDT_TalkEventData_Prod.json", {"Rows": {"Zairu_03": {"ProgressList": progress(99)}}})
-    write(root, f"{T}/Encount/DT_BattleGroup.json", {"Rows": {"zile": {"ID": QUEST_FIGHT, "battleFinishEventId": "Zairu_02_Win"}}})
+    write(root, f"{T}/Encount/DT_BattleGroup.json", {"Rows": {
+        "zile": {"ID": QUEST_FIGHT, "battleFinishEventId": "Zairu_02_Win"},
+        "ipooh": {"ID": IPOOH_GROUP, "UnitIdList": [IPOOH, 39], "battleFinishEventId": "None"}}})
+    # Round 133: an area's random battles, and the quest board's quests (a delivery and a hunt).
+    # A row with only a thresholdList is the area's step counts.
+    write(root, f"{T}/Encount/04Dir/DT_04Dir_Wld_03_Encount.json", {"Rows": {
+        "g1": {"battleGroupId": IPOOH_GROUP, "encountRatio": 50}, "steps": {"thresholdList": [1, 2]}}})
+    write(root, f"{T}/Encount/04Dir/DT_Dng_04Dir_41_Encount.json", {"Rows": {"g1": {"battleGroupId": QUEST_FIGHT, "encountRatio": 25}}})
+    no_target = {"ID": -1, "DeliveryQuantity": -1}
+    write(root, f"{T}/Request/DT_Request_QuestData.json", {"Rows": {
+        "delivery": {"QuestBoardID": 1000, "QuestId": 1000, "QuestName": ftext("Rear Support"), "Condition": "{progress:28}==20",
+                     "ClearConditionList": [{"ID": 20, "DeliveryQuantity": 4}, no_target],
+                     "RequestData": {"EventList": ["Zairu_03"]}},
+        "hunt": {"QuestBoardID": 1000, "QuestId": 1001, "QuestName": ftext("Arise, Mechabo!"), "Condition": "{progress:16}==10",
+                 "ClearConditionList": [{"ID": IPOOH, "DeliveryQuantity": 2}, no_target],
+                 "RequestData": {"EventList": ["C02_MechaboLvUp_00_ItemGet"]}},
+        "test": {"QuestBoardID": -1, "QuestId": -1, "ClearConditionList": [no_target]}}})
     npc_steps = [("{progress:28}==0", "Zairu_01"), ("{progress:28}==10", "Zairu_02"), ("{progress:28}==30", "Zairu_04_Go"),
                  ("!{flag:1400}", "Zairu_Gift"), ("", "Zairu_Hello")]
     zile = {"Type": "BP_MapUnit_NPC_C", "Properties": {
@@ -285,6 +303,12 @@ def main():
         gifts = [(g["flag"], g["row"], g["map"], g["condition"], g["gifts"]) for g in tsv(game / "gifts.tsv")]
         assert all(g["x"] and g["y"] for g in tsv(game / "gifts.tsv")), "round 98: where the NPC stands"
         assert gifts == [("1400", "Zairu_Gift", "2011", "!{flag:1400}", "10113:1 11014:1")], gifts
+        board = [(b["quest"], b["condition"], b["target"], b["count"], b["event"]) for b in tsv(game / "board_quests.tsv")]
+        assert board == [("1000", "{progress:28}==20", "20", "4", "Zairu_03"),
+                         ("1001", "{progress:16}==10", str(IPOOH), "2", "C02_MechaboLvUp_00_ItemGet")], board
+        battles = [(e["area"], e["group"], e["ratio"], e["units"]) for e in tsv(game / "encounters.tsv")]
+        assert battles == [("04Dir_Wld_03", str(IPOOH_GROUP), "50", f"{IPOOH} 39"),
+                           ("Dng_04Dir_41", str(QUEST_FIGHT), "25", "")], battles
 
         # The comparison with data/*.tsv.
         assert "missing from item_names.tsv" not in log, log
