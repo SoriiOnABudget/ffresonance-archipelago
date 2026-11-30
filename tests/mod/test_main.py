@@ -1982,13 +1982,18 @@ SET("strength", "expert")
 tick(10)
 assert calls()[-1] == "clamp 2 6 true hp80 atk90 mag90; bosses 1 5 hp105; MRP +0/+0", calls()
 SET("reset")
+L.execute(CAPTURE)
 SET("bossscaling", "off")
 tick(10)
 assert calls()[-1] == NORMAL_3 + "; bosses off", "bosses keep the game's stats"
+# Round 126: the scale line gives no numbers for a kind switched off
+scale_line = lambda: [l for l in L.eval("logged").values() if "scale: party level" in l][-1]
+assert "; bosses off; MRP as level" in scale_line() and "bosses centre" not in scale_line(), scale_line()
 SET("bossscaling", "on")
 SET("scaling", "off")
 tick(10)
 assert calls()[-1] == NORMAL_3 + "; enemies off", "only the bosses are scaled"
+assert ": enemies off; bosses centre" in scale_line(), scale_line()
 SET("bossscaling", "off")
 tick(10)
 assert calls()[-1].startswith("off "), "both off: every row back"
@@ -2004,6 +2009,11 @@ for key, value in (("custom", "on"), ("elevel", "100"), ("ehp", "100"), ("eatk",
 tick(10)
 assert calls()[-1] == "clamp 29 31 true hp100 atk100 mag100; bosses 31 35 hp120; MRP +0/+0", calls()
 assert any("strength custom 100/100/100/110/120:" in l for l in L.eval("logged").values()), "the scale line names the curve"
+# Round 126: the option save gives a slider back as 95.0; the line still reads whole numbers
+G.menuValues = L.eval("{ elevel = 95.0 }")
+tick(10)
+assert any("strength custom 95/100/100/110/120:" in l for l in L.eval("logged").values()), scale_line()
+G.menuValues = None
 # Below the ramp each value keeps Normal's ratio: enemies at 100 x 85/92 = 92% (3), HP 100 x 70/85
 # = 82%, attack 100 x 85/100 = 85%; bosses 110 x 100/103 = 107% (3), power 120 x 100/105 = 114%.
 G.partyLv = 3
@@ -3290,6 +3300,45 @@ tick(2)
 assert modes() == ["ap", "ap", "ap"], modes()
 assert len([s for s in logged() if "loaded again with the page open" in s]) == 1, logged()
 L.execute("package.loaded.game.APMENU.written = true; package.loaded.game.APMENU.modes = { 'ap' }")
+# Round 126: Custom flipped with the page open shows its rows at once (APMENU.ShowMode). Turned on,
+# the sliders first take the strengths' values. A cursor left to place goes back at the next tick.
+L.execute("""
+  local G = package.loaded.game
+  G.optionRowsCustom, G.shows, G.sliderWrites = false, {}, nil
+  function G.APMENU.ShowMode(current)
+    G.shows[#G.shows + 1] = current.custom
+    G.optionRowsCustom = current.custom == true
+    return "2 rows written"
+  end
+  function G.APMENU.Refocus() G.APMENU.refocus = nil; return "cursor to row 5" end
+""")
+shows = lambda: list(L.eval("package.loaded.game.shows").values())
+tick(1)
+assert shows() == [], "no flip, nothing written"
+L.execute('commands["ffrap_set"]("ffrap_set", {"strength", "casual"})')
+L.execute('commands["ffrap_set"]("ffrap_set", {"custom", "on"})')
+L.execute("logged = {}")
+tick(1)
+CASUAL_BOTH = {"elevel": 88, "ehp": 75, "eatk": 90, "blevel": 100, "bpower": 100}
+assert shows() == [True] and dict(L.eval("package.loaded.game.sliderWrites")) == CASUAL_BOTH, shows()
+assert any("apmenu: 2 rows written" in s for s in logged()), logged()
+tick(1)
+assert shows() == [True], "once per flip"
+L.execute("package.loaded.game.sliderWrites = nil")
+L.execute('commands["ffrap_set"]("ffrap_set", {"custom", "off"})')
+tick(1)
+assert shows() == [True, False] and L.eval("package.loaded.game.sliderWrites") is None, "turned off: the sliders left alone"
+L.execute("package.loaded.game.APMENU.refocus = 5; logged = {}")
+tick(1)
+assert any("apmenu: cursor to row 5" in s for s in logged()) and L.eval("package.loaded.game.APMENU.refocus") is None, logged()
+L.execute('commands["ffrap_set"]("ffrap_set", {"reset"})')
+L.execute("package.loaded.game.optionRowsCustom = nil")
+# The live list is a test switch, off by default (ffrap_apmenu live on)
+assert L.eval("package.loaded.game.APMENU.live") is not True
+L.execute('commands["ffrap_apmenu"]("ffrap_apmenu", {"live", "on"})')
+assert L.eval("package.loaded.game.APMENU.live") is True
+L.execute('commands["ffrap_apmenu"]("ffrap_apmenu", {"live", "off"})')
+assert L.eval("package.loaded.game.APMENU.live") is False
 L.execute(f"package.loaded.game.APMENU.top = '{ROOT}'")
 tick(1)
 assert modes() == ["ap", "game"], "back once the menu leaves it"

@@ -6418,9 +6418,10 @@ G.OPTION_ROWS = {
     -- (0.5-3.0). Renamed row avoids misreading old whole-rate saved values as half steps.
     { key = "encounterrate", row = "FFRAP_EncounterHalves", copy = OPTION_SLIDER, min = 1, max = 6, default = 2, step = 0.5,
       label = "AP: Encounter rate (x0.5)", help = "How often random battles come, in halves: 1 is half as often, 2 is normal, 6 is three times as often." },
-    -- Ideas 49 and 56: `when` rows are in the table only in that mode (Custom scaling on or off).
-    -- The page reads the table as it opens, so a flip shows at the next open. Round 103: help
-    -- past about 140 characters is cut off.
+    -- Ideas 49 and 56: a `when` row shows only in that mode (Custom scaling on or off). Round 126:
+    -- every row is in the table while the page is open, and the other mode's rows are hidden by
+    -- their ShowType, as the game's own rows are, so a flip adds or removes no row under the open
+    -- list. Round 103: help past about 140 characters is cut off.
     { key = "custom", row = "FFRAP_CustomScaling", copy = OPTION_SWITCH, default = 1,
       label = "AP: Custom scaling", help = "On: set enemy and boss levels and power with sliders. Open this page again to see them." },
     { key = "scaling", row = "FFRAP_Scaling", copy = OPTION_SWITCH, default = 0,
@@ -6448,6 +6449,13 @@ function G.OptionRowShown(o, current)
     if not o.when then return true end
     return (o.when == "custom") == (current.custom == true)
 end
+-- TitleOnly hides a row in game. Our rows are in the table only while the page is open, so none
+-- shows on the title screen.
+function G.OptionShowType(o, current)
+    return G.OptionRowShown(o, current) and G.SHOW_TYPE.all or G.SHOW_TYPE.title
+end
+-- The mode our rows' ShowTypes were last written for (true: Custom), or nil before any.
+G.optionRowsCustom = nil
 
 local ENTRY_SLIDER, ENTRY_RADIO = 1, 2
 
@@ -6503,7 +6511,6 @@ function G.AddOptionRows(say, current)
     local done, added = {}, 0
     for _, o in ipairs(G.OPTION_ROWS) do
         local row = have[o.row]
-        if not G.OptionRowShown(o, current or {}) then goto nextRow end
         if not row and templates[o.copy] then
             say("menu: AddRow " .. o.row)
             if pcall(function() dt:AddRow(o.row, templates[o.copy]) end) then
@@ -6523,13 +6530,13 @@ function G.AddOptionRows(say, current)
                     row.DefaultRadioButtonIndex = o.default
                 end
             end)
-            pcall(function() row.ShowCommandData.ShowType = G.SHOW_TYPE.all end)
+            pcall(function() row.ShowCommandData.ShowType = G.OptionShowType(o, current or {}) end)
             done[#done + 1] = o.row .. (ok and "" or " (write failed)")
         else
             done[#done + 1] = o.row .. " (not added)"
         end
-        ::nextRow::
     end
+    G.optionRowsCustom = (current or {}).custom == true
     say("menu: option save entries")
     local seeded = SeedOptionEntries(current or {})
     return true, count .. " rows before; " .. table.concat(done, ", ") .. "; " ..
@@ -6550,6 +6557,23 @@ function G.EnsureOptionRows(current)
     local ok, detail, added = G.AddOptionRows(function() end, current)
     if not ok then return nil, detail end
     return added, detail
+end
+
+-- Shows the rows of the mode in `current` and hides the other mode's. Returns how many rows it
+-- wrote.
+function G.ShowOptionRows(current)
+    local dt = LoadObject(OPTION_GAMEPLAY)
+    if not dt then return 0 end
+    local wrote = 0
+    for _, o in ipairs(G.OPTION_ROWS) do
+        local row
+        if o.when then pcall(function() row = dt:FindRow(o.row) end) end
+        if row and pcall(function() row.ShowCommandData.ShowType = G.OptionShowType(o, current) end) then
+            wrote = wrote + 1
+        end
+    end
+    G.optionRowsCustom = current.custom == true
+    return wrote
 end
 
 -- Our rows' values from the option save, as setting key -> number or boolean, for the rows the
@@ -7017,8 +7041,8 @@ local HEADING_ROW = "SubHeader_共通"
 local GAMEPLAY_TABLE = "/Game/Datatable/UI/Option/Root/GameSetting/DT_OP_GameSetting.DT_OP_GameSetting"
 local SEED_TABLE = "/Game/Datatable/UI/Option/Root/GraphicSetting/DT_OP_GraphicSetting.DT_OP_GraphicSetting"
 -- Sets every row of the table at `path` but `keep`'s to TitleOnly, each old ShowType kept in
--- `saved.show[path]` (a value kept from before the game loaded the table again stays). Returns
--- how many it hid.
+-- `saved.show[path]` (a value kept from before the game loaded the table again stays). `keep`'s
+-- rows are left as they are: G.AddOptionRows shows or hides ours by mode. Returns how many it hid.
 local function hideRows(path, keep, saved, say)
     local dt, hidden = LoadObject(path), 0
     local show = saved.show[path] or {}
@@ -7026,10 +7050,7 @@ local function hideRows(path, keep, saved, say)
     pcall(function()
         dt:ForEachRow(function(name, row)
             local key = ObjText(name)
-            if keep[key] then
-                pcall(function() row.ShowCommandData.ShowType = G.SHOW_TYPE.game end)
-                return
-            end
+            if keep[key] then return end
             if show[key] == nil then show[key] = Int(row.ShowCommandData.ShowType) end
             say("apmenu: row " .. key .. " ShowType " .. tostring(show[key]) .. " -> TitleOnly")
             pcall(function() row.ShowCommandData.ShowType = G.SHOW_TYPE.title end)
@@ -7322,6 +7343,69 @@ function A.Tree()
         out[#out + 1] = string.rep("  ", depth) .. cls .. " " .. name .. " (visibility " .. vis .. ")"
     end)
     return out
+end
+
+-- Round 126 (the user: the rows should change as Custom scaling is flipped, without leaving the
+-- page). Shows the rows of the mode in `current`. With A.live, the open page then builds its
+-- Settings list again: its tab widget (CPP_OP_WBP_Tab) selects the Seed tab and back, as a
+-- player's tab switch does, since each tab builds its list from its table as it is selected. The
+-- cursor then goes back to the Custom row. A.live is off until a round shows it is safe
+-- (ffrap_apmenu live on). Each step is told to `say` before it runs. Returns a line.
+A.live = false
+-- The list row of the Custom switch for these settings: the shown rows before it.
+function A.CustomRowIndex(current)
+    local at = 0
+    for _, o in ipairs(G.OPTION_ROWS) do
+        if o.key == "custom" then break end
+        if G.OptionRowShown(o, current) then at = at + 1 end
+    end
+    return at
+end
+function A.ShowMode(current, say)
+    say("apmenu: Custom scaling " .. (current.custom and "on" or "off") .. ": its rows shown, the others hidden")
+    local line = G.ShowOptionRows(current) .. " rows written"
+    if not A.live then return line .. "; the list changes at a tab switch or the next open" end
+    local host = openHost()
+    local tabs, list
+    if host then
+        pcall(function() tabs = host.WBP_Option_Tab end)
+        pcall(function() list = host.WBP_OptionList end)
+    end
+    if not (Alive(tabs) and Alive(list)) then return line .. "; no open page with a tab widget and a list" end
+    local category, index
+    pcall(function() category = Int(tabs:GetCurrentCategory()) end)
+    pcall(function() index = tabs:GetCurrentTabIndex() end)
+    if not A.split or category ~= GAMEPLAY_CATEGORY or type(index) ~= "number" then
+        return string.format("%s; not on the Settings tab of two (category %s, tab %s)", line, tostring(category), tostring(index))
+    end
+    local function items()
+        local n
+        pcall(function() n = list.CommonListView:GetNumItems() end)
+        return n
+    end
+    local before, other = items(), index == 0 and 1 or 0
+    say("apmenu: TabSelect " .. other .. " (the list has " .. tostring(before) .. " items)")
+    local okOther, toOther = pcall(function() return tabs:TabSelect(other) end)
+    say("apmenu: TabSelect " .. index)
+    local okBack, back = pcall(function() return tabs:TabSelect(index) end)
+    local after = items()
+    local out = string.format("%s; TabSelect %d %s, %d %s; list items %s -> %s", line, other,
+        okOther and tostring(toOther) or "failed", index, okBack and tostring(back) or "failed", tostring(before), tostring(after))
+    -- A list still empty is built later in the frame: the cursor goes back at the next tick.
+    A.refocus = A.CustomRowIndex(current)
+    if (after or 0) > 0 then out = out .. "; " .. A.Refocus(say) end
+    return out
+end
+-- Puts the cursor on the Custom row after A.ShowMode. Returns a line.
+function A.Refocus(say)
+    local at = A.refocus
+    A.refocus = nil
+    local host, list = openHost(), nil
+    if host then pcall(function() list = host.WBP_OptionList end) end
+    if not (at and Alive(list)) then return "no list to put the cursor in" end
+    say("apmenu: SetFocusedItemByIndex " .. at)
+    local ok = pcall(function() list:SetFocusedItemByIndex(at) end)
+    return "cursor to row " .. at .. (ok and "" or " failed")
 end
 
 -- The Tutorial screen (WBP_Tutorial) has a title, an image box, a description, a page count and

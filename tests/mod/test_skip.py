@@ -717,9 +717,13 @@ prevFFOseed = FindFirstOf
 function FindFirstOf(c) if c == "CPP_MuchaOptionSaveData" then return seedSave end return prevFFOseed(c) end""")
 ok, detail, added = L.execute("return G.AddOptionRows(say, { exp = 4, encounters = false, encounterrate = 9, strength = 2 })")
 # Ideas 49 and 56: with Custom scaling off, the page has the two strengths and not the sliders.
-# 15 rows in all, 10 of them on the page; every row's save entry is seeded (the Gil one was there).
-STANDARD_ROWS, CUSTOM_ROWS, ALL_ROWS = 10, 13, 15
-assert added == STANDARD_ROWS, added
+# Round 126: all 15 rows are in the table, the sliders hidden by their ShowType (TitleOnly), so a
+# flip of Custom adds or removes no row under the open list. Every row's save entry is seeded
+# (the Gil one was there).
+ALL_ROWS = 15
+SHOW_ALL, SHOW_TITLE = 0, 1
+show_type = lambda row: lua(f"optRows.{row}.ShowCommandData.ShowType")
+assert added == ALL_ROWS, added
 assert ok is True and "3 rows before" in detail and "not added" not in detail and "failed" not in detail, detail
 assert f"{ALL_ROWS - 1} option save entries added" in detail, detail
 tag = lambda r: 'savedOptions.rows["Delegate.UI.System.Option.Root.GameSetting.FFRAP.' + r + '"]'
@@ -730,7 +734,9 @@ assert lua(tag("FFRAP_EncounterHalves") + ".Value") == 6 and lua(tag("FFRAP_Scal
 assert lua(tag("FFRAP_ScalingStrength") + ".Value") == 2 and lua(tag("FFRAP_ScalingStrength") + ".Type") == 2, "a choice is its index"
 assert lua(tag("FFRAP_CustomScaling") + ".Value") == 1 and lua(tag("FFRAP_BossScaling") + ".Value") == 0, "Custom off, bosses on"
 assert lua(tag("FFRAP_EnemyLevel") + ".Value") == 92 and lua(tag("FFRAP_EnemyLevel") + ".Type") == 1, "a slider not on the page is seeded too"
-assert lua("optRows.FFRAP_EnemyLevel") is None and lua("optRows.FFRAP_BossStrength") is not None
+assert show_type("FFRAP_EnemyLevel") == SHOW_TITLE and show_type("FFRAP_BossPower") == SHOW_TITLE, "the sliders hidden"
+assert show_type("FFRAP_BossStrength") == SHOW_ALL and show_type("FFRAP_CustomScaling") == SHOW_ALL
+assert lua("G.optionRowsCustom") is False
 # The Custom sliders follow the strengths through their save entries, held to each slider's range
 wrote = L.execute("return G.SetOptionValues({ elevel = 88, ehp = 85, bpower = 500 })")
 assert wrote == 2 and lua(tag("FFRAP_EnemyLevel") + ".Value") == 88 and lua(tag("FFRAP_BossPower") + ".Value") == 200, wrote
@@ -738,7 +744,6 @@ assert lua(tag("FFRAP_Exp") + ".Value") == 4, "only the sliders asked for"
 L.execute("FindFirstOf = prevFFOseed; G.ForgetObjects()")
 assert lua("optRows.FFRAP_Exp.EntryTag.TagName:ToString()") == "Delegate.UI.System.Option.Root.GameSetting.FFRAP.FFRAP_Exp"
 assert lua("optRows.FFRAP_Exp.Type") == 2 and lua("optRows.FFRAP_Exp.SliderInfo.MaxValue") == 10
-SHOW_ALL = 0
 assert lua("optRows.FFRAP_Exp.ShowCommandData.ShowType") == SHOW_ALL, \
     "round 88: the rows are in the table only while the Archipelago page is open"
 assert lua("optRows.FFRAP_EncounterHalves.SliderInfo.MaxValue") == 6 and lua("optRows.FFRAP_Scaling.Type") == 1
@@ -747,7 +752,7 @@ assert lua("optRows.b.EntryTag.TagName:ToString()").endswith("GamePad.Sensitivit
 assert lua("optRows.FFRAP_ScalingStrength.DefaultRadioButtonIndex") == 1 and lua("optRows.c.EntryTag.TagName:ToString()").endswith(".Difficulty"), \
     "a copy of the Difficulty row, with the game's own left alone"
 ok, detail, added = L.execute("return G.AddOptionRows(say)")
-assert f"{3 + STANDARD_ROWS} rows before" in detail and added == 0, "a second run adds nothing"
+assert f"{3 + ALL_ROWS} rows before" in detail and added == 0, "a second run adds nothing"
 L.execute("""
 local function entry(tag, value) return { get = function() return { TagName = FName(tag) } end }, { get = function() return { Value = value } end } end
 optSave = { IsValid = function() return true end, HasAnyInternalFlags = function() return false end, HasAnyFlags = function() return false end,
@@ -770,11 +775,17 @@ assert added == 0, "the rows are there"
 DROP_OURS = "for k in pairs(optRows) do if tostring(k):find('^FFRAP_') then optRows[k] = nil end end"
 L.execute(DROP_OURS)
 added = L.execute("return (G.EnsureOptionRows({}))")
-assert added == STANDARD_ROWS and lua("optRows.FFRAP_Exp.DisplayText:ToString()") == "AP: EXP rate", added
-# With Custom scaling on: the five sliders in place of the two strengths, in the rows' order
+assert added == ALL_ROWS and lua("optRows.FFRAP_Exp.DisplayText:ToString()") == "AP: EXP rate", added
+# With Custom scaling on: the five sliders in place of the two strengths
 L.execute(DROP_OURS)
 added = L.execute("return (G.EnsureOptionRows({ custom = true }))")
-assert added == CUSTOM_ROWS and lua("optRows.FFRAP_ScalingStrength") is None and lua("optRows.FFRAP_BossStrength") is None, added
+assert added == ALL_ROWS and show_type("FFRAP_ScalingStrength") == SHOW_TITLE and show_type("FFRAP_BossStrength") == SHOW_TITLE, added
+assert all(show_type(r) == SHOW_ALL for r in ("FFRAP_EnemyLevel", "FFRAP_EnemyHp", "FFRAP_EnemyAttack", "FFRAP_BossLevel", "FFRAP_BossPower"))
+assert lua("G.optionRowsCustom") is True
+# Round 126: a flip with the page open writes the seven mode rows' ShowTypes and nothing else
+assert lua("G.ShowOptionRows({})") == 7 and lua("G.optionRowsCustom") is False
+assert show_type("FFRAP_ScalingStrength") == SHOW_ALL and show_type("FFRAP_EnemyLevel") == SHOW_TITLE
+assert show_type("FFRAP_Exp") == SHOW_ALL and show_type("FFRAP_CustomScaling") == SHOW_ALL, "the other rows left as they are"
 assert lua("optRows.FFRAP_EnemyLevel.SliderInfo.MaxValue") == 120 and lua("optRows.FFRAP_BossPower.SliderInfo.MinValue") == 30
 assert lua("optRows.FFRAP_BossLevel.DisplayText:ToString()") == "AP: Boss level (%)"
 assert all(len(lua(f"optRows.{r}.ItemDescription:ToString()")) <= 140 for r in

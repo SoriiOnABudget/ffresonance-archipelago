@@ -284,6 +284,8 @@ Along the same lines, I would also want an option for players to start with all 
 
 **Built in round 125 (mod build 8a217013), with idea 56:** a **Custom scaling** switch. Off (the default), the page has the two strengths; on, it has the five sliders in their place. Each slider is its value at party level 25 and up, and the ramp below keeps the strength's shape. The rows change at the next open of the page (a row is in the table only in its mode); the help text says so. While Custom is off, the mod writes the strengths' values into the sliders' save entries at each open, so Custom starts from the curve in force. To test in game: the rows at each open, whether the page changes without a reopen, the gamepad, and the curve (docs/playtesting.md).
 
+**Round 125 in game:** passed, but the rows changed only after the player left the page and opened it again (the user: "not a great experience"). **Round 126 (mod build 7621a6db):** all rows stay in the table while the page is open, the other mode's hidden by ShowType, so a flip writes only ShowTypes. With `ffrap_apmenu live on` (a test switch) the page builds its list again at once: the tab widget selects the Seed tab and back, and the cursor goes back to the Custom row. To test: that, and whether a player's own tab switch already shows the rows. If live works, it becomes the default and the help text loses "Open this page again".
+
 ## 50. The field character follows the party leader
 
 **From the user and a tester, 2026-11-22. The user had this idea before, but it was not written down.** On the field the player is always Rain. With `shuffle_party_members` the starting party can be anyone, so the field character could be the party's leader.
@@ -410,4 +412,4 @@ Along the same lines, I would also want an option for players to start with all 
 - Separate `Casual`, `Normal`, and `Expert` preset rows for Enemies and Bosses (copied from `Difficulty`) in `Standard` mode, swapping to the 5 percentage sliders (`elevel`, `ehp`, `eatk`, `blevel`, `bpower`) when `Custom scaling` is turned on.
 - `game.lua` already tells boss battle groups (`G.BOSSES` and Arena `9705` to `9721`) apart from regular field enemies, so no new engine probes are needed.
 
-**Built in round 125 (mod build 8a217013), with idea 49:** **AP: Enemy scaling** and **AP: Boss scaling** switches, and **AP: Enemy strength** and **AP: Boss strength**. A kind switched off keeps the game's own stats (`off` in its knobs for `G.ScaleEnemies`). A boss strength never set follows the enemy strength, so a player's old setting holds for both. To test in game.
+**Built in round 125 (mod build 8a217013), with idea 49:** **AP: Enemy scaling** and **AP: Boss scaling** switches, and **AP: Enemy strength** and **AP: Boss strength**. A kind switched off keeps the game's own stats (`off` in its knobs for `G.ScaleEnemies`). A boss strength never set follows the enemy strength, so a player's old setting holds for both. **Passed in round 125.**

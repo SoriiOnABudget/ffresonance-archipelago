@@ -31,6 +31,7 @@
 --   ffrap_apmenu options|text|tabs [only|all]|mode ap|game  rounds 85-86 probe: the Options screen as the page
 --   ffrap_apmenu split on|off  the page's two tabs, Settings and Seed (on), or one (off)
 --   ffrap_apmenu seedrows command|heading  the Seed tab's lines as rows the cursor can take (the default) or headings
+--   ffrap_apmenu live on|off  round 126 test: a flip of Custom scaling builds the Settings list again at once
 --   ffrap_logo                   place the Archipelago logo on the mod's title line manually
 --   ffrap_layout <text>          log the panels holding some on-screen text
 --   ffrap_feed [on|off|test [plain]|check]  the item feed at the bottom right of the field HUD
@@ -2412,22 +2413,36 @@ state.apMenu = {}
 state.quietly = function() end
 -- Round 88: our setting rows are in the table only while the page is open (the user: not on the
 -- title screen), so they are added here, into whichever copy of the table the game has now.
-state.apMenuWrite = function(say)
-    -- Ideas 49 and 56: with Custom scaling off, the hidden sliders follow the strengths, so
-    -- turning Custom on starts from the curve in force.
-    local sliders = nil
-    if not state.currentSettings().custom then
-        sliders = state.presetSliders()
-        for k, v in pairs(sliders) do state.setSetting(k, v) end
-    end
-    local added, why = game.EnsureOptionRows(state.currentSettings())
-    if added == nil then log("apmenu: setting rows: " .. tostring(why)) end
-    local wrote = sliders and game.SetOptionValues(sliders)
+-- Ideas 49 and 56: while Custom scaling is off, and as it is turned on, the hidden sliders take
+-- the strengths' values, so Custom starts from the curve in force.
+state.slidersFollow = function()
+    local sliders = state.presetSliders()
+    for k, v in pairs(sliders) do state.setSetting(k, v) end
+    return sliders
+end
+state.writeSliders = function(sliders)
+    local wrote = game.SetOptionValues(sliders)
     if wrote and wrote > 0 then
         log(string.format("apmenu: the Custom sliders follow the strengths: %d/%d/%d/%d/%d (%d entries written)",
             sliders.elevel, sliders.ehp, sliders.eatk, sliders.blevel, sliders.bpower, wrote))
     end
+end
+state.apMenuWrite = function(say)
+    local sliders = not state.currentSettings().custom and state.slidersFollow()
+    local added, why = game.EnsureOptionRows(state.currentSettings())
+    if added == nil then log("apmenu: setting rows: " .. tostring(why)) end
+    if sliders then state.writeSliders(sliders) end
     return game.APMENU.Mode("ap", state.apMenuPage(), say)
+end
+-- Round 126: a flip of Custom scaling with the page open shows its rows (APMENU.ShowMode).
+state.apMenuCustomFlip = function(A)
+    local current = state.currentSettings()
+    if game.optionRowsCustom == nil or game.optionRowsCustom == (current.custom == true) then
+        if A.refocus then log("apmenu: " .. A.Refocus(log)) end
+        return
+    end
+    if current.custom then state.writeSliders(state.slidersFollow()) end
+    log("apmenu: " .. A.ShowMode(state.currentSettings(), log))
 end
 state.apMenuScene = function(name)
     local m, A = state.apMenu, game.APMENU
@@ -2464,6 +2479,8 @@ state.apMenuBack = function(m, A)
                 log("apmenu: the Options tables were loaded again with the page open; " .. lines[#lines])
                 m.rewriteTold = true
             end
+        else
+            state.apMenuCustomFlip(A)
         end
     elseif m.seenOurs or state.ticks - (m.modeAt or 0) > MODE_GRACE_TICKS then
         if not m.seenOurs then log("apmenu: the main menu never showed our scene; the Options tables put back") end
@@ -2636,6 +2653,16 @@ command("ffrap_apmenu", function(p)
         A.split = on == "on"
         if A.modeSaved then A.Mode("game", {}, log) end
         notify("Archipelago page: " .. (A.split and "two tabs" or "one tab") .. " (open it again)")
+    elseif what == "live" then
+        local on = tostring(p[2] or ""):lower()
+        if on ~= "on" and on ~= "off" then
+            notify("Usage: ffrap_apmenu live on | off")
+            return
+        end
+        A.live = on == "on"
+        log("apmenu: live Custom rows " .. on)
+        notify("Archipelago page: a flip of Custom scaling " ..
+            (A.live and "builds the Settings list again at once" or "shows at a tab switch or the next open"))
     elseif what == "seedrows" then
         local kind = tostring(p[2] or ""):lower()
         if kind ~= "command" and kind ~= "heading" then
@@ -3571,13 +3598,15 @@ function state.presetSliders()
     local b = SEED_SCALES[setting("bossstrength")] or SEED_SCALES[1]
     return { elevel = e.at[2], ehp = e.hp[2], eatk = e.attack[2], blevel = b.bossAt[2], bpower = b.bossPower[2] }
 end
+-- A slider's value as a whole number: the option save gives 88.0 where the mod wrote 88.
+function state.wholeSetting(k) return string.format("%d", math.floor(setting(k) + 0.5)) end
 -- The scaling in force, for the log lines: "normal", "enemies casual, bosses expert",
 -- "custom 92/85/100/103/105", "enemies off, bosses normal".
 function state.scaleName()
     local enemies, bosses = setting("scaling"), setting("bossscaling")
     if setting("custom") then
         local v = {}
-        for _, k in ipairs({ "elevel", "ehp", "eatk", "blevel", "bpower" }) do v[#v + 1] = tostring(setting(k)) end
+        for _, k in ipairs({ "elevel", "ehp", "eatk", "blevel", "bpower" }) do v[#v + 1] = state.wholeSetting(k) end
         local name = "custom " .. table.concat(v, "/")
         if enemies and bosses then return name end
         return name .. (enemies and ", bosses off" or ", enemies off")
@@ -3592,7 +3621,7 @@ function state.scaleKey()
     local parts = {}
     for _, k in ipairs({ "scaling", "bossscaling", "strength", "bossstrength", "custom" }) do parts[#parts + 1] = tostring(setting(k)) end
     if setting("custom") then
-        for _, k in ipairs({ "elevel", "ehp", "eatk", "blevel", "bpower" }) do parts[#parts + 1] = tostring(setting(k)) end
+        for _, k in ipairs({ "elevel", "ehp", "eatk", "blevel", "bpower" }) do parts[#parts + 1] = state.wholeSetting(k) end
     end
     return table.concat(parts, " ")
 end
@@ -3619,9 +3648,13 @@ local function seedScaleToParty()
     -- visions would get longer as the fights got easier.
     local _, _, even = game.LevelBand(counted, 0, 100)
     local mrpLift, bossMrpLift = math.max(0, even - c), math.max(0, even - bc)
-    log(string.format("scale: party level %d (%s), counted as %g, strength %s: enemies centre %d (%d%%), %d to %d, HP %d%%, attack %d%%; bosses centre %d (%d%%), power %d%%; MRP as level %d (%d in the party)",
-        lv, detail, counted, state.scaleName(), c, at, math.max(1, a), b, hp, attack, bc, bossAt,
-        bossPower, even, size))
+    -- Round 126: a kind switched off keeps the game's stats, so its numbers would mislead.
+    local enemyPart = setting("scaling") and string.format("enemies centre %d (%d%%), %d to %d, HP %d%%, attack %d%%",
+        c, at, math.max(1, a), b, hp, attack) or "enemies off"
+    local bossPart = setting("bossscaling") and string.format("bosses centre %d (%d%%), power %d%%", bc, bossAt, bossPower)
+        or "bosses off"
+    log(string.format("scale: party level %d (%s), counted as %g, strength %s: %s; %s; MRP as level %d (%d in the party)",
+        lv, detail, counted, state.scaleName(), enemyPart, bossPart, even, size))
     local knobs = { hp = hp, attack = attack, magic = attack, mrpLift = mrpLift, off = not setting("scaling") }
     local bossKnobs = { hp = bossPower, attack = bossPower, magic = bossPower, mrpLift = bossMrpLift, off = not setting("bossscaling") }
     local n, err = applyScale("clamp", a, b, true, knobs, { a = ba, b = bb, knobs = bossKnobs })

@@ -1948,3 +1948,22 @@ Not seen in game: whether the game's first placement reads `initSpawnPointId` as
 - **Log names:** the scale and `battle: won` lines say `strength normal`, `strength enemies casual, bosses expert`, `strength enemies off, bosses normal` or `strength custom 92/85/100/103/105`. `ffrap_set` takes the new keys.
 - **The Seed tab's line** names enemies, bosses or both, with the strength or "Custom".
 - **Fixed with it:** a switch row seeded with no setting given took index 0 (On), not the row's default. Only the tests hit it.
+
+**Round 125 (mod 0.63.2 build 8a217013, apworld 0.32.2 build 17d001e0), ideas 49 and 56:** every check passed.
+- **The builds, the rows with Custom off, separate strengths and switches:** passed. With Enemy Casual and Boss Expert the scale line read `strength enemies casual, bosses expert` (06:16:05). With Boss scaling off, The Hunger kept the game's level 9 and HP 2500 (05:40:22).
+- **Custom scaling:** passed, but the rows changed only after the player left the page and opened it again. The user: "I hope there's a way we can make it instant because that's not a great experience." Round 126 below. The gamepad question was not answered.
+- **Custom values:** passed. Enemy HP 50 gave HP 43% at party level 11 (Soldier HP 73 -> 48). Custom turned off, the sliders followed the strengths again: `88/75/90/100/100 (1 entries written)` (06:12:40), and `88/75/90/110/110` after Boss strength went to Expert (06:15:48).
+- **After a restart:** passed (the `settings:` line at 06:12:09).
+
+**Also in the logs:**
+- **The slider values read `88.0`** in the scale line (`strength custom 88.0/75.0/...`): the option save gives them back as floats. Fixed in round 126.
+- **With Boss scaling off, the scale line still gave the boss numbers** (`bosses off: ... bosses centre 11 (97%), power 93%`), which read as if bosses were scaled. Fixed in round 126.
+- **`apmenu: the Options tables were loaded again with the page open`** twice (05:39:15, 05:41:18), each about 20 s after a setting change. Seen since round 88; the page was written again each time.
+
+**Round 126 build (mod 0.63.2 build 7621a6db, apworld unchanged 17d001e0): Custom's rows change on the open page.**
+- **How the Options screen builds its list** (its Blueprints, `DUMP_BYTECODE=1 dotnet run --project tools/dump_game -- assets FFRS/Content/UI/Option/Widget`): `WBP_OptionLayout` (native `CPP_OP_Layout`) holds the tab widget `WBP_Option_Tab` (`CPP_OP_WBP_Tab`) and the list `WBP_OptionList` (`CPP_OP_List`, with a `CommonListView`). A tab change clears the list (`OnSelectTabMenu` calls `ClearItem`), and the native code fills it from the new tab's table. `WBP_Option_TabList.TabSelect(index)` calls `CPP_OP_WBP_Tab:TabSelect`, which returns a bool.
+- **Every row stays in the table while the page is open.** The other mode's rows have ShowType TitleOnly, as the game's own rows do, so a flip of Custom adds or removes no row under the open list. `APMENU.Mode` now leaves our rows' ShowTypes alone (it set them to GamePlayOnly).
+- **A flip with the page open** writes the seven mode rows' ShowTypes (`G.ShowOptionRows`, from the page's tick). Turned on, the sliders first take the strengths' values, so a strength changed in the same visit counts.
+- **`ffrap_apmenu live on`** (a test switch, off by default): the mod then has the tab widget select the Seed tab and back, and puts the cursor on the Custom row (`SetFocusedItemByIndex`; at the next tick if the list is built later). Each step is logged before it runs.
+- **Without the switch**, a player's own tab switch may already show the new rows. To test.
+- **Log fixes:** slider values read as whole numbers (`custom 88/50/90/100/100`), so the save's `88.0` no longer counts as a change. A kind switched off reads `enemies off` or `bosses off` in the scale line, without numbers.

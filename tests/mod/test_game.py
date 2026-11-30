@@ -2992,7 +2992,7 @@ local function table_(rows)
 end
 GAMEPLAY_ONLY = 2
 gameSetting = table_({ ["難易度"] = optionRow(GAMEPLAY_ONLY, "Difficulty"), ["初期化"] = optionRow(0, "Reset"),
-                       FFRAP_Exp = optionRow(GAMEPLAY_ONLY, "EXP") })
+                       FFRAP_Exp = optionRow(GAMEPLAY_ONLY, "EXP"), FFRAP_BossLevel = optionRow(1, "Boss level") })
 keyboardSetting = table_({ ["SubHeader_共通"] = optionRow(0, "UI / Main Menu") })
 seedSetting = table_({ NewRow = optionRow(0, "Master"), NewRow_4 = optionRow(0, "Reset") })
 local gameplayTab = optionRoot.rows.NewRow
@@ -3022,6 +3022,8 @@ assert lua("gameSetting.rows['難易度'].ShowCommandData.ShowType") == TITLE_ON
 assert lua("seedSetting.rows.NewRow.ShowCommandData.ShowType") == TITLE_ONLY, "the graphics rows are hidden"
 assert lua("seedSetting.rows.NewRow_4.ShowCommandData.ShowType") == TITLE_ONLY, "so is the Reset button"
 assert lua("gameSetting.rows.FFRAP_Exp.ShowCommandData.ShowType") == 2, "our rows stay"
+assert lua("gameSetting.rows.FFRAP_BossLevel.ShowCommandData.ShowType") == TITLE_ONLY, \
+    "round 126: a row of the other scaling mode stays hidden"
 assert lua("rowText('FFRAP_Info1', seedSetting)") == "Goal: win the last battle"
 assert lua("rowText('FFRAP_Info2', seedSetting)") == "Checks: 12 of 480"
 assert lua("rowText('FFRAP_Info1')") is None, "not under the settings"
@@ -3245,6 +3247,73 @@ made = lua("bodies")
 L.eval(f'G.APMENU.Page("Archipelago", pageBody, say)')
 assert lua("bodies") == made, "the text is made only while the page is open"
 print("archipelago page: ok")
+
+# Round 126 (the user: the rows should change without leaving the page). A flip of Custom scaling
+# shows its rows and hides the others by ShowType. With live on, the open page's tab widget
+# selects the Seed tab and back, which builds the Settings list again, and the cursor goes back
+# to the Custom row.
+L.execute(r"""
+local function obj(t)
+  t.IsValid = function() return true end
+  t.HasAnyInternalFlags = function() return false end
+  t.HasAnyFlags = function() return false end
+  return t
+end
+gameSetting.rows.FFRAP_ScalingStrength = { ShowCommandData = { ShowType = 0 } }
+gameSetting.rows.FFRAP_EnemyLevel = { ShowCommandData = { ShowType = 1 } }
+optList = obj({ built = 0, items = 10 })
+optList.CommonListView = obj({ GetNumItems = function() return optList.items end })
+function optList:SetFocusedItemByIndex(i) self.focused = i end
+optTabs = obj({ index = 0, selects = {} })
+function optTabs:GetCurrentCategory() return self.index end
+function optTabs:GetCurrentTabIndex() return self.index end
+function optTabs:TabSelect(i)
+  table.insert(self.selects, i)
+  local changed = i ~= self.index
+  self.index = i
+  if i == 0 and changed then optList.built = optList.built + 1 end
+  return changed
+end
+optHost = setmetatable(obj({ active = true, WBP_Option_Tab = optTabs, WBP_OptionList = optList }),
+  { __tostring = function() return "WBP_MainMenuLayout_C_1.WBP_OptionLayout_C_1" end })
+function optHost:IsActivated() return self.active end
+prevShowFAO = FindAllOf
+function FindAllOf(c) if c == "WBP_OptionLayout_C" then return { optHost } end return prevShowFAO(c) end
+G.APMENU.screen = "options"
+says = {}
+""")
+SHOWN, HIDDEN = 0, 1
+shown = lambda row: lua(f"gameSetting.rows.{row}.ShowCommandData.ShowType")
+line = lua("G.APMENU.ShowMode({ custom = true }, say)")
+assert line == "2 rows written; the list changes at a tab switch or the next open", line
+assert shown("FFRAP_ScalingStrength") == HIDDEN and shown("FFRAP_EnemyLevel") == SHOWN
+assert lua("G.optionRowsCustom") is True and lua("#optTabs.selects") == 0, "live is off by default"
+L.execute("G.APMENU.live = true")
+line = lua("G.APMENU.ShowMode({}, say)")
+assert line == "2 rows written; TabSelect 1 true, 0 true; list items 10 -> 10; cursor to row 5", line
+assert shown("FFRAP_ScalingStrength") == SHOWN and shown("FFRAP_EnemyLevel") == HIDDEN
+assert list(L.eval("optTabs.selects").values()) == [1, 0] and lua("optList.built") == 1, "the Seed tab and back"
+assert lua("optList.focused") == 5 and lua("G.APMENU.refocus") is None, "the cursor on the Custom row"
+assert list(L.eval("says").values())[-3:] == ["apmenu: TabSelect 1 (the list has 10 items)", "apmenu: TabSelect 0",
+                                              "apmenu: SetFocusedItemByIndex 5"], "each step told before it runs"
+# A list the game builds later in the frame gets the cursor at the next tick
+L.execute("optList.items = 0; optList.focused = nil")
+line = lua("G.APMENU.ShowMode({ custom = true }, say)")
+assert line.endswith("list items 0 -> 0") and lua("optList.focused") is None and lua("G.APMENU.refocus") == 5, line
+assert lua("G.APMENU.Refocus(say)") == "cursor to row 5" and lua("optList.focused") == 5 and lua("G.APMENU.refocus") is None
+# On the Seed tab the rows are written and the list is left alone: the Settings tab builds it
+L.execute("optTabs.index = 1; optTabs.selects = {}")
+line = lua("G.APMENU.ShowMode({}, say)")
+assert line == "2 rows written; not on the Settings tab of two (category 1, tab 1)", line
+assert lua("#optTabs.selects") == 0 and shown("FFRAP_ScalingStrength") == SHOWN
+L.execute("optHost.active = false")
+assert lua("G.APMENU.ShowMode({}, say)").endswith("; no open page with a tab widget and a list")
+L.execute("""
+FindAllOf = prevShowFAO
+G.APMENU.live, G.APMENU.screen, G.APMENU.refocus = false, "text", nil
+gameSetting.rows.FFRAP_ScalingStrength, gameSetting.rows.FFRAP_EnemyLevel = nil, nil
+""")
+print("custom rows on the open page: ok")
 
 # Round 120 probe: ffrap_lift lists the keypad lifts and calls one's CallSwitch or Execute_BP
 SHIPYARD_TOP_LIFT, TOP_STOP, UP = 75, 1, 1
