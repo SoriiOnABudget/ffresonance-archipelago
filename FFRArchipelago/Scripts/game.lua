@@ -3948,6 +3948,54 @@ function G.BossPawnProbe(mode, args, say)
     return mode .. " done: " .. shows()
 end
 
+-- Stage B.2b probe, part three: a pawn of our own on a map with no pawn to borrow (Lux, Elfdrit,
+-- Ignis, the Forest Path's Tellus, Alluvion, Dante, Siren). Idea 16's spawns used the other map's
+-- class each time (BP_MapUnit_NPC on the world map, BP_MapUnit_NPC_Field in a town). This spawns
+-- `className` (BP_MapUnit_NPC or BP_MapUnit_NPC_Fixation, for towns and dungeons) 200 in front of
+-- the player, then gives it the map unit and a real asset change, as `force` did. Each step is said
+-- before it runs. Returns the pawn's path (kept as a path, never the object) and a summary.
+G.BOSS_PAWN_UID = 990
+function G.BossPawnSpawn(unitId, className, say)
+    local pose, why = G.PlayerPose()
+    if not pose then return nil, "no player: " .. tostring(why) end
+    say("load class " .. className)
+    local cls = G.LoadBlueprintClass("/Game/BP/Map/Unit/" .. className, className)
+    if not cls then return nil, "could not load " .. className end
+    local at = { X = pose.x + 200 * pose.fx, Y = pose.y + 200 * pose.fy, Z = pose.z }
+    say(string.format("SpawnActor at %.0f, %.0f, %.0f", at.X, at.Y, at.Z))
+    local actor
+    local okSpawn, err = pcall(function() actor = pose.world:SpawnActor(cls, at, { Pitch = 0, Yaw = 0, Roll = 0 }) end)
+    if not (okSpawn and actor and Alive(actor)) then return nil, "SpawnActor failed: " .. tostring(err) end
+    say("spawned " .. tostring(G.PathOf(actor)) .. "; write m_UniqueId, m_VisiblFlagCondition, m_MapUnitId " .. unitId)
+    pcall(function()
+        actor.m_UniqueId = G.BOSS_PAWN_UID
+        actor.m_VisiblFlagCondition = ""
+        actor.m_MapUnitId = unitId
+    end)
+    for _, index in ipairs({ 1, 0 }) do
+        say("ChangeAnimationAsset " .. index)
+        local okChange, e = pcall(function() actor:ChangeAnimationAsset(index) end)
+        say("ChangeAnimationAsset " .. index .. (okChange and " returned" or (" failed: " .. tostring(e))))
+    end
+    say("SetActorHiddenInGame false")
+    pcall(function() actor:SetActorHiddenInGame(false) end)
+    local path = G.PathOf(actor)
+    return path, "spawned " .. tostring(path)
+end
+
+-- Whether the spawned pawn at `path` still stands, and where.
+function G.BossPawnAlive(path)
+    local a = path and Find(path)
+    if not (a and Alive(a)) then return "gone" end
+    local where, unit, hidden = "?", "?", "?"
+    pcall(function()
+        local at = a:K2_GetActorLocation()
+        where = string.format("%.0f, %.0f, %.0f", at.X, at.Y, at.Z)
+        unit, hidden = tostring(Int(a.m_MapUnitId)), tostring(a.bHidden == true)
+    end)
+    return "still there at " .. where .. ", map unit " .. unit .. ", hidden " .. hidden
+end
+
 -- Round 122: puts a story zone where its boss's fight should start (`move.at`, the zone's centre,
 -- and `move.size`, its scale). Returns what was done, for the log.
 function G.MoveZone(a, move, step)
@@ -4951,6 +4999,7 @@ local function LoadBlueprintClass(pkg, name)
     if cls and cls:IsValid() then return cls end
     return nil
 end
+G.LoadBlueprintClass = LoadBlueprintClass   -- for functions defined above this point
 
 function G.HeldCount(id)
     local inv = Lib("CPP_BFL_SaveDataInventory")

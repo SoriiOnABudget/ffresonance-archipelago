@@ -2759,15 +2759,23 @@ end)
 -- Stage B.2b probe: the nearest NPC pawn takes a boss's field sprite (game.BossPawnProbe).
 --   ffrap_bosspawn force <map unit id>
 --   ffrap_bosspawn project <sprite project path> <anim pack> <animation>
+--   ffrap_bosspawn spawn <map unit id> [BP_MapUnit_NPC | BP_MapUnit_NPC_Fixation]
 command("ffrap_bosspawn", function(p)
     local mode = p and p[1]
     local args
-    if mode == "force" and tonumber(p[2]) then
+    if mode == "spawn" and tonumber(p[2]) then
+        local say = function(step) log("boss pawn: " .. step) end
+        local path, line = game.BossPawnSpawn(tonumber(p[2]), p[3] or "BP_MapUnit_NPC", say)
+        log("boss pawn: " .. line)
+        notify("Boss pawn: " .. line)
+        if path then state.bossPawn = { path = path, at = os.time() } end
+        return
+    elseif mode == "force" and tonumber(p[2]) then
         args = { unit = tonumber(p[2]) }
     elseif mode == "project" and p[2] and p[3] and p[4] then
         args = { path = p[2], pack = p[3], anim = p[4] }
     else
-        notify("Usage: ffrap_bosspawn force 380 | ffrap_bosspawn project /Game/Chara/Field_Unit/npc0380/npc0380.npc0380 npc0380 idle2")
+        notify("Usage: ffrap_bosspawn force 380 | spawn 380 [BP_MapUnit_NPC_Fixation] | project <path> <pack> <anim>")
         return
     end
     local line = game.BossPawnProbe(mode, args, function(step) log("boss pawn: " .. step) end)
@@ -3532,6 +3540,12 @@ function state.forge.tick()
 end
 
 seedExtrasTick = function()
+    -- The boss pawn probe's spawn: does the pawn still stand two seconds later? (idea 16's did not)
+    if state.bossPawn and os.time() - state.bossPawn.at >= 2 then
+        local okAlive, alive = pcall(game.BossPawnAlive, state.bossPawn.path)
+        log("boss pawn: 2 s later, " .. tostring(okAlive and alive or "check failed"))
+        state.bossPawn = nil
+    end
     local seedSave = seedCfg.openworld and sessionSave() and (game.StoryCounter() or 0) >= game.OPEN_START.story
     if seedSave and seedCfg.chocobo ~= false and saddleSave ~= save.obj and game.OnField() then
         saddleSave = save.obj

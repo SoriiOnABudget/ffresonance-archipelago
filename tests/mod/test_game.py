@@ -2523,6 +2523,34 @@ steps = [L.eval(f"pawnSteps[{i}]") for i in range(1, L.eval("#pawnSteps") + 1)]
 assert steps.index("write SsProject") < steps.index("Play npc0380/idle2"), steps
 print("boss pawn probe: ok")
 
+# The spawn mode: a pawn of our own beside the player, given the map unit and a real asset change,
+# with a unique id; its path is what is kept.
+NPC_CLASS = "/Game/BP/Map/Unit/BP_MapUnit_NPC.BP_MapUnit_NPC_C"
+L.execute(f"""
+fakePaths["{NPC_CLASS}"] = {{ IsValid = function() return true end }}
+spawnedPawn = {{ IsValid = function() return true end, HasAnyInternalFlags = function() return false end,
+  HasAnyFlags = function() return false end, m_MapUnitId = 0 }}
+function spawnedPawn:ChangeAnimationAsset(i) self.changes = (self.changes or "") .. i .. "@" .. self.m_MapUnitId .. " " end
+function spawnedPawn:SetActorHiddenInGame(h) self.bHidden = h end
+function spawnedPawn:K2_GetActorLocation() return self.at end
+local world = {{}}
+function world:SpawnActor(cls, at, rot) spawnedPawn.at = at; spawnedPawn.cls = cls; return spawnedPawn end
+prevPoseSpawn = G.PlayerPose
+G.PlayerPose = function() return {{ x = 100, y = 50, z = 10, fx = 1, fy = 0, world = world }} end
+spawnSteps = {{}}
+spawnPath, spawnLine = G.BossPawnSpawn({ELFDRIT_MAP_UNIT}, "BP_MapUnit_NPC", function(s) spawnSteps[#spawnSteps + 1] = s end)
+G.PlayerPose = prevPoseSpawn
+""")
+assert L.eval("spawnPath") == L.eval("G.PathOf(spawnedPawn)") and L.eval("spawnLine") == "spawned " + L.eval("spawnPath")
+L.execute("fakePaths[spawnPath] = spawnedPawn")
+assert L.eval("spawnedPawn.at.X") == 300 and L.eval("spawnedPawn.at.Y") == 50, "200 in front of the player"
+assert L.eval("spawnedPawn.m_MapUnitId") == ELFDRIT_MAP_UNIT and L.eval("spawnedPawn.m_UniqueId") == L.eval("G.BOSS_PAWN_UID")
+assert L.eval("spawnedPawn.changes") == f"1@{ELFDRIT_MAP_UNIT} 0@{ELFDRIT_MAP_UNIT} " and L.eval("spawnedPawn.bHidden") is False
+assert L.eval("G.BossPawnAlive(spawnPath)") == f"still there at 300, 50, 10, map unit {ELFDRIT_MAP_UNIT}, hidden false"
+L.execute("spawnedPawn.IsValid = function() return false end")
+assert L.eval("G.BossPawnAlive(spawnPath)") == "gone"
+print("boss pawn spawn: ok")
+
 # Round 78: a side quest's reward row loses the location's item (round 81: no stand-in Potion),
 # and keeps its gil and a second item. A vision comes out too. The list here behaves like the engine's array: Empty() clears it, and reading one index
 # past the end adds an element.
