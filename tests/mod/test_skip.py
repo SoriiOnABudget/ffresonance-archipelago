@@ -544,7 +544,7 @@ function G.CurrentMap() return mockMap end
 mockMap = 3000""")
 ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
 assert ok is True and "1 triggers, 0 transitions, 1 npcs" in detail, (ok, detail)
-assert lua("storyActors.BP_MapGimmick_EventTrigger_C[1].m_EventList[1].Condition") == "!{flag:1240}&{flag:1441}", "the fight waits for the ready flag"
+assert lua("storyActors.BP_MapGimmick_EventTrigger_C[1].m_EventList[1].Condition") == "!{flag:1240}&!{flag:1441}", "the fight waits for the ready flag"
 assert lua("storyActors.BP_MapGimmick_EventTrigger_C[1].VisibleCondition") == "!{flag:1240}", "but the trigger shows until the win"
 assert lua("storyActors.BP_MapGimmick_EventTrigger_C[1].m_EventList[1].EventId:ToString()") == "SubEv_C02_SymbolEnemy_Encount"
 assert lua("storyActors.BP_MapUnit_NPC_C[1].bHidden") is False and lua("storyActors.BP_MapUnit_NPC_C[1].col") is True
@@ -567,7 +567,7 @@ for _ in range(lua("G.STORY_BOSS_GROUP_WRITE.every") - 1):
 assert lua("groupWalks") == walks + 1, "not again on the same map"
 L.execute("G.SyncStoryBossTrigger(say)")
 assert lua("groupWalks") == walks + 2, "then again, in case the game loaded the table again"
-assert ok is True and lua("storyActors.BP_MapTransitionTrigger_C[1].mTransitionDataList[1].FlagCondition") == "!{flag:1241}&{flag:1441}"
+assert ok is True and lua("storyActors.BP_MapTransitionTrigger_C[1].mTransitionDataList[1].FlagCondition") == "!{flag:1241}&!{flag:1441}"
 assert lua("storyActors.BP_MapTransitionTrigger_C[1].mTransitionDataList[1].isEventOnly") is True
 assert lua(pot) == 1241 and lua("talkRows.SubEv_C02_SymbolEnemy_Encount.encountGroupId") == 9012
 # Round 74: Tellus's door in the Nameless Ruins has a second entry that goes nowhere (map -1), so
@@ -579,7 +579,7 @@ L.execute("""storyActors.BP_MapTransitionTrigger_C[1].mTransitionDataList = arr(
 mockMap = 3180""")
 tellus = "storyActors.BP_MapTransitionTrigger_C[1].mTransitionDataList[1]"
 ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
-assert lua(tellus + ".FlagCondition") == "!{flag:1245}&{flag:1441}" and lua(tellus + ".isEventOnly") is True
+assert lua(tellus + ".FlagCondition") == "!{flag:1245}&!{flag:1441}" and lua(tellus + ".isEventOnly") is True
 L.execute("sd.Progress.eventFlag[1246] = true")
 ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
 assert ok is True and "(won true)" in detail and "1 transitions" in detail, detail
@@ -592,7 +592,7 @@ assert ok is None and lua(f"#{potItems}") == 0 and lua(pot) == 915, (detail, lua
 L.execute("mockMap = 2050")
 ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
 assert ok is True and lua("storyActors.BP_MapUnit_NPC_C[2].m_VisiblFlagCondition") == "!{flag:1242}"
-assert lua("storyActors.BP_MapUnit_NPC_C[2].m_EventSettings.EventList[1].Condition") == "!{flag:1242}&{flag:1441}"
+assert lua("storyActors.BP_MapUnit_NPC_C[2].m_EventSettings.EventList[1].Condition") == "!{flag:1242}&!{flag:1441}"
 assert lua("storyActors.BP_MapUnit_NPC_C[2].m_EventSettings.EventList[1].EventList[1].EventId:ToString()") == "SubEv_C02_SymbolEnemy_Encount"
 assert lua(pot) == 1242 and lua("talkRows.SubEv_C02_SymbolEnemy_Encount.encountGroupId") == 9014
 # Round 71: kind "list" rewrites the one entry that names the boss's row, here Gelidus's automatic
@@ -605,7 +605,7 @@ mockMap = 3250""")
 ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
 gelidus = "storyActors.BP_MapTransitionTrigger_C[2].m_EventList2"
 assert ok is True and "1 triggers" in detail, detail
-assert lua(gelidus + "[2].Condition") == "!{flag:1249}&{flag:1441}" and lua(gelidus + "[2].EventId:ToString()") == "SubEv_C02_SymbolEnemy_Encount"
+assert lua(gelidus + "[2].Condition") == "!{flag:1249}&!{flag:1441}" and lua(gelidus + "[2].EventId:ToString()") == "SubEv_C02_SymbolEnemy_Encount"
 assert lua(gelidus + "[1].Condition") == "{progress:0}==1", "other entries stay"
 assert lua(pot) == 1249 and lua("talkRows.SubEv_C02_SymbolEnemy_Encount.encountGroupId") == 9044
 ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
@@ -628,7 +628,7 @@ L.execute("G.BossSpriteTick = prevSpriteTick")
 assert detail.endswith("; sprite here") and L.eval("spriteSpot.X") == 3150, detail
 lopros = "storyActors.BP_MapTransitionTrigger_C[3].mTransitionDataList"
 assert ok is True and "1 transitions" in detail, detail
-assert lua(lopros + "[1].FlagCondition") == "!{flag:1253}&{flag:1441}" and lua(lopros + "[1].isEventOnly") is True
+assert lua(lopros + "[1].FlagCondition") == "!{flag:1253}&!{flag:1441}" and lua(lopros + "[1].isEventOnly") is True
 assert lua(lopros + "[1].eventList2[1].EventId:ToString()") == "SubEv_C02_SymbolEnemy_Encount"
 assert lua(lopros + "[1].eventList2[1].Condition") == "", "the story test on the event goes too"
 assert lua(lopros + "[2].FlagCondition") == "" and lua(lopros + "[2].isEventOnly") is False, "the door entry stays"
@@ -647,7 +647,7 @@ ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
 shelf = "storyActors.BP_MapGimmick_InteractEventTrigger_C[1]"
 assert ok is True and "1 triggers" in detail and detail.endswith("; 1 zones turned on"), detail
 assert lua(shelf + ".VisibleCondition") == "!{flag:1256}" and lua(shelf + ".bHidden") is False and lua(shelf + ".col") is True
-assert lua(shelf + ".m_EventList[1].Condition") == "!{flag:1256}&{flag:1441}"
+assert lua(shelf + ".m_EventList[1].Condition") == "!{flag:1256}&!{flag:1441}"
 L.execute("sd.Progress.eventFlag[1257] = true")
 ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
 assert "(won true)" in detail and lua(shelf + ".bHidden") is True and lua(shelf + ".col") is False, "hidden once won"
@@ -669,7 +669,7 @@ mockMap = 3271""")
 ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
 forest = "storyActors.BP_MapGimmick_EventTrigger_C[2]"
 assert lua(forest + ".size.X") == 20 and lua(forest + ".size.Y") == 6, "the line, wider and deeper"
-assert lua(forest + ".m_EventList[1].Condition") == "!{flag:1251}&{flag:1441}"
+assert lua(forest + ".m_EventList[1].Condition") == "!{flag:1251}&!{flag:1441}"
 assert "walk" not in detail, detail
 # Round 76: the game turned the zone off at the map's load (1), from the rows as they were then,
 # and the first pass did nothing. The zone is turned on, and only when it is off.
@@ -682,7 +682,7 @@ L.execute("mockMap = 3200")
 ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
 mysidia = "storyActors.BP_MapGimmick_EventTrigger_C[3].m_EventList[1]"
 assert ok is True and detail.endswith("; walk off"), detail
-assert lua(mysidia + ".MoveInfo.MoveTargetPoint") is None and lua(mysidia + ".Condition") == "!{flag:1246}&{flag:1441}"
+assert lua(mysidia + ".MoveInfo.MoveTargetPoint") is None and lua(mysidia + ".Condition") == "!{flag:1246}&!{flag:1441}"
 # Round 122: Mobliz Shipyard has a Magic Pot of its own, whose after-win row is the shared win row,
 # so beating the pot sent Adrastea's check. Adrastea wins through Siren's Tower pot's row, and the
 # shipyard pot's row stays the pot's. The ground floor's zone 47 is moved in front of the lift.
@@ -706,7 +706,7 @@ assert ok is True and "1 win (1 with the stand-in)" in detail, detail
 assert lua(pot) == 915 and lua(f"#{potItems}") == 0, "the shipyard pot's own row: its flag, no stand-in"
 assert lua(shipyard_win + ".OnFlagList[1]") == 1252 and lua(f"{shipyard_win}.ObtainItemList[1].ID") == POTION
 for zone in (lift, upper):
-    assert lua(zone + ".m_EventList[1].Condition") == "!{flag:1252}&{flag:1441}"
+    assert lua(zone + ".m_EventList[1].Condition") == "!{flag:1252}&!{flag:1441}"
     assert lua(zone + ".m_EventList[1].EventId:ToString()") == "SubEv_C02_SymbolEnemy_Encount"
 assert (lua(lift + ".loc.X"), lua(lift + ".loc.Y"), lua(lift + ".loc.Z")) == (-400, 13780, 40)
 assert lua(lift + ".size.X") == 8 and lua(upper + ".loc.Y") == 13085 and lua(upper + ".size") is None
@@ -727,9 +727,10 @@ adrastea, guardian = detail.split(" | ")
 guardian_zone, guardian_win = "storyActors.BP_MapGimmick_EventTrigger_C[6].m_EventList[1]", "talkRows.Gim_EV_Majipot_Delete_03"
 assert adrastea.startswith("map 3060 group 9016") and guardian.startswith("map 3060 group 9904"), detail
 assert "1 fight, 1 win (1 with the stand-in)" in guardian and "1 triggers" in guardian, guardian
-assert lua(guardian_zone + ".Condition") == "!{flag:1258}&{flag:1441}"
+assert lua(guardian_zone + ".Condition") == "!{flag:1258}&!{flag:1441}"
 assert lua(guardian_zone + ".EventId:ToString()") == "C05_Library_EncountA", "his own fight row"
-assert lua("talkRows.C05_Library_EncountA.encountGroupId") == 9904 and lua("#talkRows.C05_Library_EncountA.OnFlagList") == 0
+assert lua("talkRows.C05_Library_EncountA.encountGroupId") == 9904 and lua("#talkRows.C05_Library_EncountA.OnFlagList") == 1
+assert lua("talkRows.C05_Library_EncountA.OnFlagList[1]") == 1441, "its shelf's flag gives way to the fought flag"
 assert lua(guardian_win + ".OnFlagList[1]") == 1258 and lua(shipyard_win + ".OnFlagList[1]") == 1252, "each win its own flag"
 assert lua(lift + ".m_EventList[1].EventId:ToString()") == "SubEv_C02_SymbolEnemy_Encount", "Adrastea's zones keep the shared row"
 L.execute("mockMap = 1000")
@@ -755,18 +756,17 @@ gelidus_part, lasswell_part = detail.split(" | ")
 assert "1 npcs" in lasswell_part and "1 fight, 1 win" in lasswell_part, lasswell_part
 pawn = "storyActors.BP_MapUnit_NPC_C[4]"
 assert lua(pawn + ".m_VisiblFlagCondition") == "!{flag:1259}" and lua(pawn + ".bHidden") is False
-assert lua(pawn + ".m_EventSettings.EventList[1].Condition") == "!{flag:1259}&{flag:1441}"
+assert lua(pawn + ".m_EventSettings.EventList[1].Condition") == "!{flag:1259}&!{flag:1441}"
 assert lua(pawn + ".m_EventSettings.EventList[1].EventList[1].EventId:ToString()") == "C05_Library_EncountB"
 assert lua("storyActors.BP_MapUnit_NPC_C[3].m_VisiblFlagCondition") == "{progress:0}==6140", "the other pawn stays the story's"
 assert lua("talkRows.Gim_EV_Majipot_Delete_05.OnFlagList[1]") == 1259 and lua(pot) == 1249, "Gelidus keeps the shared win row"
 L.execute("mockMap = 1000")   # the world map: no story boss (3060 has Adrastea since round 121)
 ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
 assert ok is None and lua(pot) == 915, "off a story boss map, magic pot win row restores flag 915"
-# Round 62: the ready flag is written only when it changes
-L.execute("sd.Progress.eventFlag[1442] = false")
-assert L.execute("return G.SetStoryBossReady(true)") is True and lua("sd.Progress.eventFlag[1442]") is True
-assert L.execute("return G.SetStoryBossReady(true)") is False, "already on"
-assert L.execute("return G.SetStoryBossReady(false)") is True and lua("sd.Progress.eventFlag[1442]") is False
+# Round 134, part fifteen: a fight row turns the fought flag on; it is cleared only when on
+L.execute("sd.Progress.eventFlag[1442] = true")
+assert L.execute("return G.ClearStoryBossFought()") is True and lua("sd.Progress.eventFlag[1442]") is False
+assert L.execute("return G.ClearStoryBossFought()") is False, "already off"
 L.execute("G.CurrentMap = function() return mapMgr:GetSameMapId() end; function FindAllOf() return nil end")
 # Round 49: the watch probe takes a class's native functions, not its getters, delegates or Blueprint events
 L.execute("""

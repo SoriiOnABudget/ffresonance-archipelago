@@ -2546,6 +2546,13 @@ assert L.eval("spriteActors[1].startedWith") == ELFDRIT_MAP_UNIT and L.eval("spr
 assert L.eval("spriteTick(false)") is None and L.eval("spriteCount") == 1, "once"
 L.execute('fakePaths["sprite1"] = nil')   # a map load frees it
 assert L.eval("spriteTick(false)") is not None and L.eval("spriteCount") == 2, "spawned again"
+# Round 134, part fourteen: the battle is drawn in the field's level, so the sprite hides meanwhile
+L.execute("""fakePaths["sprite2"] = spriteActors[2]
+spriteActors[2].SetActorHiddenInGame = function(self, hidden) self.hidden = hidden; self.hides = (self.hides or 0) + 1 end
+G.ShowBossSprites(false); G.ShowBossSprites(false)""")
+assert L.eval("spriteActors[2].hidden") is True and L.eval("spriteActors[2].hides") == 1, "hidden once"
+L.execute("G.ShowBossSprites(true)")
+assert L.eval("spriteActors[2].hidden") is False
 assert L.eval("spriteTick(true)") == "sprite removed (won)" and L.eval("spriteActors[2].destroyed") is True
 assert L.eval("spriteTick(true)") is None and L.eval("spriteCount") == 2, "won: never again"
 L.execute('spriteBoss.sprite.z = -30; spriteBoss.group = 9041')
@@ -2837,7 +2844,7 @@ assert L.eval(f"G.WriteSaveStamp({RECEIVED + 1}, {tag})") >= 1
 assert L.execute("local c, t = G.ReadSaveStamp(); return c, t") == (RECEIVED + 1, tag)
 assert L.eval("G.STAMP_MAX") == 4095
 used = set(L.eval("G.STAMP_COUNT_FLAGS").values()) | set(L.eval("G.STAMP_TAG_FLAGS").values())
-assert len(used) == 23 and not used & {L.eval("G.AIRSHIP_FLAG"), L.eval("G.BOSS_TEST_FLAG"), L.eval("G.STORY_BOSS_READY_FLAG")}
+assert len(used) == 23 and not used & {L.eval("G.AIRSHIP_FLAG"), L.eval("G.BOSS_TEST_FLAG"), L.eval("G.STORY_BOSS_FOUGHT_FLAG")}
 assert not used & {c["flag"] for c in L.eval("G.CONTINENTS").values()}, "no continent lock flag"
 L.execute("G.GetFlag = function() return nil end")
 assert L.eval("G.ReadSaveStamp()") is None, "no flag library: no stamp"

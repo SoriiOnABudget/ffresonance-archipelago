@@ -2895,13 +2895,18 @@ for map, b in pairs(G.STORY_BOSSES) do
         G.STORY_BOSS_FIGHTS[one.fight or STORY_BOSS_FIGHT] = true
     end
 end
--- Guard flag required by patched story boss triggers so returning from battle does not re-trigger
--- before the victory row runs. main.lua enables it once the field has settled; flags 1430-1449 are unused.
-G.STORY_BOSS_READY_FLAG = 1441
+-- Every story boss fight row turns this flag on as the fight starts, and main.lua turns it off once
+-- the field has been back a while. A boss's fight needs it off, so the party coming back from the
+-- fight cannot start it again before the win row runs (round 62). Until round 134, part fifteen it
+-- was a ready flag the fight needed on, off until the field had been up 2 s. Alluvion's door let
+-- the player walk through on arrival and fought only on the next try, as Elfdrit's and the Forest
+-- Path's zones did: the game seems to judge a door's or a zone's condition as the player arrives,
+-- when that flag was always off. Now it is off on arrival.
+G.STORY_BOSS_FOUGHT_FLAG = 1441
 
-function G.SetStoryBossReady(on)
-    if G.GetFlag(G.STORY_BOSS_READY_FLAG) == on then return false end
-    G.SetFlag(G.STORY_BOSS_READY_FLAG, on)
+function G.ClearStoryBossFought()
+    if G.GetFlag(G.STORY_BOSS_FOUGHT_FLAG) ~= true then return false end
+    G.SetFlag(G.STORY_BOSS_FOUGHT_FLAG, false)
     return true
 end
 
@@ -3689,8 +3694,10 @@ function G.SyncStoryBossTrigger(say)
             local boss = fightOf[key] or winOf[key]
             if fightOf[key] then
                 row.encountGroupId = boss.group
-                -- A borrowed Arcane Library row sets its shelf's flag; the fight must set none.
-                if #row.OnFlagList > 0 then row.OnFlagList:Empty() end
+                -- A borrowed Arcane Library row sets its shelf's flag; the fight sets only its own.
+                local flags = row.OnFlagList
+                if #flags ~= 1 then flags:Empty(); local _ = flags[1] end
+                flags[1] = G.STORY_BOSS_FOUGHT_FLAG
                 counts[boss].fight = counts[boss].fight + 1
             elseif winOf[key] then
                 for i = 1, #row.OnFlagList do row.OnFlagList[i] = boss.flag end
@@ -3727,7 +3734,7 @@ function G.SyncStoryBossTrigger(say)
         local fight = boss.fight or STORY_BOSS_FIGHT
         local won = G.GetFlag(boss.flag) == true
         local cond = "!{flag:" .. boss.flag .. "}"
-        local fightCond = cond .. "&{flag:" .. G.STORY_BOSS_READY_FLAG .. "}"
+        local fightCond = cond .. "&!{flag:" .. G.STORY_BOSS_FOUGHT_FLAG .. "}"
         step(string.format("story boss: group %d, flag %d (won %s), fight row %s", boss.group, boss.flag, tostring(won), fight))
         local fightRows, winRows, groupRows, standIns = counts[boss].fight, counts[boss].win, counts[boss].group, counts[boss].standIn
         local triggers, transitions, npcs, walks, woken, moved = 0, 0, 0, "", 0, nil
@@ -4018,6 +4025,19 @@ function G.BossSpriteTick(boss, won, spot, step)
     if not path then return "sprite: " .. why end
     S.spawned[boss.group] = path
     return string.format("sprite %s %d at %.0f, %.0f, %.0f", source, id, at.X, at.Y, at.Z)
+end
+
+-- A boss fight is drawn in the field's own level, and Wave Lopros's sprite stood behind its battle
+-- (round 134, part fourteen). main.lua hides the sprites while the field is away and shows them
+-- again once it has been back a while.
+function G.ShowBossSprites(on)
+    local S = G.BOSS_SPRITE
+    if S.hidden == not on then return end
+    S.hidden = not on
+    for _, path in pairs(S.spawned) do
+        local a = Find(path)
+        if a and Alive(a) then pcall(function() a:SetActorHiddenInGame(not on) end) end
+    end
 end
 
 -- Whether the sprite at `path` still stands, and where (ffrap_bosspawn).

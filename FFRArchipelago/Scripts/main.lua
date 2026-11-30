@@ -3690,18 +3690,22 @@ seedExtrasTick = function()
     local onBossMap = false
     if seedSave and seedCfg.bosses and game.OnField() and game.SyncStoryBossTrigger then
         game.BOSS_SPRITE.ready = storyBossFieldTicks >= STORY_BOSS_READY_TICKS
+        if game.BOSS_SPRITE.ready then game.ShowBossSprites(true) end
         local ok, detail = game.SyncStoryBossTrigger()
         if ok and detail ~= storyBossLogged then log("story boss: " .. detail) end
         storyBossLogged = ok and detail or nil
         onBossMap = ok == true
     else
         storyBossLogged = nil
+        if not game.OnField() then game.ShowBossSprites(false) end
     end
-    -- The fight can start only after the field has been up for STORY_BOSS_READY_TICKS, so the
-    -- party coming back from the fight does not set it off again before the win row runs.
+    -- A fight row turns the fought flag on. It goes off once the field has been up for
+    -- STORY_BOSS_READY_TICKS on a boss map, so the party coming back from the fight does not set it
+    -- off again before the win row runs, and at once on any other map.
     storyBossFieldTicks = onBossMap and storyBossFieldTicks + 1 or 0
-    if seedSave and seedCfg.bosses then
-        game.SetStoryBossReady(storyBossFieldTicks >= STORY_BOSS_READY_TICKS)
+    if seedSave and seedCfg.bosses and game.OnField() and (not onBossMap or storyBossFieldTicks >= STORY_BOSS_READY_TICKS)
+        and game.ClearStoryBossFought() then
+        log("story boss: the fought flag " .. game.STORY_BOSS_FOUGHT_FLAG .. " cleared")
     end
 end
 
