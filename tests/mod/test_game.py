@@ -2521,7 +2521,15 @@ end
 """)
 assert L.eval(f'G.BossSpriteRow("map", {ELFDRIT_MAP_UNIT})') == ELFDRIT_MAP_UNIT
 assert L.eval(f'spriteAdded["FFRAP_Boss_map_{ELFDRIT_MAP_UNIT}"] == spriteRows.map') is True, "the boss's own row, copied"
+L.execute("""prevLoadSprite, spriteLoads = G.LoadObject, {}
+G.LoadObject = function(path) spriteLoads[#spriteLoads + 1] = path; return prevLoadSprite(path) end
+fakePaths[G.BOSS_SPRITE.battleMaterial] = { IsValid = function() return true end }""")
 assert L.eval(f'G.BossSpriteRow("battle", {WAVE_LOPROS_BATTLE_UNIT})') == WAVE_LOPROS_BATTLE_UNIT, "a battle sprite too"
+assert L.eval("spriteLoads[#spriteLoads]") == L.eval("G.BOSS_SPRITE.battleMaterial"), "with its material loaded: else a white square"
+L.execute("spriteLoads = {}")
+L.eval(f'G.BossSpriteRow("map", {ELFDRIT_MAP_UNIT})')
+assert L.eval("spriteLoads[#spriteLoads]") != L.eval("G.BOSS_SPRITE.battleMaterial"), "a field row needs none"
+L.execute("G.LoadObject = prevLoadSprite")
 assert L.eval('select(2, G.BossSpriteRow("map", 999))') == "no map sprite row 999"
 L.execute("""
 spriteBoss = { group = 9040, sprite = { map = 380, anim = "idle2" } }

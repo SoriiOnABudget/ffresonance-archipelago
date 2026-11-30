@@ -2865,7 +2865,8 @@ G.STORY_BOSSES = {
     -- mTransitionDataList runs the boss's row from its eventList2 while a story value holds. That
     -- entry's condition becomes the fight's, so once won the door takes its next entry, a door.
     -- Wave Lopros, the Cave of Waters' back chamber (the user's scratchpad)
-    [3080] = { group = 9018, flag = 1253, event = "C03_307_01", kind = "data", sprite = { battle = 2013, anim = "idle" } },
+    -- Its sprite is the Lesser Lopros field row: the same monster198, with the field material.
+    [3080] = { group = 9018, flag = 1253, event = "C03_307_01", kind = "data", sprite = { map = 10049, anim = "idle" } },
     -- Alluvion, Water Shrine
     [3110] = { group = 9061, flag = 1254, event = "C03_326_01", kind = "data", sprite = { map = 130, anim = "idle2" } },
     -- The Emperor of Zoldaad, at the throne room's door (the Throne Room Key in logic)
@@ -3928,6 +3929,9 @@ G.BOSS_SPRITE = {
     tables = { map = "/Game/Datatable/Asset/Map/DT_MapUnitAsset.DT_MapUnitAsset",
                battle = "/Game/Datatable/Asset/Battle/Unit/DT_BtlUnitAsset.DT_BtlUnitAsset" },
     gimmicks = "/Game/Datatable/Asset/Map/DT_MapGimmickAsset.DT_MapGimmickAsset",
+    -- A battle sprite row names the battle material. Not in memory (no battle with that boss since
+    -- the game started), it drew as a white square (round 134, part twelve).
+    battleMaterial = "/Game/BP/Map/Unit/Material/CharaPBR/M_Ss_Component_PBRBattle.M_Ss_Component_PBRBattle",
     pkg = "/Game/BP/Map/Gimmick/BP_MapGimmick_DotObject", name = "BP_MapGimmick_DotObject",
     spawned = {},   -- battle group -> the sprite's path (a path, never the object)
     ready = false,  -- the field has been up a while on this boss map (main.lua)
@@ -3945,6 +3949,7 @@ function G.BossSpriteRow(source, id)
         from:ForEachRow(function(_, r) if Int(r.ID) == id then row = r end end)
     end)
     if not row then return nil, "no " .. source .. " sprite row " .. id end
+    if source == "battle" and not G.LoadObject(S.battleMaterial) then return nil, "could not load the battle material" end
     local okAdd, err = pcall(function() gimmicks:AddRow("FFRAP_Boss_" .. source .. "_" .. id, row) end)
     if not okAdd then return nil, "AddRow failed: " .. tostring(err) end
     return id
