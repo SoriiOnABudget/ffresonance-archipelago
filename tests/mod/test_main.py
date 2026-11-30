@@ -1909,6 +1909,7 @@ function G.ScaleEnemies(mode, a, b, boss, knobs, bossBand)
   G.scaleCalls[#G.scaleCalls + 1] = string.format("%s %s %s %s hp%d atk%d mag%d", mode, tostring(a), tostring(b),
     tostring(boss), knobs.hp, knobs.attack, knobs.magic) ..
     (bossBand and string.format("; bosses %d %d hp%d", bossBand.a, bossBand.b, bossBand.knobs.hp) or "") ..
+    (bossBand and bossBand.knobs.attack ~= bossBand.knobs.hp and string.format(" atk%d", bossBand.knobs.attack) or "") ..
     (bossBand and string.format("; MRP +%d/+%d", knobs.mrpLift or 0, bossBand.knobs.mrpLift or 0) or "") ..
     (knobs.off and "; enemies off" or "") .. (bossBand and bossBand.knobs.off and "; bosses off" or "")
   return 3, "sample", {}, 0
@@ -2001,26 +2002,35 @@ SET("reset")
 tick(10)
 assert calls()[-1] == NORMAL_3, calls()
 # Custom: each slider is its pair's level-25 end. At party level 30, enemies at 100% (30), HP and
-# attack 100%; bosses at 110% (33), power 120%.
+# power 100%; bosses at 110% (33), HP 120% and power 90% (round 128: HP and power apart, as enemies').
 L.execute(CAPTURE)
 G.partyLv = 30
-for key, value in (("custom", "on"), ("elevel", "100"), ("ehp", "100"), ("eatk", "100"), ("blevel", "110"), ("bpower", "120")):
+for key, value in (("custom", "on"), ("elevel", "100"), ("ehp", "100"), ("eatk", "100"), ("blevel", "110"),
+                   ("bhp", "120"), ("bpower", "90")):
     SET(key, value)
 tick(10)
-assert calls()[-1] == "clamp 29 31 true hp100 atk100 mag100; bosses 31 35 hp120; MRP +0/+0", calls()
-assert any("strength custom 100/100/100/110/120:" in l for l in L.eval("logged").values()), "the scale line names the curve"
+assert calls()[-1] == "clamp 29 31 true hp100 atk100 mag100; bosses 31 35 hp120 atk90; MRP +0/+0", calls()
+assert any("strength custom 100/100/100/110/120/90:" in l for l in L.eval("logged").values()), "the scale line names the curve"
+assert "bosses centre 33 (110%), HP 120%, power 90%" in scale_line(), scale_line()
 # Round 126: the option save gives a slider back as 95.0; the line still reads whole numbers
 G.menuValues = L.eval("{ elevel = 95.0 }")
 tick(10)
-assert any("strength custom 95/100/100/110/120:" in l for l in L.eval("logged").values()), scale_line()
+assert any("strength custom 95/100/100/110/120/90:" in l for l in L.eval("logged").values()), scale_line()
 G.menuValues = None
 # Below the ramp each value keeps Normal's ratio: enemies at 100 x 85/92 = 92% (3), HP 100 x 70/85
-# = 82%, attack 100 x 85/100 = 85%; bosses 110 x 100/103 = 107% (3), power 120 x 100/105 = 114%.
+# = 82%, power 100 x 85/100 = 85%; bosses 110 x 100/103 = 107% (3), HP 120 x 100/105 = 114%, power
+# 90 x 100/105 = 86%.
 G.partyLv = 3
 tick(10)
-assert calls()[-1] == "clamp 2 4 true hp82 atk85 mag85; bosses 1 5 hp114; MRP +0/+0", calls()
+assert calls()[-1] == "clamp 2 4 true hp82 atk85 mag85; bosses 1 5 hp114 atk86; MRP +0/+0", calls()
 SET("elevel", "500")
 assert any("elevel 120%" in l for l in L.eval("logged").values()), "a slider is held to its range"
+# Round 128: a Custom boss power set before Boss HP had its own slider keeps the bosses' HP too
+SET("reset")
+SET("custom", "on")
+SET("bpower", "120")
+tick(10)
+assert re.search(r"; bosses \d+ \d+ hp114; MRP", calls()[-1]), calls()
 SET("reset")
 tick(10)
 assert calls()[-1] == NORMAL_3, calls()
@@ -3241,10 +3251,10 @@ assert list(L.eval("package.loaded.game.APMENU.modeAsked").values())[1] > 0, "th
 L.execute('commands["ffrap_set"]("ffrap_set", {"strength", "casual"})')
 L.execute('commands["ffrap_set"]("ffrap_set", {"bossstrength", "expert"})')
 L.execute('commands["ffrap_apmenu"]("ffrap_apmenu", {"mode", "ap"})')
-CASUAL_EXPERT = {"elevel": 88, "ehp": 75, "eatk": 90, "blevel": 110, "bpower": 110}
+CASUAL_EXPERT = {"elevel": 88, "ehp": 75, "eatk": 90, "blevel": 110, "bhp": 110, "bpower": 110}
 assert dict(L.eval("package.loaded.game.sliderWrites")) == CASUAL_EXPERT, dict(L.eval("package.loaded.game.sliderWrites"))
 assert L.eval("package.loaded.game.menuSeed.blevel") == 110, "the rows are seeded with them"
-assert any("the Custom sliders follow the strengths: 88/75/90/110/110" in s for s in logged())
+assert any("the Custom sliders follow the strengths: 88/75/90/110/110/110" in s for s in logged())
 L.execute("package.loaded.game.sliderWrites = nil")
 L.execute('commands["ffrap_set"]("ffrap_set", {"custom", "on"})')
 L.execute('commands["ffrap_set"]("ffrap_set", {"elevel", "60"})')
@@ -3319,7 +3329,7 @@ L.execute('commands["ffrap_set"]("ffrap_set", {"strength", "casual"})')
 L.execute('commands["ffrap_set"]("ffrap_set", {"custom", "on"})')
 L.execute("logged = {}")
 tick(1)
-CASUAL_BOTH = {"elevel": 88, "ehp": 75, "eatk": 90, "blevel": 100, "bpower": 100}
+CASUAL_BOTH = {"elevel": 88, "ehp": 75, "eatk": 90, "blevel": 100, "bhp": 100, "bpower": 100}
 assert shows() == [True] and dict(L.eval("package.loaded.game.sliderWrites")) == CASUAL_BOTH, shows()
 assert any("apmenu: 2 rows written" in s for s in logged()), logged()
 tick(1)

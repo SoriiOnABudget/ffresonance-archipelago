@@ -2423,8 +2423,8 @@ end
 state.writeSliders = function(sliders)
     local wrote = game.SetOptionValues(sliders)
     if wrote and wrote > 0 then
-        log(string.format("apmenu: the Custom sliders follow the strengths: %d/%d/%d/%d/%d (%d entries written)",
-            sliders.elevel, sliders.ehp, sliders.eatk, sliders.blevel, sliders.bpower, wrote))
+        log(string.format("apmenu: the Custom sliders follow the strengths: %d/%d/%d/%d/%d/%d (%d entries written)",
+            sliders.elevel, sliders.ehp, sliders.eatk, sliders.blevel, sliders.bhp, sliders.bpower, wrote))
     end
 end
 state.apMenuWrite = function(say)
@@ -3078,13 +3078,15 @@ local scaleChecks = 0
 -- record only explicit changes via ffrap_set or the Options screen.
 local SETTINGS_FILE = MOD_DIR .. "settings.txt"
 -- Ideas 49 and 56: `scaling` and `strength` are the enemies' (the keys predate boss scaling of
--- its own). The five Custom sliders default to Normal's level-25 end.
+-- its own). The six Custom sliders default to Normal's level-25 end. Round 128 (the user): enemies
+-- and bosses each have level, HP and power (Attack and Intelligence); `eatk` is the enemies' power.
 local SETTING_DEFAULTS = { exp = 1, gil = 1, mrp = 1, encounters = true, encounterrate = 1, scaling = true, strength = 1,
                            bossscaling = true, bossstrength = 1, custom = false,
-                           elevel = 92, ehp = 85, eatk = 100, blevel = 103, bpower = 105 }
+                           elevel = 92, ehp = 85, eatk = 100, blevel = 103, bhp = 105, bpower = 105 }
+state.SLIDER_KEYS = { "elevel", "ehp", "eatk", "blevel", "bhp", "bpower" }
 local SETTING_RANGES = { exp = { 0, 10 }, gil = { 0, 10 }, mrp = { 0, 10 }, encounterrate = { 0.1, 5 }, strength = { 0, 2 },
                          bossstrength = { 0, 2 }, elevel = { 50, 120 }, ehp = { 30, 150 }, eatk = { 30, 150 },
-                         blevel = { 70, 130 }, bpower = { 30, 200 } }
+                         blevel = { 70, 130 }, bhp = { 30, 200 }, bpower = { 30, 200 } }
 -- Options row button labels match the game's difficulty preset names.
 local STRENGTH_NAMES = { [0] = "casual", [1] = "normal", [2] = "expert" }
 local settingsSet = {}   -- what the player has set
@@ -3092,6 +3094,8 @@ local function setting(key)
     if settingsSet[key] ~= nil then return settingsSet[key] end
     -- Before idea 56 one strength was for bosses too: a player who set it keeps it for both.
     if key == "bossstrength" then return setting("strength") end
+    -- Before round 128 boss power was HP too: a player's Custom value keeps the bosses' HP.
+    if key == "bhp" then return setting("bpower") end
     return SETTING_DEFAULTS[key]
 end
 do
@@ -3120,7 +3124,7 @@ end
 local function settingsText()
     local parts = {}
     for _, k in ipairs({ "exp", "gil", "mrp", "encounters", "encounterrate", "scaling", "strength", "bossscaling",
-                         "bossstrength", "custom", "elevel", "ehp", "eatk", "blevel", "bpower" }) do
+                         "bossstrength", "custom", "elevel", "ehp", "eatk", "blevel", "bhp", "bpower" }) do
         local v = setting(k)
         local text
         if k == "strength" or k == "bossstrength" then text = STRENGTH_NAMES[v] or tostring(v)
@@ -3534,7 +3538,7 @@ command("ffrap_set", function(p)
         local default = SETTING_DEFAULTS[key]
         if default == nil then
             notify("Usage: ffrap_set [exp|gil|mrp|encounterrate <number>] [encounters|scaling|bossscaling|custom <on|off>] " ..
-                "[strength|bossstrength casual|normal|expert] [elevel|ehp|eatk|blevel|bpower <percent>] [reset]")
+                "[strength|bossstrength casual|normal|expert] [elevel|ehp|eatk|blevel|bhp|bpower <percent>] [reset]")
             return
         end
         if type(default) == "boolean" then
@@ -3587,9 +3591,9 @@ end)
 -- and the enemies of regions ahead (half the map) at +3 with 1.5x HP. Hallway fights were long,
 -- and the fights are mostly there for MRP. Expert is the old Normal with 10% less HP.
 local SEED_SCALES = {
-    [0] = { at = { 80, 88 }, hp = { 60, 75 }, attack = { 75, 90 }, above = 1, bossAt = { 95, 100 }, bossPower = { 90, 100 } },
-    [1] = { at = { 85, 92 }, hp = { 70, 85 }, attack = { 85, 100 }, above = 1, bossAt = { 100, 103 }, bossPower = { 100, 105 } },
-    [2] = { at = { 90, 100 }, hp = { 80, 105 }, attack = { 90, 115 }, above = 3, bossAt = { 105, 110 }, bossPower = { 105, 110 } },
+    [0] = { at = { 80, 88 }, hp = { 60, 75 }, attack = { 75, 90 }, above = 1, bossAt = { 95, 100 }, bossHp = { 90, 100 }, bossPower = { 90, 100 } },
+    [1] = { at = { 85, 92 }, hp = { 70, 85 }, attack = { 85, 100 }, above = 1, bossAt = { 100, 103 }, bossHp = { 100, 105 }, bossPower = { 100, 105 } },
+    [2] = { at = { 90, 100 }, hp = { 80, 105 }, attack = { 90, 115 }, above = 3, bossAt = { 105, 110 }, bossHp = { 105, 110 }, bossPower = { 105, 110 } },
 }
 -- Round 77: bosses lose `emptySlotCut` % power for each empty slot of the `slots` in the party.
 -- Small parties were wiped by bosses' opening attacks and ran short of turns.
@@ -3606,11 +3610,13 @@ local SEED_RAMP = { below = 1, bossRange = 2, rampFrom = 5, rampTo = 25, slots =
 local function seedScale()
     local e = SEED_SCALES[setting("strength")] or SEED_SCALES[1]
     local b = SEED_SCALES[setting("bossstrength")] or SEED_SCALES[1]
-    local s = { at = e.at, hp = e.hp, attack = e.attack, above = e.above, bossAt = b.bossAt, bossPower = b.bossPower }
+    local s = { at = e.at, hp = e.hp, attack = e.attack, above = e.above, bossAt = b.bossAt, bossHp = b.bossHp,
+                bossPower = b.bossPower }
     if setting("custom") then
         local function top(pair, value) return { math.floor(value * pair[1] / pair[2] + 0.5), value } end
         s.at, s.hp, s.attack = top(e.at, setting("elevel")), top(e.hp, setting("ehp")), top(e.attack, setting("eatk"))
-        s.bossAt, s.bossPower = top(b.bossAt, setting("blevel")), top(b.bossPower, setting("bpower"))
+        s.bossAt, s.bossHp, s.bossPower = top(b.bossAt, setting("blevel")), top(b.bossHp, setting("bhp")),
+            top(b.bossPower, setting("bpower"))
     end
     return s
 end
@@ -3618,7 +3624,8 @@ end
 function state.presetSliders()
     local e = SEED_SCALES[setting("strength")] or SEED_SCALES[1]
     local b = SEED_SCALES[setting("bossstrength")] or SEED_SCALES[1]
-    return { elevel = e.at[2], ehp = e.hp[2], eatk = e.attack[2], blevel = b.bossAt[2], bpower = b.bossPower[2] }
+    return { elevel = e.at[2], ehp = e.hp[2], eatk = e.attack[2], blevel = b.bossAt[2], bhp = b.bossHp[2],
+             bpower = b.bossPower[2] }
 end
 -- A slider's value as a whole number: the option save gives 88.0 where the mod wrote 88.
 function state.wholeSetting(k) return string.format("%d", math.floor(setting(k) + 0.5)) end
@@ -3628,7 +3635,7 @@ function state.scaleName()
     local enemies, bosses = setting("scaling"), setting("bossscaling")
     if setting("custom") then
         local v = {}
-        for _, k in ipairs({ "elevel", "ehp", "eatk", "blevel", "bpower" }) do v[#v + 1] = state.wholeSetting(k) end
+        for _, k in ipairs(state.SLIDER_KEYS) do v[#v + 1] = state.wholeSetting(k) end
         local name = "custom " .. table.concat(v, "/")
         if enemies and bosses then return name end
         return name .. (enemies and ", bosses off" or ", enemies off")
@@ -3643,7 +3650,7 @@ function state.scaleKey()
     local parts = {}
     for _, k in ipairs({ "scaling", "bossscaling", "strength", "bossstrength", "custom" }) do parts[#parts + 1] = tostring(setting(k)) end
     if setting("custom") then
-        for _, k in ipairs({ "elevel", "ehp", "eatk", "blevel", "bpower" }) do parts[#parts + 1] = state.wholeSetting(k) end
+        for _, k in ipairs(state.SLIDER_KEYS) do parts[#parts + 1] = state.wholeSetting(k) end
     end
     return table.concat(parts, " ")
 end
@@ -3658,10 +3665,11 @@ local function seedScaleToParty()
     if not lv then return nil, "party level unknown (" .. tostring(detail) .. ")" end
     local s = seedScale()
     local at, hp, attack = ramp(s.at, lv), ramp(s.hp, lv), ramp(s.attack, lv)
-    local bossAt, bossPower = ramp(s.bossAt, lv), ramp(s.bossPower, lv)
+    local bossAt, bossHp, bossPower = ramp(s.bossAt, lv), ramp(s.bossHp, lv), ramp(s.bossPower, lv)
     local size = #(game.PartyIds() or {})
     local empty = math.max(0, SEED_RAMP.slots - size)
-    bossPower = math.floor(bossPower * (100 - SEED_RAMP.emptySlotCut * empty) / 100 + 0.5)
+    local cut = (100 - SEED_RAMP.emptySlotCut * empty) / 100
+    bossHp, bossPower = math.floor(bossHp * cut + 0.5), math.floor(bossPower * cut + 0.5)
     local counted = math.min(lv, SEED_RAMP.slowFrom + (lv - SEED_RAMP.slowFrom) * SEED_RAMP.slowRate)
     local a, b, c = game.LevelBand(counted, SEED_RAMP.below, at, s.above)
     local ba, bb, bc = game.LevelBand(counted, SEED_RAMP.bossRange, bossAt)
@@ -3673,12 +3681,12 @@ local function seedScaleToParty()
     -- Round 126: a kind switched off keeps the game's stats, so its numbers would mislead.
     local enemyPart = setting("scaling") and string.format("enemies centre %d (%d%%), %d to %d, HP %d%%, attack %d%%",
         c, at, math.max(1, a), b, hp, attack) or "enemies off"
-    local bossPart = setting("bossscaling") and string.format("bosses centre %d (%d%%), power %d%%", bc, bossAt, bossPower)
+    local bossPart = setting("bossscaling") and string.format("bosses centre %d (%d%%), HP %d%%, power %d%%", bc, bossAt, bossHp, bossPower)
         or "bosses off"
     log(string.format("scale: party level %d (%s), counted as %g, strength %s: %s; %s; MRP as level %d (%d in the party)",
         lv, detail, counted, state.scaleName(), enemyPart, bossPart, even, size))
     local knobs = { hp = hp, attack = attack, magic = attack, mrpLift = mrpLift, off = not setting("scaling") }
-    local bossKnobs = { hp = bossPower, attack = bossPower, magic = bossPower, mrpLift = bossMrpLift, off = not setting("bossscaling") }
+    local bossKnobs = { hp = bossHp, attack = bossPower, magic = bossPower, mrpLift = bossMrpLift, off = not setting("bossscaling") }
     local n, err = applyScale("clamp", a, b, true, knobs, { a = ba, b = bb, knobs = bossKnobs })
     return n, err, lv, size
 end

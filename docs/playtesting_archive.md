@@ -1978,3 +1978,13 @@ Not seen in game: whether the game's first placement reads `initSpawnPointId` as
 - **The fast tick (0.1 s) watches the Custom switch** while the page is open. It reads the option save, and on a flip it writes the rows and rebuilds the list in the same pass (`state.apMenuFast`). Before, it took two 0.5 s ticks.
 - **Live is on by default.** `ffrap_apmenu live off` leaves the list to a tab switch. The Custom help text no longer says to open the page again.
 - **A post-hook on `CPP_CommonMenu_RadioButtonList:ShiftRadioButtonIndex`** times left and right on a switch row. `WBP_OP_RaduiButtonList`'s Blueprint calls it for the keyboard and gamepad; a mouse click does not go through it. The hook keeps only the time, as the list may be rebuilt under the widget. The flip's log line says how many ms after the press the mod saw it. If that number is large, the game writes the option save late, and the next step is to read the switch's own widget.
+
+**Round 127 (mod 0.63.2 build 835b0b16, apworld 0.32.2 build 17d001e0):** every check passed. The user: "Works perfectly now." The flip shows at once with the keyboard, a gamepad and the mouse, and the cursor stays on Custom scaling.
+- **The user's edits to the help texts** (kept): Custom scaling "On: set enemy and boss levels and power with sliders."; the level sliders "Enemies' level as a % of your party's." and "Bosses' level as a % of your party's." (the ramp note gone); Boss power without "Small parties get less."
+- **The user's question:** why do enemies have HP and attack apart, but bosses one "power"? Make them the same: HP, and power (Attack and Intelligence), for both. Round 128 below.
+
+**Round 128 build (mod 0.63.2 build 9b13ca59, apworld unchanged 17d001e0): HP and power for enemies and bosses alike.**
+- **A Boss HP slider** (`bhp`, 30 to 200%, row `FFRAP_BossHp`) next to Boss level and Boss power. **Boss power** is now Attack and Intelligence only. **Enemy attack** is now labelled **Enemy power**; its key (`eatk`) and row (`FFRAP_EnemyAttack`) keep their names, so saved values still read.
+- **The presets do not change:** each strength's boss HP pair is its old power pair (`bossHp` in `SEED_SCALES`). The small-party cut (12% a missing member) applies to both.
+- **A player who had Custom on keeps the bosses' HP:** a Boss HP never set follows Boss power.
+- **Log:** the custom curve has six numbers (`custom 92/85/100/103/105/105`), and the scale line reads `bosses centre N (L%), HP H%, power P%`.

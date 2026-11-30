@@ -286,7 +286,9 @@ Along the same lines, I would also want an option for players to start with all 
 
 **Round 125 in game:** passed, but the rows changed only after the player left the page and opened it again (the user: "not a great experience"). **Round 126 (mod build 7621a6db):** all rows stay in the table while the page is open, the other mode's hidden by ShowType, so a flip writes only ShowTypes. With `ffrap_apmenu live on` (a test switch) the page builds its list again at once: the tab widget selects the Seed tab and back, and the cursor goes back to the Custom row. To test: that, and whether a player's own tab switch already shows the rows. If live works, it becomes the default and the help text loses "Open this page again".
 
-**Round 126 in game:** both worked, but a flip took 1 to 3 s: the mod read it on a 0.5 s tick and wrote the rows on the next. **Round 127 (mod build 835b0b16):** live is the default, and the fast tick (0.1 s) reads the switch and writes the rows in one pass. A hook times each switch press, so the log shows the delay that is left. To test.
+**Round 126 in game:** both worked, but a flip took 1 to 3 s: the mod read it on a 0.5 s tick and wrote the rows on the next. **Round 127 (mod build 835b0b16):** live is the default, and the fast tick (0.1 s) reads the switch and writes the rows in one pass. A hook times each switch press, so the log shows the delay that is left. **Passed in round 127** ("Works perfectly now").
+
+**Round 128 (mod build 9b13ca59, the user):** enemies and bosses get the same three sliders, level, HP and power (Attack and Intelligence). Boss HP is new; Enemy attack is now named Enemy power. To test.
 
 ## 50. The field character follows the party leader
 

@@ -6423,26 +6423,30 @@ G.OPTION_ROWS = {
     -- their ShowType, as the game's own rows are, so a flip adds or removes no row under the open
     -- list. Round 103: help past about 140 characters is cut off.
     { key = "custom", row = "FFRAP_CustomScaling", copy = OPTION_SWITCH, default = 1,
-      label = "AP: Custom scaling", help = "On: set enemy and boss levels and power with sliders, in place of the two strengths." },
+      label = "AP: Custom scaling", help = "On: set enemy and boss levels and power with sliders." },
     { key = "scaling", row = "FFRAP_Scaling", copy = OPTION_SWITCH, default = 0,
       label = "AP: Enemy scaling", help = "Enemies follow your party's level. Off: the game's own levels." },
     -- RadioButton labels come from referenced DT_RadioButton tables, keeping labels within UI bounds.
     { key = "strength", row = "FFRAP_ScalingStrength", copy = OPTION_CHOICE, choices = 3, default = 1, when = "standard",
       label = "AP: Enemy strength", help = "How strong scaled enemies are. It stacks with the game's own difficulty." },
     { key = "elevel", row = "FFRAP_EnemyLevel", copy = OPTION_SLIDER, min = 50, max = 120, default = 92, when = "custom",
-      label = "AP: Enemy level (%)", help = "Enemies' level as a % of your party's. It ramps up to this from party level 5 to 25." },
+      label = "AP: Enemy level (%)", help = "Enemies' level as a % of your party's." },
     { key = "ehp", row = "FFRAP_EnemyHp", copy = OPTION_SLIDER, min = 30, max = 150, default = 85, when = "custom",
       label = "AP: Enemy HP (%)", help = "Enemies' HP as a % of the game's for their level." },
+    -- Round 128 (the user): level, HP and power for enemies and bosses alike. `eatk` and its row
+    -- keep their old names, so a saved value still reads.
     { key = "eatk", row = "FFRAP_EnemyAttack", copy = OPTION_SLIDER, min = 30, max = 150, default = 100, when = "custom",
-      label = "AP: Enemy attack (%)", help = "Enemies' Attack and Intelligence as a % of the game's for their level." },
+      label = "AP: Enemy power (%)", help = "Enemies' Attack and Intelligence as a % of the game's for their level." },
     { key = "bossscaling", row = "FFRAP_BossScaling", copy = OPTION_SWITCH, default = 0,
       label = "AP: Boss scaling", help = "Bosses follow your party's level. Off: the game's own levels." },
     { key = "bossstrength", row = "FFRAP_BossStrength", copy = OPTION_CHOICE, choices = 3, default = 1, when = "standard",
       label = "AP: Boss strength", help = "How strong scaled bosses are. It stacks with the game's own difficulty." },
     { key = "blevel", row = "FFRAP_BossLevel", copy = OPTION_SLIDER, min = 70, max = 130, default = 103, when = "custom",
-      label = "AP: Boss level (%)", help = "Bosses' level as a % of your party's. It ramps up to this from party level 5 to 25." },
+      label = "AP: Boss level (%)", help = "Bosses' level as a % of your party's." },
+    { key = "bhp", row = "FFRAP_BossHp", copy = OPTION_SLIDER, min = 30, max = 200, default = 105, when = "custom",
+      label = "AP: Boss HP (%)", help = "Bosses' HP as a % of the game's." },
     { key = "bpower", row = "FFRAP_BossPower", copy = OPTION_SLIDER, min = 30, max = 200, default = 105, when = "custom",
-      label = "AP: Boss power (%)", help = "Bosses' HP, Attack and Intelligence as a % of the game's. Small parties get less." },
+      label = "AP: Boss power (%)", help = "Bosses' Attack and Intelligence as a % of the game's." },
 }
 -- Whether row `o` belongs on the page for these settings.
 function G.OptionRowShown(o, current)
