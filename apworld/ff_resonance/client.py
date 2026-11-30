@@ -268,6 +268,9 @@ class FFResonanceContext(BaseContext):
         wanted.append(("cfg", "forge", int(bool(slot_data.get("include_aileens_forge")))))
         # Legacy seeds without this option shuffled the key items (the option's default).
         wanted.append(("cfg", "keyitems", int(bool(slot_data.get("shuffle_key_items", True)))))
+        # Round 131: for the welcome window. Both options default on, as in legacy seeds.
+        wanted.append(("cfg", "partymembers", int(bool(slot_data.get("shuffle_party_members", True)))))
+        wanted.append(("cfg", "visions", int(bool(slot_data.get("shuffle_visions", True)))))
         # Legacy seeds without this option started in the airship.
         wanted.append(("cfg", "airship", int(bool(slot_data.get("start_with_airship", True)))))
         if slot_data.get("starting_continent"):

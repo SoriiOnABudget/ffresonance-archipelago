@@ -537,6 +537,7 @@ local function newSession(key)
     seedCfg.party, seedCfg.finalboss, seedCfg.chocobo, seedCfg.airship, seedCfg.continent, seedCfg.radar = nil, nil, nil, nil, nil, nil
     seedCfg.quests, seedCfg.quest2, seedCfg.goal, seedCfg.checks, seedCfg.hidequests = nil, nil, nil, nil, nil
     seedCfg.forge, seedCfg.keyitems, seedCfg.server, seedCfg.player = nil, nil, nil, nil
+    seedCfg.partymembers, seedCfg.visions = nil, nil
     game.blankRadarParts = false
     if save.apObj ~= nil and save.apObj == save.obj and save.autoDone then save.reskip = true end
     save.obj = nil     -- judge the loaded save again for this session
@@ -589,6 +590,8 @@ local function readInbox(initial)
             seedCfg.forge = f[3] == "1"
         elseif f[1] == "cfg" and f[2] == "keyitems" then
             seedCfg.keyitems = f[3] == "1"
+        elseif f[1] == "cfg" and (f[2] == "partymembers" or f[2] == "visions") then
+            seedCfg[f[2]] = f[3] == "1"
         elseif f[1] == "cfg" and f[2] == "continent" then
             seedCfg.continent = f[3] and f[3]:lower()
         elseif f[1] == "cfg" and f[2] == "finalboss" then
@@ -1590,20 +1593,41 @@ end
 -- Round 130 (IDEAS.md idea 22): a welcome window once the new start has the player at the
 -- arrival (a second after), or at once with ffrap_welcome. Its text comes from what the client
 -- has sent. The game's dialog row it borrows is emptied again once the window has closed.
+-- Round 131 (the user): the seed's own settings, not what every seed has (scaling, continents):
+-- the goal and what it needs, what is shuffled, and which optional checks are on.
 state.WELCOME_DELAY_TICKS = 2
 state.welcomeText = function()
     local lines = { "Welcome to Archipelago" .. (seedCfg.player and (", " .. seedCfg.player) or "") .. "!" }
-    local goal = seedCfg.goal
+    local goal, lock = seedCfg.goal, seedCfg.finalboss
     if goal and goal.kind == "tablet_shards" then
-        lines[#lines + 1] = string.format("Your goal: receive %d Tablet Shards.", goal.needShards)
+        lines[#lines + 1] = string.format("Goal: receive %d Tablet Shards.", goal.needShards)
     elseif goal and goal.kind == "final_boss" then
-        lines[#lines + 1] = "Your goal: win the last battle at the top of the Crystal Tower."
+        lines[#lines + 1] = "Goal: win the last battle at the top of the Crystal Tower."
+        local needs = {}
+        for _, n in ipairs({ { lock and lock.needCharacters, "party members" }, { lock and lock.needVisions, "Visions" },
+                             { lock and lock.needFragments, "Crystal Fragments" } }) do
+            if (n[1] or 0) > 0 then needs[#needs + 1] = n[1] .. " " .. n[2] end
+        end
+        if #needs > 0 then
+            local list = #needs > 1 and (table.concat(needs, ", ", 1, #needs - 1) .. " and " .. needs[#needs]) or needs[1]
+            lines[#lines + 1] = "The tower's top needs " .. list .. "."
+        end
     end
-    local c = state.currentSettings()
-    if seedCfg.openworld and (c.scaling or c.bossscaling) then
-        lines[#lines + 1] = "Enemies follow your party's level, so no area is out of reach."
+    -- nil: a client older than round 131 did not say, so the kind is left out
+    local shuffled, vanilla = {}, {}
+    for _, k in ipairs({ { "partymembers", "party members" }, { "visions", "Visions" }, { "keyitems", "key items" } }) do
+        if seedCfg[k[1]] == true then shuffled[#shuffled + 1] = k[2]
+        elseif seedCfg[k[1]] == false then vanilla[#vanilla + 1] = k[2] end
     end
-    if locksOn() then lines[#lines + 1] = "Continents open as their items arrive." end
+    if #shuffled > 0 then lines[#lines + 1] = "Shuffled: " .. table.concat(shuffled, ", ") .. "." end
+    if #vanilla > 0 then lines[#lines + 1] = "In their usual places: " .. table.concat(vanilla, ", ") .. "." end
+    local on, off = {}, {}
+    for _, k in ipairs({ { "radar", "radar treasures" }, { "forge", "Aileen's forge" }, { "quests", "side quests" } }) do
+        local list = seedCfg[k[1]] and on or off
+        list[#list + 1] = k[2]
+    end
+    lines[#lines + 1] = "Optional checks: " .. (#on > 0 and table.concat(on, ", ") or "none") ..
+        (#off > 0 and (". Off: " .. table.concat(off, ", ")) or "") .. "."
     lines[#lines + 1] = "The main menu's Archipelago entry has your progress and settings."
     return table.concat(lines, "\n")
 end

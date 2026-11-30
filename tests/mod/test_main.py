@@ -1084,12 +1084,11 @@ assert G.moves == 0, "near the arrival: not moved"
 # Round 115: move input is held from the arrival until the player stands there, then given back
 assert list(G.holds.values()) == ["true", "false"], list(G.holds.values())
 assert any("move input given back (at the arrival)" in m for m in logged())
-# Round 130 (idea 22): the welcome window, once the player stands at the arrival, with the seed's
-# own lines (an open world with locks; no goal or slot name sent here)
+# Round 130 (idea 22): the welcome window, once the player stands at the arrival. Round 131 (the
+# user): the seed's own settings. Here no goal, slot name or shuffles are sent, and no optional checks.
 welcomes = lambda: list(G.welcomes.values())
 assert welcomes() == ["Welcome to Archipelago!\n"
-                      "Enemies follow your party's level, so no area is out of reach.\n"
-                      "Continents open as their items arrive.\n"
+                      "Optional checks: none. Off: radar treasures, Aileen's forge, side quests.\n"
                       "The main menu's Archipelago entry has your progress and settings."], welcomes()
 assert any("welcome: shown" in m for m in logged())
 assert not any("welcome: closed" in m for m in logged()), "the row keeps our text while the window is open"
@@ -1097,13 +1096,25 @@ G.welcomeOpen = False
 tick(1)
 assert any("welcome: closed; the borrowed row's message emptied" in m for m in logged())
 # ffrap_welcome shows it again; a dialog already open makes it wait. With the slot name and goal.
-inbox("player\tJones\ncfg\tgoal\ttablet_shards\t3\t20\n")
+inbox("player\tJones\ncfg\tgoal\ttablet_shards\t3\t20\ncfg\tpartymembers\t1\ncfg\tvisions\t0\n"
+      "cfg\tkeyitems\t1\ncfg\tradar\t1\ncfg\tquests\t1\n")
 G.welcomeBusy = 1
 L.execute('commands["ffrap_welcome"]("ffrap_welcome", {})')
 tick(1)
 assert len(welcomes()) == 1, "another dialog was open: it waits"
 tick(3)
-assert len(welcomes()) == 2 and welcomes()[-1].startswith("Welcome to Archipelago, Jones!\nYour goal: receive 20 Tablet Shards.\n"), welcomes()
+assert welcomes()[-1] == ("Welcome to Archipelago, Jones!\nGoal: receive 20 Tablet Shards.\n"
+                          "Shuffled: party members, key items.\nIn their usual places: Visions.\n"
+                          "Optional checks: radar treasures, side quests. Off: Aileen's forge.\n"
+                          "The main menu's Archipelago entry has your progress and settings."), welcomes()
+# The last battle's goal names what the tower's top needs (a need of 0 is left out)
+G.welcomeOpen = False
+inbox("cfg\tgoal\tfinal_boss\t0\t0\ncfg\tfinalboss\t2\t6\t1\t12\t0\t0\ncfg\tforge\t1\n")
+L.execute('commands["ffrap_welcome"]("ffrap_welcome", {})')
+tick(2)
+assert welcomes()[-1].startswith("Welcome to Archipelago, Jones!\nGoal: win the last battle at the top of the Crystal Tower.\n"
+                                 "The tower's top needs 6 party members and 12 Visions.\n"), welcomes()[-1]
+assert "Optional checks: radar treasures, Aileen's forge, side quests.\n" in welcomes()[-1], welcomes()[-1]
 G.welcomeOpen = False
 # Round 109: far from the arrival (where the world map puts a new game): moved. Found below the
 # arrival after it (its island not loaded yet): moved again, but only once more.
