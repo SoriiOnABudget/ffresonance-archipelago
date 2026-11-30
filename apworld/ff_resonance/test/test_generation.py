@@ -30,7 +30,12 @@ QUEST_SECOND_REWARDS = 17   # round 98: 9 quests give a second item or a vision,
 QUEST_ONLY_ITEMS = (20020, 20023, 20024, 20025, 20026, 20027, 20028, 20029, 20030, 20031, 20032)
 CAVE_MASTERS, STORY_BOSSES, OPTIONAL_BOSSES = 15, 29, 4   # round 71: ten more; round 72: Behemoth out; round 121: Adrastea; round 134: seven more
 ARENA_RANKS = 4   # round 135: one location per rank, behind arena_ranks
-FRAGMENT_BOSSES = CAVE_MASTERS + STORY_BOSSES + OPTIONAL_BOSSES + ARENA_RANKS   # round 97: every boss gives one
+ARMS_FIGHTS = 7   # round 135: the Chamber of Arms pedestals whose base weapon a location holds
+FRAGMENT_BOSSES = CAVE_MASTERS + STORY_BOSSES + OPTIONAL_BOSSES + ARENA_RANKS + ARMS_FIGHTS   # round 97: every boss gives one
+# The bosses TestBosses turns on: all but the Chamber of Arms (its own test turns it on).
+BOSSES_ON = [b for b in BOSSES if "weapon" not in b]
+FRAGMENTS_ON = [f for f in FRAGMENTS if "weapon" not in f]
+TEGMINE, ANCIENT_HAMMER, SHERATAN = 9929, "Ancient Hammer", 9922   # a radar treasure's weapon, and a chest's
 ARENA_RANK_1, ARENA_RANK_2, ARENA_RANK_3 = 9704, 9709, 9715   # each rank's last fight keys it
 # Round 97: the NPC gifts are always locations, but the Magi-tenna's, which goes with the radar.
 GIFTS_ON = [g for g in GIFTS if not g.get("radar_part")]
@@ -773,27 +778,27 @@ class TestBosses(FFResonanceTestBase):
                "arena_ranks": ARENA_RANKS}
 
     def boss_location(self, group):
-        name = next(b["name"] for b in BOSSES if b["key"] == f"boss:{group}")
+        name = next(b["name"] for b in BOSSES_ON if b["key"] == f"boss:{group}")
         return self.multiworld.get_location(name, self.player)
 
     def test_bosses_are_locations(self) -> None:
         names = {loc.name for loc in self.multiworld.get_locations(self.player) if loc.address is not None}
-        self.assertEqual(names, {loc["name"] for loc in BASE + BOSSES + FRAGMENTS})
+        self.assertEqual(names, {loc["name"] for loc in BASE + BOSSES_ON + FRAGMENTS_ON})
 
     def test_every_boss_holds_a_shuffled_item_and_gives_a_fragment(self) -> None:
         """Round 97 (the user): story bosses, cave masters and optional bosses alike."""
-        for boss in BOSSES:
+        for boss in BOSSES_ON:
             self.assertIsNone(self.multiworld.get_location(boss["name"], self.player).item, boss["name"])
-        for fragment in FRAGMENTS:
+        for fragment in FRAGMENTS_ON:
             item = self.multiworld.get_location(fragment["name"], self.player).item
             self.assertEqual((item.name, item.code, item.advancement), (FRAGMENT_NAME, FRAGMENT_ITEM, True), fragment["name"])
         pool = [item.code for item in self.multiworld.itempool if item.player == self.player]
         self.assertNotIn(FRAGMENT_ITEM, pool)
-        self.assertEqual(len(pool), len(BASE) + len(BOSSES))
+        self.assertEqual(len(pool), len(BASE) + len(BOSSES_ON))
 
     def test_a_fragment_needs_what_its_boss_needs(self) -> None:
         boss, fragment = self.boss_location(TARTAROSAURUS), self.multiworld.get_location(
-            next(f["name"] for f in FRAGMENTS if f["boss"] == TARTAROSAURUS), self.player)
+            next(f["name"] for f in FRAGMENTS_ON if f["boss"] == TARTAROSAURUS), self.player)
         self.collect_by_name(["Pharm Unlock", "Lanzelt Unlock", "Kolobos Unlock", "Dirnado Unlock", "Olderion Unlock"])
         self.collect_by_name(["Fina", "Lid", "Nichol"])
         self.assertTrue(boss.can_reach(self.multiworld.state) and fragment.can_reach(self.multiworld.state))
@@ -805,14 +810,14 @@ class TestBosses(FFResonanceTestBase):
         for name in ("Magicite Shard", "Magicite", "Magicite Cryst"):
             ap_id = next(i for i, info in ITEMS.items() if info["name"] == name)
             from_chests = sum(1 for c in CHESTS if c["vanilla"] == ap_id)
-            from_caves = sum(1 for b in BOSSES if b["vanilla"] == ap_id)
+            from_caves = sum(1 for b in BOSSES_ON if b["vanilla"] == ap_id)
             self.assertGreater(from_caves, 0, name)
             extra = additions(self.world).count(ap_id)
             self.assertEqual(pool.count(ap_id), from_chests + from_caves + extra, name)
 
     def test_the_goal_needs_the_fragments(self) -> None:
         goal = self.multiworld.get_location(GOAL_EVENT, self.player)
-        fragments = [self.multiworld.get_location(f["name"], self.player).item for f in FRAGMENTS]
+        fragments = [self.multiworld.get_location(f["name"], self.player).item for f in FRAGMENTS_ON]
         # No sweep: a sweep would take the fragments from the bosses it can reach.
         state = self.multiworld.state
         for item in self.multiworld.get_items():
@@ -826,11 +831,11 @@ class TestBosses(FFResonanceTestBase):
         self.assertTrue(goal.can_reach(state))
 
     def test_cave_masters_and_optional_bosses_are_priority_but_not_sephiroth(self) -> None:
-        for boss in BOSSES:
+        for boss in BOSSES_ON:
             plain = boss["kind"] in ("story", "arena") or boss["key"] == SEPHIROTH
             wanted = LocationProgressType.DEFAULT if plain else LocationProgressType.PRIORITY
             self.assertEqual(self.multiworld.get_location(boss["name"], self.player).progress_type, wanted, boss["name"])
-        for fragment in FRAGMENTS:
+        for fragment in FRAGMENTS_ON:
             self.assertEqual(self.multiworld.get_location(fragment["name"], self.player).progress_type,
                              LocationProgressType.DEFAULT, fragment["name"])
 
@@ -1277,8 +1282,8 @@ class TestData(FFResonanceTestBase):
     def test_bosses(self) -> None:
         self.assertEqual(sum(1 for b in BOSSES if b["vanilla"] is not None), CAVE_MASTERS)
         kinds = [b["kind"] for b in BOSSES]
-        self.assertEqual((kinds.count("cave"), kinds.count("story"), kinds.count("optional"), kinds.count("arena")),
-                         (CAVE_MASTERS, STORY_BOSSES, OPTIONAL_BOSSES, ARENA_RANKS))
+        self.assertEqual((kinds.count("cave"), kinds.count("story"), kinds.count("optional"), kinds.count("arena"),
+                          kinds.count("arms")), (CAVE_MASTERS, STORY_BOSSES, OPTIONAL_BOSSES, ARENA_RANKS, ARMS_FIGHTS))
         self.assertEqual(len(FRAGMENTS), FRAGMENT_BOSSES)
         areas = {b["key"]: b["area"] for b in BOSSES}
         self.assertEqual((areas[f"boss:{MARAUDER}"], areas[f"boss:{LIQUID_THUNDER}"]), ("Lanzelt", "Dirnado"))
@@ -1521,5 +1526,45 @@ class TestArena(FFResonanceTestBase):
         self.assertEqual(rank_2_rule(self.multiworld.state), rank_2.can_reach(self.multiworld.state))
 
     def test_the_fragments_needed_are_no_more_than_the_seed_has(self) -> None:
-        self.assertEqual(self.world.final_boss_fragments, FRAGMENT_BOSSES - ARENA_RANKS + 2)
+        self.assertEqual(self.world.final_boss_fragments, FRAGMENT_BOSSES - ARENA_RANKS - ARMS_FIGHTS + 2)
+
+
+class TestChamberOfArms(FFResonanceTestBase):
+    """Round 135: the Chamber of Arms' first awakenings, each needing its base weapon."""
+    options = {"include_bosses": True, "include_chamber_of_arms": True, "include_radar_treasures": False}
+
+    def fight(self, group):
+        name = next(b["name"] for b in BOSSES if b["key"] == f"boss:{group}")
+        return self.multiworld.get_location(name, self.player)
+
+    def test_a_pedestal_needs_its_base_weapon(self) -> None:
+        sheratan = self.fight(SHERATAN)
+        weapon = ITEMS[next(b["weapon"] for b in BOSSES if b["key"] == f"boss:{SHERATAN}")]["name"]
+        self.collect_all_but([weapon])
+        self.assertFalse(sheratan.can_reach(self.multiworld.state))
+        self.collect_by_name([weapon])
+        self.assertTrue(sheratan.can_reach(self.multiworld.state))
+
+    def test_the_base_weapons_are_progression(self) -> None:
+        weapons = {ITEMS[b["weapon"]]["name"] for b in BOSSES if "weapon" in b}
+        for item in self.multiworld.itempool:
+            if item.player == self.player and item.name in weapons:
+                self.assertTrue(item.advancement, item.name)
+
+    def test_a_radar_weapon_needs_the_radar_treasures(self) -> None:
+        names = {loc.name for loc in self.multiworld.get_locations(self.player)}
+        tegmine = next(b["name"] for b in BOSSES if b["key"] == f"boss:{TEGMINE}")
+        self.assertNotIn(tegmine, names, "the Ancient Hammer is a radar treasure, which this seed leaves out")
+        self.assertIn(self.fight(SHERATAN).name, names)
+        self.assertEqual(self.world.fill_slot_data()["include_chamber_of_arms"], 1)
+
+
+class TestChamberOfArmsOff(FFResonanceTestBase):
+    options = {"include_bosses": True}
+
+    def test_no_pedestal_and_the_weapons_stay_useful(self) -> None:
+        self.assertFalse([b["name"] for b in BOSSES if "weapon" in b
+                          if b["name"] in {loc.name for loc in self.multiworld.get_locations(self.player)}])
+        hammer = self.world.create_item(ANCIENT_HAMMER)
+        self.assertFalse(hammer.advancement)
 

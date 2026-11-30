@@ -19,7 +19,8 @@ ALL_PARTY_MEMBERS = [1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008]
 SLOT_OPTIONS = ("tablet_shards_required", "include_shinies", "include_crystals", "include_tablet_shards",
                 "include_bosses", "start_with_chocobo", "start_with_airship", "shuffle_party_members",
                 "shuffle_visions", "shuffle_key_items", "include_radar_treasures", "include_side_quests",
-                "hide_quest_rewards", "include_aileens_forge", "arena_ranks")
+                "hide_quest_rewards", "include_aileens_forge", "arena_ranks",
+                "include_chamber_of_arms")
 
 
 class FFResonanceSettings(settings.Group):
@@ -116,8 +117,7 @@ class FFResonanceWorld(World):
             self.final_boss_characters = min(self.options.final_boss_characters.value, most_characters)
             self.final_boss_visions = min(self.options.final_boss_visions.value, most_visions)
             if self.options.include_bosses:
-                ranks = self.options.arena_ranks.value
-                fragments = sum(1 for b in locations.BOSSES if b.get("arena", 0) <= ranks)
+                fragments = len(locations.chosen_bosses(self))
                 self.final_boss_fragments = min(self.options.final_boss_fragments.value, fragments)
 
     def take_slot_data(self, slot_data: Mapping[str, Any]) -> None:

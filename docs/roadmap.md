@@ -87,7 +87,7 @@ This closes the "not done yet" known issue ([bosses.md](bosses.md), section 5).
 4. Tier 2 espers: Ramuh, Ifrit, Shiva and Odin's Shadow start at 8000. Round 135's survey: each win is seen by a flag (Odin's by counter 17), so they can be built as the Arena was, with no trigger rewrite. Titan needs the Gaia Hammer (a key item in the pool, decided below). Bahamut's first step is run by nothing in the tables: a probe.
 5. Gilgamesh's three fights. Ultima Weapon needs story 8040, so it never starts on the open start: to look at.
 6. The character-quest bosses as boss locations (Adamandelion, Typhon, Sahagin, Phantom Train, Ashasaur, Blood Dragon), checked by their quests' counters.
-7. The Chamber of Arms: the 12 first awakenings (level 50), behind their own option, each needing its base weapon in logic. The second awakenings need level 70: left out.
+7. The Chamber of Arms: the 12 first awakenings (level 50), behind their own option, each needing its base weapon in logic. The second awakenings need level 70: left out. **Built in round 135** (`include_chamber_of_arms`, off by default; to test): the seven whose base weapon a location holds. The other five weapons come from no location (an enemy, Chloe's event, a merchant ship).
 8. The Arena: one location per rank (first clear flags 116 to 119), behind its own option. **Built in round 135** (`arena_ranks`, 0 to 4, default 0; to test). Rank 2's first clear still gives the Gaia Hammer until item 4 puts it in the pool.
 9. A tier and, for C and D, a `BOSS_NEEDS` rule for each new boss in [boss_logic.py](../apworld/ff_resonance/boss_logic.py). Settle Sephiroth's rule here: the user wants him out of early logic (the scratchpad).
 

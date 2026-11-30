@@ -185,7 +185,8 @@ function G.AddUnit() return "ok", G.unitDetail or "in the active party" end
 function G.VisionShopGuard() return nil end
 G.CRYSTALS = { { event = 10, map = 10200, flag = 1000 } }
 function G.CrystalsPatch() G.crystalPatches = (G.crystalPatches or 0) + 1; return 3 end
-G.BOSSES = { { group = 9079, flag = 146 }, { group = 9083, flag = 215 }, { group = 9704, flag = 116, arena = 1 } }
+G.BOSSES = { { group = 9079, flag = 146 }, { group = 9083, flag = 215 }, { group = 9704, flag = 116, option = "arena", need = 1 },
+  { group = 9922, flag = 907, option = "arms", need = 1 } }
 function G.BossesPatch() G.bossPatches = (G.bossPatches or 0) + 1; return 2 end
 G.QUESTS = { { key = "quest:13", counter = 28, value = 40, map = 2030, before = 30, rows = { "SubEv_C01_Zairu_04" },
                key2 = "quest2:13", item2 = -1 },
@@ -3105,6 +3106,13 @@ assert f"boss:{ARENA_RANK_1}" not in read("ap_out.txt"), "no cfg line: no Arena 
 inbox("cfg\tarena\t1\n", "a")
 tick(4)
 assert f"check\tboss:{ARENA_RANK_1}\n" in read("ap_out.txt") and f"check\tfragment:{ARENA_RANK_1}\n" in read("ap_out.txt")
+SHERATAN, ROD_AWAKENED = 9922, 907
+L.execute(f"G.wonFlags[{ROD_AWAKENED}] = true")
+tick(4)
+assert f"boss:{SHERATAN}" not in read("ap_out.txt"), "no Chamber of Arms without its cfg line"
+inbox("cfg\tarms\t1\n", "a")
+tick(4)
+assert f"check\tboss:{SHERATAN}\n" in read("ap_out.txt")
 # Round 98 (the user): a gift's check came after its pop-up had closed. In an event on its map, a
 # pop-up is the gift of the nearest NPC whose check is not sent; the check writes no second one
 SIAN, NEAR_THE_CAT, FAR_FROM_BOTH = 2170, "{ x = 1200, y = 600 }", "{ x = 9000, y = 9000 }"

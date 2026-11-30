@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 from BaseClasses import Item, ItemClassification, LocationProgressType
 from Options import OptionError
 
-from .data import (ADAMANTITE_ITEM, AIRSHIP_ITEM, CAPABILITIES, CHOCOBO_ITEM, CONTINENT_UNLOCKS, FILLER_VALUE, FORGE,
+from .data import (ADAMANTITE_ITEM, AIRSHIP_ITEM, BOSSES, CAPABILITIES, CHOCOBO_ITEM, CONTINENT_UNLOCKS, FILLER_VALUE, FORGE,
                    FRAGMENT_ITEM, ITEMS, MAGICITE_ITEMS, POOL_ADDITIONS, PROGRESSION, RADAR_ITEM, RADAR_PARTS,
                    UNIT_ITEM_BASE)
 
@@ -62,8 +62,15 @@ class FFResonanceItem(Item):
     game = GAME
 
 
+# Round 135: a Chamber of Arms pedestal needs its base weapon, so with the option on that weapon is
+# progression.
+ARMS_WEAPONS = {b["weapon"] for b in BOSSES if "weapon" in b}
+
+
 def create_item(world: FFResonanceWorld, name: str) -> FFResonanceItem:
     ap_id = ITEM_NAME_TO_ID[name]
+    if ap_id in ARMS_WEAPONS and world.options.include_chamber_of_arms:
+        return FFResonanceItem(name, ItemClassification.progression, ap_id, world.player)
     return FFResonanceItem(name, CLASSIFICATIONS[ITEMS[ap_id]["category"]], ap_id, world.player)
 
 

@@ -17,7 +17,7 @@ Universal Tracker is supported if you want to check what is currently in logic w
 Known work in progress:
 - A few NPCs and pickup spots that hold key items or visions in the base game are not shuffled locations yet and still give their normal contents, so you may get a key item or vision you already received from the multiworld. A quest's own fetch items (Ruby Fragments and the like) also stay where they are.
 - Espers are all rewarded in their vanilla manner (with the exception of Siren, which is granted from the start).
-- The Arena's ranks can be locations with `arena_ranks` (off by default; round 135). The Chamber of Arms is not touched yet.
+- The Arena's ranks can be locations with `arena_ranks`, and seven Chamber of Arms fights with `include_chamber_of_arms` (both off by default; round 135).
 
 ## Installing a release
 

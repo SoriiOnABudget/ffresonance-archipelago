@@ -2161,3 +2161,6 @@ The door is not judged by place, so the lift's height is not it. The fight's con
 
 
 **Round 135, part two (off-line survey, no build):** hosts for the Stage B bosses with no map actor, and Stage C's shops. The no-actor scenes (Leviathan, Ignis 9023, Evan, Lazarov, Aether 9045) start from a map's `startupEventList` on arrival at one story value; only Ignis has a zone on his own map to host him (docs/bosses.md, section 4b). The espers, Gilgamesh and the character-quest bosses are seen by a flag or a counter, so they can be built as the Arena was. The five merchant ships are one-time purchases with their own flags (945 to 949), so they can be built as the NPC gifts were; the town shops keep no record of a purchase and need a probe (IDEAS.md, idea 31).
+
+**Round 135, part three (built: mod build 1b861514, apworld build 15064773, world 0.33.1):** Stage B.7, the Chamber of Arms. `include_chamber_of_arms` (off by default) makes seven first awakenings boss locations, each with a Crystal Fragment, checked by the pedestal's flag (docs/bosses.md, Chamber of Arms). Each needs its base weapon, which is progression while the option is on. The other five pedestals wait, as no location holds their weapons. `G.BOSSES` entries behind an option now say which (`option`, `need`), for the Arena and the Chamber alike. `final_boss_fragments`' maximum is 59.
+

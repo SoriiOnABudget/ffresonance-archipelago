@@ -51,3 +51,10 @@ group	flag	map	kind	name	reward	win_row	round	note	area	tier	level
 9709	117	2016	arena	Arena Rank 2		Arena_RankRewardGet2_First	135	Rank 2's first clear (flag 117). Wild Maneuverer to the Elementals, levels 40 to 48; also gives the Gaia Hammer		C	48
 9715	118	2016	arena	Arena Rank 3		Arena_RankRewardGet3_First	135	Rank 3's first clear (flag 118). Zone Eater to Gargantuan Gigantuar, levels 55 to 70		D	70
 9720	119	2016	arena	Arena Rank 4		Arena_RankRewardGet4_First	135	Rank 4's first clear (flag 119). Malboro Queen to Omega, levels 75 to 99		D	99
+9932	902	3290	arms	Aldhafera			135	First awakening of the Ancient Katana (10298), which the pedestal needs in the bag; its win sets flag 902 and gives the awakened weapon		D	50
+9929	904	3290	arms	Tegmine			135	First awakening of the Ancient Hammer (10497), which the pedestal needs in the bag; its win sets flag 904 and gives the awakened weapon		D	50
+9927	906	3290	arms	Alhena			135	First awakening of the Ancient Firearm (10798), which the pedestal needs in the bag; its win sets flag 906 and gives the awakened weapon		D	50
+9922	907	3290	arms	Sheratan			135	First awakening of the Ancient Rod (10898), which the pedestal needs in the bag; its win sets flag 907 and gives the awakened weapon		D	50
+9945	908	3290	arms	Nunki			135	First awakening of the Ancient Whip (10697), which the pedestal needs in the bag; its win sets flag 908 and gives the awakened weapon		D	50
+9934	910	3290	arms	Vindemiatrix			135	First awakening of the Ancient Garment (11098), which the pedestal needs in the bag; its win sets flag 910 and gives the awakened weapon		D	50
+9940	912	3290	arms	Brachium			135	First awakening of the Ancient Accessory (12098), which the pedestal needs in the bag; its win sets flag 912 and gives the awakened weapon		D	50

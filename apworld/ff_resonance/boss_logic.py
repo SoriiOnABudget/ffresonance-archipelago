@@ -137,6 +137,19 @@ BOSS_NEEDS: dict[int, Callable[[Callable[[str], bool]], bool]] = {
     9709: lambda has: any_magic(has) and has("cleanse"),                                    # Arena Rank 2
     9715: lambda has: any_magic(has) and has("cleanse"),                                    # Arena Rank 3
     9720: lambda has: any_magic(has) and has("cleanse") and has("aoe_heal") and has("revive"),  # Arena Rank 4
+    # Round 135: the Chamber of Arms' first awakenings, from the dump's weaknesses.
+    9932: lambda has: has("lightning"),                                                     # Aldhafera
+    # Absorbs water and light.
+    9929: lambda has: has("dark"),                                                          # Tegmine
+    9927: lambda has: has("water") or has("dark"),                                          # Alhena
+    # Earth does nothing to it.
+    9922: lambda has: has("fire"),                                                          # Sheratan
+    # Absorbs ice.
+    9945: lambda has: has("fire"),                                                          # Nunki
+    # Light does nothing to it.
+    9934: lambda has: has("dark"),                                                          # Vindemiatrix
+    # Dark does nothing to it.
+    9940: lambda has: has("light"),                                                         # Brachium
 }
 
 

@@ -481,6 +481,10 @@ QUEST_ONLY_ITEMS = {20020, 20023, 20024, 20025, 20026, 20027, 20028, 20029, 2003
 # story. A proof only opens stock in the Colosseum's shop, and no location needs one.
 COLOSSEUM_PROOFS = {29000, 29001, 29002, 29003}
 ARENA_FIRST_CLEAR = 115                  # rank N's first clear sets flag 115 + N
+# Round 135: the Chamber of Arms' first awakenings a seed can hold the base weapon for: battle group
+# -> base weapon. The other five (the Ancient Greatsword, Bow, Tome, Cuirass and Cloak) come from no
+# location: an enemy, Chloe's event or a merchant ship (docs/bosses.md, Chamber of Arms).
+TWELVE_ARMS = {9932: 10298, 9929: 10497, 9927: 10798, 9922: 10898, 9945: 10697, 9934: 11098, 9940: 12098}
 
 
 def quest_name(name: str) -> str:
@@ -742,6 +746,8 @@ def main() -> None:
             entry["vision"] = reward * 1000 + 1
         # Round 135: an Arena rank is open once the rank before it is cleared, so it needs that
         # rank's fights too. Its first clear sets flag 115 + rank.
+        if r["kind"] == "arms":
+            entry["weapon"] = TWELVE_ARMS[group] * 1000 + 1
         if r["kind"] == "arena":
             entry["arena"] = int(r["flag"]) - ARENA_FIRST_CLEAR
             entry["after_boss"] = [int(b["group"]) for b in read_tsv("bosses.tsv")

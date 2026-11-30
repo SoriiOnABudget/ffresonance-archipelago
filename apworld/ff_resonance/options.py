@@ -55,8 +55,8 @@ class FinalBossFragments(Range):
     """
     With the final_boss goal: how many Crystal Fragments you need before the way to the top of the
     Crystal Tower opens. Every boss gives one when you beat it, story bosses, cave masters and the
-    optional bosses alike, and each Arena rank that arena_ranks turns on. A number above the
-    fragments the seed has is lowered to that.
+    optional bosses alike, and each Arena rank and Chamber of Arms fight the options turn on. A
+    number above the fragments the seed has is lowered to that.
     """
     display_name = "Final Boss Fragments"
     range_start = 0
@@ -194,6 +194,17 @@ class ArenaRanks(Range):
     default = 0
 
 
+class IncludeChamberOfArms(Toggle):
+    """
+    The Chamber of Arms' first awakenings are locations, each with a Crystal Fragment: the seven
+    whose base weapon (an Ancient Katana, Hammer, Firearm, Rod, Whip, Garment or Accessory) a
+    location holds. Each needs its base weapon, which becomes a progression item. The Hammer and
+    the Garment are radar treasures, so their two need include_radar_treasures. The fights are at
+    level 50.
+    """
+    display_name = "Include Chamber of Arms"
+
+
 class IncludeAileensForge(Toggle):
     """
     Aileen's forge on the airship deck is eight locations: the first weapon you forge, the
@@ -324,6 +335,7 @@ class FFResonanceOptions(PerGameCommonOptions):
     hide_quest_rewards: HideQuestRewards
     include_aileens_forge: IncludeAileensForge
     arena_ranks: ArenaRanks
+    include_chamber_of_arms: IncludeChamberOfArms
     priority_bosses: PriorityBosses
     priority_story_bosses: PriorityStoryBosses
     excluded_regions: ExcludedRegions
@@ -339,7 +351,7 @@ option_groups = [
     OptionGroup("Start", [StartingContinent, StartingRoster, StartingCharacter1, StartingCharacter2,
                           StartingCharacter3, StartingCharacter4, StartWithChocobo,
                           StartWithAirship]),
-    OptionGroup("Locations", [IncludeRadarTreasures, IncludeSideQuests, HideQuestRewards, IncludeAileensForge, ArenaRanks, PriorityBosses,
+    OptionGroup("Locations", [IncludeRadarTreasures, IncludeSideQuests, HideQuestRewards, IncludeAileensForge, ArenaRanks, IncludeChamberOfArms, PriorityBosses,
                               ExcludedRegions]),
     OptionGroup("Items", [ShufflePartyMembers, ShuffleVisions, ShuffleKeyItems, ExtraMagicite, EarlyHealingVision]),
 ]

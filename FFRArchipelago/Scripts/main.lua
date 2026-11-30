@@ -537,7 +537,7 @@ local function newSession(key)
     seedCfg.party, seedCfg.finalboss, seedCfg.chocobo, seedCfg.airship, seedCfg.continent, seedCfg.radar = nil, nil, nil, nil, nil, nil
     seedCfg.quests, seedCfg.quest2, seedCfg.goal, seedCfg.checks, seedCfg.hidequests = nil, nil, nil, nil, nil
     seedCfg.forge, seedCfg.keyitems, seedCfg.server, seedCfg.player = nil, nil, nil, nil
-    seedCfg.partymembers, seedCfg.visions, seedCfg.arena = nil, nil, nil
+    seedCfg.partymembers, seedCfg.visions, seedCfg.arena, seedCfg.arms = nil, nil, nil, nil
     game.blankRadarParts, game.blankAdamantite = false, false
     if save.apObj ~= nil and save.apObj == save.obj and save.autoDone then save.reskip = true end
     save.obj = nil     -- judge the loaded save again for this session
@@ -590,8 +590,8 @@ local function readInbox(initial)
             seedCfg.hidequests = f[3] == "1"
         elseif f[1] == "cfg" and f[2] == "forge" then
             seedCfg.forge = f[3] == "1"
-        elseif f[1] == "cfg" and f[2] == "arena" then
-            seedCfg.arena = tonumber(f[3]) or 0
+        elseif f[1] == "cfg" and (f[2] == "arena" or f[2] == "arms") then
+            seedCfg[f[2]] = tonumber(f[3]) or 0
         elseif f[1] == "cfg" and f[2] == "keyitems" then
             seedCfg.keyitems = f[3] == "1"
         elseif f[1] == "cfg" and (f[2] == "partymembers" or f[2] == "visions") then
@@ -1116,7 +1116,7 @@ local function scanBosses()
     -- with the fight's (and on its own for a fight won before this build).
     for _, b in ipairs(game.BOSSES) do
         local key = "boss:" .. b.group
-        local won = game.GetFlag(b.flag) == true and (b.arena or 0) <= (seedCfg.arena or 0)
+        local won = game.GetFlag(b.flag) == true and (not b.option or (seedCfg[b.option] or 0) >= b.need)
         if won and report("check", key) then
             log("check " .. key)
             local s = state.scouts[key]

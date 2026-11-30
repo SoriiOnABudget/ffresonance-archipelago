@@ -32,6 +32,7 @@ location_name_groups["Side Quests"] = {loc["name"] for loc in SIDE_QUESTS}
 location_name_groups["Story Bosses"] = {loc["name"] for loc in BOSSES if loc["kind"] == "story"}
 location_name_groups["Cave Masters"] = {loc["name"] for loc in BOSSES if loc["kind"] == "cave"}
 location_name_groups["Arena"] = {loc["name"] for loc in BOSSES if loc["kind"] == "arena"}
+location_name_groups["Chamber of Arms"] = {loc["name"] for loc in BOSSES if loc["kind"] == "arms"}
 
 # Sephiroth takes negligible damage at midgame levels even at minimum scaling, so priority_bosses
 # avoids placing required items on him.
@@ -59,6 +60,16 @@ GIVEN_IN_PLACE = {game_id * 1000 + 1 for game_id in (20009, 20010, 20011, 20019,
 
 class FFResonanceLocation(Location):
     game = GAME
+
+
+def chosen_bosses(world: FFResonanceWorld) -> list[dict]:
+    """The boss locations the options turn on: the Arena's ranks up to arena_ranks, and the Chamber
+    of Arms' fights whose base weapon a chosen location holds (round 135)."""
+    ranks = world.options.arena_ranks.value
+    weapons = {loc["vanilla"] for loc in CHESTS} | ({loc["vanilla"] for loc in RADAR}
+                                                    if world.options.include_radar_treasures else set())
+    arms = world.options.include_chamber_of_arms
+    return [b for b in BOSSES if b.get("arena", 0) <= ranks and ("weapon" not in b or (arms and b["weapon"] in weapons))]
 
 
 def create_regions_and_locations(world: FFResonanceWorld) -> None:
@@ -103,8 +114,8 @@ def create_regions_and_locations(world: FFResonanceWorld) -> None:
     if world.options.include_tablet_shards:
         chosen += TABLET_SHINIES
     if world.options.include_bosses:
-        ranks = world.options.arena_ranks.value
-        chosen += [b for b in BOSSES + FRAGMENTS if b.get("arena", 0) <= ranks]
+        bosses = {b["key"].split(":")[1] for b in chosen_bosses(world)}
+        chosen += [b for b in BOSSES + FRAGMENTS if b["key"].split(":")[1] in bosses]
     # Round 75: with the radar's treasures on, a chest that held a radar part is a location too.
     if world.options.include_radar_treasures:
         chosen += RADAR + RADAR_PART_CHESTS
@@ -155,6 +166,9 @@ def create_regions_and_locations(world: FFResonanceWorld) -> None:
         # A gift that needs a place first (the Pharm cat's: the Mysidia cat talked to).
         if "needs_area" in loc:
             rules.append(lambda state, area=loc["needs_area"]: state.can_reach_region(area, player))
+        # A Chamber of Arms fight: its pedestal needs the base weapon in the bag.
+        if "weapon" in loc:
+            rules.append(lambda state, name=ITEMS[loc["weapon"]]["name"]: state.has(name, player))
         if "radar_tier" in loc:
             rules.append(lambda state, n=loc["radar_tier"]: state.has(RADAR_NAME, player, n))
         # A quest that needs a party of n (Beyond the Blue: 4, round 112). The starting party counts;

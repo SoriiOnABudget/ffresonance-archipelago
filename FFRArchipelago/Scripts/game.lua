@@ -2763,10 +2763,16 @@ G.BOSSES = {
     { group = 9035, flag = 1256 }, { group = 9050, flag = 1257 },
     -- Round 134, Stage B.2a: bosses on a map with another boss
     { group = 9904, flag = 1258 }, { group = 9042, flag = 1259 },
-    -- Round 135: the Arena's ranks, each by its first clear's flag and keyed by its last fight,
-    -- when the seed's arena_ranks reaches the rank. Their fights scale as ARENA_BOSS_GROUPS says.
-    { group = 9704, flag = 116, arena = 1 }, { group = 9709, flag = 117, arena = 2 },
-    { group = 9715, flag = 118, arena = 3 }, { group = 9720, flag = 119, arena = 4 },
+    -- Round 135: bosses behind an option, sent when the seed's `cfg <option>` is at least `need`,
+    -- and left to their own scaling. The Arena's ranks, each by its first clear's flag and keyed
+    -- by its last fight (their fights scale as ARENA_BOSS_GROUPS says).
+    { group = 9704, flag = 116, option = "arena", need = 1 }, { group = 9709, flag = 117, option = "arena", need = 2 },
+    { group = 9715, flag = 118, option = "arena", need = 3 }, { group = 9720, flag = 119, option = "arena", need = 4 },
+    -- The Chamber of Arms' first awakenings whose base weapon a location holds.
+    { group = 9932, flag = 902, option = "arms", need = 1 }, { group = 9929, flag = 904, option = "arms", need = 1 },
+    { group = 9927, flag = 906, option = "arms", need = 1 }, { group = 9922, flag = 907, option = "arms", need = 1 },
+    { group = 9945, flag = 908, option = "arms", need = 1 }, { group = 9934, flag = 910, option = "arms", need = 1 },
+    { group = 9940, flag = 912, option = "arms", need = 1 },
 }
 -- Win rows whose own reward is the location's item now: the 15 cave masters' Magicite, and
 -- Sephiroth's vision.
@@ -5499,7 +5505,7 @@ local ARENA_BOSS_GROUPS = { first = 9705, last = 9721 }
 local function BossUnitIds()
     local groups, units, arena = {}, {}, {}
     for _, b in ipairs(G.BOSSES) do
-        if not b.arena then groups[b.group] = true end
+        if not b.option then groups[b.group] = true end
     end
     for _, dt in ipairs(TableFamily(Find(BATTLE_GROUP_TABLE))) do
         pcall(function()

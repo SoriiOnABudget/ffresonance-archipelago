@@ -284,6 +284,8 @@ These are steps of quests that are locations already. The named bosses could als
 
 - Each of the 12 pedestals in map 3290 has two fights. The first awakening (level 50) needs the pedestal's base weapon in the bag and its flag (901 to 912) off. Its win gives the awakened weapon and sets the flag.
 - **The second awakening (level 75) also needs the weapon's owner at level 70** (`{unitLevel:N}<70` turns it away). That is far past a seed's usual level, so leave it out.
+- A first awakening's win also sets flags 1237 and 944, and its pedestal is shown while the final weapon (`{item:10N97}`) is not held.
+- **Built in round 135:** `include_chamber_of_arms` (off by default) makes the first awakenings boss locations, each with a Crystal Fragment, checked by its flag. Only the seven whose base weapon a location holds: Aldhafera (Katana, 902), Tegmine (Hammer, 904), Alhena (Firearm, 906), Sheratan (Rod, 907), Nunki (Whip, 908), Vindemiatrix (Garment, 910) and Brachium (Accessory, 912). The Hammer and the Garment are radar treasures, so their two need `include_radar_treasures`. Each fight needs its base weapon, which is a progression item while the option is on, and its rule is tier D at level 50 with the weakness from the dump. The other five (Alpherg, Dabih, Elnath, Sadalsuud, Shaula) wait: their weapons come from an enemy, Chloe's event or a merchant ship, none a location. The mod sends a fight's check only with the seed's `cfg arms`, and leaves the fights' scaling as it was. The win still gives the awakened weapon.
 - Each pedestal also has one to six more groups with no start of their own. They are likely the fight's later waves.
 
 Where the base weapons come from:

@@ -268,6 +268,7 @@ class FFResonanceContext(BaseContext):
         wanted.append(("cfg", "hidequests", int(bool(slot_data.get("hide_quest_rewards")))))
         wanted.append(("cfg", "forge", int(bool(slot_data.get("include_aileens_forge")))))
         wanted.append(("cfg", "arena", int(slot_data.get("arena_ranks", 0))))
+        wanted.append(("cfg", "arms", int(bool(slot_data.get("include_chamber_of_arms")))))
         # Legacy seeds without this option shuffled the key items (the option's default).
         wanted.append(("cfg", "keyitems", int(bool(slot_data.get("shuffle_key_items", True)))))
         # Round 131: for the welcome window. Both options default on, as in legacy seeds.
