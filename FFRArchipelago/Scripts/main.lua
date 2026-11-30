@@ -2756,44 +2756,26 @@ command("ffrap_radar", function(p)
     end)
     notify("Radar probe " .. label .. ": " .. lines .. " lines in the log")
 end)
--- Stage B.2b probe: the nearest NPC pawn takes a boss's field sprite (game.BossPawnProbe).
---   ffrap_bosspawn force <map unit id>
---   ffrap_bosspawn project <sprite project path> <anim pack> <animation>
---   ffrap_bosspawn spawn <map unit id> [BP_MapUnit_NPC | BP_MapUnit_NPC_Fixation] (crashes: round 134)
---   ffrap_bosspawn dot <map unit id> [animation] [battle group]
+-- Stage B.2b: a boss sprite in front of the player, to check one before it goes into
+-- G.STORY_BOSSES (ffrap_bosspawn <map|battle> <id> [animation]). The log says two seconds later
+-- whether it still stands.
 command("ffrap_bosspawn", function(p)
-    local mode = p and p[1]
-    local args
-    if (mode == "spawn" or mode == "dot") and tonumber(p[2]) then
-        local say = function(step) log("boss pawn: " .. step) end
-        local path, line
-        if mode == "dot" then
-            path, line = game.BossDotSpawn(tonumber(p[2]), p[3] or "idle2", say, function(obj, label)
-                local f = io.open(MOD_DIR .. "inspect_boss" .. label .. ".tsv", "w")
-                if not f then return end
-                pcall(game.Inspect, game.PathOf(obj), function(key, value)
-                    f:write(key, "\t", (tostring(value):gsub("[\t\r\n]", " ")), "\n")
-                end)
-                f:close()
-            end, tonumber(p[4]))
-        else
-            path, line = game.BossPawnSpawn(tonumber(p[2]), p[3] or "BP_MapUnit_NPC", say)
-        end
-        log("boss pawn: " .. line)
-        notify("Boss pawn: " .. line)
-        if path then state.bossPawn = { path = path, at = os.time() } end
-        return
-    elseif mode == "force" and tonumber(p[2]) then
-        args = { unit = tonumber(p[2]) }
-    elseif mode == "project" and p[2] and p[3] and p[4] then
-        args = { path = p[2], pack = p[3], anim = p[4] }
-    else
-        notify("Usage: ffrap_bosspawn dot 380 [idle2] [battle group] | force 380 | project <path> <pack> <anim>")
+    local source, id, anim = p and p[1], tonumber(p and p[2]), p and p[3] or "idle2"
+    if not ((source == "map" or source == "battle") and id) then
+        notify("Usage: ffrap_bosspawn map 380 [idle2] | ffrap_bosspawn battle 2013 idle")
         return
     end
-    local line = game.BossPawnProbe(mode, args, function(step) log("boss pawn: " .. step) end)
+    local say = function(step) log("boss pawn: " .. step) end
+    local gimmickId, why = game.BossSpriteRow(source, id)
+    local pose = gimmickId and game.PlayerPose()
+    local path
+    if pose then
+        path, why = game.SpawnBossSprite(gimmickId, anim, { X = pose.x + 200 * pose.fx, Y = pose.y + 200 * pose.fy, Z = pose.z }, say)
+    end
+    local line = path and ("spawned " .. path) or tostring(why)
     log("boss pawn: " .. line)
     notify("Boss pawn: " .. line)
+    if path then state.bossPawn = { path = path, at = os.time() } end
 end)
 -- Round 128: the save cards' records (ffrap_cards), or their line on or off.
 command("ffrap_cards", function(p)

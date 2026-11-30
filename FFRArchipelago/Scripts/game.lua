@@ -2795,12 +2795,15 @@ local STORY_BOSS_FIGHT, STORY_BOSS_WIN, POT_FLAGS = "SubEv_C02_SymbolEnemy_Encou
 -- doors functional once defeated. Flags 1240-1260 are unused by vanilla.
 G.STORY_BOSSES = {
     [3000] = { group = 9004, flag = 1240, event = "C01_008_02", unit = 10003, kind = "trigger" },
-    [3040] = { group = 9012, flag = 1241, event = "C01_030_01", point = 5000, kind = "transition" },
+    [3040] = { group = 9012, flag = 1241, event = "C01_030_01", point = 5000, kind = "transition",
+               sprite = { map = 10038, anim = "idle" } },
     [2050] = { group = 9014, flag = 1242, event = "C02_208_01", unit = 10037, kind = "npc" },
     -- Siren, at the top of Siren's Tower: the jump spot's door
-    [3030] = { group = 9013, flag = 1243, event = "C01_036_01", kind = "list", class = "BP_MapTransitionTrigger_C", field = "m_EventList" },
+    [3030] = { group = 9013, flag = 1243, event = "C01_036_01", kind = "list", class = "BP_MapTransitionTrigger_C", field = "m_EventList",
+               sprite = { battle = 451, anim = "idle" } },
     -- Aether, Wind Shrine
-    [3070] = { group = 9017, flag = 1244, event = "C02_221_01", kind = "list", class = "BP_MapTransitionTrigger_C", field = "m_EventList" },
+    [3070] = { group = 9017, flag = 1244, event = "C02_221_01", kind = "list", class = "BP_MapTransitionTrigger_C", field = "m_EventList",
+               sprite = { map = 120, anim = "idle2" } },
     -- Adrastea, Mobliz Shipyard (round 121, the user): in the story the third lift leads to a scene,
     -- the cart escape (map 5041) and this fight, which ends in Dwarven Forge. At 8000 the map loads
     -- Dng_04Dir_41_02_GD, which has no story zones, but the event level Dng_04Dir_41_01_EV streams
@@ -2819,50 +2822,60 @@ G.STORY_BOSSES = {
     [3060] = {
         { group = 9016, flag = 1252, event = "C02_Moburizu_001_01", also = "C02_Moburizu_006_01", kind = "list",
           class = "BP_MapGimmick_EventTrigger_C", field = "m_EventList", win = "Gim_EV_Majipot_Delete_01",
-          move = { uid = 47, at = { X = -400, Y = 13780, Z = 40 }, size = { X = 8, Y = 8, Z = 4 } } },
+          move = { uid = 47, at = { X = -400, Y = 13780, Z = 40 }, size = { X = 8, Y = 8, Z = 4 } },
+          sprite = { map = 10014, anim = "idle" } },
         { group = 9904, flag = 1258, event = "C02_Moburizu_008_01", kind = "list", class = "BP_MapGimmick_EventTrigger_C",
-          field = "m_EventList", fight = "C05_Library_EncountA", win = "Gim_EV_Majipot_Delete_03" },
+          field = "m_EventList", fight = "C05_Library_EncountA", win = "Gim_EV_Majipot_Delete_03",
+          sprite = { map = 10022, anim = "idle" } },
     },
     -- Tellus, Nameless Ruins: a door like The Hunger's. Its second entry goes nowhere (map -1), so
     -- after the win the first entry is a plain door again: the stairs to the upper floor (round 74).
-    [3180] = { group = 9031, flag = 1245, event = "C05_510_01", point = 5000, kind = "transition", reopen = true },
+    [3180] = { group = 9031, flag = 1245, event = "C05_510_01", point = 5000, kind = "transition", reopen = true,
+               sprite = { map = 160, anim = "idle2" } },
     -- Tellus, Tower of Mysidia. The entry walks the player to a point east of the zone first; from
     -- the zone's sides a stairway is in the way and the walk never ends (round 75). `nowalk` clears it.
-    [3200] = { group = 9038, flag = 1246, event = "C05_540_Retry", kind = "list", class = "BP_MapGimmick_EventTrigger_C", field = "m_EventList", nowalk = true },
+    [3200] = { group = 9038, flag = 1246, event = "C05_540_Retry", kind = "list", class = "BP_MapGimmick_EventTrigger_C", field = "m_EventList", nowalk = true,
+               sprite = { map = 160, anim = "idle2" } },
     -- Lux, Rugged Mountain Path
-    [3230] = { group = 9039, flag = 1247, event = "C06_611_01", kind = "list", class = "BP_MapGimmick_EventTrigger_C", field = "m_EventList" },
+    [3230] = { group = 9039, flag = 1247, event = "C06_611_01", kind = "list", class = "BP_MapGimmick_EventTrigger_C", field = "m_EventList",
+               sprite = { map = 150, anim = "idle2" } },
     -- Elfdrit, Gronoa Shrine. `size` is the zone's new scale. The zone is its actor's root, so the
     -- level's own scale is replaced, not multiplied: round 73's 4 x 4 x 4 made the long, thin lines
     -- shorter (2 x 25 x 2 here; round 75).
-    [3240] = { group = 9040, flag = 1248, event = "C06_616_01", kind = "list", class = "CPP_MapGimmick_EventTrigger", field = "m_EventList", size = { X = 6, Y = 30, Z = 4 } },
+    [3240] = { group = 9040, flag = 1248, event = "C06_616_01", kind = "list", class = "CPP_MapGimmick_EventTrigger", field = "m_EventList", size = { X = 6, Y = 30, Z = 4 },
+               sprite = { map = 380, anim = "idle2" } },
     -- Gelidus, Sanctissimus Shrine: an automatic door. Round 134 (Stage B.2a): Lasswell's first duel
     -- too, at his own pawn (unit 20, uid 8, shown in the story at 6150), talked to as Mom Bomb is.
     -- The duel is Rain alone in the story; the shared fight row has no fixed party (the user's call).
     [3250] = {
-        { group = 9044, flag = 1249, event = "C06_627_01", kind = "list", class = "BP_MapTransitionTrigger_C", field = "m_EventList2" },
+        { group = 9044, flag = 1249, event = "C06_627_01", kind = "list", class = "BP_MapTransitionTrigger_C", field = "m_EventList2",
+          sprite = { map = 180, anim = "idle2" } },
         { group = 9042, flag = 1259, event = "C06_623_01", unit = 20, uid = 8, kind = "npc",
           fight = "C05_Library_EncountB", win = "Gim_EV_Majipot_Delete_05" },
     },
     -- Ignis, Mt. Reizan
-    [3260] = { group = 9046, flag = 1250, event = "C07_707_01", kind = "list", class = "BP_MapGimmick_EventTrigger_C", field = "m_EventList" },
+    [3260] = { group = 9046, flag = 1250, event = "C07_707_01", kind = "list", class = "BP_MapGimmick_EventTrigger_C", field = "m_EventList",
+               sprite = { map = 140, anim = "idle2" } },
     -- Tellus, Forest Path (3271, at -1215, 40122, a line across the path, 14.1 x 0.44 x 3). The
     -- story fights him in the Wandering Lands (3270) too; that zone is left to the story, so the
     -- one fight is where its location says (round 76).
-    [3271] = { group = 9048, flag = 1251, event = "C07_713_01", kind = "list", class = "BP_MapGimmick_EventTrigger_C", field = "m_EventList", size = { X = 20, Y = 6, Z = 4 } },
+    [3271] = { group = 9048, flag = 1251, event = "C07_713_01", kind = "list", class = "BP_MapGimmick_EventTrigger_C", field = "m_EventList", size = { X = 20, Y = 6, Z = 4 },
+               sprite = { map = 160, anim = "idle2" } },
     -- Round 134 (Stage B, bosses.md section 4b). Kind "data": a door whose entry in
     -- mTransitionDataList runs the boss's row from its eventList2 while a story value holds. That
     -- entry's condition becomes the fight's, so once won the door takes its next entry, a door.
     -- Wave Lopros, the Cave of Waters' back chamber (the user's scratchpad)
-    [3080] = { group = 9018, flag = 1253, event = "C03_307_01", kind = "data" },
+    [3080] = { group = 9018, flag = 1253, event = "C03_307_01", kind = "data", sprite = { battle = 2013, anim = "idle" } },
     -- Alluvion, Water Shrine
-    [3110] = { group = 9061, flag = 1254, event = "C03_326_01", kind = "data" },
+    [3110] = { group = 9061, flag = 1254, event = "C03_326_01", kind = "data", sprite = { map = 130, anim = "idle2" } },
     -- The Emperor of Zoldaad, at the throne room's door (the Throne Room Key in logic)
-    [3160] = { group = 9027, flag = 1255, event = "C04_432_01", kind = "data" },
+    [3160] = { group = 9027, flag = 1255, event = "C04_432_01", kind = "data", sprite = { map = 330, anim = "idle2" } },
     -- Byblos, Arcane Library: the bookshelf shows only at story 5108, so `show` shows it
     [3190] = { group = 9035, flag = 1256, event = "C05_Library_Bookshelf_Boss", kind = "list",
-               class = "BP_MapGimmick_InteractEventTrigger_C", field = "m_EventList", show = true },
+               class = "BP_MapGimmick_InteractEventTrigger_C", field = "m_EventList", show = true,
+               sprite = { battle = 428, anim = "idle" } },
     -- Dante, Crystal Tower: the door before Behemoth's floor
-    [3280] = { group = 9050, flag = 1257, event = "C08_803_01", kind = "data" },
+    [3280] = { group = 9050, flag = 1257, event = "C08_803_01", kind = "data", sprite = { map = 10079, anim = "idle" } },
 }
 -- Round 134: a map's entry is one boss or a list of them, as several bosses can share a map, each
 -- with its own fight row (`fight`) and win row (`win`). G.STORY_BOSSES_ON is each map's list.
@@ -3715,6 +3728,9 @@ function G.SyncStoryBossTrigger(say)
         step(string.format("story boss: group %d, flag %d (won %s), fight row %s", boss.group, boss.flag, tostring(won), fight))
         local fightRows, winRows, groupRows, standIns = counts[boss].fight, counts[boss].win, counts[boss].group, counts[boss].standIn
         local triggers, transitions, npcs, walks, woken, moved = 0, 0, 0, "", 0, nil
+        -- Where the boss's sprite stands: its trigger, or the zone's new place when moved.
+        local spot = boss.move and boss.move.at or nil
+        local function seen(a) if not spot then pcall(function() spot = a:K2_GetActorLocation() end) end end
         if boss.kind == "trigger" then
             local ok, all = pcall(FindAllOf, "BP_MapGimmick_EventTrigger_C")
             for _, a in ipairs(ok and all or {}) do
@@ -3725,6 +3741,7 @@ function G.SyncStoryBossTrigger(say)
                         match = (ev == boss.event or ev == fight)
                     end)
                     if match then
+                        seen(a)
                         step("story boss: trigger m_EventList[1] -> " .. fightCond .. " / " .. fight)
                         pcall(function()
                             a.m_EventList[1].Condition = fightCond
@@ -3753,6 +3770,7 @@ function G.SyncStoryBossTrigger(say)
                         local ev = #d.EventList >= 1 and ObjText(d.EventList[1].EventId) or nil
                         match = (Int(d.pointId) == boss.point or ev == boss.event or ev == fight)
                     end)
+                    if match then seen(a) end
                     if match and d and won and boss.reopen then
                         step("story boss: transition mTransitionDataList[1] -> a door again (won), fight row only on " .. cond)
                         pcall(function()
@@ -3812,6 +3830,7 @@ function G.SyncStoryBossTrigger(say)
                             local list = data[i].eventList2
                             local ev = #list >= 1 and ObjText(list[1].EventId) or nil
                             if ev == boss.event or ev == fight then
+                                seen(a)
                                 step("story boss: transition mTransitionDataList[" .. i .. "] -> " .. fightCond .. ", eventList2[1] " .. fight)
                                 data[i].FlagCondition = fightCond
                                 data[i].isEventOnly = true
@@ -3833,6 +3852,7 @@ function G.SyncStoryBossTrigger(say)
                         for i = 1, #list do
                             local ev = ObjText(list[i].EventId)
                             if ev == boss.event or (boss.also and ev == boss.also) or ev == fight then
+                                seen(a)
                                 step("story boss: " .. boss.class .. " " .. boss.field .. "[" .. i .. "] -> " .. fightCond .. " / " .. fight)
                                 list[i].Condition = fightCond
                                 list[i].EventId = FName(fight)
@@ -3877,223 +3897,121 @@ function G.SyncStoryBossTrigger(say)
             mapId, boss.group, boss.flag, tostring(won), fightRows, winRows, standIns, groupRows, triggers, transitions, npcs, walks,
             woken > 0 and ("; " .. woken .. " zones turned on") or "")
         if moved then detail = detail .. "; " .. moved end
+        if boss.sprite then
+            local okSprite, line = pcall(G.BossSpriteTick, boss, won, spot, step)
+            if okSprite and line then detail = detail .. "; " .. line end
+        end
         details[#details + 1] = detail
     end
     return true, table.concat(details, " | ")
 end
 
--- Stage B.2b probe (the user: every boss shown on the map). Only six story bosses have a pawn in
--- their level, and a spawned pawn self-destructs or crashes (idea 16), so a pawn the level has
--- takes the boss's field sprite. Round 134's first try wrote m_MapUnitId and called
--- ChangeAnimationAsset(0), the asset the pawn had already: nothing changed. Two ways now, on the
--- nearest NPC pawn, each step said before it runs:
---   force: write m_MapUnitId `unit`, then ChangeAnimationAsset(1) and (0), in case a change of
---     asset reads the DT_MapUnitAsset row again.
---   project: load the sprite project `path`, put it in the pawn's SpriteStudio component
---     (`SsProject`, with AutoPlayAnimPackName/AnimationName) and Play(`pack`, `anim`).
--- After each step the component's project and animation are said. Returns a summary.
-function G.BossPawnProbe(mode, args, say)
-    local pose, why = G.PlayerPose()
-    if not pose then return "no player: " .. tostring(why) end
-    local ok, all = pcall(FindAllOf, "BP_MapUnit_NPC_C")
-    local best, bestDist
-    for _, a in ipairs(ok and all or {}) do
-        if Alive(a) then
-            pcall(function()
-                local at = a:K2_GetActorLocation()
-                local d = math.abs(at.X - pose.x) + math.abs(at.Y - pose.y)
-                if not bestDist or d < bestDist then best, bestDist = a, d end
-            end)
-        end
-    end
-    if not best then return "no NPC pawn on this map" end
-    local comp
-    pcall(function() comp = best.m_pSsPlayerComponent end)
-    if not (comp and Alive(comp)) then return "the pawn has no sprite component" end
-    local function shows()
-        local project, pack, anim, index = "?", "?", "?", "?"
-        pcall(function() project = G.PathOf(comp.SsProject) or "nil" end)
-        pcall(function() pack, anim = comp.AutoPlayAnimPackName:ToString(), comp.AutoPlayAnimationName:ToString() end)
-        pcall(function() index = tostring(Int(best.m_AnimationAssetIndex)) end)
-        return string.format("project %s, auto play %s/%s, asset index %s", project, pack, anim, index)
-    end
-    local unit = "?"
-    pcall(function() unit = tostring(Int(best.m_MapUnitId)) end)
-    say(string.format("pawn uid %s, map unit %s, %.0f away: %s", tostring(Int(best.m_UniqueId)), unit, bestDist, shows()))
-    if mode == "force" then
-        say("write m_MapUnitId " .. args.unit)
-        pcall(function() best.m_MapUnitId = args.unit end)
-        for _, index in ipairs({ 1, 0 }) do
-            say("ChangeAnimationAsset " .. index)
-            local okChange, err = pcall(function() best:ChangeAnimationAsset(index) end)
-            say("ChangeAnimationAsset " .. index .. (okChange and " returned: " or (" failed (" .. tostring(err) .. "): ")) .. shows())
-        end
-    elseif mode == "project" then
-        local project = G.LoadObject(args.path)
-        say("loaded " .. args.path .. ": " .. tostring(project and G.PathOf(project)))
-        if not project then return "could not load " .. args.path end
-        say("write SsProject")
-        pcall(function() comp.SsProject = project end)
-        say("write AutoPlayAnimPackName and AutoPlayAnimationName")
-        pcall(function()
-            comp.AutoPlayAnimPackName = FName(args.pack)
-            comp.AutoPlayAnimationName = FName(args.anim)
-        end)
-        say("Play " .. args.pack .. "/" .. args.anim)
-        local okPlay, played = pcall(function() return comp:Play(FName(args.pack), FName(args.anim), 0, 1.0, 0, false) end)
-        say("Play " .. (okPlay and ("returned " .. tostring(played)) or ("failed: " .. tostring(played))) .. ": " .. shows())
-    end
-    say("SetActorHiddenInGame false")
-    pcall(function() best:SetActorHiddenInGame(false) end)
-    return mode .. " done: " .. shows()
+-- Stage B.2b (the user, round 133): every story boss is seen on the map, and walking into it starts
+-- the fight. A boss whose level has no pawn of it gets a sprite of its own (round 134's probes):
+--   * A spawned map unit pawn crashes in FinishSpawningActor (part five), whatever the class.
+--   * BP_MapGimmick_DotObject, a gimmick, draws a sprite: its row in DT_MapGimmickAsset, whose row
+--     struct (UNIT_ASSET_DATA) is that of the map units' and the battle units' sprite tables. So the
+--     boss's row is copied into it (its ID kept) and the gimmick spawns with that ID (part eight).
+--   * The gimmick reads its ID only as it starts, so it spawns in two steps with its ID written
+--     between them. UE 5.6's calls take a transform scale method last (part seven).
+--   * A spawned gimmick gets no interaction (part nine), so the fight stays at the boss's zone or
+--     door, and the sprite stands on it. It has no collision: a fight that failed to start must not
+--     leave it blocking a path.
+-- `sprite` in G.STORY_BOSSES: `map` (DT_MapUnitAsset) or `battle` (DT_BtlUnitAsset) id, and `anim`
+-- (field sprites idle2, monsters and summons idle). It stands where the boss's trigger is (or its
+-- moved zone), at the player's height once the player is within `near` of it and `rise` above or
+-- below: a zone's or a door's own height says little about the floor.
+G.BOSS_SPRITE = {
+    near = 3000, rise = 1000,
+    tables = { map = "/Game/Datatable/Asset/Map/DT_MapUnitAsset.DT_MapUnitAsset",
+               battle = "/Game/Datatable/Asset/Battle/Unit/DT_BtlUnitAsset.DT_BtlUnitAsset" },
+    gimmicks = "/Game/Datatable/Asset/Map/DT_MapGimmickAsset.DT_MapGimmickAsset",
+    pkg = "/Game/BP/Map/Gimmick/BP_MapGimmick_DotObject", name = "BP_MapGimmick_DotObject",
+    spawned = {},   -- battle group -> the sprite's path (a path, never the object)
+}
+
+-- Copies the sprite row of `id` from the `source` table ("map" or "battle") into the gimmick table.
+-- Rows added to a game table do not stay (round 57), so this runs before each spawn. Returns the
+-- gimmick ID (the row's own) or nil and why.
+function G.BossSpriteRow(source, id)
+    local S = G.BOSS_SPRITE
+    local from, gimmicks = G.LoadObject(S.tables[source]), G.LoadObject(S.gimmicks)
+    if not (from and gimmicks) then return nil, "could not load the sprite tables" end
+    local row
+    pcall(function()
+        from:ForEachRow(function(_, r) if Int(r.ID) == id then row = r end end)
+    end)
+    if not row then return nil, "no " .. source .. " sprite row " .. id end
+    local okAdd, err = pcall(function() gimmicks:AddRow("FFRAP_Boss_" .. source .. "_" .. id, row) end)
+    if not okAdd then return nil, "AddRow failed: " .. tostring(err) end
+    return id
 end
 
--- Stage B.2b probe, part three: a pawn of our own on a map with no pawn to borrow (Lux, Elfdrit,
--- Ignis, the Forest Path's Tellus, Alluvion, Dante, Siren). Idea 16's spawns used the other map's
--- class each time (BP_MapUnit_NPC on the world map, BP_MapUnit_NPC_Field in a town). This spawns
--- `className` (BP_MapUnit_NPC or BP_MapUnit_NPC_Fixation, for towns and dungeons) 200 in front of
--- the player, then gives it the map unit and a real asset change, as `force` did. Each step is said
--- before it runs. Returns the pawn's path (kept as a path, never the object) and a summary.
-G.BOSS_PAWN_UID = 990
-function G.BossPawnSpawn(unitId, className, say)
+-- Spawns a sprite gimmick at `at` showing gimmick row `gimmickId`, playing `anim`. Each step is said
+-- before it runs. Returns its path, or nil and why.
+function G.SpawnBossSprite(gimmickId, anim, at, say)
+    local S = G.BOSS_SPRITE
     local pose, why = G.PlayerPose()
     if not pose then return nil, "no player: " .. tostring(why) end
-    say("load class " .. className)
-    local cls = G.LoadBlueprintClass("/Game/BP/Map/Unit/" .. className, className)
-    if not cls then return nil, "could not load " .. className end
-    local at = { X = pose.x + 200 * pose.fx, Y = pose.y + 200 * pose.fy, Z = pose.z }
-    say(string.format("SpawnActor at %.0f, %.0f, %.0f", at.X, at.Y, at.Z))
-    local actor
-    local okSpawn, err = pcall(function() actor = pose.world:SpawnActor(cls, at, { Pitch = 0, Yaw = 0, Roll = 0 }) end)
-    if not (okSpawn and actor and Alive(actor)) then return nil, "SpawnActor failed: " .. tostring(err) end
-    say("spawned " .. tostring(G.PathOf(actor)) .. "; write m_UniqueId, m_VisiblFlagCondition, m_MapUnitId " .. unitId)
-    pcall(function()
-        actor.m_UniqueId = G.BOSS_PAWN_UID
-        actor.m_VisiblFlagCondition = ""
-        actor.m_MapUnitId = unitId
-    end)
-    for _, index in ipairs({ 1, 0 }) do
-        say("ChangeAnimationAsset " .. index)
-        local okChange, e = pcall(function() actor:ChangeAnimationAsset(index) end)
-        say("ChangeAnimationAsset " .. index .. (okChange and " returned" or (" failed: " .. tostring(e))))
-    end
-    say("SetActorHiddenInGame false")
-    pcall(function() actor:SetActorHiddenInGame(false) end)
-    local path = G.PathOf(actor)
-    return path, "spawned " .. tostring(path)
-end
-
--- Stage B.2b probe, part four. A spawned map unit pawn crashes in FinishSpawningActor (round 134,
--- part five: both NPC classes, null read at 0xd8), but gimmicks spawn safely (idea 16), and
--- BP_MapGimmick_DotObject draws a sprite: its row in DT_MapGimmickAsset (`m_GimmickId`; the doves
--- are 1390) has the same struct as DT_MapUnitAsset (UNIT_ASSET_DATA). So the boss's unit row is
--- copied into the gimmick table (its ID stays the unit's), and a DotObject spawns 200 in front of
--- the player with that gimmick id. Each step is said before it runs; `inspect(obj, label)` writes
--- the spawned gimmick out. Returns the object's path and a summary.
-G.BOSS_DOT = { pkg = "/Game/BP/Map/Gimmick/BP_MapGimmick_DotObject", name = "BP_MapGimmick_DotObject",
-    units = "/Game/Datatable/Asset/Map/DT_MapUnitAsset.DT_MapUnitAsset",
-    gimmicks = "/Game/Datatable/Asset/Map/DT_MapGimmickAsset.DT_MapGimmickAsset", fight = "C05_Library_EncountE" }
-function G.BossDotSpawn(unitId, anim, say, inspect, group)
-    local D = G.BOSS_DOT
-    local pose, why = G.PlayerPose()
-    if not pose then return nil, "no player: " .. tostring(why) end
-    say("load " .. D.units .. " and " .. D.gimmicks)
-    local units, gimmicks = G.LoadObject(D.units), G.LoadObject(D.gimmicks)
-    if not (units and gimmicks) then return nil, "could not load the asset tables" end
-    local source, sourceName
-    pcall(function()
-        units:ForEachRow(function(name, row)
-            if Int(row.ID) == unitId then source, sourceName = row, ObjText(name) end
-        end)
-    end)
-    if not source then return nil, "no DT_MapUnitAsset row with ID " .. unitId end
-    local rowName = "FFRAP_Boss_" .. unitId
-    say("AddRow " .. rowName .. " to the gimmick table, a copy of " .. tostring(sourceName))
-    local okAdd, e = pcall(function() gimmicks:AddRow(rowName, source) end)
-    if not okAdd then return nil, "AddRow failed: " .. tostring(e) end
-    say("load class " .. D.name)
-    local cls = G.LoadBlueprintClass(D.pkg, D.name)
-    if not cls then return nil, "could not load " .. D.name end
-    local at = { X = pose.x + 200 * pose.fx, Y = pose.y + 200 * pose.fy, Z = pose.z }
-    local transform = { Rotation = { X = 0, Y = 0, Z = 0, W = 1 }, Translation = at, Scale3D = { X = 1, Y = 1, Z = 1 } }
-    -- Round 134, part six: the class default's id did not reach the spawned gimmick (it read -1). So
-    -- it spawns in two steps, and its own id and animation are written before it starts up.
+    local cls = G.LoadBlueprintClass(S.pkg, S.name)
+    if not cls then return nil, "could not load " .. S.name end
     local stats = Find("/Script/Engine.Default__GameplayStatics")
+    local transform = { Rotation = { X = 0, Y = 0, Z = 0, W = 1 }, Translation = at, Scale3D = { X = 1, Y = 1, Z = 1 } }
     local actor
-    say(string.format("BeginDeferredActorSpawnFromClass at %.0f, %.0f, %.0f", at.X, at.Y, at.Z))
-    -- UE 5.3 on: both calls take a transform scale method last (1, MultiplyWithRoot). Round 134,
-    -- part seven: without it the call refused ("expected 6 parameters, received 5").
+    say(string.format("sprite: BeginDeferredActorSpawnFromClass at %.0f, %.0f, %.0f", at.X, at.Y, at.Z))
     local okBegin, err = pcall(function() actor = stats:BeginDeferredActorSpawnFromClass(pose.world, cls, transform, 1, nil, 1) end)
-    if okBegin and actor and Alive(actor) then
-        say("write m_GimmickId " .. unitId .. " and m_AnimationName " .. anim)
-        pcall(function()
-            actor.m_GimmickId = unitId
-            actor.m_AnimationName = FName(anim)
-        end)
-        -- Part nine: with `group`, interacting with the gimmick starts that battle. Its event list
-        -- runs a spare Arcane Library fight row (story-only shelves) set to the group, and its
-        -- interact type is Battle (eMapInteractType 10; it is Check, 4, as shipped).
-        if group then
-            say("fight row " .. G.BOSS_DOT.fight .. " -> group " .. group .. "; m_EventList[1] and m_MapInteractType 10")
-            EachTalkRow(function(_, row)
-                row.encountGroupId = group
-                if #row.OnFlagList > 0 then row.OnFlagList:Empty() end
-            end, { G.BOSS_DOT.fight })
-            pcall(function()
-                local list = actor.m_EventList
-                local _ = list[1]
-                list[1].Condition = ""
-                list[1].EventId = FName(G.BOSS_DOT.fight)
-                actor.m_MapInteractType = 10
-            end)
-            local events = "?"
-            pcall(function() events = tostring(#actor.m_EventList) .. " " .. ObjText(actor.m_EventList[1].EventId) end)
-            say("m_EventList reads " .. events)
-        end
-        local readId = "?"
-        pcall(function() readId = tostring(Int(actor.m_GimmickId)) end)
-        say("m_GimmickId reads " .. readId .. "; FinishSpawningActor")
-        local okFinish, e2 = pcall(function() stats:FinishSpawningActor(actor, transform, 1) end)
-        say("FinishSpawningActor " .. (okFinish and "returned" or ("failed: " .. tostring(e2))) .. "; PlaySsAnimation " .. anim)
-        local okAnim, played = pcall(function() return actor:PlaySsAnimation(FName(anim), true, 0, 1.0, 0) end)
-        say("PlaySsAnimation " .. (okAnim and ("returned " .. tostring(played)) or ("failed: " .. tostring(played))))
-    else
-        say("deferred spawn failed (" .. tostring(err) .. "); SpawnActor, then write the id")
-        local okSpawn, e3 = pcall(function() actor = pose.world:SpawnActor(cls, at, { Pitch = 0, Yaw = 0, Roll = 0 }) end)
-        if not (okSpawn and actor and Alive(actor)) then return nil, "SpawnActor failed: " .. tostring(e3) end
-        pcall(function()
-            actor.m_GimmickId = unitId
-            actor.m_AnimationName = FName(anim)
-        end)
-    end
-    if not (actor and Alive(actor)) then return nil, "the gimmick is gone" end
-    -- Part nine: a body the player cannot walk through, about a pawn's size.
-    say("collision: SetBoxExtent 60, 60, 100, SetCollisionProfileName BlockAllDynamic, SetActorEnableCollision")
+    if not (okBegin and actor and Alive(actor)) then return nil, "deferred spawn failed: " .. tostring(err) end
+    say("sprite: m_GimmickId " .. gimmickId .. ", m_AnimationName " .. anim .. ", FinishSpawningActor")
     pcall(function()
-        local box = actor.m_pRootBoxComponent
-        box:SetBoxExtent({ X = 60, Y = 60, Z = 100 }, true)
-        box:SetCollisionProfileName(FName("BlockAllDynamic"), true)
-        actor:SetActorEnableCollision(true)
+        actor.m_GimmickId = gimmickId
+        actor.m_AnimationName = FName(anim)
     end)
-    local path = G.PathOf(actor)
-    local id, project = "?", "?"
-    pcall(function() id = tostring(Int(actor.m_GimmickId)) end)
-    pcall(function() project = tostring(G.PathOf(actor.m_pSsPlayerComponent.SsProject)) end)
-    if inspect then inspect(actor, "dot") end
-    return path, "spawned " .. tostring(path) .. " with gimmick id " .. id .. ", sprite project " .. project
+    local okFinish, e2 = pcall(function() stats:FinishSpawningActor(actor, transform, 1) end)
+    if not okFinish then return nil, "FinishSpawningActor failed: " .. tostring(e2) end
+    say("sprite: PlaySsAnimation " .. anim)
+    pcall(function() actor:PlaySsAnimation(FName(anim), true, 0, 1.0, 0) end)
+    return G.PathOf(actor)
 end
 
--- Whether the spawned pawn at `path` still stands, and where.
+-- One story boss's sprite, each pass of the boss sync on its map: gone once the boss is won, and
+-- spawned (again after a map load, which frees it) while it is not and the player is near its spot.
+-- Returns a line for the log when something changed.
+function G.BossSpriteTick(boss, won, spot, step)
+    local S, sprite = G.BOSS_SPRITE, boss.sprite
+    local path = S.spawned[boss.group]
+    local live = path and Find(path)
+    if live and not Alive(live) then live = nil end
+    if won then
+        S.spawned[boss.group] = nil
+        if not live then return nil end
+        pcall(function() live:K2_DestroyActor() end)
+        return "sprite removed (won)"
+    end
+    if live or not spot then return nil end
+    local pose = G.PlayerPose()
+    if not pose or math.abs(pose.x - spot.X) + math.abs(pose.y - spot.Y) > S.near or math.abs(pose.z - spot.Z) > S.rise then
+        return nil
+    end
+    local source = sprite.map and "map" or "battle"
+    local id, why = G.BossSpriteRow(source, sprite.map or sprite.battle)
+    if not id then return "sprite: " .. why end
+    local at = { X = spot.X, Y = spot.Y, Z = pose.z }
+    path, why = G.SpawnBossSprite(id, sprite.anim, at, step)
+    if not path then return "sprite: " .. why end
+    S.spawned[boss.group] = path
+    return string.format("sprite %s %d at %.0f, %.0f, %.0f", source, id, at.X, at.Y, at.Z)
+end
+
+-- Whether the sprite at `path` still stands, and where (ffrap_bosspawn).
 function G.BossPawnAlive(path)
     local a = path and Find(path)
     if not (a and Alive(a)) then return "gone" end
-    local where, unit, hidden = "?", "?", "?"
+    local where = "?"
     pcall(function()
         local at = a:K2_GetActorLocation()
         where = string.format("%.0f, %.0f, %.0f", at.X, at.Y, at.Z)
-        unit, hidden = tostring(Int(a.m_MapUnitId)), tostring(a.bHidden == true)
     end)
-    return "still there at " .. where .. ", map unit " .. unit .. ", hidden " .. hidden
+    return "still there at " .. where
 end
 
 -- Round 122: puts a story zone where its boss's fight should start (`move.at`, the zone's centre,

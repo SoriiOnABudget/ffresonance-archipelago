@@ -2483,123 +2483,62 @@ assert L.eval("G.RadarShowPoints()") == 0, "once"
 L.execute("FindAllOf = prevFindAllOfShow; G.GetFlag, G.ProgressValue = prevGetFlagShow, prevProgressShow")
 print("radar points shown: ok")
 
-# Stage B.2b probe: the nearest NPC pawn takes a boss's field sprite, by forcing a change of asset
-# after its map unit id is written, or by writing a sprite project into its SpriteStudio component.
-ELFDRIT_MAP_UNIT = 380
-ELFDRIT_SPRITE = "/Game/Chara/Field_Unit/npc0380/npc0380.npc0380"
-L.execute(f"""
-local function obj(path) return {{ IsValid = function() return true end, HasAnyInternalFlags = function() return false end,
-  HasAnyFlags = function() return false end, GetFullName = function() return "Ss6Project " .. path end }} end
-local function pawn(uid, x)
-  local comp = obj("comp")
-  comp.SsProject = obj("/Game/Chara/Field_Unit/npc0920/npc0920.npc0920")
-  comp.AutoPlayAnimPackName, comp.AutoPlayAnimationName = FName("npc0920"), FName("down4")
-  function comp:Play(pack, anim) self.played = pack:ToString() .. "/" .. anim:ToString(); return true end
-  local p = {{ m_UniqueId = uid, m_MapUnitId = 920, m_AnimationAssetIndex = 0, at = {{ X = x, Y = 0, Z = 0 }}, m_pSsPlayerComponent = comp,
-    IsValid = function() return true end, HasAnyInternalFlags = function() return false end, HasAnyFlags = function() return false end }}
-  function p:K2_GetActorLocation() return self.at end
-  function p:ChangeAnimationAsset(i) self.changes = (self.changes or "") .. i .. "@" .. self.m_MapUnitId .. " "; self.m_AnimationAssetIndex = i end
-  function p:SetActorHiddenInGame(h) self.hidden = h end
-  return p
-end
-probePawns = {{ pawn(4, 900), pawn(12, 120) }}
-prevPoseProbe, prevFindAllOfPawn, prevLoadProbe = G.PlayerPose, FindAllOf, G.LoadObject
-G.PlayerPose = function() return {{ x = 100, y = 0 }} end
-G.LoadObject = function(path) return obj(path) end
-function FindAllOf(c) if c == "BP_MapUnit_NPC_C" then return probePawns end return prevFindAllOfPawn(c) end
-pawnSteps = {{}}
-local function say(s) pawnSteps[#pawnSteps + 1] = s end
-forceLine = G.BossPawnProbe("force", {{ unit = {ELFDRIT_MAP_UNIT} }}, say)
-projectLine = G.BossPawnProbe("project", {{ path = "{ELFDRIT_SPRITE}", pack = "npc0380", anim = "idle2" }}, say)
-G.PlayerPose, FindAllOf, G.LoadObject = prevPoseProbe, prevFindAllOfPawn, prevLoadProbe
-""")
-assert L.eval("probePawns[2].changes") == f"1@{ELFDRIT_MAP_UNIT} 0@{ELFDRIT_MAP_UNIT} ", "the nearest: id first, then a real change of asset and back"
-assert L.eval("probePawns[1].changes") is None
-assert L.eval("forceLine").endswith("auto play npc0920/down4, asset index 0"), "the component keeps its own sprite until the game moves it"
-assert L.eval("probePawns[2].m_pSsPlayerComponent.played") == "npc0380/idle2"
-assert L.eval("projectLine").endswith("auto play npc0380/idle2, asset index 0"), L.eval("projectLine")
-assert L.eval("probePawns[2].m_pSsPlayerComponent.SsProject:GetFullName()") == f"Ss6Project {ELFDRIT_SPRITE}"
-steps = [L.eval(f"pawnSteps[{i}]") for i in range(1, L.eval("#pawnSteps") + 1)]
-assert steps.index("write SsProject") < steps.index("Play npc0380/idle2"), steps
-print("boss pawn probe: ok")
-
-# The spawn mode: a pawn of our own beside the player, given the map unit and a real asset change,
-# with a unique id; its path is what is kept.
-NPC_CLASS = "/Game/BP/Map/Unit/BP_MapUnit_NPC.BP_MapUnit_NPC_C"
-L.execute(f"""
-fakePaths["{NPC_CLASS}"] = {{ IsValid = function() return true end }}
-spawnedPawn = {{ IsValid = function() return true end, HasAnyInternalFlags = function() return false end,
-  HasAnyFlags = function() return false end, m_MapUnitId = 0 }}
-function spawnedPawn:ChangeAnimationAsset(i) self.changes = (self.changes or "") .. i .. "@" .. self.m_MapUnitId .. " " end
-function spawnedPawn:SetActorHiddenInGame(h) self.bHidden = h end
-function spawnedPawn:K2_GetActorLocation() return self.at end
-local world = {{}}
-function world:SpawnActor(cls, at, rot) spawnedPawn.at = at; spawnedPawn.cls = cls; return spawnedPawn end
-prevPoseSpawn = G.PlayerPose
-G.PlayerPose = function() return {{ x = 100, y = 50, z = 10, fx = 1, fy = 0, world = world }} end
-spawnSteps = {{}}
-spawnPath, spawnLine = G.BossPawnSpawn({ELFDRIT_MAP_UNIT}, "BP_MapUnit_NPC", function(s) spawnSteps[#spawnSteps + 1] = s end)
-G.PlayerPose = prevPoseSpawn
-""")
-assert L.eval("spawnPath") == L.eval("G.PathOf(spawnedPawn)") and L.eval("spawnLine") == "spawned " + L.eval("spawnPath")
-L.execute("fakePaths[spawnPath] = spawnedPawn")
-assert L.eval("spawnedPawn.at.X") == 300 and L.eval("spawnedPawn.at.Y") == 50, "200 in front of the player"
-assert L.eval("spawnedPawn.m_MapUnitId") == ELFDRIT_MAP_UNIT and L.eval("spawnedPawn.m_UniqueId") == L.eval("G.BOSS_PAWN_UID")
-assert L.eval("spawnedPawn.changes") == f"1@{ELFDRIT_MAP_UNIT} 0@{ELFDRIT_MAP_UNIT} " and L.eval("spawnedPawn.bHidden") is False
-assert L.eval("G.BossPawnAlive(spawnPath)") == f"still there at 300, 50, 10, map unit {ELFDRIT_MAP_UNIT}, hidden false"
-L.execute("spawnedPawn.IsValid = function() return false end")
-assert L.eval("G.BossPawnAlive(spawnPath)") == "gone"
-print("boss pawn spawn: ok")
-
-# Part four: a DotObject gimmick with the boss's unit row copied into the gimmick table. It spawns in
-# two steps, and its own gimmick id and animation are written before it starts up.
-DOT = "/Game/BP/Map/Gimmick/BP_MapGimmick_DotObject"
+# Stage B.2b: a boss sprite. The boss's sprite row is copied into the gimmick table, and a sprite
+# gimmick spawns in two steps with that ID written before it starts up (UE 5.6: six and three
+# parameters). The sprite stands at the boss's trigger, at the player's height, once the player is
+# near; a map load frees it and it spawns again; the win removes it.
+ELFDRIT_MAP_UNIT, WAVE_LOPROS_BATTLE_UNIT = 380, 2013
 L.execute(f"""
 local function live(t) t.IsValid = function() return true end; t.HasAnyInternalFlags = function() return false end
   t.HasAnyFlags = function() return false end; return t end
-dotUnitRow = {{ ID = {ELFDRIT_MAP_UNIT} }}
-fakePaths[G.BOSS_DOT.units] = live({{ ForEachRow = function(_, fn) fn(FName("ラスウェル"), {{ ID = 20 }}); fn(FName("エルダリート"), dotUnitRow) end }})
-dotAdded = {{}}
-fakePaths[G.BOSS_DOT.gimmicks] = live({{ AddRow = function(_, name, row) dotAdded[name] = row end }})
-fakePaths["{DOT}.BP_MapGimmick_DotObject_C"] = live({{}})
-dotSpawned = live({{ m_GimmickId = -1 }})
+spriteRows = {{ map = {{ ID = {ELFDRIT_MAP_UNIT} }}, battle = {{ ID = {WAVE_LOPROS_BATTLE_UNIT} }} }}
+fakePaths[G.BOSS_SPRITE.tables.map] = live({{ ForEachRow = function(_, fn) fn(FName("ラスウェル"), {{ ID = 20 }}); fn(FName("エルダリート"), spriteRows.map) end }})
+fakePaths[G.BOSS_SPRITE.tables.battle] = live({{ ForEachRow = function(_, fn) fn(FName("x"), spriteRows.battle) end }})
+spriteAdded = {{}}
+fakePaths[G.BOSS_SPRITE.gimmicks] = live({{ AddRow = function(_, name, row) spriteAdded[name] = row end }})
+fakePaths[G.BOSS_SPRITE.pkg .. ".BP_MapGimmick_DotObject_C"] = live({{}})
+spriteCount, spriteActors = 0, {{}}
 fakePaths["/Script/Engine.Default__GameplayStatics"] = live({{
   BeginDeferredActorSpawnFromClass = function(_, world, cls, transform, collision, owner, scale)
     assert(scale ~= nil, "UE 5.6 wants 6 parameters (round 134, part seven)")
-    dotSpawned.at = transform.Translation; return dotSpawned end,
+    spriteCount = spriteCount + 1
+    local a = live({{ at = transform.Translation, m_GimmickId = -1 }})
+    function a:PlaySsAnimation(name) self.played = name:ToString(); return true end
+    function a:K2_DestroyActor() self.destroyed = true; self.IsValid = function() return false end end
+    spriteActors[spriteCount] = a
+    return a end,
   FinishSpawningActor = function(_, actor, transform, scale)
     assert(scale ~= nil, "and FinishSpawningActor 3")
-    actor.startedWith = actor.m_GimmickId; actor.anim = actor.m_AnimationName:ToString() end }})
-prevPoseDot = G.PlayerPose
-G.PlayerPose = function() return {{ x = 0, y = 0, z = 0, fx = 0, fy = 1, world = {{}} }} end
-dotInspected = nil
-dotPath, dotLine = G.BossDotSpawn({ELFDRIT_MAP_UNIT}, "idle2", function() end, function(obj, label) dotInspected = label end)
-G.PlayerPose = prevPoseDot
+    actor.startedWith = actor.m_GimmickId end }})
+prevPoseSprite, prevPathOfSprite = G.PlayerPose, G.PathOf
+playerAt = {{ x = 0, y = 0, z = 50 }}
+G.PlayerPose = function() return {{ x = playerAt.x, y = playerAt.y, z = playerAt.z, fx = 0, fy = 1, world = {{}} }} end
+G.PathOf = function(o)
+  for i, a in ipairs(spriteActors) do if a == o then fakePaths["sprite" .. i] = a; return "sprite" .. i end end
+  return prevPathOfSprite(o)
+end
 """)
-assert L.eval(f'dotAdded["FFRAP_Boss_{ELFDRIT_MAP_UNIT}"] == dotUnitRow') is True, "the boss's own unit row, copied"
-assert L.eval("dotSpawned.startedWith") == ELFDRIT_MAP_UNIT and L.eval("dotSpawned.anim") == "idle2", "written before it starts up"
-assert L.eval("dotSpawned.at.Y") == 200, "200 in front of the player"
-assert L.eval("dotInspected") == "dot" and f"with gimmick id {ELFDRIT_MAP_UNIT}" in L.eval("dotLine"), L.eval("dotLine")
-# Part nine: with a battle group, interacting with it starts the fight (its event list runs the
-# spare fight row; interact type Battle), and its box is solid.
-IPOOH_GROUP = 2010
-L.execute(f"""
-local items = {{}}
-dotSpawned.m_EventList = setmetatable({{}}, {{ __len = function() return #items end,
-  __index = function(_, i) if i == #items + 1 then items[i] = {{}} end return items[i] end }})
-dotSpawned.m_pRootBoxComponent = {{ SetBoxExtent = function(self, e) self.extent = e end,
-  SetCollisionProfileName = function(self, n) self.profile = n:ToString() end }}
-function dotSpawned:SetActorEnableCollision(on) self.collision = on end
-prevPoseDot = G.PlayerPose
-G.PlayerPose = function() return {{ x = 0, y = 0, z = 0, fx = 0, fy = 1, world = {{}} }} end
-fightPath, fightLine = G.BossDotSpawn({ELFDRIT_MAP_UNIT}, "idle2", function() end, nil, {IPOOH_GROUP})
-G.PlayerPose = prevPoseDot
+assert L.eval(f'G.BossSpriteRow("map", {ELFDRIT_MAP_UNIT})') == ELFDRIT_MAP_UNIT
+assert L.eval(f'spriteAdded["FFRAP_Boss_map_{ELFDRIT_MAP_UNIT}"] == spriteRows.map') is True, "the boss's own row, copied"
+assert L.eval(f'G.BossSpriteRow("battle", {WAVE_LOPROS_BATTLE_UNIT})') == WAVE_LOPROS_BATTLE_UNIT, "a battle sprite too"
+assert L.eval('select(2, G.BossSpriteRow("map", 999))') == "no map sprite row 999"
+L.execute("""
+spriteBoss = { group = 9040, sprite = { map = 380, anim = "idle2" } }
+spriteSpot = { X = 1000, Y = 2000, Z = 400 }
+function spriteTick(won) return G.BossSpriteTick(spriteBoss, won, spriteSpot, function() end) end
 """)
-assert L.eval("dotSpawned.m_EventList[1].EventId:ToString()") == L.eval("G.BOSS_DOT.fight") and L.eval("dotSpawned.m_EventList[1].Condition") == ""
-assert L.eval("dotSpawned.m_MapInteractType") == 10, "Battle"
-assert L.eval("dotSpawned.m_pRootBoxComponent.profile") == "BlockAllDynamic" and L.eval("dotSpawned.collision") is True
-assert L.eval("dotSpawned.m_pRootBoxComponent.extent.Z") == 100
-print("boss dot spawn: ok")
+L.execute("playerAt.x, playerAt.y = 9000, 9000")
+assert L.eval("spriteTick(false)") is None and L.eval("spriteCount") == 0, "too far: nothing yet"
+L.execute("playerAt.x, playerAt.y = 1500, 2500")
+assert L.eval("spriteTick(false)") == "sprite map 380 at 1000, 2000, 50", "at the trigger, at the player's height"
+assert L.eval("spriteActors[1].startedWith") == ELFDRIT_MAP_UNIT and L.eval("spriteActors[1].played") == "idle2"
+assert L.eval("spriteTick(false)") is None and L.eval("spriteCount") == 1, "once"
+L.execute('fakePaths["sprite1"] = nil')   # a map load frees it
+assert L.eval("spriteTick(false)") is not None and L.eval("spriteCount") == 2, "spawned again"
+assert L.eval("spriteTick(true)") == "sprite removed (won)" and L.eval("spriteActors[2].destroyed") is True
+assert L.eval("spriteTick(true)") is None and L.eval("spriteCount") == 2, "won: never again"
+L.execute("G.PlayerPose, G.PathOf = prevPoseSprite, prevPathOfSprite")
+print("boss sprites: ok")
 
 # Round 78: a side quest's reward row loses the location's item (round 81: no stand-in Potion),
 # and keeps its gil and a second item. A vision comes out too. The list here behaves like the engine's array: Empty() clears it, and reading one index

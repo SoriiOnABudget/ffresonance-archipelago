@@ -614,12 +614,18 @@ assert "1 triggers" in detail, "found again by the fight row's name"
 # the fight's condition; the next entry, a plain door, is left alone and takes over once she is won.
 L.execute("""storyActors.BP_MapTransitionTrigger_C[3] = { IsValid = function() return true end,
   HasAnyInternalFlags = function() return false end, HasAnyFlags = function() return false end,
+  K2_GetActorLocation = function() return { X = 3150, Y = 100, Z = 900 } end,
   mTransitionDataList = arr({
     { FlagCondition = "{progress:0}==3030", isEventOnly = true, mapId = -1,
       eventList2 = arr({ { Condition = "{progress:0}==3030", EventId = nameOf("C03_307_01") } }) },
     { FlagCondition = "", isEventOnly = false, mapId = 3080, eventList2 = arr({}) } }) }
 mockMap = 3080""")
+L.execute("""prevSpriteTick = G.BossSpriteTick
+G.BossSpriteTick = function(boss, won, spot) spriteSpot = spot; return "sprite here" end""")
 ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
+L.execute("G.BossSpriteTick = prevSpriteTick")
+# Stage B.2b: the boss's sprite stands at the door the sync found
+assert detail.endswith("; sprite here") and L.eval("spriteSpot.X") == 3150, detail
 lopros = "storyActors.BP_MapTransitionTrigger_C[3].mTransitionDataList"
 assert ok is True and "1 transitions" in detail, detail
 assert lua(lopros + "[1].FlagCondition") == "!{flag:1253}&{flag:1441}" and lua(lopros + "[1].isEventOnly") is True
