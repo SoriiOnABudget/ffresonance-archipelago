@@ -2759,13 +2759,19 @@ end)
 -- Stage B.2b probe: the nearest NPC pawn takes a boss's field sprite (game.BossPawnProbe).
 --   ffrap_bosspawn force <map unit id>
 --   ffrap_bosspawn project <sprite project path> <anim pack> <animation>
---   ffrap_bosspawn spawn <map unit id> [BP_MapUnit_NPC | BP_MapUnit_NPC_Fixation]
+--   ffrap_bosspawn spawn <map unit id> [BP_MapUnit_NPC | BP_MapUnit_NPC_Fixation] (crashes: round 134)
+--   ffrap_bosspawn dot <map unit id> [animation]
 command("ffrap_bosspawn", function(p)
     local mode = p and p[1]
     local args
-    if mode == "spawn" and tonumber(p[2]) then
+    if (mode == "spawn" or mode == "dot") and tonumber(p[2]) then
         local say = function(step) log("boss pawn: " .. step) end
-        local path, line = game.BossPawnSpawn(tonumber(p[2]), p[3] or "BP_MapUnit_NPC", say)
+        local path, line
+        if mode == "dot" then
+            path, line = game.BossDotSpawn(tonumber(p[2]), p[3] or "idle2", say)
+        else
+            path, line = game.BossPawnSpawn(tonumber(p[2]), p[3] or "BP_MapUnit_NPC", say)
+        end
         log("boss pawn: " .. line)
         notify("Boss pawn: " .. line)
         if path then state.bossPawn = { path = path, at = os.time() } end
@@ -2775,7 +2781,7 @@ command("ffrap_bosspawn", function(p)
     elseif mode == "project" and p[2] and p[3] and p[4] then
         args = { path = p[2], pack = p[3], anim = p[4] }
     else
-        notify("Usage: ffrap_bosspawn force 380 | spawn 380 [BP_MapUnit_NPC_Fixation] | project <path> <pack> <anim>")
+        notify("Usage: ffrap_bosspawn force 380 | dot 380 [idle2] | spawn 380 | project <path> <pack> <anim>")
         return
     end
     local line = game.BossPawnProbe(mode, args, function(step) log("boss pawn: " .. step) end)

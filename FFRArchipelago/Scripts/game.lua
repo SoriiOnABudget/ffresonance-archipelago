@@ -3983,6 +3983,60 @@ function G.BossPawnSpawn(unitId, className, say)
     return path, "spawned " .. tostring(path)
 end
 
+-- Stage B.2b probe, part four. A spawned map unit pawn crashes in FinishSpawningActor (round 134,
+-- part five: both NPC classes, null read at 0xd8), but gimmicks spawn safely (idea 16), and
+-- BP_MapGimmick_DotObject draws a sprite: its row in DT_MapGimmickAsset (`m_GimmickId`; the doves
+-- are 1390) has the same struct as DT_MapUnitAsset (UNIT_ASSET_DATA). So the boss's unit row is
+-- copied into the gimmick table (its ID stays the unit's), the class default's gimmick id and
+-- animation are set, a DotObject spawns 200 in front of the player, and the default is put back.
+-- Each step is said before it runs. Returns the object's path and a summary.
+G.BOSS_DOT = { pkg = "/Game/BP/Map/Gimmick/BP_MapGimmick_DotObject", name = "BP_MapGimmick_DotObject",
+    units = "/Game/Datatable/Asset/Map/DT_MapUnitAsset.DT_MapUnitAsset",
+    gimmicks = "/Game/Datatable/Asset/Map/DT_MapGimmickAsset.DT_MapGimmickAsset" }
+function G.BossDotSpawn(unitId, anim, say)
+    local D = G.BOSS_DOT
+    local pose, why = G.PlayerPose()
+    if not pose then return nil, "no player: " .. tostring(why) end
+    say("load " .. D.units .. " and " .. D.gimmicks)
+    local units, gimmicks = G.LoadObject(D.units), G.LoadObject(D.gimmicks)
+    if not (units and gimmicks) then return nil, "could not load the asset tables" end
+    local source, sourceName
+    pcall(function()
+        units:ForEachRow(function(name, row)
+            if Int(row.ID) == unitId then source, sourceName = row, ObjText(name) end
+        end)
+    end)
+    if not source then return nil, "no DT_MapUnitAsset row with ID " .. unitId end
+    local rowName = "FFRAP_Boss_" .. unitId
+    say("AddRow " .. rowName .. " to the gimmick table, a copy of " .. tostring(sourceName))
+    local okAdd, e = pcall(function() gimmicks:AddRow(rowName, source) end)
+    if not okAdd then return nil, "AddRow failed: " .. tostring(e) end
+    say("load class " .. D.name)
+    local cls = G.LoadBlueprintClass(D.pkg, D.name)
+    local cdo = Find(D.pkg .. ".Default__" .. D.name .. "_C")
+    if not (cls and cdo) then return nil, "could not load " .. D.name .. " or its default" end
+    local oldId, oldAnim = Int(cdo.m_GimmickId), cdo.m_AnimationName
+    say("class default: m_GimmickId " .. tostring(oldId) .. " -> " .. unitId .. ", m_AnimationName -> " .. anim)
+    pcall(function()
+        cdo.m_GimmickId = unitId
+        cdo.m_AnimationName = FName(anim)
+    end)
+    local at = { X = pose.x + 200 * pose.fx, Y = pose.y + 200 * pose.fy, Z = pose.z }
+    say(string.format("SpawnActor at %.0f, %.0f, %.0f", at.X, at.Y, at.Z))
+    local actor
+    local okSpawn, err = pcall(function() actor = pose.world:SpawnActor(cls, at, { Pitch = 0, Yaw = 0, Roll = 0 }) end)
+    say("class default put back")
+    pcall(function()
+        cdo.m_GimmickId = oldId
+        cdo.m_AnimationName = oldAnim
+    end)
+    if not (okSpawn and actor and Alive(actor)) then return nil, "SpawnActor failed: " .. tostring(err) end
+    local path = G.PathOf(actor)
+    local id = "?"
+    pcall(function() id = tostring(Int(actor.m_GimmickId)) end)
+    return path, "spawned " .. tostring(path) .. " with gimmick id " .. id
+end
+
 -- Whether the spawned pawn at `path` still stands, and where.
 function G.BossPawnAlive(path)
     local a = path and Find(path)

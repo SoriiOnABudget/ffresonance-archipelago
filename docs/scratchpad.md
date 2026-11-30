@@ -6,3 +6,7 @@
 ## Location names
 - The Mysidia Potion Factory check location is called something like North Hall or something, should be renamed to Potion Factory Chest or similar
 - The 4 Dirnado - Shipyard locations should be renamed Dirnado - Dilmagia Shipyard to avoid confusion with the Mobliz Shipyard and to make it more obvious that they're in Dilmagia
+
+## YAML stuff
+- Arrange the story boss priority item to be down with the other boss priority entry
+- Add

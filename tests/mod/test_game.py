@@ -2551,6 +2551,33 @@ L.execute("spawnedPawn.IsValid = function() return false end")
 assert L.eval("G.BossPawnAlive(spawnPath)") == "gone"
 print("boss pawn spawn: ok")
 
+# Part four: a DotObject gimmick with the boss's unit row copied into the gimmick table. The class
+# default carries the gimmick id while the gimmick spawns, and is put back after.
+DOT = "/Game/BP/Map/Gimmick/BP_MapGimmick_DotObject"
+L.execute(f"""
+local function live(t) t.IsValid = function() return true end; t.HasAnyInternalFlags = function() return false end
+  t.HasAnyFlags = function() return false end; return t end
+dotUnitRow = {{ ID = {ELFDRIT_MAP_UNIT} }}
+fakePaths[G.BOSS_DOT.units] = live({{ ForEachRow = function(_, fn) fn(FName("ラスウェル"), {{ ID = 20 }}); fn(FName("エルダリート"), dotUnitRow) end }})
+dotAdded = {{}}
+fakePaths[G.BOSS_DOT.gimmicks] = live({{ AddRow = function(_, name, row) dotAdded[name] = row end }})
+fakePaths["{DOT}.BP_MapGimmick_DotObject_C"] = live({{}})
+dotDefault = live({{ m_GimmickId = 1390, m_AnimationName = FName("Idle") }})
+fakePaths["{DOT}.Default__BP_MapGimmick_DotObject_C"] = dotDefault
+dotSpawned = live({{}})
+local world = {{}}
+function world:SpawnActor(cls, at) dotSpawned.m_GimmickId = dotDefault.m_GimmickId; dotSpawned.anim = dotDefault.m_AnimationName:ToString(); return dotSpawned end
+prevPoseDot = G.PlayerPose
+G.PlayerPose = function() return {{ x = 0, y = 0, z = 0, fx = 0, fy = 1, world = world }} end
+dotPath, dotLine = G.BossDotSpawn({ELFDRIT_MAP_UNIT}, "idle2", function() end)
+G.PlayerPose = prevPoseDot
+""")
+assert L.eval(f'dotAdded["FFRAP_Boss_{ELFDRIT_MAP_UNIT}"] == dotUnitRow') is True, "the boss's own unit row, copied"
+assert L.eval("dotSpawned.m_GimmickId") == ELFDRIT_MAP_UNIT and L.eval("dotSpawned.anim") == "idle2", "the default, while it spawned"
+assert L.eval("dotDefault.m_GimmickId") == 1390 and L.eval("dotDefault.m_AnimationName:ToString()") == "Idle", "put back"
+assert L.eval("dotLine").endswith(f"with gimmick id {ELFDRIT_MAP_UNIT}"), L.eval("dotLine")
+print("boss dot spawn: ok")
+
 # Round 78: a side quest's reward row loses the location's item (round 81: no stand-in Potion),
 # and keeps its gil and a second item. A vision comes out too. The list here behaves like the engine's array: Empty() clears it, and reading one index
 # past the end adds an element.
