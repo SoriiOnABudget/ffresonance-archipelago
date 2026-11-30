@@ -8,10 +8,10 @@ Install: copy `FFRArchipelago/Scripts` and the apworld (`dist/ff_resonance.apwor
 
 ## Open from round 133
 
-- [ ] **Builds.** The log shows `version 0.64.1 (build aa8f6f0b)`, and the client shows apworld build `4de507a2`.
+- [x] **Builds.** The log shows `version 0.64.1 (build aa8f6f0b)`, and the client shows apworld build `4de507a2`.
 - [ ] **Mechabo quests are locations.** The spoiler log lists "Quest: Arise, Mechabo!", "Quest: Mechabo Evolved" and "Quest: Mechabo Unleashed". Arise should be in logic only with Dirnado open. Evolved also needs Lanzelt, Olderion and Zoldaad. Unleashed also needs Mysidia, Gronoa and the Airship.
 - [ ] **Arise, Mechabo!** At the Dwarven Forge, talk to Verun, defeat two Ipooh on Dirnado's world map, and talk to him again. **Does the pop-up show the Archipelago item, not a Magicite Shard? Does the client send the check?** Does the Quests screen's Rewards list name the Archipelago item? Lid still learns Mechabo Tackle later, at Mechabo Evolved's third step.
 - [ ] **Mechabo Evolved and Unleashed**, if you get that far: the same pop-up and check at the last step of each (Magicite and Magicite Cryst in the base game).
-- [ ] **The radar received in flight (probe).** In flight with at least one tier of treasures left, type `ffrap_radar before` in the UE4SS console. Then get a Progressive Radar while still flying (from the multiworld, or in the server window: `/send <your slot> Progressive Radar`). Type `ffrap_radar after`, and try to dig a treasure of the new tier. Then land, fly again, type `ffrap_radar changed`, and dig it again. Send the `radar probe` lines and say which digs worked.
+- [x] **The radar received in flight (probe).** In flight with at least one tier of treasures left, type `ffrap_radar before` in the UE4SS console. Then get a Progressive Radar while still flying (from the multiworld, or in the server window: `/send <your slot> Progressive Radar`). Type `ffrap_radar after`, and try to dig a treasure of the new tier. Then land, fly again, type `ffrap_radar changed`, and dig it again. Send the `radar probe` lines and say which digs worked.
 - [ ] **Late boss rules (from v0.33.0).** When logic puts a tier C or D boss in reach (cave masters, the Sanctissimus fights, Intangir, the Rogue Magitek Weapon, Sephiroth), could you win with what you had? Note any that felt out of reach.
 - [ ] **The laptop's timings.** On the laptop, play a few minutes on the field and in Dragon's Maw, and send the `perf:` lines.

@@ -24,6 +24,10 @@ QUEST_COUNTER = 28      # Rear Support, Ahoy!
 QUEST_FIGHT = 9001
 IPOOH = 55             # Arise, Mechabo!'s hunt (board quest 1001)
 IPOOH_GROUP = 2010
+# Round 133: event fights. A thug (Enemy) in the quest's fight, Guardian (Boss) in a group no talk
+# row starts, and a Sandworm (Boss) in a random battle, which is no event fight.
+THUG, GUARDIAN, SANDWORM = 300, 406, 431
+GUARDIAN_GROUP = 9904
 
 
 def ftext(en, ja="名前"):
@@ -102,6 +106,9 @@ def make_dump(root):
     write(root, f"{T}/Unit/DT_UnitParameter.json", {"Rows": {
         "rain": {"ID": 1001, "Name": ftext("Rain"), "Category": "eUnitCategory::Playable", "Race": "eRace::Human", "Level": 1},
         "ifrit": {"ID": 10452, "Name": ftext("Ifrit"), "Category": "eUnitCategory::Beast", "Race": "eRace::Beast", "Level": 1},
+        "thug": {"ID": THUG, "Name": ftext("Thug"), "Category": "eUnitCategory::Enemy", "Race": "eRace::Human", "Level": 24},
+        "guardian": {"ID": GUARDIAN, "Name": ftext("Guardian"), "Category": "eUnitCategory::Boss", "Race": "eRace::Machina", "Level": 25},
+        "sandworm": {"ID": SANDWORM, "Name": ftext("Sandworm"), "Category": "eUnitCategory::Boss", "Race": "eRace::Insect", "Level": 28},
     }})
     write(root, f"{T}/Map/MapData/DT_MapData_00Com.json", {"Rows": {
         "Wld": {"ID": 1000, "Name": ftext("Field"), "island": "eMapIslandType::None", "GroupId": -1},
@@ -144,7 +151,9 @@ def make_dump(root):
     progress = lambda value: [{"Condition": "", "ID": QUEST_COUNTER, "Value": value}]
     write(root, f"{T}/Event/TalkEvent/SubEvent/DT_TalkEventData_SubEv_Chapter01.json", {"Rows": {
         "Zairu_01": {"ProgressList": progress(10)},
-        "Zairu_02": {"encountGroupId": QUEST_FIGHT},
+        "Zairu_02": {"encountGroupId": QUEST_FIGHT, "OverwriteBattleParty": [1001]},
+        "Guardian_Win": {"OnFlagList": [212], "ContinuousEventList": [{"EventId": "Guardian_After"}]},
+        "Guardian_After": {"ProgressList": [{"Condition": "", "ID": 0, "Value": 2100}], "ObtainItemList": [{"ID": 4, "Num": 1}]},
         "Zairu_02_Win": {"ProgressList": progress(20)},
         "Zairu_03": {"ProgressList": progress(30)},
         # Round 88: a row on the way moves the player, and the reward row runs on that map
@@ -157,8 +166,9 @@ def make_dump(root):
     }})
     write(root, f"{T}/Event/TalkEvent/CDT_TalkEventData_Prod.json", {"Rows": {"Zairu_03": {"ProgressList": progress(99)}}})
     write(root, f"{T}/Encount/DT_BattleGroup.json", {"Rows": {
-        "zile": {"ID": QUEST_FIGHT, "battleFinishEventId": "Zairu_02_Win"},
-        "ipooh": {"ID": IPOOH_GROUP, "UnitIdList": [IPOOH, 39], "battleFinishEventId": "None"}}})
+        "zile": {"ID": QUEST_FIGHT, "UnitIdList": [THUG], "battleFinishEventId": "Zairu_02_Win", "battleEventId": -1},
+        "guardian": {"ID": GUARDIAN_GROUP, "UnitIdList": [GUARDIAN], "battleFinishEventId": "Guardian_Win", "battleEventId": 2170},
+        "ipooh": {"ID": IPOOH_GROUP, "UnitIdList": [IPOOH, SANDWORM], "battleFinishEventId": "None"}}})
     # Round 133: an area's random battles, and the quest board's quests (a delivery and a hunt).
     # A row with only a thresholdList is the area's step counts.
     write(root, f"{T}/Encount/04Dir/DT_04Dir_Wld_03_Encount.json", {"Rows": {
@@ -307,8 +317,16 @@ def main():
         assert board == [("1000", "{progress:28}==20", "20", "4", "Zairu_03"),
                          ("1001", "{progress:16}==10", str(IPOOH), "2", "C02_MechaboLvUp_00_ItemGet")], board
         battles = [(e["area"], e["group"], e["ratio"], e["units"]) for e in tsv(game / "encounters.tsv")]
-        assert battles == [("04Dir_Wld_03", str(IPOOH_GROUP), "50", f"{IPOOH} 39"),
-                           ("Dng_04Dir_41", str(QUEST_FIGHT), "25", "")], battles
+        assert battles == [("04Dir_Wld_03", str(IPOOH_GROUP), "50", f"{IPOOH} {SANDWORM}"),
+                           ("Dng_04Dir_41", str(QUEST_FIGHT), "25", str(THUG))], battles
+        fights = [(f["group"], f["units"], f["boss"], f["battle_event"], f["win_flags"], f["win_progress"], f["win_items"],
+                   f["row"], f["party"], f["map"], f["condition"]) for f in tsv(game / "event_fights.tsv")]
+        assert fights == [
+            # a talk row starts it, from the NPC's entry on map 2011; a random group too, but started
+            (str(QUEST_FIGHT), "Thug", "false", "-1", "", "28=20", "", "Zairu_02", "1001", "2011", "{progress:28}==10"),
+            # a Boss no talk row starts: listed with no row; its win row and the row after it count
+            (str(GUARDIAN_GROUP), "Guardian", "true", "2170", "212", "0=2100", "4:1", "", "", "", ""),
+        ], fights                                              # the Sandworm's random battle is left out
 
         # The comparison with data/*.tsv.
         assert "missing from item_names.tsv" not in log, log

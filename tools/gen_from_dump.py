@@ -28,6 +28,9 @@ Outputs (data/game/):
                      defeat or an item to deliver), count, the talk row run when it is done
     encounters.tsv   each area's random battles: the area's table (04Dir_Wld_03), battle group,
                      ratio, and the units in the group
+    event_fights.tsv each fight a talk row starts, and each battle group with a Boss unit that is
+                     not a random battle, once per way it starts: the fight's talk row, the map
+                     actor leading to it, and what its win writes
 """
 
 import argparse
@@ -466,15 +469,50 @@ def gifts(row):
     return " ".join(f"{g['ID']}:{g['Num']}" for g in row.get("ObtainItemList") or [])
 
 
+def next_rows(row, finish):
+    """(event, condition, fight) for each row this one can run next: continuations, choices, and
+    a battle's win row (`finish`: battle group -> battleFinishEventId)."""
+    for e in row.get("ContinuousEventList") or []:
+        yield e.get("EventId"), e.get("Condition", ""), None
+    for c in row.get("ChoicesBranchEventList") or []:
+        for e in c.get("EventList") or []:
+            yield e.get("EventId"), e.get("Condition", ""), None
+    group = row.get("encountGroupId", -1)
+    if group not in (-1, None) and finish.get(group) not in (None, "None"):
+        yield finish[group], "", group
+
+
+def walk(starts, rows, finish):
+    """
+    Each talk row reached from a map actor's event, once per actor entry: (start, event, row,
+    fights, conditions, at). `fights` are the battle groups won on the way, `conditions` the
+    entries' conditions on the way, and `at` the map the row runs on: the actor's, until a row on
+    the way moves the player (its `TransitionLocation`).
+    """
+    for s in starts:
+        stack = [(s["event"], (), (), s["map"])]
+        seen = set()
+        while stack:
+            event, fights, conds, at = stack.pop()
+            if event in seen or event not in rows:
+                continue
+            seen.add(event)
+            row = rows[event]
+            yield s, event, row, fights, conds, at
+            moved = (row.get("TransitionLocation") or {}).get("mapId", -1)
+            after = moved if moved not in (-1, 0, None) else at
+            for nxt, cond, fight in next_rows(row, finish):
+                stack.append((nxt, fights + ((fight,) if fight else ()), conds + ((cond,) if cond else ()), after))
+
+
 def quests(starts):
     """
     quests.tsv: the game's quest log, one row per quest. quest_steps.tsv: each talk row that moves
     a side-quest counter ({progress:N}, N not 0), with the map actor that leads to it. A row is
     reached from an actor's event (`start`) through continuations, choices and battle wins;
     `fights` are the battle groups on the way. A row no actor leads to (a quest board's) has an empty map.
-    `at` is the map the row runs on: the actor's, until a row on the way moves the player (its
-    `TransitionLocation`). Round 88: The Call from Beyond starts on map 3121, and its reward row
-    runs on 2100 after `ChrEv_0410_007_01` moves there.
+    `at` is the map the row runs on (`walk`). Round 88: The Call from Beyond starts on map 3121, and
+    its reward row runs on 2100 after `ChrEv_0410_007_01` moves there.
     """
     log = []
     for key, q in table_rows(QUEST_LOG).items():
@@ -487,43 +525,17 @@ def quests(starts):
     rows = talk_rows()
     finish = {g["ID"]: g.get("battleFinishEventId") for g in table_rows(BATTLE_GROUPS).values()}
 
-    def next_rows(row):
-        """(event, condition, fight) for each row this one can run next."""
-        for e in row.get("ContinuousEventList") or []:
-            yield e.get("EventId"), e.get("Condition", ""), None
-        for c in row.get("ChoicesBranchEventList") or []:
-            for e in c.get("EventList") or []:
-                yield e.get("EventId"), e.get("Condition", ""), None
-        group = row.get("encountGroupId", -1)
-        if group not in (-1, None) and finish.get(group) not in (None, "None"):
-            yield finish[group], "", group
-
     def moves(row):
         return [(p["ID"], p["Value"]) for p in row.get("ProgressList") or [] if p["ID"] != STORY_COUNTER]
 
-    def moved_to(row, at):
-        map_id = (row.get("TransitionLocation") or {}).get("mapId", -1)
-        return map_id if map_id not in (-1, 0, None) else at
-
     steps, reached = {}, set()
-    for s in starts:
-        stack = [(s["event"], (), (), s["map"])]
-        seen = set()
-        while stack:
-            event, fights, conds, at = stack.pop()
-            if event in seen or event not in rows:
-                continue
-            seen.add(event)
-            row = rows[event]
-            for counter, value in moves(row):
-                reached.add(event)
-                key = (counter, value, event, s["map"], s["uid"], s["level"], s["event"])
-                steps.setdefault(key, [counter, value, event, s["map"], s["level"], s["actor"], s["uid"]] + s["where"]
-                                 + [s["event"], s["visible"], s["condition"], " ".join(conds),
-                                    " ".join(str(f) for f in fights), gifts(row), at])
-            after = moved_to(row, at)
-            for nxt, cond, fight in next_rows(row):
-                stack.append((nxt, fights + ((fight,) if fight else ()), conds + ((cond,) if cond else ()), after))
+    for s, event, row, fights, conds, at in walk(starts, rows, finish):
+        for counter, value in moves(row):
+            reached.add(event)
+            key = (counter, value, event, s["map"], s["uid"], s["level"], s["event"])
+            steps.setdefault(key, [counter, value, event, s["map"], s["level"], s["actor"], s["uid"]] + s["where"]
+                             + [s["event"], s["visible"], s["condition"], " ".join(conds),
+                                " ".join(str(f) for f in fights), gifts(row), at])
     no_actor = ["", "", "", "", "", "", "", "", "", "", "", ""]
     for event, row in rows.items():
         for counter, value in moves(row) if event not in reached else []:
@@ -567,6 +579,79 @@ def encounters():
                 group = r["battleGroupId"]
                 rows.append([area, group, r["encountRatio"], " ".join(str(u) for u in units_of.get(group, []))])
     write_tsv("encounters.tsv", ["area", "group", "ratio", "units"], rows)
+    return {r[1] for r in rows}
+
+
+BOSS_CATEGORY = "Boss"
+
+
+def event_fights(starts, random_groups):
+    """
+    Round 133 (v0.34.0 Stage B, docs/bosses.md section 4b): every battle group a talk row starts,
+    and every group with a Boss unit that is not a random battle (`random_groups`), once per way it
+    starts. Many story bosses are in the Enemy category (Wave Lopros, Slagworm, Dante), so the
+    category alone misses them. A fight starts from a talk row's `encountGroupId`; `row` is that talk
+    row (`party` its fixed party, if any)
+    and map, actor and the rest name the map actor whose event chain reaches it (empty when
+    no actor does: a story scene, a Blueprint or a battle event runs it). `win` is the group's
+    battleFinishEventId; `win_flags`, `win_progress` ("counter=value") and `win_items` are what the
+    win row and the rows after it (continuations and choices, not further fights) write.
+    """
+    rows = talk_rows()
+    groups = {g["ID"]: g for g in table_rows(BATTLE_GROUPS).values()}
+    finish = {gid: g.get("battleFinishEventId") for gid, g in groups.items()}
+    unit_rows = {int(r["id"]): r for r in read_tsv(os.path.join(OUT, "units.tsv"))}
+
+    def win_effects(event):
+        flags, progress, items, seen, stack = [], [], [], set(), [event]
+        while stack:
+            e = stack.pop()
+            if e in seen or e not in rows:
+                continue
+            seen.add(e)
+            row = rows[e]
+            flags += [str(f) for f in row.get("OnFlagList") or []]
+            progress += [f"{p['ID']}={p['Value']}" for p in row.get("ProgressList") or []]
+            items += [f"{i['ID']}:{i['Num']}" for i in row.get("ObtainItemList") or []]
+            stack += [nxt for nxt, _, fight in next_rows(row, {}) if fight is None]
+        return " ".join(flags), " ".join(progress), " ".join(items)
+
+    def party(row):
+        """The fight row's fixed party (OverwriteBattleParty): Lasswell's duel is Rain alone."""
+        return " ".join(str(u) for u in row.get("OverwriteBattleParty") or [])
+
+    talk_started = {row.get("encountGroupId") for row in rows.values()}
+    bosses = {}
+    for gid, g in groups.items():
+        members = [unit_rows[u] for u in g.get("UnitIdList") or [] if u in unit_rows]
+        has_boss = any(m["category"] == BOSS_CATEGORY for m in members)
+        if members and (gid in talk_started or (has_boss and gid not in random_groups)):
+            level = max(int(m["level"]) for m in members)
+            win = g.get("battleFinishEventId") or "None"
+            bosses[gid] = [gid, " / ".join(dict.fromkeys(m["name"] for m in members)), str(has_boss).lower(), level,
+                           g.get("battleEventId", -1), win, g.get("battleFinishLoseEventId") or "None",
+                           str(bool(g.get("CanEscape"))).lower(), *win_effects(win)]
+    out, reached = {}, set()
+    for s, event, row, fights, conds, at in walk(starts, rows, finish):
+        gid = row.get("encountGroupId", -1)
+        if gid in bosses:
+            reached.add((gid, event))
+            key = (gid, event, s["map"], s["uid"], s["level"], s["event"])
+            out.setdefault(key, bosses[gid] + [event, party(row), s["map"], s["level"], s["actor"], s["uid"], s["event"],
+                                               s["visible"], s["condition"], " ".join(conds), at])
+    no_actor = ["", "", "", "", "", "", "", "", ""]
+    for event, row in rows.items():
+        gid = row.get("encountGroupId", -1)
+        if gid in bosses and (gid, event) not in reached:
+            out[(gid, event)] = bosses[gid] + [event, party(row)] + no_actor
+    started = {k[0] for k in out}
+    for gid, boss in bosses.items():
+        if gid not in started:
+            out[(gid,)] = boss + ["", ""] + no_actor
+    write_tsv("event_fights.tsv", ["group", "units", "boss", "level", "battle_event", "win", "lose", "escape",
+                                   "win_flags", "win_progress", "win_items", "row", "party", "map", "level_name", "actor", "uid",
+                                   "start", "visible", "condition", "chain", "at"],
+              sorted(out.values(), key=lambda r: (r[0], r[11], str(r[13]), str(r[16]), r[17])))
 
 
 # Round 97 (the user): the game's one-time NPC gifts (the old man in the Commercial District with
@@ -696,7 +781,7 @@ def main():
     quests(starts)
     npc_gifts(starts)
     board_quests()
-    encounters()
+    event_fights(starts, encounters())
     if args.check:
         problems = check(item_rows, chest_rows, field_rows, box_rows)
         print(f"\n{problems} differences")

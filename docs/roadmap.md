@@ -79,11 +79,20 @@ Planned 2026-11-30 with the user. Three stages, with a tester build after each (
 
 This closes the "not done yet" known issue ([bosses.md](bosses.md), section 5).
 
-1. An off-line survey of every Tier 2 fight and the Tier 3 leftovers, as round 71 did ([bosses.md](bosses.md), section 4a): trigger, condition, win flag, scripted events, level and tier.
-2. Tier 3 leftovers: the Emperor of Zoldaad (9027), Byblos (9035), Lasswell (9042, 9043), both Alluvions (9047, 9061), the Wandering Lands Umbra (9049). Also Wave Lopros, met in the Cave of Waters' back chamber (map 3080; the user's scratchpad, 2026-11-30), and the other Tier 3 names in [bosses.md](bosses.md) section 2 that round 71's table does not list: Guardian, Epimetheus, Water Dragon, Slagworm, Malboro, Dante. Still left out: the scripted fights (Umbra 9001, Ignis 9024 and 9025, Archwitch Fina 9037), Behemoth (9051) and the final battle.
-3. Tier 2, espers first (Ramuh, Titan, Ifrit, Shiva, Bahamut, Odin's Shadow), then Gilgamesh, Ultima Weapon and the character-quest bosses.
-4. The Chamber of Arms (24 fights) and the Arena (20 fights), each behind its own option. A Twelve Arms fight needs its weapon in the bag, so that weapon becomes a logic item.
-5. A tier and, for C and D, a `BOSS_NEEDS` rule for each new boss in [boss_logic.py](../apworld/ff_resonance/boss_logic.py). Settle Sephiroth's rule here: the user wants him out of early logic (the scratchpad).
+1. ~~An off-line survey of every Tier 2 fight and the Tier 3 leftovers.~~ Done in round 133: `data/game/event_fights.tsv` and [bosses.md](bosses.md), section 4b.
+2. Tier 3 with a map actor, through the mod's `list` kind: Wave Lopros (9018), Water Dragon (9020), Guardian (9904), Epimetheus (9905), the Emperor of Zoldaad (9027), Slagworm (9030), Byblos (9035, its bookshelf must be shown), Malboro (9036, if Fina's Psyche can be reached), Lasswell (9042, 9043), both Alluvions (9061, 9047), the Wandering Lands Umbra (9049, its door must be shown) and Dante (9050). Ribosome (9019) is a small fight; leave it unless the user wants it.
+3. Tier 3 with no map actor: Leviathan, Ignis (9023), Evan, Lazarov and the second Aether. Each needs a door or zone on its scene's map as a host. Still left out: Umbra 9001, Ignis 9024 and 9025, Archwitch Fina, Behemoth and the final fights.
+4. Tier 2 espers: Ramuh, Ifrit, Shiva and Odin's Shadow start at 8000. Titan needs the Gaia Hammer, which only the Arena's rank 2 gives. Bahamut's first step is run by nothing in the tables: a probe.
+5. Gilgamesh's three fights. Ultima Weapon needs story 8040, so it never starts on the open start: to look at.
+6. The character-quest bosses as boss locations (Adamandelion, Typhon, Sahagin, Phantom Train, Ashasaur, Blood Dragon), checked by their quests' counters.
+7. The Chamber of Arms: the 12 first awakenings (level 50), behind their own option, each needing its base weapon in logic. The second awakenings need level 70: left out.
+8. The Arena: one location per rank (first clear flags 116 to 119), behind its own option.
+9. A tier and, for C and D, a `BOSS_NEEDS` rule for each new boss in [boss_logic.py](../apworld/ff_resonance/boss_logic.py). Settle Sephiroth's rule here: the user wants him out of early logic (the scratchpad).
+
+Questions for the user before building:
+- The duels: Lasswell is Rain alone and Evan is Lid alone. Through the mod's shared fight row the whole party fights. Is that fine?
+- Does every new boss give a Crystal Fragment? There are 22 fragment bosses now, and `final_boss_fragments` defaults to 14.
+- The Gaia Hammer: a key item in the pool (Titan then needs only the hammer), or only from the Arena (Titan needs the Arena option)?
 
 #### Stage C: Shopsanity and hints bought with gil
 

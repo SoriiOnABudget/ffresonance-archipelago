@@ -196,12 +196,100 @@ Every battle group with a Boss-category unit (155), walked back from its fight r
 
 **Boss logic, first step (world 0.23.0).** Each boss has a `tier` in `data/bosses.tsv`, set from its highest unit level by the bands in `boss_logic.md`, section 2: A to 20, B 21 to 39, C 40 to 49, D 50 and up, and the optional superbosses D. The world's rule per tier (`locations.TIER_NEEDS`): A nothing more; B 3 party members and 2 continents unlocked; C 4 and 4; D 5 and 6, and the Airship when it is an item. Party counts above what the seed can give are lowered to it. Fina's Psyche takes Tellus's (9038) tier, and Sanctissimus Shrine's chests and shards take the highest of its first three fights' (Archaeoaevis, Dad Bomb, Test Rider, all C; round 72, the user). The capability rules (healing, elements, status) are the next step.
 
+## 4b. The round 133 survey (v0.34.0 Stage B, off-line)
+
+**The table:** `data/game/event_fights.tsv`, from `tools/gen_from_dump.py`. One row per battle group and each way it starts. It lists every group a talk row starts, and every group with a Boss unit that is not a random battle. Each row has the fight's talk row and fixed party, the map actor whose event chain reaches it, that actor's conditions, the battle event, and what the win row and the rows after it write (flags, counters, items). 228 groups.
+
+**What it showed:**
+- **The Boss category misses story bosses.** Wave Lopros, Water Dragon, Epimetheus, Slagworm, Malboro and Dante are in the Enemy category. Round 71's survey went by the category, so it never listed them.
+- **A battle event is no problem.** Ten located bosses already have one (Belmodar, The Hunger, Adrastea, the three Tellus fights, Lux, Gelidus, Ignis, the Antlion).
+- **Fixed parties:** Lasswell's two fights are Rain alone, Evan's is Lid alone, and the last Sol is Rain alone (`OverwriteBattleParty`). The mod's shared fight row has no fixed party, so these would be fought by the whole party.
+
+### Tier 3 with a map actor
+
+Each starts at one door or zone whose entry tests one story value. This is the shape the mod's `list` kind already rewrites (section 4a). Tier is from the highest unit level (section 4a, "Boss logic").
+
+| Group | Boss | Level, tier | Map | Starts from | Notes |
+|---|---|---|---|---|---|
+| 9018 | Wave Lopros, with two Snappers | 20, A | 3080 Cave of Waters | door (uid 14), story 3030 | the user's scratchpad |
+| 9019 | Ribosome, Green Soul | 21, B | 3090 Old Town, Olderion | zone (uid 1), story 3060 | a small fight before Water Dragon |
+| 9020 | Water Dragon | 21, B | 3090 Old Town, Olderion | zone (uid 4), story 3070 | |
+| 9904 | Guardian | 25, B | 3060 Mobliz Shipyard | zone (uid 50), story 2095 | win sets flag 212 |
+| 9905 | Epimetheus, with a Security Eye | 16, A | 3060 Mobliz Shipyard | zone (uid 47), flag 210, not 211, story 2095 | in the game its win leads to Adrastea |
+| 9027 | Emperor of Zoldaad, with a Wraith Praetorian | 30, B | 3160 Zoldaad Castle | door (uid 1): the Throne Room Key, flag 422, story 4210 | battle event 4330 |
+| 9030 | Slagworm | 33, B | 3170 (Mysidia) | zone (uid 0), story 5040 | |
+| 9035 | Byblos | 36, B | 3190 Arcane Library | bookshelf (uid 34), shown only at story 5108 | the Library's page fights (9032 to 9034, 9097, 9098) move the story to 5108 first |
+| 9036 | Malboro | 35, B | 3212 Fina's Psyche | zone (uid 19), story 5210 | can a player reach 3212 at story 8000? |
+| 9042, 9043 | Lasswell, two fights | 43, C | 3250 Sanctissimus Shrine | door (uid 8), story 6140; then the NPC, shown at 6150 | Rain alone; 9042's win runs 9043's fight row |
+| 9061 | Alluvion | 26, B | 3110 Water Shrine | door (uid 17), story 3180 | battle event 3270 |
+| 9047 | Alluvion | 48, C | 3260 Mt. Reizan, and a world map door | door, story 7040 | battle event 7110; Ignis (9046) is on 3260 already |
+| 9049 | Umbra | 50, D | 3272 Wandering Lands | door (uid 3), story 7080, shown only below 7090 | battle event 7180; win sets flags 1363, 1364 |
+| 9050 | Dante, with a Specter | 50, D | 3280 Crystal Tower | door (uid 2), story 8010 | before Behemoth |
+
+### Tier 3 with no map actor
+
+Leviathan (9021, level 23, battle event 3170, win sets flag 40), Ignis (9023, 27), Evan (9028, 30, Lid alone), Lazarov (9029, 30, battle event 4400) and the second Aether (9045, 46). Story scenes run them, so each needs a host: a door or zone on the map where its scene plays. To find: those maps.
+
+Still left out: Umbra 9001 (a scripted loss), Ignis 9024 and 9025 (a scripted loss and the fight after it), Archwitch Fina 9037 (event-only maps), Behemoth 9051 (the user, round 72), the final fights 9053 to 9056, and the opening battlefield's fights 9057 to 9059.
+
+### Tier 2: espers
+
+Each esper's chain runs on its own counter. Every first step holds at story 8000, but see Bahamut.
+
+| Group | Esper | Level, tier | Chain | Fight | Win |
+|---|---|---|---|---|---|
+| 9908 | Ramuh | 20, A | counter 12: a rumour NPC in Dilmagia (2060) | zone on Mt. Thunderclap (3050) | flag 92 |
+| 9909 | Titan | 30, B | counter 13: a rumour NPC in Grandport Harbor (2030), then the world map | a breakable rock on the world map; **needs the Gaia Hammer (10499)** | flag 96 |
+| 9910 | Ifrit | 33, B | counter 18: Zoldaad (2110), then the world map | a world map door | flag 94 |
+| 9911 | Shiva | 35, B | counter 20: the Village of Sunioo (2140), then the world map | a world map zone | flag 95 |
+| 9913 | Odin's Shadow | 45, C | counter 17: Bladerain Stele (10060), then the world map; the Iron Splitter quest | an interact point on the world map | counter 17 to 30 |
+| 9914 | Bahamut | 50, D | counter 46: **its first step (`Summon700_Bahamut_01`) is run by nothing in the tables** (a Blueprint or the airship's chat?) | an NPC on the airship (20001), also needing counter 4 not at 30 | flag 98 |
+
+- **The Gaia Hammer comes only from the Arena's rank 2 first clear** (`Arena_RankRewardGet2_First`). It is in no chest, shiny or shop. So Titan needs the Arena, or the hammer as a key item.
+- An esper's win row also adds its summon to both Finas (`AbilitySettings`). That stays as in the game.
+
+### Tier 2: Gilgamesh and Ultima Weapon
+
+- **Gilgamesh**, counter 54, the Battle at the Big Bridge quest: 9139 (level 11, a trap chest in Siren's Tower), 9140 (40, an NPC on the deck, from story 5060; gives Genji Gloves), 9141 (45, an NPC on the world map; gives Genji Armor).
+- **Ultima Weapon** (9921, level 70): its chain starts on the airship and needs **story 8040 or more**. The open start is at 8000, so it never starts. To look at.
+
+### Tier 2: character-quest fights
+
+These are steps of quests that are locations already. The named bosses could also be boss locations with a fragment, checked by the counter value their win writes: Adamandelion (9901, 48, The Twin Titleholders), Typhon (9902, 35, Beyond the Blue, on the airship), Sahagin (9906, 40, Nichol's Duty), Phantom Train True Form (9095, 32, The Call from Beyond), Blood Dragon (9119, 28, Medicinal Mission), Ashasaur (9134, 47, The Admirable Apprentice). The small fights (Poison Flora, Imposter Soldier, Thug, the Magitek Weapons, Black Lizard) stay quest steps.
+
+### Chamber of Arms (Twelve Arms)
+
+- Each of the 12 pedestals in map 3290 has two fights. The first awakening (level 50) needs the pedestal's base weapon in the bag and its flag (901 to 912) off. Its win gives the awakened weapon and sets the flag.
+- **The second awakening (level 75) also needs the weapon's owner at level 70** (`{unitLevel:N}<70` turns it away). That is far past a seed's usual level, so leave it out.
+- Each pedestal also has one to six more groups with no start of their own. They are likely the fight's later waves.
+
+Where the base weapons come from:
+
+| Weapon | Source |
+|---|---|
+| Ancient Katana (10298), Firearm (10798), Rod (10898), Whip (10697), Accessory (12098) | chests: Crystal Tower, Oblivion Palace (two, behind Tablet Shards), Pharm, a Zoldaad dungeon |
+| Ancient Hammer (10497), Garment (11098) | radar treasures 6 and 2 |
+| Ancient Bow (10398) | Chloe's weapon event (`SubEv_C01_Chloe_Weapon_02`, after Secrets Unearthed) |
+| Ancient Cloak (11598), Tome (10598) | the merchant ships, 40,000 and 45,000 gil |
+| Ancient Greatsword (10198), Cuirass (11398) | none in the tables: likely an enemy drop or steal |
+
+### Arena
+
+- 20 fights in four ranks (groups 9700 to 9720, but not 9710). They are started by the Colosseum NPC (2016), and their win rows are empty, so one fight's win cannot be seen.
+- A rank's first clear can be seen: flags 116 to 119, with the rank's Proof of Victory. So the Arena is four locations, one per rank.
+- Levels by rank: 27 to 37, 40 to 48, 55 to 70, and 75 to 99 (Shinryu 95, Omega 99). Rank 2's first clear also gives the Gaia Hammer.
+
+### Not bosses
+
+The 12 magic pots (9122 to 9133, flags 914 to 925, levels 15 to 55) are event fights too. They are item puzzles; they could be locations later.
+
 ## 5. Order of work
 
 1. **Tier 1 as checks.** Built in world 0.17.0 and mod 0.48.0 (section 4). Round 60 tests it.
 2. **A probe for tier 3.** `ffrap_bossfight trigger`: rewrite the dead trigger on the current map, with a log line before each write. Try it on Belmodar (Earth Shrine, map 3000).
 3. **Tier 3, a few at a time,** the plain fights first: Belmodar, Siren, Mom Bomb, Aether, Wave Lopros, Slagworm, Byblos, Lux, Elfdrit, Gelidus, Behemoth.
 4. **Tier 2,** once the side-quest logic on the user's list is worked out. Espers first.
+5. **v0.34.0, Stage B:** the order from round 133's survey (section 4b) is in [roadmap.md](roadmap.md).
 
 ## 6. Sources outside the game data
 
