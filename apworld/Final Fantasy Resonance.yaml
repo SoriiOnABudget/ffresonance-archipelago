@@ -118,16 +118,17 @@ Final Fantasy Resonance:
   final_boss_fragments:
     # With the final_boss goal: how many Crystal Fragments you need before the way to the top of the
     # Crystal Tower opens. Every boss gives one when you beat it, story bosses, cave masters and the
-    # optional bosses alike.
+    # optional bosses alike, and each Arena rank that arena_ranks turns on. A number above the
+    # fragments the seed has is lowered to that.
     #
     # You can define additional values between the minimum and maximum values.
     # Minimum value is 0
-    # Maximum value is 40
+    # Maximum value is 52
     14: 50
     random: 0
     random-low: 0 # random value weighted towards lower values
     random-high: 0 # random value weighted towards higher values
-    random-range-0-40: 0 # random value between 0 and 40
+    random-range-0-52: 0 # random value between 0 and 52
 
   #########
   # Start #
@@ -247,6 +248,20 @@ Final Fantasy Resonance:
     # Adamantite. Eight Adamantite go into the pool. You still get the weapon you choose.
     'false': 50
     'true': 0
+
+  arena_ranks:
+    # How many of the Colosseum's four Arena ranks are locations, from the first. Each rank's first
+    # clear holds an item and a Crystal Fragment. The ranks are hard: rank 3 goes to level 70 and
+    # rank 4 ends with Omega at level 99 (scaled to your party when boss scaling is on).
+    #
+    # You can define additional values between the minimum and maximum values.
+    # Minimum value is 0
+    # Maximum value is 4
+    0: 50
+    random: 0
+    random-low: 0 # random value weighted towards lower values
+    random-high: 0 # random value weighted towards higher values
+    random-range-0-4: 0 # random value between 0 and 4
 
   priority_bosses:
     # The cave masters and the optional bosses (the two Dragon's Maw bosses and the Antlion) are

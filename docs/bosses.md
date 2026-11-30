@@ -282,6 +282,8 @@ Where the base weapons come from:
 - 20 fights in four ranks (groups 9700 to 9720, but not 9710). They are started by the Colosseum NPC (2016), and their win rows are empty, so one fight's win cannot be seen.
 - A rank's first clear can be seen: flags 116 to 119, with the rank's Proof of Victory. So the Arena is four locations, one per rank.
 - Levels by rank: 27 to 37, 40 to 48, 55 to 70, and 75 to 99 (Shinryu 95, Omega 99). Rank 2's first clear also gives the Gaia Hammer.
+- Rank 4's fights open only after its orders are heard once (`Arena_RankOrders_04_1st` sets flag 161), and need rank 3 cleared (118). Ranks 2 and 3 need the rank before (116, 117).
+- **Built in round 135:** `arena_ranks` (0 to 4, off by default) makes ranks 1 to N boss locations, each with its Crystal Fragment, checked by flags 116 to 119. In `data/bosses.tsv` each rank is kind `arena`, keyed by its last fight (9704, 9709, 9715, 9720). Tiers B, C, D and D at levels 37, 48, 70 and 99, and a rank's rule includes the ranks before it. The broad rules for ranks 2 to 4 (magic of some element and a cure for ailments; rank 4 also a group heal and a revive) are not from the dump yet. The mod sends a rank's check only when the seed's `cfg arena` reaches it, and leaves its fights' scaling as before (rank 1 as field enemies, ranks 2 to 4 as bosses). The first clear's own rewards stay: the Proof of Victory, gil and, at rank 2, the Gaia Hammer. `final_boss_fragments` is lowered to the fragments the seed has.
 
 ### Decided with the user (2026-11-30)
 

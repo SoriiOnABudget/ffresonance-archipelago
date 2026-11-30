@@ -55,7 +55,8 @@ class FinalBossFragments(Range):
     """
     With the final_boss goal: how many Crystal Fragments you need before the way to the top of the
     Crystal Tower opens. Every boss gives one when you beat it, story bosses, cave masters and the
-    optional bosses alike.
+    optional bosses alike, and each Arena rank that arena_ranks turns on. A number above the
+    fragments the seed has is lowered to that.
     """
     display_name = "Final Boss Fragments"
     range_start = 0
@@ -179,6 +180,18 @@ class IncludeSideQuests(DefaultOnToggle):
     On by default since v0.33.0.
     """
     display_name = "Include Side Quests"
+
+
+class ArenaRanks(Range):
+    """
+    How many of the Colosseum's four Arena ranks are locations, from the first. Each rank's first
+    clear holds an item and a Crystal Fragment. The ranks are hard: rank 3 goes to level 70 and
+    rank 4 ends with Omega at level 99 (scaled to your party when boss scaling is on).
+    """
+    display_name = "Arena Ranks"
+    range_start = 0
+    range_end = 4
+    default = 0
 
 
 class IncludeAileensForge(Toggle):
@@ -310,6 +323,7 @@ class FFResonanceOptions(PerGameCommonOptions):
     include_side_quests: IncludeSideQuests
     hide_quest_rewards: HideQuestRewards
     include_aileens_forge: IncludeAileensForge
+    arena_ranks: ArenaRanks
     priority_bosses: PriorityBosses
     priority_story_bosses: PriorityStoryBosses
     excluded_regions: ExcludedRegions
@@ -325,7 +339,7 @@ option_groups = [
     OptionGroup("Start", [StartingContinent, StartingRoster, StartingCharacter1, StartingCharacter2,
                           StartingCharacter3, StartingCharacter4, StartWithChocobo,
                           StartWithAirship]),
-    OptionGroup("Locations", [IncludeRadarTreasures, IncludeSideQuests, HideQuestRewards, IncludeAileensForge, PriorityBosses,
+    OptionGroup("Locations", [IncludeRadarTreasures, IncludeSideQuests, HideQuestRewards, IncludeAileensForge, ArenaRanks, PriorityBosses,
                               ExcludedRegions]),
     OptionGroup("Items", [ShufflePartyMembers, ShuffleVisions, ShuffleKeyItems, ExtraMagicite, EarlyHealingVision]),
 ]

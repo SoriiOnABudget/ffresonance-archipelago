@@ -2763,6 +2763,10 @@ G.BOSSES = {
     { group = 9035, flag = 1256 }, { group = 9050, flag = 1257 },
     -- Round 134, Stage B.2a: bosses on a map with another boss
     { group = 9904, flag = 1258 }, { group = 9042, flag = 1259 },
+    -- Round 135: the Arena's ranks, each by its first clear's flag and keyed by its last fight,
+    -- when the seed's arena_ranks reaches the rank. Their fights scale as ARENA_BOSS_GROUPS says.
+    { group = 9704, flag = 116, arena = 1 }, { group = 9709, flag = 117, arena = 2 },
+    { group = 9715, flag = 118, arena = 3 }, { group = 9720, flag = 119, arena = 4 },
 }
 -- Win rows whose own reward is the location's item now: the 15 cave masters' Magicite, and
 -- Sephiroth's vision.
@@ -5494,7 +5498,9 @@ local ARENA_BOSS_GROUPS = { first = 9705, last = 9721 }
 -- a boss's EXP when they ship with none), and those in the Arena's rank battles.
 local function BossUnitIds()
     local groups, units, arena = {}, {}, {}
-    for _, b in ipairs(G.BOSSES) do groups[b.group] = true end
+    for _, b in ipairs(G.BOSSES) do
+        if not b.arena then groups[b.group] = true end
+    end
     for _, dt in ipairs(TableFamily(Find(BATTLE_GROUP_TABLE))) do
         pcall(function()
             dt:ForEachRow(function(_, row)

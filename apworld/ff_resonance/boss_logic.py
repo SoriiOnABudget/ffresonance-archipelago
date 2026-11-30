@@ -131,6 +131,12 @@ BOSS_NEEDS: dict[int, Callable[[Callable[[str], bool]], bool]] = {
     9904: lambda has: has("lightning"),                                                     # Guardian
     # No weakness, and his first duel has 5000 HP: tier C's baseline is the rule.
     9042: lambda has: True,                                                                 # Lasswell
+    # Round 135: the Arena's ranks, five fights each, keyed by the last. Each rank mixes elements
+    # and ailments, so these are broad: magic of some element (Flan Princess and the Elementals)
+    # and a cure for ailments (Ochu, Hidon, Malboro Queen). Rank 4 ends with Omega at level 99.
+    9709: lambda has: any_magic(has) and has("cleanse"),                                    # Arena Rank 2
+    9715: lambda has: any_magic(has) and has("cleanse"),                                    # Arena Rank 3
+    9720: lambda has: any_magic(has) and has("cleanse") and has("aoe_heal") and has("revive"),  # Arena Rank 4
 }
 
 

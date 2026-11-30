@@ -29,7 +29,9 @@ QUEST_SECOND_REWARDS = 17   # round 98: 9 quests give a second item or a vision,
 # Quest items the game never tests (docs/side_quests.md, section 2): out of the pool.
 QUEST_ONLY_ITEMS = (20020, 20023, 20024, 20025, 20026, 20027, 20028, 20029, 20030, 20031, 20032)
 CAVE_MASTERS, STORY_BOSSES, OPTIONAL_BOSSES = 15, 29, 4   # round 71: ten more; round 72: Behemoth out; round 121: Adrastea; round 134: seven more
-FRAGMENT_BOSSES = CAVE_MASTERS + STORY_BOSSES + OPTIONAL_BOSSES   # round 97: every boss gives one
+ARENA_RANKS = 4   # round 135: one location per rank, behind arena_ranks
+FRAGMENT_BOSSES = CAVE_MASTERS + STORY_BOSSES + OPTIONAL_BOSSES + ARENA_RANKS   # round 97: every boss gives one
+ARENA_RANK_1, ARENA_RANK_2, ARENA_RANK_3 = 9704, 9709, 9715   # each rank's last fight keys it
 # Round 97: the NPC gifts are always locations, but the Magi-tenna's, which goes with the radar.
 GIFTS_ON = [g for g in GIFTS if not g.get("radar_part")]
 GIFT_EXTRAS = [i for g in GIFTS_ON for i in g.get("extra", [])]
@@ -767,7 +769,8 @@ class TestCrystals(FFResonanceTestBase):
 
 
 class TestBosses(FFResonanceTestBase):
-    options = {"include_bosses": True, "final_boss_characters": 2, "final_boss_visions": 0, "final_boss_fragments": 3}
+    options = {"include_bosses": True, "final_boss_characters": 2, "final_boss_visions": 0, "final_boss_fragments": 3,
+               "arena_ranks": ARENA_RANKS}
 
     def boss_location(self, group):
         name = next(b["name"] for b in BOSSES if b["key"] == f"boss:{group}")
@@ -824,7 +827,7 @@ class TestBosses(FFResonanceTestBase):
 
     def test_cave_masters_and_optional_bosses_are_priority_but_not_sephiroth(self) -> None:
         for boss in BOSSES:
-            plain = boss["kind"] == "story" or boss["key"] == SEPHIROTH
+            plain = boss["kind"] in ("story", "arena") or boss["key"] == SEPHIROTH
             wanted = LocationProgressType.DEFAULT if plain else LocationProgressType.PRIORITY
             self.assertEqual(self.multiworld.get_location(boss["name"], self.player).progress_type, wanted, boss["name"])
         for fragment in FRAGMENTS:
@@ -1274,8 +1277,8 @@ class TestData(FFResonanceTestBase):
     def test_bosses(self) -> None:
         self.assertEqual(sum(1 for b in BOSSES if b["vanilla"] is not None), CAVE_MASTERS)
         kinds = [b["kind"] for b in BOSSES]
-        self.assertEqual((kinds.count("cave"), kinds.count("story"), kinds.count("optional")),
-                         (CAVE_MASTERS, STORY_BOSSES, OPTIONAL_BOSSES))
+        self.assertEqual((kinds.count("cave"), kinds.count("story"), kinds.count("optional"), kinds.count("arena")),
+                         (CAVE_MASTERS, STORY_BOSSES, OPTIONAL_BOSSES, ARENA_RANKS))
         self.assertEqual(len(FRAGMENTS), FRAGMENT_BOSSES)
         areas = {b["key"]: b["area"] for b in BOSSES}
         self.assertEqual((areas[f"boss:{MARAUDER}"], areas[f"boss:{LIQUID_THUNDER}"]), ("Lanzelt", "Dirnado"))
@@ -1485,4 +1488,38 @@ class TestNoForge(FFResonanceTestBase, real_defaults=True):
     def test_the_forge_is_off_by_default(self) -> None:
         names = {loc.name for loc in self.multiworld.get_locations(self.player)}
         self.assertFalse({loc["name"] for loc in FORGE} & names)
+
+
+class TestArena(FFResonanceTestBase):
+    """Round 135: the Arena's ranks, from the first, as many as arena_ranks says."""
+    options = {"include_bosses": True, "arena_ranks": 2, "final_boss_fragments": FRAGMENT_BOSSES}
+
+    def rank(self, group, fragment=False):
+        key = f"{'fragment' if fragment else 'boss'}:{group}"
+        name = next(loc["name"] for loc in BOSSES + FRAGMENTS if loc["key"] == key)
+        return self.multiworld.get_location(name, self.player)
+
+    def test_only_the_chosen_ranks_are_locations(self) -> None:
+        names = {loc.name for loc in self.multiworld.get_locations(self.player)}
+        for loc in BOSSES + FRAGMENTS:
+            if "arena" in loc:
+                self.assertEqual(loc["name"] in names, loc["arena"] <= 2, loc["name"])
+        self.assertEqual(self.world.fill_slot_data()["arena_ranks"], 2)
+
+    def test_a_rank_needs_the_ranks_before_it(self) -> None:
+        self.assertEqual(next(b for b in BOSSES if b["key"] == f"boss:{ARENA_RANK_3}")["after_boss"],
+                         [ARENA_RANK_1, ARENA_RANK_2])
+        self.collect_by_name(["Lanzelt Unlock", "Kolobos Unlock", "Dirnado Unlock", "Olderion Unlock"])
+        self.collect_by_name(["Fina", "Lid"])
+        rank_1, rank_2 = self.rank(ARENA_RANK_1), self.rank(ARENA_RANK_2, fragment=True)
+        self.assertEqual(rank_2.parent_region.name, rank_1.parent_region.name)
+        self.assertTrue(rank_1.can_reach(self.multiworld.state))
+        # rank 2 is tier C: a party of four, with a group heal or a revive by level 48
+        self.collect_by_name(["Nichol"])
+        rank_1_rule, rank_2_rule = rank_1.access_rule, rank_2.access_rule
+        self.assertTrue(rank_1_rule(self.multiworld.state))
+        self.assertEqual(rank_2_rule(self.multiworld.state), rank_2.can_reach(self.multiworld.state))
+
+    def test_the_fragments_needed_are_no_more_than_the_seed_has(self) -> None:
+        self.assertEqual(self.world.final_boss_fragments, FRAGMENT_BOSSES - ARENA_RANKS + 2)
 

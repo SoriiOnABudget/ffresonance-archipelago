@@ -88,59 +88,13 @@ This closes the "not done yet" known issue ([bosses.md](bosses.md), section 5).
 5. Gilgamesh's three fights. Ultima Weapon needs story 8040, so it never starts on the open start: to look at.
 6. The character-quest bosses as boss locations (Adamandelion, Typhon, Sahagin, Phantom Train, Ashasaur, Blood Dragon), checked by their quests' counters.
 7. The Chamber of Arms: the 12 first awakenings (level 50), behind their own option, each needing its base weapon in logic. The second awakenings need level 70: left out.
-8. The Arena: one location per rank (first clear flags 116 to 119), behind its own option.
+8. The Arena: one location per rank (first clear flags 116 to 119), behind its own option. **Built in round 135** (`arena_ranks`, 0 to 4, default 0; to test). Rank 2's first clear still gives the Gaia Hammer until item 4 puts it in the pool.
 9. A tier and, for C and D, a `BOSS_NEEDS` rule for each new boss in [boss_logic.py](../apworld/ff_resonance/boss_logic.py). Settle Sephiroth's rule here: the user wants him out of early logic (the scratchpad).
 
 Decided with the user (2026-11-30, after the survey):
 - **The duels** (Lasswell, Evan) go through the shared fight row like the other story bosses: the whole party fights.
 - **Every new boss gives a Crystal Fragment** as well as its shuffled item, as round 97 decided for the bosses so far. Twelve Arms and the Arena too, when their options are on. Raise `final_boss_fragments`' default when they are built, and keep it within what the seed's options give.
 - **The Gaia Hammer is a key item in the pool.** Titan needs only the hammer. The Arena's rank 2 reward gives it up, as other checks do.
-
-#### Stage C: UX, client tracker, and scaling controls
-
-Ideas 49, 56, 58, 11, and 22, plus documentation updates. Most solve the same problem: the player cannot see or tune the seed's state cleanly in game.
-
-1. **Done (round 122, passed in round 124).** Add a scaling explanation line on the Seed tab ("Enemies scale to your party level, so no area is out of reach") and update stale sections of [playtester_guide.md](playtester_guide.md) (which still says quests and NPCs are unshuffled and points to `Options > Gameplay`).
-2. **Built in round 125, passed in game. Rounds 126 and 127: the rows change on the open page (passed). Round 128: HP and power sliders for both (passed).** Build unified Enemy/Boss and Custom scaling on the Settings tab (49 + 56): a `Custom scaling` switch (default Off = Standard). In `Standard` mode, Enemies and Bosses get separate On/Off switches and separate `Casual`, `Normal`, and `Expert` preset rows (copied from `Difficulty`). Turning `Custom scaling` on hides the presets and shows the five percentage sliders from round 102 (`891e70d`: `elevel`, `ehp`, `eatk`, `blevel`, `bpower`), seeded from the active presets and logged on `battle: won`.
-3. **Done (round 128, fixed and passed in round 129; idea 11 is in the archive).** Mark Archipelago saves on Load and Save slot cards (11): write `server <host:port>` and `player <name>` into `ap_in.txt`, keep a persistent per-slot summary record, and draw the seed/slot line in `WBP_SaveData_Entry_C` (`Vertical_Mid`). This answers "which save is which" without changing the engine's save folder path; look at a separate folder only if testers still mix saves up after the cards.
-4. **Built in round 130 (passed); round 131 shows the seed's own settings (passed); round 132 spaces the lines (to test).** Show a one-time welcome window on a new Archipelago game (22) via `CPP_BFL_Dialog.OpenDialog` on an existing `CDT_DialogBox` row (`Map_FastTravel_CanNot`), covering scaling, continent unlocks, and the **Archipelago** menu entry.
-5. **Done (round 122, passed in round 124; idea 58 is in the archive).** Integrate Universal Tracker into Final Fantasy Resonance Client (58): subclass `TrackerGameContext` when `tracker.apworld` is installed (with a clean fallback to `CommonContext` when it is not) so players get the **Tracker** tab in the same client window instead of running two clients. Pure Python work in `client.py`, pairing with Stage B's logic completion.
-
-### 2. Next: v0.34.0 (world 0.34.0, mod 0.65.0) - the rest of the bosses, Mechabo, shops
-
-Planned 2026-11-30 with the user. Three stages, with a tester build after each (world 0.33.x, mod 0.64.x). Two rules for the whole cycle:
-
-- **Batch the in-game probes.** Do the off-line surveys for Stages B and C together at the start, so one test plan carries several probes.
-- **New location groups get their own option, off by default** (Twelve Arms, the Arena, shops), as side quests were before round 121. Default seeds grow only by what we turn on after testing.
-
-#### Stage A: carry-overs and small wins
-
-1. ~~Round 132's welcome window spacing (C.4 of v0.33.0).~~ Passed (the user, 2026-11-30).
-2. The late boss rules of v0.33.0's Stage B, seen in game.
-3. A Progressive Radar received in flight: dig at once, with no map change (51). Round 133's probe found the cause (a point's hidden state is set only at the map's load); round 134 shows the points, to test.
-4. The laptop's `perf:` timings, and Dragon's Maw (55).
-5. ~~The three Mechabo quests as locations.~~ Built in round 133, passed in game.
-6. ~~Names for the 3 Research Center Ruins lab key card shinies (`shiny:3220:32`, `33`, `37`).~~ Done in round 133: they keep their suggested names.
-7. ~~Lid's "We already found Mysidia but I think I can..." line on the airship (the scratchpad).~~ Done in round 105 (a seed's save starts the radar step at 10, `G.RADAR_LID_HEARD`) and passed in round 108; the scratchpad note is older than that.
-
-#### Stage B: the rest of the bosses
-
-This closes the "not done yet" known issue ([bosses.md](bosses.md), section 5).
-
-1. ~~An off-line survey of every Tier 2 fight and the Tier 3 leftovers.~~ Done in round 133: `data/game/event_fights.tsv` and [bosses.md](bosses.md), section 4b.
-2. Tier 3 with a map actor. **Round 134 built five:** Wave Lopros, Alluvion (9061), the Emperor, Byblos and Dante (to test). Out, as they cannot be reached at story 8000: Water Dragon and Ribosome (Old Town), Malboro (Fina's Psyche), Slagworm (map 3170). Umbra's door is off at 8000: later. Left for the shared-map work (item 2a): Guardian, Epimetheus, Lasswell and Alluvion (9047). The survey's list was: Wave Lopros (9018), Water Dragon (9020), Guardian (9904), Epimetheus (9905), the Emperor of Zoldaad (9027), Slagworm (9030), Byblos (9035, its bookshelf must be shown), Malboro (9036, if Fina's Psyche can be reached), Lasswell (9042, 9043), both Alluvions (9061, 9047), the Wandering Lands Umbra (9049, its door must be shown) and Dante (9050). Ribosome (9019) is a small fight; leave it unless the user wants it.
-3. Tier 3 with no map actor: Leviathan, Ignis (9023), Evan, Lazarov and the second Aether. Each needs a door or zone on its scene's map as a host. Still left out: Umbra 9001, Ignis 9024 and 9025, Archwitch Fina, Behemoth and the final fights.
-4. Tier 2 espers: Ramuh, Ifrit, Shiva and Odin's Shadow start at 8000. Titan needs the Gaia Hammer (a key item in the pool, decided below). Bahamut's first step is run by nothing in the tables: a probe.
-5. Gilgamesh's three fights. Ultima Weapon needs story 8040, so it never starts on the open start: to look at.
-6. The character-quest bosses as boss locations (Adamandelion, Typhon, Sahagin, Phantom Train, Ashasaur, Blood Dragon), checked by their quests' counters.
-7. The Chamber of Arms: the 12 first awakenings (level 50), behind their own option, each needing its base weapon in logic. The second awakenings need level 70: left out.
-8. The Arena: one location per rank (first clear flags 116 to 119), behind its own option.
-9. A tier and, for C and D, a `BOSS_NEEDS` rule for each new boss in [boss_logic.py](../apworld/ff_resonance/boss_logic.py). Settle Sephiroth's rule here: the user wants him out of early logic (the scratchpad).
-
-Questions for the user before building:
-- The duels: Lasswell is Rain alone and Evan is Lid alone. Through the mod's shared fight row the whole party fights. Is that fine?
-- Does every new boss give a Crystal Fragment? There are 22 fragment bosses now, and `final_boss_fragments` defaults to 14.
-- The Gaia Hammer: a key item in the pool (Titan then needs only the hammer), or only from the Arena (Titan needs the Arena option)?
 
 #### Stage C: Shopsanity and hints bought with gil
 

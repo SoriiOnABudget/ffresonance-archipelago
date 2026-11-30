@@ -480,6 +480,7 @@ QUEST_ONLY_ITEMS = {20020, 20023, 20024, 20025, 20026, 20027, 20028, 20029, 2003
 # Round 108 (the key item audit): the Colosseum gives each Proof of Victory at its rank clear, at any
 # story. A proof only opens stock in the Colosseum's shop, and no location needs one.
 COLOSSEUM_PROOFS = {29000, 29001, 29002, 29003}
+ARENA_FIRST_CLEAR = 115                  # rank N's first clear sets flag 115 + N
 
 
 def quest_name(name: str) -> str:
@@ -739,6 +740,12 @@ def main() -> None:
                  "kind": r["kind"], "tier": r["tier"], "level": int(r["level"])}
         if r["kind"] != "cave" and reward >= SHUFFLE_ID_LIMIT:
             entry["vision"] = reward * 1000 + 1
+        # Round 135: an Arena rank is open once the rank before it is cleared, so it needs that
+        # rank's fights too. Its first clear sets flag 115 + rank.
+        if r["kind"] == "arena":
+            entry["arena"] = int(r["flag"]) - ARENA_FIRST_CLEAR
+            entry["after_boss"] = [int(b["group"]) for b in read_tsv("bosses.tsv")
+                                   if b["kind"] == "arena" and int(b["flag"]) < int(r["flag"])]
         bosses.append(entry)
     bosses.sort(key=lambda e: e["id"])
     gifts, gift_maps = [], {}

@@ -2157,3 +2157,5 @@ The door is not judged by place, so the lift's height is not it. The fight's con
 - A `data` boss door (Wave Lopros, Alluvion, Dante): once the boss is won, its fight entry becomes a plain door to the door's own destination (the first other entry that is not event-only: `mapId`, `pointId`), with no condition, and the fight event's condition is the boss's `!{flag:N}`. The door's own `m_IsEventOnly`, `m_MapId` and `m_PointID` are written to match.
 - Adrastea's zone has `nowalk`: its event's walk target is cleared, so the fight starts where the player stands.
 
+**Round 135, part one (built: mod build ba029c5c, apworld build a400217c, world 0.33.1):** the roadmap's v0.34.0 section was in the file twice (the second copy older, with v0.33.0's Stage C); the older copy is gone. Stage B.8, the Arena: `arena_ranks` (0 to 4, off by default) makes ranks 1 to N boss locations, each with a Crystal Fragment, checked by the first clear flags 116 to 119 (docs/bosses.md, Arena). `final_boss_fragments` is lowered to what the seed has, and its maximum is now 52.
+

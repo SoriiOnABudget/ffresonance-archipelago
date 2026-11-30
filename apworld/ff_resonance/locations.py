@@ -31,6 +31,7 @@ location_name_groups["Radar Treasures"] = {loc["name"] for loc in RADAR}
 location_name_groups["Side Quests"] = {loc["name"] for loc in SIDE_QUESTS}
 location_name_groups["Story Bosses"] = {loc["name"] for loc in BOSSES if loc["kind"] == "story"}
 location_name_groups["Cave Masters"] = {loc["name"] for loc in BOSSES if loc["kind"] == "cave"}
+location_name_groups["Arena"] = {loc["name"] for loc in BOSSES if loc["kind"] == "arena"}
 
 # Sephiroth takes negligible damage at midgame levels even at minimum scaling, so priority_bosses
 # avoids placing required items on him.
@@ -102,7 +103,8 @@ def create_regions_and_locations(world: FFResonanceWorld) -> None:
     if world.options.include_tablet_shards:
         chosen += TABLET_SHINIES
     if world.options.include_bosses:
-        chosen += BOSSES + FRAGMENTS
+        ranks = world.options.arena_ranks.value
+        chosen += [b for b in BOSSES + FRAGMENTS if b.get("arena", 0) <= ranks]
     # Round 75: with the radar's treasures on, a chest that held a radar part is a location too.
     if world.options.include_radar_treasures:
         chosen += RADAR + RADAR_PART_CHESTS

@@ -185,7 +185,7 @@ function G.AddUnit() return "ok", G.unitDetail or "in the active party" end
 function G.VisionShopGuard() return nil end
 G.CRYSTALS = { { event = 10, map = 10200, flag = 1000 } }
 function G.CrystalsPatch() G.crystalPatches = (G.crystalPatches or 0) + 1; return 3 end
-G.BOSSES = { { group = 9079, flag = 146 }, { group = 9083, flag = 215 } }
+G.BOSSES = { { group = 9079, flag = 146 }, { group = 9083, flag = 215 }, { group = 9704, flag = 116, arena = 1 } }
 function G.BossesPatch() G.bossPatches = (G.bossPatches or 0) + 1; return 2 end
 G.QUESTS = { { key = "quest:13", counter = 28, value = 40, map = 2030, before = 30, rows = { "SubEv_C01_Zairu_04" },
                key2 = "quest2:13", item2 = -1 },
@@ -3097,6 +3097,14 @@ tick(4)
 assert read("ap_out.txt").count(f"check\tboss:{MARAUDER}\n") == 1, "reported once"
 assert read("ap_out.txt").count(f"check\tfragment:{MARAUDER}\n") == 1, "its fragment once too"
 assert f"check\tfragment:{LIQUID_THUNDER}\n" in read("ap_out.txt")
+# Round 135: an Arena rank reports only when the seed's arena_ranks reaches it
+ARENA_RANK_1, RANK_1_CLEARED = 9704, 116
+L.execute(f"G.wonFlags[{RANK_1_CLEARED}] = true")
+tick(4)
+assert f"boss:{ARENA_RANK_1}" not in read("ap_out.txt"), "no cfg line: no Arena locations"
+inbox("cfg\tarena\t1\n", "a")
+tick(4)
+assert f"check\tboss:{ARENA_RANK_1}\n" in read("ap_out.txt") and f"check\tfragment:{ARENA_RANK_1}\n" in read("ap_out.txt")
 # Round 98 (the user): a gift's check came after its pop-up had closed. In an event on its map, a
 # pop-up is the gift of the nearest NPC whose check is not sent; the check writes no second one
 SIAN, NEAR_THE_CAT, FAR_FROM_BOTH = 2170, "{ x = 1200, y = 600 }", "{ x = 9000, y = 9000 }"
