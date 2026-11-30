@@ -8,5 +8,4 @@ Install: copy `FFRArchipelago/Scripts`. The apworld did not change since round 1
 
 ## Open from round 132
 
-- [ ] The builds: the log shows `version 0.63.2 (build b2010ab2)`, and the client `world version 0.32.2 (build f487fd9c)`.
 - [ ] `ffrap_welcome`: each item has a blank line before the next, and the last reads "You can check your settings and progress in the Archipelago menu." Does the taller window still fit the screen? Send a screenshot.

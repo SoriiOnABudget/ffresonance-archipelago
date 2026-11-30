@@ -2022,3 +2022,5 @@ Not seen in game: whether the game's first placement reads `initSpawnPointId` as
 **Round 131 (mod 0.63.2 build e12b7a1f, apworld 0.32.2 build f487fd9c):** passed. The window read the user's yaml right: the last battle, "6 party members, 12 Visions and 14 Crystal Fragments", "Shuffled: party members, Visions, key items.", and all three optional checks on (screenshot). It all fits. The user: it looks a little crowded, so put a blank line or padding between the items, and word the last line "You can check your settings and progress in the Archipelago menu".
 
 **Round 132 build (mod 0.63.2 build b2010ab2, apworld unchanged f487fd9c):** the welcome's items are joined with a blank line between them, and the last line is the user's wording.
+
+**Round 132 (mod 0.63.2 build b2010ab2):** the user: "Perfect!", and asked to package the release. No screenshot of the spaced window came, so its fit on the screen stays open in docs/playtesting.md.
