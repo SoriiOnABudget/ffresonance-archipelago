@@ -3332,9 +3332,31 @@ L.execute("package.loaded.game.APMENU.refocus = 5; logged = {}")
 tick(1)
 assert any("apmenu: cursor to row 5" in s for s in logged()) and L.eval("package.loaded.game.APMENU.refocus") is None, logged()
 L.execute('commands["ffrap_set"]("ffrap_set", {"reset"})')
+# The fast tick (0.1 s) reads a flip of Custom from the option save and writes the rows in the same
+# pass, not two 0.5 s ticks later. The log says how long after a switch press the flip came.
+L.execute("""
+  local G = package.loaded.game
+  G.optionRowsCustom, G.shows, G.menuValues = false, {}, { custom = true }
+  logged = {}
+""")
+press = L.eval('hooks["/Script/mucha.CPP_CommonMenu_RadioButtonList:ShiftRadioButtonIndex"]')
+press(None, False)
+L.execute("fastFn()")
+assert shows() == [True], shows()
+assert any(re.search(r"apmenu: Custom scaling read as on, \d+ ms after the key press", s) for s in logged()), logged()
+L.execute("fastFn()")
+assert shows() == [True], "once per flip"
+L.execute("package.loaded.game.menuValues = { custom = false }; logged = {}")
+L.execute("fastFn()")
+assert shows() == [True, False] and any(s.rstrip().endswith("Custom scaling read as off") for s in logged()), \
+    "no press seen (a mouse click): no time given"
+L.execute("package.loaded.game.APMENU.top = nil; package.loaded.game.menuValues = { custom = true }")
+L.execute("fastFn()")
+assert shows() == [True, False], "only while the menu is on our page"
+L.execute("package.loaded.game.APMENU.top = 'UI.MainMenu.Scene.FFRAP'; package.loaded.game.menuValues = nil")
+L.execute('commands["ffrap_set"]("ffrap_set", {"reset"})')
 L.execute("package.loaded.game.optionRowsCustom = nil")
-# The live list is a test switch, off by default (ffrap_apmenu live on)
-assert L.eval("package.loaded.game.APMENU.live") is not True
+# ffrap_apmenu live off leaves the list to a tab switch (round 126: on by default)
 L.execute('commands["ffrap_apmenu"]("ffrap_apmenu", {"live", "on"})')
 assert L.eval("package.loaded.game.APMENU.live") is True
 L.execute('commands["ffrap_apmenu"]("ffrap_apmenu", {"live", "off"})')

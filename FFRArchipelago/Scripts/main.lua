@@ -2444,6 +2444,23 @@ state.apMenuCustomFlip = function(A)
     if current.custom then state.writeSliders(state.slidersFollow()) end
     log("apmenu: " .. A.ShowMode(state.currentSettings(), log))
 end
+-- Round 126 (the user: the rows took 1 to 3 s to change). The 0.5 s tick read the flip from the
+-- option save and the next one wrote the rows. While the page is open, the fast tick (0.1 s)
+-- reads the Custom switch and writes them in the same pass. A press of left or right on a switch
+-- row is timed (state.apMenuHook), so the log says how long after it the flip was seen.
+state.apMenuFast = function()
+    local PRESS_RECENT_S = 5
+    local A = game.APMENU
+    if not A.modeSaved or game.optionRowsCustom == nil or A.SceneTop() ~= A.TAG then return end
+    local values = game.ReadOptionValues()
+    if not values or values.custom == nil or values.custom == game.optionRowsCustom or not A.Written() then return end
+    state.setSetting("custom", values.custom)
+    local since = state.apMenuPressAt and os.clock() - state.apMenuPressAt
+    state.apMenuPressAt = nil
+    log("apmenu: Custom scaling read as " .. (values.custom and "on" or "off") ..
+        ((since and since < PRESS_RECENT_S) and string.format(", %d ms after the key press", since * 1000) or ""))
+    state.apMenuCustomFlip(A)
+end
 state.apMenuScene = function(name)
     local m, A = state.apMenu, game.APMENU
     if state.apMenuWatch then log("apmenu: SetScene " .. tostring(name)) end
@@ -2465,6 +2482,11 @@ state.apMenuHook = function()
         if not ok then log("apmenu: SetScene hook failed: " .. tostring(err)) end
     end)
     log("apmenu: SetScene hook " .. (state.apMenuHooked and "registered" or "could not be registered"))
+    -- Left or right on a switch row (WBP_OP_RaduiButtonList's Blueprint calls this native). Only
+    -- the time is kept: the list may be rebuilt under the widget, so nothing of it is touched.
+    local okShift = pcall(RegisterHook, "/Script/mucha.CPP_CommonMenu_RadioButtonList:ShiftRadioButtonIndex",
+        function() state.apMenuPressAt = os.clock() end)
+    log("apmenu: switch press hook " .. (okShift and "registered" or "could not be registered"))
 end
 state.apMenuBack = function(m, A)
     local MODE_GRACE_TICKS = 6   -- 3 s for the menu to show our scene after SetScene
@@ -4232,6 +4254,10 @@ if randomizerWarning then log(randomizerWarning) end
 -- appears so scout text updates within ~0.1 s rather than waiting for the 1 s tick.
 local function fastTick()
     pcall(defendRates)
+    if state.apMenu then
+        state.mark("fast: page")
+        pcall(state.apMenuFast)
+    end
     if not game.InGame() or state.inGameTicks <= SETTLE_TICKS or not sessionSave() then return end
     state.mark("fast: pop-up")
     if not game.PopupJustOpened() then return end

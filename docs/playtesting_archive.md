@@ -1967,3 +1967,14 @@ Not seen in game: whether the game's first placement reads `initSpawnPointId` as
 - **`ffrap_apmenu live on`** (a test switch, off by default): the mod then has the tab widget select the Seed tab and back, and puts the cursor on the Custom row (`SetFocusedItemByIndex`; at the next tick if the list is built later). Each step is logged before it runs.
 - **Without the switch**, a player's own tab switch may already show the new rows. To test.
 - **Log fixes:** slider values read as whole numbers (`custom 88/50/90/100/100`), so the save's `88.0` no longer counts as a change. A kind switched off reads `enemies off` or `bosses off` in the scale line, without numbers.
+
+**Round 126 (mod 0.63.2 build 7621a6db, apworld 0.32.2 build 17d001e0):** every check passed.
+- **Custom at a tab switch** (live off): passed. A flip wrote the seven rows (`7 rows written`), and switching to the Seed tab and back showed them.
+- **Custom at once** (`ffrap_apmenu live on`): it works, with no crash in six flips (`TabSelect 1 true, 0 true; list items 13 -> 10` and back, `cursor to row 5`). But the user: "it's not instant - it takes between 1-3 seconds to switch". The log showed why. Each `settings: from the Options screen` line came on one 0.5 s tick, and the `TabSelect` line about 0.52 s after it, on the next (06:59:44.41 to .93, 07:00:05.10 to .61). The mod read the option save only on its 0.5 s tick, and wrote the rows a tick later. Round 127 below.
+- **The sliders start from the strengths in force:** passed. Enemy strength Expert, then Custom on: `the Custom sliders follow the strengths: 100/105/115/110/110 (3 entries written)` (07:00:52).
+- **Log lines:** passed. `strength custom 88/75/90/110/110` (whole numbers).
+
+**Round 127 build (mod 0.63.2 build 835b0b16, apworld unchanged 17d001e0): the flip without the wait.**
+- **The fast tick (0.1 s) watches the Custom switch** while the page is open. It reads the option save, and on a flip it writes the rows and rebuilds the list in the same pass (`state.apMenuFast`). Before, it took two 0.5 s ticks.
+- **Live is on by default.** `ffrap_apmenu live off` leaves the list to a tab switch. The Custom help text no longer says to open the page again.
+- **A post-hook on `CPP_CommonMenu_RadioButtonList:ShiftRadioButtonIndex`** times left and right on a switch row. `WBP_OP_RaduiButtonList`'s Blueprint calls it for the keyboard and gamepad; a mouse click does not go through it. The hook keeps only the time, as the list may be rebuilt under the widget. The flip's log line says how many ms after the press the mod saw it. If that number is large, the game writes the option save late, and the next step is to read the switch's own widget.

@@ -3284,10 +3284,12 @@ says = {}
 """)
 SHOWN, HIDDEN = 0, 1
 shown = lambda row: lua(f"gameSetting.rows.{row}.ShowCommandData.ShowType")
+assert lua("G.APMENU.live") is True, "round 126 in game: the live list worked, so it is the default"
+L.execute("G.APMENU.live = false")
 line = lua("G.APMENU.ShowMode({ custom = true }, say)")
 assert line == "2 rows written; the list changes at a tab switch or the next open", line
 assert shown("FFRAP_ScalingStrength") == HIDDEN and shown("FFRAP_EnemyLevel") == SHOWN
-assert lua("G.optionRowsCustom") is True and lua("#optTabs.selects") == 0, "live is off by default"
+assert lua("G.optionRowsCustom") is True and lua("#optTabs.selects") == 0, "live off: the list is left to a tab switch"
 L.execute("G.APMENU.live = true")
 line = lua("G.APMENU.ShowMode({}, say)")
 assert line == "2 rows written; TabSelect 1 true, 0 true; list items 10 -> 10; cursor to row 5", line
@@ -3310,7 +3312,7 @@ L.execute("optHost.active = false")
 assert lua("G.APMENU.ShowMode({}, say)").endswith("; no open page with a tab widget and a list")
 L.execute("""
 FindAllOf = prevShowFAO
-G.APMENU.live, G.APMENU.screen, G.APMENU.refocus = false, "text", nil
+G.APMENU.live, G.APMENU.screen, G.APMENU.refocus = true, "text", nil
 gameSetting.rows.FFRAP_ScalingStrength, gameSetting.rows.FFRAP_EnemyLevel = nil, nil
 """)
 print("custom rows on the open page: ok")

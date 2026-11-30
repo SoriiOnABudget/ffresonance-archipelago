@@ -6423,7 +6423,7 @@ G.OPTION_ROWS = {
     -- their ShowType, as the game's own rows are, so a flip adds or removes no row under the open
     -- list. Round 103: help past about 140 characters is cut off.
     { key = "custom", row = "FFRAP_CustomScaling", copy = OPTION_SWITCH, default = 1,
-      label = "AP: Custom scaling", help = "On: set enemy and boss levels and power with sliders. Open this page again to see them." },
+      label = "AP: Custom scaling", help = "On: set enemy and boss levels and power with sliders, in place of the two strengths." },
     { key = "scaling", row = "FFRAP_Scaling", copy = OPTION_SWITCH, default = 0,
       label = "AP: Enemy scaling", help = "Enemies follow your party's level. Off: the game's own levels." },
     -- RadioButton labels come from referenced DT_RadioButton tables, keeping labels within UI bounds.
@@ -7349,9 +7349,10 @@ end
 -- page). Shows the rows of the mode in `current`. With A.live, the open page then builds its
 -- Settings list again: its tab widget (CPP_OP_WBP_Tab) selects the Seed tab and back, as a
 -- player's tab switch does, since each tab builds its list from its table as it is selected. The
--- cursor then goes back to the Custom row. A.live is off until a round shows it is safe
--- (ffrap_apmenu live on). Each step is told to `say` before it runs. Returns a line.
-A.live = false
+-- cursor then goes back to the Custom row. Round 126 in game: it worked, so it is on by default
+-- (ffrap_apmenu live off leaves the list to a tab switch). Each step is told to `say` before it
+-- runs. Returns a line.
+A.live = true
 -- The list row of the Custom switch for these settings: the shown rows before it.
 function A.CustomRowIndex(current)
     local at = 0
