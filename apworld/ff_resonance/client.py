@@ -264,6 +264,7 @@ class FFResonanceContext(BaseContext):
         wanted.append(("cfg", "quests", int(bool(slot_data.get("include_side_quests")))))
         wanted.append(("cfg", "gifts", int(bool(slot_data.get("npc_gifts")))))
         wanted.append(("cfg", "quest2", int(bool(slot_data.get("quest_second_rewards")))))
+        wanted.append(("cfg", "adamantite", int(bool(slot_data.get("adamantite_chests")))))
         wanted.append(("cfg", "hidequests", int(bool(slot_data.get("hide_quest_rewards")))))
         wanted.append(("cfg", "forge", int(bool(slot_data.get("include_aileens_forge")))))
         # Legacy seeds without this option shuffled the key items (the option's default).

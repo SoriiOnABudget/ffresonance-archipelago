@@ -624,7 +624,7 @@ local function BlankRow(row, on)
     if row.IsTrap == true then return false end
     local itemId = Int(row.ItemId) or -1
     local shuffled = itemId < SHUFFLE_ID_LIMIT or (itemId >= MAGICITE_FIRST and itemId <= MAGICITE_LAST)
-        or (G.blankRadarParts and G.RADAR_PARTS[itemId])
+        or (G.blankRadarParts and G.RADAR_PARTS[itemId]) or (G.blankAdamantite and itemId == G.FORGE.adamantite)
     if not shuffled then return false end
     if on then
         Remember(row)
@@ -2758,6 +2758,9 @@ G.BOSSES = {
     { group = 9038, flag = 1246 }, { group = 9039, flag = 1247 }, { group = 9040, flag = 1248 },
     { group = 9044, flag = 1249 }, { group = 9046, flag = 1250 }, { group = 9048, flag = 1251 },
     { group = 9016, flag = 1252 },   -- Adrastea (round 121)
+    -- Round 134 (v0.34.0 Stage B, docs/bosses.md section 4b)
+    { group = 9018, flag = 1253 }, { group = 9061, flag = 1254 }, { group = 9027, flag = 1255 },
+    { group = 9035, flag = 1256 }, { group = 9050, flag = 1257 },
 }
 -- Win rows whose own reward is the location's item now: the 15 cave masters' Magicite, and
 -- Sephiroth's vision.
@@ -2829,6 +2832,20 @@ G.STORY_BOSSES = {
     -- story fights him in the Wandering Lands (3270) too; that zone is left to the story, so the
     -- one fight is where its location says (round 76).
     [3271] = { group = 9048, flag = 1251, event = "C07_713_01", kind = "list", class = "BP_MapGimmick_EventTrigger_C", field = "m_EventList", size = { X = 20, Y = 6, Z = 4 } },
+    -- Round 134 (Stage B, bosses.md section 4b). Kind "data": a door whose entry in
+    -- mTransitionDataList runs the boss's row from its eventList2 while a story value holds. That
+    -- entry's condition becomes the fight's, so once won the door takes its next entry, a door.
+    -- Wave Lopros, the Cave of Waters' back chamber (the user's scratchpad)
+    [3080] = { group = 9018, flag = 1253, event = "C03_307_01", kind = "data" },
+    -- Alluvion, Water Shrine
+    [3110] = { group = 9061, flag = 1254, event = "C03_326_01", kind = "data" },
+    -- The Emperor of Zoldaad, at the throne room's door (the Throne Room Key in logic)
+    [3160] = { group = 9027, flag = 1255, event = "C04_432_01", kind = "data" },
+    -- Byblos, Arcane Library: the bookshelf shows only at story 5108, so `show` shows it
+    [3190] = { group = 9035, flag = 1256, event = "C05_Library_Bookshelf_Boss", kind = "list",
+               class = "BP_MapGimmick_InteractEventTrigger_C", field = "m_EventList", show = true },
+    -- Dante, Crystal Tower: the door before Behemoth's floor
+    [3280] = { group = 9050, flag = 1257, event = "C08_803_01", kind = "data" },
 }
 local STORY_BOSS_EVENTS, STORY_BOSS_GROUPS = {}, {}
 for _, b in pairs(G.STORY_BOSSES) do
@@ -3063,6 +3080,51 @@ function G.RadarProbe(out)
             end)
         end
     end
+end
+
+-- Whether a game condition holds, for the plain kind: terms joined by "&", each {flag:N},
+-- !{flag:N} or {progress:N} <op> V. Anything else ("|", brackets, items) gives nil: unknown.
+G.COMPARE = {
+    [">="] = function(a, b) return a >= b end, ["<="] = function(a, b) return a <= b end,
+    ["=="] = function(a, b) return a == b end, ["!="] = function(a, b) return a ~= b end,
+    [">"] = function(a, b) return a > b end, ["<"] = function(a, b) return a < b end,
+}
+function G.ConditionHolds(cond)
+    if cond:find("[|()]") then return nil end
+    for term in (cond .. "&"):gmatch("([^&]*)&") do
+        term = term:gsub("%s", "")
+        local negate, flag = term:match("^(!?){flag:(%d+)}$")
+        local counter, op, value = term:match("^{progress:(%d+)}([<>=!]=?)(%d+)$")
+        if flag then
+            if (G.GetFlag(tonumber(flag)) == true) == (negate == "!") then return false end
+        elseif counter and G.COMPARE[op] then
+            local now = G.ProgressValue(tonumber(counter))
+            if now == nil then return nil end
+            if not G.COMPARE[op](now, tonumber(value)) then return false end
+        elseif term ~= "" then
+            return nil
+        end
+    end
+    return true
+end
+
+-- Round 133 (the probe, idea 51): the game sets a pinger point's hidden state only at the world
+-- map's load, so a Progressive Radar received in flight left its points hidden until a map change.
+-- Shows each hidden point whose condition now holds. Returns how many it showed.
+function G.RadarShowPoints()
+    local shown = 0
+    local ok, points = pcall(FindAllOf, "CPP_MapPingerPoint")
+    for _, p in ipairs(ok and points or {}) do
+        if Alive(p) then
+            pcall(function()
+                if p.bHidden == true and G.ConditionHolds(p.m_FlagCondition:ToString()) == true then
+                    p:SetActorHiddenInGame(false)
+                    shown = shown + 1
+                end
+            end)
+        end
+    end
+    return shown
 end
 
 -- Round 120 (round 117's finding): the dig rows of treasures 5, 9 and 13, the last of each tier in
@@ -3697,6 +3759,28 @@ function G.SyncStoryBossTrigger(say)
             end
         end
     end
+    if boss.kind == "data" then
+        local ok, all = pcall(FindAllOf, "BP_MapTransitionTrigger_C")
+        for _, a in ipairs(ok and all or {}) do
+            if Alive(a) then
+                pcall(function()
+                    local data = a.mTransitionDataList
+                    for i = 1, #data do
+                        local list = data[i].eventList2
+                        local ev = #list >= 1 and ObjText(list[1].EventId) or nil
+                        if ev == boss.event or ev == STORY_BOSS_FIGHT then
+                            step("story boss: transition mTransitionDataList[" .. i .. "] -> " .. fightCond .. ", eventList2[1] " .. STORY_BOSS_FIGHT)
+                            data[i].FlagCondition = fightCond
+                            data[i].isEventOnly = true
+                            list[1].Condition = ""
+                            list[1].EventId = FName(STORY_BOSS_FIGHT)
+                            transitions = transitions + 1
+                        end
+                    end
+                end)
+            end
+        end
+    end
     if boss.kind == "list" then
         local ok, all = pcall(FindAllOf, boss.class)
         for _, a in ipairs(ok and all or {}) do
@@ -3718,6 +3802,12 @@ function G.SyncStoryBossTrigger(say)
                                 moved = okMove and what or ("zone " .. boss.move.uid .. " not moved: " .. tostring(what))
                             end
                             triggers = triggers + 1
+                            if boss.show then
+                                step("story boss: VisibleCondition -> " .. cond .. ", SetActorHiddenInGame, SetActorEnableCollision")
+                                a.VisibleCondition = cond
+                                a:SetActorHiddenInGame(won)
+                                a:SetActorEnableCollision(not won)
+                            end
                             -- The game judges a zone once, at the map's load, from the rows as
                             -- they were then, and turns it off (m_GimmickCondition 1). It looks
                             -- again only when a flag changes in the game's own way, such as a
@@ -5330,6 +5420,8 @@ G.RADAR_BANDS = {
 -- treasures on, the Progressive Radars take their place, and Mt. Reizan's chest with the Resonance
 -- Stone is a location like any other chest: main.lua sets blankRadarParts (round 75).
 G.RADAR_PARTS, G.blankRadarParts = { [27006] = true, [27007] = true, [27008] = true }, false
+-- Round 133: a seed from world 0.33.1 on has the Adamantite chests as locations (cfg adamantite).
+G.blankAdamantite = false
 -- Round 108 (a player): in the game the radar goes quiet once every treasure it can find is dug, until
 -- the next part. The mod held the count in the band, so it kept pinging. With every treasure of the
 -- level's tiers found, the count goes RADAR_QUIET past the band's top: out of every band, and off

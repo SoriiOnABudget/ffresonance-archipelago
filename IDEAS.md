@@ -184,7 +184,7 @@ The chapter-by-chapter progression (party, vehicles, gates, Visions, Espers) is 
 **v0.30.0 to v0.32.0:** all 40 bosses (story bosses, cave masters, and optional bosses) are now locations giving both a shuffled item and a Crystal Fragment (`9edc8ae`), boss capability logic is in place (idea 29, `640712a`, `862f260`), enemy/boss scaling plus MRP retention were tuned in v0.31.0 (`a336275`, `1734ad6`, `19a087b`), and v0.32.0 shipped the item pool pass (2 Ribbons, 13 enemy-only accessories, `extra_magicite`, `early_healing_vision`) and `include_aileens_forge`.
 
 **Ideas, the strongest first:**
-1. **Boss fights as checks.** 40 story, cave master, and optional bosses are done; Twelve Arms, Arena, and non-Siren Espers remain untouched. Planned for v0.34.0, Stage B (2026-11-30): the Tier 3 leftovers and Tier 2, with Twelve Arms and the Arena each behind its own option. Round 133 surveyed them off-line (`data/game/event_fights.tsv`, docs/bosses.md section 4b).
+1. **Boss fights as checks.** 40 story, cave master, and optional bosses are done; Twelve Arms, Arena, and non-Siren Espers remain untouched. Planned for v0.34.0, Stage B (2026-11-30): the Tier 3 leftovers and Tier 2, with Twelve Arms and the Arena each behind its own option. Round 133 surveyed them off-line (`data/game/event_fights.tsv`, docs/bosses.md section 4b). Round 134 built five (Wave Lopros, Alluvion, the Emperor, Byblos, Dante); 46 bosses give a fragment.
 2. **Bosses pay for growth.** Enemy and boss scaling and MRP retention are in (v0.31.0); dedicated bonus boss EXP and MRP payouts remain open.
 3. **Bosses in a shuffled order.** Level sync makes any order fair. What you hold when you meet a boss is the puzzle. (Open.)
 4. **Random objectives each seed.** Configurable static objectives (characters, visions, Crystal Fragments) are in (idea 24); random per-seed objective rolls remain open.
@@ -197,6 +197,8 @@ The chapter-by-chapter progression (party, vehicles, gates, Visions, Espers) is 
 **Idea:** party member abilities (Fire, Provoke, etc.) are locked until found in the multiworld. When characters level up and would normal get one or more abilities on that level, instead we would send checks to the server.
 
 **Deferred to v0.35.0 (the user, 2026-11-30),** with 30 and 45: hundreds of locations need a filler design first ([docs/roadmap.md](docs/roadmap.md)).
+
+**The user, round 133:** when abilities are shuffled, Lid's six Mechabo skills (from the Mechabo quests' rows' `AbilitySettings`) go in the pool too.
 
 ## 30. Libra options
 
@@ -334,6 +336,8 @@ Along the same lines, I would also want an option for players to start with all 
 **Round 124 (the user):** passed. Lid said nothing after any dig, and the radar went quiet once all it could find were dug. Still left: the radar received in flight.
 
 **Round 133 (mod build aa8f6f0b):** the probe, `ffrap_radar [label]`. It logs each pinger's point list by uid, the point storage's lists (`CPP_MapPingerPointStorage`), and each point's condition, hidden state and collision. Taken in flight before a Progressive Radar arrives, after it, and after a map change, it shows what the game does not refresh. In the v0.34.0 test plan.
+
+**Round 133 result and round 134 (mod build cc68db17):** the probe showed every point `hidden true` before and after a radar arrived in flight, and points 1 to 5 `hidden false` after a map change: the game sets a point's hidden state only at the world map's load. The mod now shows a hidden point whose condition holds, on each radar tick on the world map (`G.RadarShowPoints`). To test.
 
 **Also round 108 (a player):** in the game the radar goes quiet once every treasure it can find is dug, until the next part. The mod kept it pinging, as it held the found count in the band. Now the count goes 2 past the band once the level's tiers are all found (docs/playtesting_archive.md, round 108).
 

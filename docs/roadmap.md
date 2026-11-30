@@ -69,9 +69,9 @@ Planned 2026-11-30 with the user. Three stages, with a tester build after each (
 
 1. ~~Round 132's welcome window spacing (C.4 of v0.33.0).~~ Passed (the user, 2026-11-30).
 2. The late boss rules of v0.33.0's Stage B, seen in game.
-3. A Progressive Radar received in flight: dig at once, with no map change (51, the pinger's point list). Round 133: the `ffrap_radar` probe is built, to run in game.
+3. A Progressive Radar received in flight: dig at once, with no map change (51). Round 133's probe found the cause (a point's hidden state is set only at the map's load); round 134 shows the points, to test.
 4. The laptop's `perf:` timings, and Dragon's Maw (55).
-5. The three Mechabo quests as locations (`quest:17`, `quest:26`, `quest:27`). Built in round 133, with their hunts in logic; to test in game.
+5. ~~The three Mechabo quests as locations.~~ Built in round 133, passed in game.
 6. ~~Names for the 3 Research Center Ruins lab key card shinies (`shiny:3220:32`, `33`, `37`).~~ Done in round 133: they keep their suggested names.
 7. ~~Lid's "We already found Mysidia but I think I can..." line on the airship (the scratchpad).~~ Done in round 105 (a seed's save starts the radar step at 10, `G.RADAR_LID_HEARD`) and passed in round 108; the scratchpad note is older than that.
 
@@ -80,7 +80,9 @@ Planned 2026-11-30 with the user. Three stages, with a tester build after each (
 This closes the "not done yet" known issue ([bosses.md](bosses.md), section 5).
 
 1. ~~An off-line survey of every Tier 2 fight and the Tier 3 leftovers.~~ Done in round 133: `data/game/event_fights.tsv` and [bosses.md](bosses.md), section 4b.
-2. Tier 3 with a map actor, through the mod's `list` kind: Wave Lopros (9018), Water Dragon (9020), Guardian (9904), Epimetheus (9905), the Emperor of Zoldaad (9027), Slagworm (9030), Byblos (9035, its bookshelf must be shown), Malboro (9036, if Fina's Psyche can be reached), Lasswell (9042, 9043), both Alluvions (9061, 9047), the Wandering Lands Umbra (9049, its door must be shown) and Dante (9050). Ribosome (9019) is a small fight; leave it unless the user wants it.
+2. Tier 3 with a map actor. **Round 134 built five:** Wave Lopros, Alluvion (9061), the Emperor, Byblos and Dante (to test). Out, as they cannot be reached at story 8000: Water Dragon and Ribosome (Old Town), Malboro (Fina's Psyche), Slagworm (map 3170). Umbra's door is off at 8000: later. Left for the shared-map work (item 2a): Guardian, Epimetheus, Lasswell and Alluvion (9047). The survey's list was: Wave Lopros (9018), Water Dragon (9020), Guardian (9904), Epimetheus (9905), the Emperor of Zoldaad (9027), Slagworm (9030), Byblos (9035, its bookshelf must be shown), Malboro (9036, if Fina's Psyche can be reached), Lasswell (9042, 9043), both Alluvions (9061, 9047), the Wandering Lands Umbra (9049, its door must be shown) and Dante (9050). Ribosome (9019) is a small fight; leave it unless the user wants it.
+2a. Bosses that share a map with a boss the mod has already (Guardian and Epimetheus with Adrastea, Lasswell with Gelidus, Alluvion with Ignis). `G.STORY_BOSSES` holds one boss per map, and all story bosses go through one shared fight row and one win row, so this needs a boss list by group, with a fight row and a win row of its own for each boss on a shared map.
+2b. A boss shown on the map for every boss (the user, round 133): only six story bosses have a pawn in their level, and a spawned pawn self-destructs or crashes (idea 16). Round 134's probe (`ffrap_inspect BP_MapUnit_NPC_C`) looks for a way to give a hidden pawn the boss's sprite.
 3. Tier 3 with no map actor: Leviathan, Ignis (9023), Evan, Lazarov and the second Aether. Each needs a door or zone on its scene's map as a host. Still left out: Umbra 9001, Ignis 9024 and 9025, Archwitch Fina, Behemoth and the final fights.
 4. Tier 2 espers: Ramuh, Ifrit, Shiva and Odin's Shadow start at 8000. Titan needs the Gaia Hammer (a key item in the pool, decided below). Bahamut's first step is run by nothing in the tables: a probe.
 5. Gilgamesh's three fights. Ultima Weapon needs story 8040, so it never starts on the open start: to look at.
@@ -115,9 +117,9 @@ Planned 2026-11-30 with the user. Three stages, with a tester build after each (
 
 1. ~~Round 132's welcome window spacing (C.4 of v0.33.0).~~ Passed (the user, 2026-11-30).
 2. The late boss rules of v0.33.0's Stage B, seen in game.
-3. A Progressive Radar received in flight: dig at once, with no map change (51, the pinger's point list). Round 133: the `ffrap_radar` probe is built, to run in game.
+3. A Progressive Radar received in flight: dig at once, with no map change (51). Round 133's probe found the cause (a point's hidden state is set only at the map's load); round 134 shows the points, to test.
 4. The laptop's `perf:` timings, and Dragon's Maw (55).
-5. The three Mechabo quests as locations (`quest:17`, `quest:26`, `quest:27`). Built in round 133, with their hunts in logic; to test in game.
+5. ~~The three Mechabo quests as locations.~~ Built in round 133, passed in game.
 6. ~~Names for the 3 Research Center Ruins lab key card shinies (`shiny:3220:32`, `33`, `37`).~~ Done in round 133: they keep their suggested names.
 7. ~~Lid's "We already found Mysidia but I think I can..." line on the airship (the scratchpad).~~ Done in round 105 (a seed's save starts the radar step at 10, `G.RADAR_LID_HEARD`) and passed in round 108; the scratchpad note is older than that.
 
@@ -126,7 +128,7 @@ Planned 2026-11-30 with the user. Three stages, with a tester build after each (
 This closes the "not done yet" known issue ([bosses.md](bosses.md), section 5).
 
 1. ~~An off-line survey of every Tier 2 fight and the Tier 3 leftovers.~~ Done in round 133: `data/game/event_fights.tsv` and [bosses.md](bosses.md), section 4b.
-2. Tier 3 with a map actor, through the mod's `list` kind: Wave Lopros (9018), Water Dragon (9020), Guardian (9904), Epimetheus (9905), the Emperor of Zoldaad (9027), Slagworm (9030), Byblos (9035, its bookshelf must be shown), Malboro (9036, if Fina's Psyche can be reached), Lasswell (9042, 9043), both Alluvions (9061, 9047), the Wandering Lands Umbra (9049, its door must be shown) and Dante (9050). Ribosome (9019) is a small fight; leave it unless the user wants it.
+2. Tier 3 with a map actor. **Round 134 built five:** Wave Lopros, Alluvion (9061), the Emperor, Byblos and Dante (to test). Out, as they cannot be reached at story 8000: Water Dragon and Ribosome (Old Town), Malboro (Fina's Psyche), Slagworm (map 3170). Umbra's door is off at 8000: later. Left for the shared-map work (item 2a): Guardian, Epimetheus, Lasswell and Alluvion (9047). The survey's list was: Wave Lopros (9018), Water Dragon (9020), Guardian (9904), Epimetheus (9905), the Emperor of Zoldaad (9027), Slagworm (9030), Byblos (9035, its bookshelf must be shown), Malboro (9036, if Fina's Psyche can be reached), Lasswell (9042, 9043), both Alluvions (9061, 9047), the Wandering Lands Umbra (9049, its door must be shown) and Dante (9050). Ribosome (9019) is a small fight; leave it unless the user wants it.
 3. Tier 3 with no map actor: Leviathan, Ignis (9023), Evan, Lazarov and the second Aether. Each needs a door or zone on its scene's map as a host. Still left out: Umbra 9001, Ignis 9024 and 9025, Archwitch Fina, Behemoth and the final fights.
 4. Tier 2 espers: Ramuh, Ifrit, Shiva and Odin's Shadow start at 8000. Titan needs the Gaia Hammer (a key item in the pool, decided below). Bahamut's first step is run by nothing in the tables: a probe.
 5. Gilgamesh's three fights. Ultima Weapon needs story 8040, so it never starts on the open start: to look at.

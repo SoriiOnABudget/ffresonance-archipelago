@@ -39,9 +39,11 @@ chest:2031:16	Oblivion Palace Chest 17	Oblivion Palace - Magicite Cryst Chest	La
 chest:2031:17	Oblivion Palace Chest 18	Oblivion Palace - Mirage Jacket Chest	Lanzelt - Oblivion Palace - 3-Star Chamber 68-Shard Chest (Middle Inner-West)	
 chest:2031:18	Oblivion Palace Chest 19	Oblivion Palace - Sundering Odachi Chest	Lanzelt - Oblivion Palace - 3-Star Chamber 72-Shard Chest (Middle Inner-East)	
 chest:2031:19	Oblivion Palace Chest 20	Oblivion Palace - Ancient Firearm Chest	Lanzelt - Oblivion Palace - 3-Star Chamber 76-Shard Chest (Middle Outer-East)	
-chest:2031:21	Oblivion Palace Chest 21	Oblivion Palace - Ancient Whip Chest	Lanzelt - Oblivion Palace - 3-Star Chamber 84-Shard Chest (North Inner-East)	
-chest:2031:23	Oblivion Palace Chest 22	Oblivion Palace - Arch Drain Chest	Lanzelt - Oblivion Palace - 4-Star Chamber 94-Shard Chest (North Inner-East)	
-chest:2031:24	Oblivion Palace Chest 23	Oblivion Palace - Lightbringer Chest	Lanzelt - Oblivion Palace - 4-Star Chamber 99-Shard Chest (Far-North Apex)	
+chest:2031:20	Oblivion Palace Chest 21	Oblivion Palace - Adamantite Chest 1	Lanzelt - Oblivion Palace - 3-Star Chamber 80-Shard Chest	same place as another
+chest:2031:21	Oblivion Palace Chest 22	Oblivion Palace - Ancient Whip Chest	Lanzelt - Oblivion Palace - 3-Star Chamber 84-Shard Chest (North Inner-East)	
+chest:2031:22	Oblivion Palace Chest 23	Oblivion Palace - Adamantite Chest 2	Lanzelt - Oblivion Palace - 4-Star Chamber 89-Shard Chest	same place as another
+chest:2031:23	Oblivion Palace Chest 24	Oblivion Palace - Arch Drain Chest	Lanzelt - Oblivion Palace - 4-Star Chamber 94-Shard Chest (North Inner-East)	
+chest:2031:24	Oblivion Palace Chest 25	Oblivion Palace - Lightbringer Chest	Lanzelt - Oblivion Palace - 4-Star Chamber 99-Shard Chest (Far-North Apex)	
 chest:2040:0	Town of Felicitas Chest 1	Town of Felicitas - Tent Chest	Kolobos - Town of Felicitas - West Courtyard Spur Chest	
 chest:2040:1	Town of Felicitas Chest 2	Town of Felicitas - Smoke Bomb x2 Chest	Kolobos - Town of Felicitas - Central Plaza Nook Chest	
 chest:2040:2	Town of Felicitas Chest 3	Town of Felicitas - Unicorn Horn x2 Chest	Kolobos - Town of Felicitas - Town Hall East Side Chest	
@@ -52,8 +54,8 @@ chest:2050:2	Dwarven Forge Chest 3	Dwarven Forge - Sledgehammer Chest	Dirnado - 
 chest:2060:0	Dilmagia, the Machinopolis Chest 1	Dilmagia, the Machinopolis - Insulated Gloves Chest	Dirnado - Dilmagia - NE Branch Corridor Chest	
 chest:2060:1	Dilmagia, the Machinopolis Chest 2	Dilmagia, the Machinopolis - 500 Gil Chest 1	Dirnado - Dilmagia - Central Avenue Chest	same place as another
 chest:2060:2	Dilmagia, the Machinopolis Chest 3	Dilmagia, the Machinopolis - 500 Gil Chest 2	Dirnado - Dilmagia - West House NE Hallway Chest	same place as another
-chest:2061:3	Dirnado Shipyard Chest 1	Dirnado Shipyard - 500 Gil Chest	Dirnado - Shipyard - Upper East Dock Tip Chest	
-chest:2061:4	Dirnado Shipyard Chest 2	Dirnado Shipyard - Anti-Magic Gear Chest	Dirnado - Shipyard - Upper West Dock Tip Chest	
+chest:2061:3	Dirnado Shipyard Chest 1	Dirnado Shipyard - 500 Gil Chest	Dirnado - Dilmagia Shipyard - Upper East Dock Tip Chest	
+chest:2061:4	Dirnado Shipyard Chest 2	Dirnado Shipyard - Anti-Magic Gear Chest	Dirnado - Dilmagia Shipyard - Upper West Dock Tip Chest	
 chest:2070:0	Olderion, the Aquapolis Chest 1	Olderion, the Aquapolis - Rock Piercer Chest	Olderion - Aquapolis - Central Plaza East Side Chest	
 chest:2070:1	Olderion, the Aquapolis Chest 2	Olderion, the Aquapolis - Jeweled Ring Chest	Olderion - Aquapolis - SW Corner behind Inn Chest	
 chest:2070:2	Olderion, the Aquapolis Chest 3	Olderion, the Aquapolis - Mirage Robe Chest	Olderion - Aquapolis - Far-NE Circular Plaza Chest	
@@ -65,7 +67,7 @@ chest:2113:1	Imperial Residences Chest 1	Imperial Residences - Phoenix Pinion Ch
 chest:2120:0	Rebel Hideout Chest 1	Rebel Hideout - Remedy Chest	Zoldaad - Rebel Hideout - North Room NE Corner Chest	
 chest:2120:1	Rebel Hideout Chest 2	Rebel Hideout - Phoenix Pinion Chest	Zoldaad - Rebel Hideout - East Wing Chest (NE of Inn)	
 chest:2120:2	Rebel Hideout Chest 3	Rebel Hideout - Robe of Roses Chest	Zoldaad - Rebel Hideout - Upper North Ledge Chest	
-chest:2130:0	Mysidia, the Magiapolis Chest 1	Mysidia, the Magiapolis - Healing Spring x2 Chest	Mysidia - Magiapolis - North Hall SW Corner Chest	
+chest:2130:0	Mysidia, the Magiapolis Chest 1	Mysidia, the Magiapolis - Healing Spring x2 Chest	Mysidia - Magiapolis - Potion Factory Chest	
 chest:2130:1	Mysidia, the Magiapolis Chest 2	Mysidia, the Magiapolis - Knight's Sword Chest	Mysidia - Magiapolis - North Library Junction Chest	
 chest:2130:2	Mysidia, the Magiapolis Chest 3	Mysidia, the Magiapolis - Knife of Silence x3 Chest	Mysidia - Magiapolis - SW Walkway Dead-End Chest	
 chest:2130:3	Mysidia, the Magiapolis Chest 4	Mysidia, the Magiapolis - Seraphim Bow Chest	Mysidia - Magiapolis - Central Plaza North of Vision Shop Chest	
@@ -180,6 +182,7 @@ chest:3220:4	Research Center Ruins Chest 5	Research Center Ruins - Magicite Ches
 chest:3220:5	Research Center Ruins Chest 6	Research Center Ruins - Unicorn Horn x3 Chest	Gronoa - Research Center Ruins - East Wing NE Room Chest	
 chest:3230:0	Rugged Mountain Path Chest 1	Rugged Mountain Path - Flame Scroll II Chest	Gronoa - Rugged Mountain Path - Far-NW Pocket past Save Point Chest	
 chest:3230:1	Rugged Mountain Path Chest 2	Rugged Mountain Path - Kumobashiri Chest	Gronoa - Rugged Mountain Path - Mid-Descent East Spur Tip Chest	
+chest:3230:2	Rugged Mountain Path Chest 3	Rugged Mountain Path - Adamantite Chest	Gronoa - Rugged Mountain Path - Adamantite Chest	
 chest:3240:0	Gronoa Shrine Chest 1	Gronoa Shrine - Mist X-Ether Chest	Gronoa - Gronoa Shrine - North Chamber East Side Chest	
 chest:3240:1	Gronoa Shrine Chest 2	Gronoa Shrine - Magicite Cryst Chest	Gronoa - Gronoa Shrine - Far-SW Wing Corner Chest	
 chest:3240:2	Gronoa Shrine Chest 3	Gronoa Shrine - Rod of Focus Chest	Gronoa - Gronoa Shrine - North Chamber West Side Chest	
@@ -311,8 +314,8 @@ shiny:2050:5	Dwarven Forge Shard 5	Dwarven Forge - Tablet Shard 1	Dirnado - Dwar
 shiny:2050:6	Dwarven Forge Shard 6	Dwarven Forge - Tablet Shard 2	Dirnado - Dwarven Forge - SW Outer Alcove Tablet Shard	where in the place: needs a person
 shiny:2060:5	Dilmagia, the Machinopolis Shard 5	Dilmagia, the Machinopolis - Tablet Shard 1	Dirnado - Dilmagia - South Avenue SW Corner Tablet Shard	where in the place: needs a person
 shiny:2060:6	Dilmagia, the Machinopolis Shard 6	Dilmagia, the Machinopolis - Tablet Shard 2	Dirnado - Dilmagia - Central Crossroads SE Corner Tablet Shard	where in the place: needs a person
-shiny:2061:12	Shipyard Shard 12	Shipyard - Tablet Shard 1	Dirnado - Shipyard - Upper West Dock Tip Tablet Shard	where in the place: needs a person
-shiny:2061:13	Shipyard Shard 13	Shipyard - Tablet Shard 2	Dirnado - Shipyard - Upper East Dock Walkway Tablet Shard	where in the place: needs a person
+shiny:2061:12	Shipyard Shard 12	Shipyard - Tablet Shard 1	Dirnado - Dilmagia Shipyard - Upper West Dock Tip Tablet Shard	where in the place: needs a person
+shiny:2061:13	Shipyard Shard 13	Shipyard - Tablet Shard 2	Dirnado - Dilmagia Shipyard - Upper East Dock Walkway Tablet Shard	where in the place: needs a person
 shiny:2070:26	Olderion, the Aquapolis Shard 26	Olderion, the Aquapolis - Tablet Shard 1	Olderion - Aquapolis - South Plaza Roundabout Tablet Shard	where in the place: needs a person
 shiny:2070:27	Olderion, the Aquapolis Shard 27	Olderion, the Aquapolis - Tablet Shard 2	Olderion - Aquapolis - NE Bridge Walkway Tablet Shard	where in the place: needs a person
 shiny:2070:28	Olderion, the Aquapolis Shard 28	Olderion, the Aquapolis - Tablet Shard 3	Olderion - Aquapolis - Central Plaza West Side Tablet Shard	where in the place: needs a person

@@ -28,7 +28,7 @@ QUEST_LOCATIONS = 31    # the quest log's 33, less two boss quests (round 133: t
 QUEST_SECOND_REWARDS = 17   # round 98: 9 quests give a second item or a vision, 8 give gil
 # Quest items the game never tests (docs/side_quests.md, section 2): out of the pool.
 QUEST_ONLY_ITEMS = (20020, 20023, 20024, 20025, 20026, 20027, 20028, 20029, 20030, 20031, 20032)
-CAVE_MASTERS, STORY_BOSSES, OPTIONAL_BOSSES = 15, 22, 4   # round 71: ten more story bosses; round 72: Behemoth out; round 121: Adrastea
+CAVE_MASTERS, STORY_BOSSES, OPTIONAL_BOSSES = 15, 27, 4   # round 71: ten more; round 72: Behemoth out; round 121: Adrastea; round 134: five more
 FRAGMENT_BOSSES = CAVE_MASTERS + STORY_BOSSES + OPTIONAL_BOSSES   # round 97: every boss gives one
 # Round 97: the NPC gifts are always locations, but the Magi-tenna's, which goes with the radar.
 GIFTS_ON = [g for g in GIFTS if not g.get("radar_part")]
@@ -385,7 +385,7 @@ class TestDirnadoOnFoot(FFResonanceTestBase, real_defaults=True):
 
     def test_only_dilmagia_at_first(self) -> None:
         self.assertTrue(self.reachable("Dirnado - Dilmagia - NE Branch Corridor Chest"))
-        self.assertTrue(self.reachable("Dirnado - Shipyard - Upper East Dock Tip Chest"))
+        self.assertTrue(self.reachable("Dirnado - Dilmagia Shipyard - Upper East Dock Tip Chest"))
         self.assertTrue(self.reachable("Dirnado - Mt. Thunderclap - Far-East Loop Bend Tablet Shard"))
         for name in ("Mt. Thunderclap: Liquid Thunder", "Dirnado - Mt. Thunderclap - Lower-Central Alcove Chest", "Dirnado - Dwarven Forge - SE Corridor Alcove Chest",
                      "Dwarven Forge: Mom Bomb", "Dirnado - World Map - Shiny on Rocky Cove SE of Sanctum of Onion Knight", "Sanctum of Light (Zidane)"):
@@ -1242,7 +1242,9 @@ class TestData(FFResonanceTestBase):
         # key cards, whose spots are locations.
         for loc in CHESTS + SHINIES:
             info = ITEMS[loc["vanilla"]]
-            if info["kind"] == "item" and info["category"] != "magicite" and not loc.get("key_item"):
+            # Round 133: the forge's Adamantite moves too.
+            moves = loc.get("key_item") or loc["vanilla"] == ADAMANTITE_ITEM
+            if info["kind"] == "item" and info["category"] != "magicite" and not moves:
                 self.assertLess(info["game_id"], SHUFFLE_ID_LIMIT, loc)
         cards = sorted(ITEMS[s["vanilla"]]["name"] for s in SHINIES if s.get("key_item"))
         self.assertEqual(cards, [f"Level {n} Lab Key Card" for n in (1, 2, 3)])
@@ -1251,7 +1253,7 @@ class TestData(FFResonanceTestBase):
         keys = {c["key"]: ITEMS[c["vanilla"]] for c in CHESTS}
         self.assertEqual(keys["chest:3030:1"]["name"], "Magicite Shard")
         self.assertEqual(keys["chest:3010:0"]["category"], "magicite")
-        self.assertNotIn("chest:2031:20", keys, "Adamantite is a key item and stays where it is")
+        self.assertEqual(keys["chest:2031:20"]["name"], "Adamantite", "round 133: an Adamantite chest is a location")
 
     def test_siren_is_not_an_item(self) -> None:
         # Round 46: she is an ability both Finas start with.
@@ -1261,6 +1263,13 @@ class TestData(FFResonanceTestBase):
         self.assertTrue(all(ITEMS[s["vanilla"]]["name"] == "Tablet Shard" for s in TABLET_SHINIES))
         allowed = set(CONTINENT_UNLOCKS) | {"Crystal Tower", "Open"}
         self.assertTrue({s["area"] for s in TABLET_SHINIES} <= allowed, {s["area"] for s in TABLET_SHINIES})
+
+    def test_the_emperor_needs_the_throne_room_key(self) -> None:
+        """Round 134: his fight is at the throne room's door, and his fragment is where he is."""
+        key = [ap_id for ap_id, info in ITEMS.items() if info["name"] == "Throne Room Key"]
+        for loc in BOSSES + FRAGMENTS:
+            if loc["key"] in ("boss:9027", "fragment:9027"):
+                self.assertEqual(loc.get("needs"), key, loc["name"])
 
     def test_bosses(self) -> None:
         self.assertEqual(sum(1 for b in BOSSES if b["vanilla"] is not None), CAVE_MASTERS)

@@ -2452,6 +2452,37 @@ assert probe[3] == "CPP_MapPingerPointStorage: 1 live", probe
 assert probe[4:] == [f"point {RADAR_FIRST_UID}: condition !{{flag:704}}, hidden false, collision true, events 1"], probe
 print("radar probe: ok")
 
+# Round 133 (the probe's result): a point's hidden state is set only at the map's load, so the mod
+# shows a hidden point whose condition holds. G.ConditionHolds reads the plain kind of condition.
+L.execute(f"""
+flagsOn = {{ [702] = true }}
+prevGetFlagShow, prevProgressShow = G.GetFlag, G.ProgressValue
+G.GetFlag = function(i) return flagsOn[i] == true end
+G.ProgressValue = function(i) if i == 51 then return 13 end if i == 0 then return 8000 end return 0 end
+""")
+assert L.eval('G.ConditionHolds("{flag:702}&!{flag:705}&{progress:51}>=10")') is True
+assert L.eval('G.ConditionHolds("{flag:702}&!{flag:709} & {progress:49}>=40 & {progress:51}>=14")') is False
+assert L.eval('G.ConditionHolds("{progress:0} >= 5010 &{progress:0} < 5020")') is False, "the story is past it"
+assert L.eval('G.ConditionHolds("{flag:702}|{flag:703}")') is None, "an or: unknown, so left alone"
+assert L.eval('G.ConditionHolds("{item:20016}>=1")') is None
+L.execute(f"""
+local function point(uid, cond, hidden)
+  local p = {{ m_UniqueId = uid, bHidden = hidden, m_FlagCondition = {{ ToString = function() return cond end }},
+    IsValid = function() return true end, HasAnyInternalFlags = function() return false end, HasAnyFlags = function() return false end }}
+  function p:SetActorHiddenInGame(h) self.bHidden = h end
+  return p
+end
+radarPoints = {{ point(1, "{{flag:702}}&!{{flag:704}}", true), point(6, "{{flag:702}}&!{{flag:709}} & {{progress:49}}>=40", true),
+                point(2, "{{flag:702}}&!{{flag:705}}", false) }}
+prevFindAllOfShow = FindAllOf
+function FindAllOf(c) if c == "CPP_MapPingerPoint" then return radarPoints end return prevFindAllOfShow(c) end
+""")
+assert L.eval("G.RadarShowPoints()") == 1, "only the hidden point whose condition holds"
+assert L.eval("radarPoints[1].bHidden") is False and L.eval("radarPoints[2].bHidden") is True
+assert L.eval("G.RadarShowPoints()") == 0, "once"
+L.execute("FindAllOf = prevFindAllOfShow; G.GetFlag, G.ProgressValue = prevGetFlagShow, prevProgressShow")
+print("radar points shown: ok")
+
 # Round 78: a side quest's reward row loses the location's item (round 81: no stand-in Potion),
 # and keeps its gil and a second item. A vision comes out too. The list here behaves like the engine's array: Empty() clears it, and reading one index
 # past the end adds an element.

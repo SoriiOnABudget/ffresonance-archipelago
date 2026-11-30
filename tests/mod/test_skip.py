@@ -411,6 +411,13 @@ assert lua("G.BlankChests(true)") == 2 and lua("chestRows[2].ItemId") == RESONAN
 L.execute("G.BlankChests(false); G.blankRadarParts = true")
 assert lua("G.BlankChests(true)") == 3 and lua("chestRows[2].ItemId") == -1, "radar on: blanked"
 L.execute("G.BlankChests(false); G.blankRadarParts = false")
+# Round 133 (the user): a seed with cfg adamantite has the Adamantite chests as locations
+ADAMANTITE = 20016
+L.execute(f"chestRows[2].ItemId = {ADAMANTITE}")
+assert lua("G.BlankChests(true)") == 2 and lua("chestRows[2].ItemId") == ADAMANTITE, "an older seed: it stays"
+L.execute("G.BlankChests(false); G.blankAdamantite = true")
+assert lua("G.BlankChests(true)") == 3 and lua("chestRows[2].ItemId") == -1, "cfg adamantite: blanked"
+L.execute("G.BlankChests(false); G.blankAdamantite = false")
 # a member who joins later can be set to the party's level, above or below his own
 ok, detail = L.execute("return G.SetUnitLevel(1007, 12)")
 assert ok is True and detail == "level 12" and lua("unitLevels[1007]") == 12, detail
@@ -603,6 +610,42 @@ assert lua(gelidus + "[1].Condition") == "{progress:0}==1", "other entries stay"
 assert lua(pot) == 1249 and lua("talkRows.SubEv_C02_SymbolEnemy_Encount.encountGroupId") == 9044
 ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
 assert "1 triggers" in detail, "found again by the fight row's name"
+# Round 134: kind "data", Wave Lopros's door. The entry that runs her row from its eventList2 gets
+# the fight's condition; the next entry, a plain door, is left alone and takes over once she is won.
+L.execute("""storyActors.BP_MapTransitionTrigger_C[3] = { IsValid = function() return true end,
+  HasAnyInternalFlags = function() return false end, HasAnyFlags = function() return false end,
+  mTransitionDataList = arr({
+    { FlagCondition = "{progress:0}==3030", isEventOnly = true, mapId = -1,
+      eventList2 = arr({ { Condition = "{progress:0}==3030", EventId = nameOf("C03_307_01") } }) },
+    { FlagCondition = "", isEventOnly = false, mapId = 3080, eventList2 = arr({}) } }) }
+mockMap = 3080""")
+ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
+lopros = "storyActors.BP_MapTransitionTrigger_C[3].mTransitionDataList"
+assert ok is True and "1 transitions" in detail, detail
+assert lua(lopros + "[1].FlagCondition") == "!{flag:1253}&{flag:1441}" and lua(lopros + "[1].isEventOnly") is True
+assert lua(lopros + "[1].eventList2[1].EventId:ToString()") == "SubEv_C02_SymbolEnemy_Encount"
+assert lua(lopros + "[1].eventList2[1].Condition") == "", "the story test on the event goes too"
+assert lua(lopros + "[2].FlagCondition") == "" and lua(lopros + "[2].isEventOnly") is False, "the door entry stays"
+assert lua(pot) == 1253 and lua("talkRows.SubEv_C02_SymbolEnemy_Encount.encountGroupId") == 9018
+ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
+assert "1 transitions" in detail, "found again by the fight row's name"
+# Byblos's bookshelf shows only at story 5108: `show` shows it until the win
+L.execute("""storyActors.BP_MapGimmick_InteractEventTrigger_C = { { IsValid = function() return true end,
+  HasAnyInternalFlags = function() return false end, HasAnyFlags = function() return false end,
+  VisibleCondition = "{progress:0}==5108", m_GimmickCondition = 1, bHidden = true,
+  SetGimmickCondition = function(s, c) s.m_GimmickCondition = c end,
+  SetActorHiddenInGame = function(s, v) s.bHidden = v end, SetActorEnableCollision = function(s, v) s.col = v end,
+  m_EventList = arr({ { Condition = "{progress:0}==5108", EventId = nameOf("C05_Library_Bookshelf_Boss") } }) } }
+mockMap = 3190""")
+ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
+shelf = "storyActors.BP_MapGimmick_InteractEventTrigger_C[1]"
+assert ok is True and "1 triggers" in detail and detail.endswith("; 1 zones turned on"), detail
+assert lua(shelf + ".VisibleCondition") == "!{flag:1256}" and lua(shelf + ".bHidden") is False and lua(shelf + ".col") is True
+assert lua(shelf + ".m_EventList[1].Condition") == "!{flag:1256}&{flag:1441}"
+L.execute("sd.Progress.eventFlag[1257] = true")
+ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
+assert "(won true)" in detail and lua(shelf + ".bHidden") is True and lua(shelf + ".col") is False, "hidden once won"
+L.execute("sd.Progress.eventFlag[1257] = false")
 # Round 75: `size` is the zone's new scale. The zone is the actor's root, so the level's own scale
 # (the Forest Path's line across the path, 14.1 x 0.44 x 3) is replaced; 4 x 4 x 4 made it shorter.
 L.execute("""

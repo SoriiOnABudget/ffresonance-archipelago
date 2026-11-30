@@ -538,7 +538,7 @@ local function newSession(key)
     seedCfg.quests, seedCfg.quest2, seedCfg.goal, seedCfg.checks, seedCfg.hidequests = nil, nil, nil, nil, nil
     seedCfg.forge, seedCfg.keyitems, seedCfg.server, seedCfg.player = nil, nil, nil, nil
     seedCfg.partymembers, seedCfg.visions = nil, nil
-    game.blankRadarParts = false
+    game.blankRadarParts, game.blankAdamantite = false, false
     if save.apObj ~= nil and save.apObj == save.obj and save.autoDone then save.reskip = true end
     save.obj = nil     -- judge the loaded save again for this session
     saveState()
@@ -578,6 +578,8 @@ local function readInbox(initial)
         elseif f[1] == "cfg" and f[2] == "radar" then
             seedCfg.radar = f[3] == "1"
             game.blankRadarParts = seedCfg.radar
+        elseif f[1] == "cfg" and f[2] == "adamantite" then
+            game.blankAdamantite = f[3] == "1"
         elseif f[1] == "cfg" and f[2] == "quests" then
             seedCfg.quests = f[3] == "1"
         elseif f[1] == "cfg" and f[2] == "gifts" then
@@ -3461,6 +3463,10 @@ function radar.tick()
         if not inBand then now = game.SetProgressValue(game.RADAR_TIER_PROGRESS, band.steps[1]) end
         local okLines, lines = pcall(game.RadarLidLines)
         if okLines and lines > 0 then log("radar: Lid's lines after " .. lines .. " digs turned off") end
+        if game.CurrentMap() == game.WORLD_MAP then
+            local okShown, shown = pcall(game.RadarShowPoints)
+            if okShown and shown > 0 then log("radar: " .. shown .. " treasure points shown (they open only at a map load)") end
+        end
     end
     local line = string.format("radar: level %d (flag %d %s, step %s, found %s)%s", level, game.RADAR_ON_FLAG,
         tostring(game.GetFlag(game.RADAR_ON_FLAG)), tostring(now), tostring(found),

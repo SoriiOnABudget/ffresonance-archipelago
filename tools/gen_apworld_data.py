@@ -57,6 +57,9 @@ SHUFFLED_KEY_ITEMS = {20009, 20010, 20011}
 MAGICITE_IDS = (25000, 25002)     # except these (the mod blanks them too)
 CRYSTAL_LOCATION_BASE = 3_000_000_000    # + the sanctum's map id
 TABLET_SHARD = 25004              # a shiny holding one is a location of its own kind (round 47)
+# Round 133 (the user): Adamantite is in the pool (Aileen's forge), so the three chests and the radar
+# treasure that hold one are locations and their copies go into the pool, as the key item's does.
+ADAMANTITE = 20016
 CONSUMABLE_LIMIT = 1000
 
 # Round 59: a boss fight is a location (data/bosses.tsv). Round 97 (the user): every boss, story,
@@ -132,6 +135,8 @@ def item_kind(item_id: int, money: int) -> str | None:
         return "magicite"
     if item_id == TABLET_SHARD:
         return "shard"
+    if item_id == ADAMANTITE:
+        return "key"
     if item_id < CONSUMABLE_LIMIT:
         return "consumable"
     if 10000 <= item_id < SHUFFLE_ID_LIMIT:
@@ -463,7 +468,7 @@ QUESTS_LUA = os.path.join(ROOT, "FFRArchipelago", "Scripts", "quests.lua")
 FORGE_LOCATION_BASE = 6_200_000_000      # + n
 FORGER_OF_WILLS = 23
 FORGE_WEAPONS = 8
-ADAMANTITE_ITEM = 20016 * 1000 + 1
+ADAMANTITE_ITEM = ADAMANTITE * 1000 + 1
 AIRSHIP_MAPS = {20001, 20002}            # the airship's cabin and deck
 # Round 133: the Mechabo quests' steps are quest board hunts (round 95: Ipooh kills counted once the
 # board quest was ordered). A hunt needs one of the continents where its unit is met in random
@@ -964,7 +969,8 @@ def main() -> None:
             continue
         ap_id = item_id * 1000 + 1
         items[ap_id] = {"name": name, "kind": kind, "game_id": item_id, "count": 1, "category": category}
-        if item_id not in QUEST_ONLY_ITEMS | COLOSSEUM_PROOFS:
+        # Round 133: Adamantite opens no door, only the forge; its copies come from the places that hold it.
+        if item_id not in QUEST_ONLY_ITEMS | COLOSSEUM_PROOFS | {ADAMANTITE}:
             progression[category].append(ap_id)
 
     # Round 104: gear no location holds (enemy drops and steals) goes into the pool in place of filler.
@@ -996,7 +1002,8 @@ def main() -> None:
     chests.sort(key=lambda e: e["id"])
     shinies.sort(key=lambda e: e["id"])
     # Round 57: data/gates.tsv, by hand from play: the items a location needs (game item ids).
-    by_key = {e["key"]: e for e in chests + radar_part_chests + shinies + tablet_shinies + side_quests}
+    # Round 134: a boss too (the Emperor, at the throne room's door); its fragment copies it below.
+    by_key = {e["key"]: e for e in chests + radar_part_chests + shinies + tablet_shinies + side_quests + bosses}
     for r in read_tsv("gates.tsv"):
         assert r["location"] in by_key, f"gates.tsv: no location {r['location']}"
         by_key[r["location"]]["needs"] = [int(i) * 1000 + 1 for i in r["needs"].split(",")]

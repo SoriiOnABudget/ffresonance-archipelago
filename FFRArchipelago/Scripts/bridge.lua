@@ -24,6 +24,7 @@
 --     cfg radar <0|1>                             the radar's 13 treasures are locations
 --     cfg quests <0|1>                            side quests are locations: blank their rewards
 --     cfg forge <0|1>                             Aileen's forge is locations: forge:1 to forge:8
+--     cfg adamantite <0|1>                        the Adamantite chests are locations: blank them too
 --     cfg keyitems <0|1>                          the key items are in the pool: the game's own copies are taken out
 --     cfg partymembers <0|1>                      the party members are shuffled (for the welcome window)
 --     cfg visions <0|1>                           the Visions are shuffled (for the welcome window)

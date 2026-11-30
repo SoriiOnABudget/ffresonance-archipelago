@@ -39,7 +39,8 @@ AWAKENING_COPIES = 2
 # Tier B: Pyroviper, Salome, Tellus (Tower of Mysidia), Behemoth. Tier C: Jotunn, Malboro Varietas,
 # Dad Bomb, Test Rider, Dragon, Gelidus, Lux, Elfdrit, Tellus (Wandering Lands). Round 121 (the dump's
 # passive 1003, Double Action): Archaeoaevis and Yakhanati too.
-MULTI_ACTION = {9093, 9109, 9038, 9051, 9110, 9111, 9074, 9073, 9076, 9044, 9039, 9040, 9048, 9075, 9072}
+# Round 134 (Stage B): Byblos too.
+MULTI_ACTION = {9093, 9109, 9038, 9051, 9110, 9111, 9074, 9073, 9076, 9044, 9039, 9040, 9048, 9075, 9072, 9035}
 MULTI_ACTION_MOST = TIER_NEEDS["D"][0]
 
 # Each tier's baseline: from tier B a healer, from tier C a group heal or a revive.
@@ -120,6 +121,13 @@ BOSS_NEEDS: dict[int, Callable[[Callable[[str], bool]], bool]] = {
     # Phase 1 has Magic Defense +60%; phase 3 (unit 2520) acts three times a turn, is weak to light
     # and absorbs dark. The phases between rotate fire, ice, earth and water weaknesses.
     9138: lambda has: has("light"),                                                         # Sephiroth
+    # Round 134 (Stage B, docs/bosses.md section 4b), from the dump's weaknesses.
+    9018: lambda has: has("heal") or has("ice"),                                            # Wave Lopros
+    # Water does nothing to it.
+    9061: lambda has: has("lightning"),                                                     # Alluvion
+    9027: lambda has: has("water"),                                                         # Emperor of Zoldaad
+    9035: lambda has: has("fire") or has("dark"),                                           # Byblos
+    9050: lambda has: has("earth") or has("light"),                                         # Dante
 }
 
 

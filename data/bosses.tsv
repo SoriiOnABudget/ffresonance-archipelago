@@ -40,3 +40,8 @@ group	flag	map	kind	name	reward	win_row	round	note	area	tier	level
 9044	1249	3250	story	Gelidus		Gim_EV_Majipot_Delete_02	71	Trigger row C06_627_01 rewritten from its story value to !{flag:1249}		C	43
 9046	1250	3260	story	Ignis		Gim_EV_Majipot_Delete_02	71	Trigger row C07_707_01 rewritten from its story value to !{flag:1250}		C	47
 9048	1251	3271	story	Tellus		Gim_EV_Majipot_Delete_02	71	Forest Path zone C07_713_01 rewritten from its story value to !{flag:1251}; the Wandering Lands zone (3270) is left to the story (round 76)		C	49
+9018	1253	3080	story	Wave Lopros		Gim_EV_Majipot_Delete_02	134	The back chamber's door (uid 14): its transition entry that runs C03_307_01 rewritten to !{flag:1253} (the user's scratchpad)		A	20
+9061	1254	3110	story	Alluvion		Gim_EV_Majipot_Delete_02	134	A door (uid 17): its transition entry that runs C03_326_01 rewritten to !{flag:1254}		B	26
+9027	1255	3160	story	Emperor of Zoldaad		Gim_EV_Majipot_Delete_02	134	The throne room's door (uid 1): its transition entry that runs C04_432_01 rewritten to !{flag:1255}; the Throne Room Key in logic (gates.tsv)		B	30
+9035	1256	3190	story	Byblos		Gim_EV_Majipot_Delete_02	134	The bookshelf (uid 34), shown only at story 5108, shown and rewritten to !{flag:1256}		B	36
+9050	1257	3280	story	Dante		Gim_EV_Majipot_Delete_02	134	The door before Behemoth's floor (uid 2): its transition entry that runs C08_803_01 rewritten to !{flag:1257}		D	50
