@@ -4021,7 +4021,9 @@ function G.BossDotSpawn(unitId, anim, say, inspect)
     local stats = Find("/Script/Engine.Default__GameplayStatics")
     local actor
     say(string.format("BeginDeferredActorSpawnFromClass at %.0f, %.0f, %.0f", at.X, at.Y, at.Z))
-    local okBegin, err = pcall(function() actor = stats:BeginDeferredActorSpawnFromClass(pose.world, cls, transform, 1, nil) end)
+    -- UE 5.3 on: both calls take a transform scale method last (1, MultiplyWithRoot). Round 134,
+    -- part seven: without it the call refused ("expected 6 parameters, received 5").
+    local okBegin, err = pcall(function() actor = stats:BeginDeferredActorSpawnFromClass(pose.world, cls, transform, 1, nil, 1) end)
     if okBegin and actor and Alive(actor) then
         say("write m_GimmickId " .. unitId .. " and m_AnimationName " .. anim)
         pcall(function()
@@ -4031,8 +4033,10 @@ function G.BossDotSpawn(unitId, anim, say, inspect)
         local readId = "?"
         pcall(function() readId = tostring(Int(actor.m_GimmickId)) end)
         say("m_GimmickId reads " .. readId .. "; FinishSpawningActor")
-        local okFinish, e2 = pcall(function() stats:FinishSpawningActor(actor, transform) end)
-        say("FinishSpawningActor " .. (okFinish and "returned" or ("failed: " .. tostring(e2))))
+        local okFinish, e2 = pcall(function() stats:FinishSpawningActor(actor, transform, 1) end)
+        say("FinishSpawningActor " .. (okFinish and "returned" or ("failed: " .. tostring(e2))) .. "; PlaySsAnimation " .. anim)
+        local okAnim, played = pcall(function() return actor:PlaySsAnimation(FName(anim), true, 0, 1.0, 0) end)
+        say("PlaySsAnimation " .. (okAnim and ("returned " .. tostring(played)) or ("failed: " .. tostring(played))))
     else
         say("deferred spawn failed (" .. tostring(err) .. "); SpawnActor, then write the id")
         local okSpawn, e3 = pcall(function() actor = pose.world:SpawnActor(cls, at, { Pitch = 0, Yaw = 0, Roll = 0 }) end)

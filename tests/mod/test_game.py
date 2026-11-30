@@ -2564,8 +2564,12 @@ fakePaths[G.BOSS_DOT.gimmicks] = live({{ AddRow = function(_, name, row) dotAdde
 fakePaths["{DOT}.BP_MapGimmick_DotObject_C"] = live({{}})
 dotSpawned = live({{ m_GimmickId = -1 }})
 fakePaths["/Script/Engine.Default__GameplayStatics"] = live({{
-  BeginDeferredActorSpawnFromClass = function(_, world, cls, transform) dotSpawned.at = transform.Translation; return dotSpawned end,
-  FinishSpawningActor = function(_, actor) actor.startedWith = actor.m_GimmickId; actor.anim = actor.m_AnimationName:ToString() end }})
+  BeginDeferredActorSpawnFromClass = function(_, world, cls, transform, collision, owner, scale)
+    assert(scale ~= nil, "UE 5.6 wants 6 parameters (round 134, part seven)")
+    dotSpawned.at = transform.Translation; return dotSpawned end,
+  FinishSpawningActor = function(_, actor, transform, scale)
+    assert(scale ~= nil, "and FinishSpawningActor 3")
+    actor.startedWith = actor.m_GimmickId; actor.anim = actor.m_AnimationName:ToString() end }})
 prevPoseDot = G.PlayerPose
 G.PlayerPose = function() return {{ x = 0, y = 0, z = 0, fx = 0, fy = 1, world = {{}} }} end
 dotInspected = nil
