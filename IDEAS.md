@@ -219,6 +219,20 @@ Along the same lines, I would also want an option for players to start with all 
 
 **Planned for v0.34.0, Stage C (2026-11-30):** probe how a purchase is seen and how a slot is rewritten, then the merchant ships, then the town shops, with hints bought with gil (25, item 5). Behind its own option, off by default.
 
+**Round 135 survey (off-line):**
+- **The merchant ships are five one-time purchases, each seen by its own flag**, so they can work as the NPC gifts do (a flag, a stand-in item, the pop-up). Each `GimEv_MerchantShip_Buy_0N` row takes the gil (`ConsumeItemList` ID -1), gives one item and sets its flag. The ships are `BP_MapGimmick_MerchantShip_C` on the world map (`Wld_GD`), each shown until its flag is on:
+
+| Ship | uid | Price | Sells | Flag | Shown from story |
+|---|---|---|---|---|---|
+| 01 | 206 | 35,000 | Adamantite (20016) | 945 | 6010 |
+| 02 | 205 | 40,000 | Ancient Cloak (11598) | 946 | 6100 |
+| 03 | 199 | 45,000 | Ancient Tome (10598) | 947 | 7000 |
+| 04 | 204 | 50,000 | Magicite Cryst (25002) | 948 | 7060 |
+| 05 | 207 | 60,000 | a radar part (27008) | 949 | 8000, with the radar quest's counter 51 at 23 or more |
+
+  All five are shown at story 8000, ship 05 only once the radar quest reaches it (it is a radar quest step, `quest_steps.tsv`). Buying all five sets flag 1450. Ship 01's Adamantite is a fourth copy the Adamantite work (round 134) does not count: logic never needs it, so it does no harm. Ship 05 is a radar part, so it goes with the radar treasures, as the Magi-tenna's gift does.
+- **The town shops have no per-slot record.** `DT_ShopList`'s `MaxOrderNum` (3 or 5 on some items) is how many one order can take, not a stock that runs out. Seeing a purchase needs a probe: a hook on the shop's buy function, or the bag and gil before and after. That is Stage C's first probe.
+
 ## 41. Deathlink
 
 **Idea**: when the user's party falls in battle, send out a deathlink to the multiworld. Similarly, when a deathlink is received from the multiworld, the party falls.

@@ -232,7 +232,26 @@ Each starts at one door or zone whose entry tests one story value. This is the s
 
 ### Tier 3 with no map actor
 
-Leviathan (9021, level 23, battle event 3170, win sets flag 40), Ignis (9023, 27), Evan (9028, 30, Lid alone), Lazarov (9029, 30, battle event 4400) and the second Aether (9045, 46). Story scenes run them, so each needs a host: a door or zone on the map where its scene plays. To find: those maps.
+Leviathan (9021, level 23, battle event 3170, win sets flag 40), Ignis (9023, 27), Evan (9028, 30, Lid alone), Lazarov (9029, 30, battle event 4400) and the second Aether (9045, 46). Story scenes run them, so each needs a host: a door or zone on the map where its scene plays.
+
+**Round 135 survey (off-line):** no talk row and no map actor reaches these fights. Each scene starts from a map's `startupEventList` (`DT_MapData`): a row that runs as the player arrives on the map at one story value. At 8000 none of them runs.
+
+| Group | Boss | Scene starts on arrival at | Story | Host to use |
+|---|---|---|---|---|
+| 9021 | Leviathan | 2081, Lake Dorr (same map as 2080), `C03_317_01` | 3100 | Lake Dorr has one door (to the world map, uid 0) and no zone. A startup row would force the fight on every arrival in a town: a host needs a spot of its own. |
+| 9023 | Ignis | 3130 and 3131, the Weapons Factory (Zoldaad), `C04_418_01`, then `_02` on 3130 | 4130 | Six doors and the zone `C04_421_01` (uid 28, story 4140) on 3130. The zone is the likely host. |
+| 9028 | Evan | 5100, an event copy of Zoldaad Castle (same map 2110), `C04_435_01` | 4220 | Event map only: a host in Zoldaad Castle (map 2110) is needed. |
+| 9029 | Lazarov | 5050, an event map in Zoldaad, `C04_440_01` (after the chain from Evan's win) | 4240 | Event map only: as Evan. |
+| 9045 | Aether | 20002 (the airship's deck) and 5193, `C07_701_01` | 7000 | The deck has one door (to the cabin). A host on the airship, such as an NPC, is needed. |
+
+So only Ignis has a ready host on his own map. The others need a host chosen with the user (a door or NPC in Lake Dorr, Zoldaad Castle and the airship). They wait until round 134's door and fought-flag changes pass in game.
+
+**Round 135 survey: fights seen by a flag or a counter.** These need no trigger rewrite, as their own chains run at story 8000. Like the Arena (built in round 135), each can be a boss location checked by what its win writes, with logic for its chain's places:
+- The espers: Ramuh (flag 92), Titan (96), Ifrit (94), Shiva (95), Bahamut (98), and Odin's Shadow by counter 17 at 30 (his win sets no flag). Their first steps are the rumour NPCs in the table below.
+- Gilgamesh: counter 54 at 10 (9139, Siren's Tower's trap chest, map 3030), at 40 (9140, an NPC on the deck; gives the Genji Gloves) and at 80 (9141, an NPC on the world map; gives the Genji Armor).
+- The character-quest bosses, by the counter values their wins write (section "Tier 2: character-quest fights").
+
+`G.BOSSES` checks flags only; Odin, Gilgamesh and the quest bosses need a counter check (`progress` and `value`) added beside it.
 
 Still left out: Umbra 9001 (a scripted loss), Ignis 9024 and 9025 (a scripted loss and the fight after it), Archwitch Fina 9037 (event-only maps), Behemoth 9051 (the user, round 72), the final fights 9053 to 9056, and the opening battlefield's fights 9057 to 9059.
 
