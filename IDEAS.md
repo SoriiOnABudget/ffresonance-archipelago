@@ -85,6 +85,8 @@ The chapter-by-chapter progression (party, vehicles, gates, Visions, Espers) is 
 
 **Built in round 128 (mod build 9e12a974, apworld build 061daaa7):** the client sends `server` and `player`; `cards.lua` keeps a record per slot in `ap_saves.txt` with the save's timestamp, written by the linked game's saves and loads and taken away by another game's save; each card's `SlotIndex` picks the record, and a gold line "Archipelago: <slot> on <server>" goes under the place name. To test: the look, scrolling, and a slot saved over.
 
+**Round 128 in game:** the records worked, but no card showed a line: `SlotIndex` is on the card's view model (`CPP_VM_SaveData`), not the card. **Round 129 (mod build 85f036b5):** the card's save is read from its view model, and its summary's timestamp picks the record. To test.
+
 ## 12. The client inside the game
 
 **Idea:** no separate client window. The player types the server, slot name and password in the game and connects from there.

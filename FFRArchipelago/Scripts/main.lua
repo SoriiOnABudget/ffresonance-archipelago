@@ -1419,7 +1419,9 @@ end
 -- cards are on screen, so a card scrolled into view gets its line at once.
 state.cardsTick = function(fast)
     if not state.cardsOn or (fast and not state.cardsOpen) then return end
-    local seen, lined = game.SaveCards(state.cards.line, log)
+    local seen, lined, why = game.SaveCards(state.cards.line, log)
+    if why and why ~= state.cardsWhy then log("save cards: " .. why) end
+    state.cardsWhy = why
     state.cardsOpen = #seen > 0
     local text = #seen > 0 and ("save cards: the Archipelago line on slots [" .. table.concat(lined, ",") ..
         "] of [" .. table.concat(seen, ",") .. "]") or nil

@@ -56,10 +56,14 @@ function C.clear(slot)
     return true
 end
 
--- The card's line for `slot` when its save still has the timestamp `ticks`, or nil.
-function C.line(slot, ticks)
-    local r = C.slots[slot]
-    if not (r and ticks and r.ticks == tostring(ticks)) then return nil end
+-- The card's line for the save with the timestamp `ticks`, or nil. Round 128 in game: a card
+-- knows its save's timestamp, which is all a record needs to match.
+function C.line(ticks)
+    local r
+    for _, rec in pairs(C.slots) do
+        if rec.ticks == tostring(ticks) then r = rec end
+    end
+    if not r then return nil end
     if r.player ~= "" and r.server ~= "" then return "Archipelago: " .. r.player .. " on " .. r.server end
     if r.player ~= "" then return "Archipelago: " .. r.player end
     return "Archipelago"

@@ -182,20 +182,6 @@ function G.SlotForTicks(ticks)
     return found
 end
 
--- Each saved slot's timestamp, as slot -> ticks (a string), from the same summary map.
-function G.SlotTicks()
-    local mgr = Live("CPP_MuchaSaveDataManager")
-    local out = {}
-    if not mgr then return out end
-    pcall(function()
-        mgr.GameSaveDataSummaryMap:ForEach(function(key, value)
-            local sum = value:get()
-            if sum.bExists then out[Int(key:get())] = tostring(sum.DateTime.Ticks) end
-        end)
-    end)
-    return out
-end
-
 -- True when a save is loaded and the field is running (safe to grant). The title screen may
 -- have save data too, so the map manager is the decisive check.
 function G.InGame()
@@ -1748,11 +1734,13 @@ end
 
 -- Round 128 (IDEAS.md idea 11): a line on each Load and Save slot card whose save is an
 -- Archipelago game. The cards (WBP_SaveData_Entry_C) are reused as the list scrolls, so each pass
--- reads a card's SlotIndex and writes its line again. The line is a TextBlock of ours at the end
--- of the card's Vertical_Mid, under the place name, in Text_PlaceName's font, made once per card
--- and found again by its name. `lineFor(slot, ticks)` gives the text, or nil for no line. The
--- first line made in a run logs each step to `say` before it runs. Returns the slots of the cards
--- on screen and the slots with a line, each sorted.
+-- reads the save a card shows and writes its line again. Round 128 in game: the card has no
+-- SlotIndex of its own; its view model (CPP_VM_SaveData) holds it, with the save's summary, whose
+-- timestamp picks the record. The line is a TextBlock of ours at the end of the card's
+-- Vertical_Mid, under the place name, in Text_PlaceName's font, made once per card and found again
+-- by its name. `lineFor(ticks)` gives the text, or nil for no line. The first line made in a run
+-- logs each step to `say` before it runs. Returns the slots of the cards on screen and the slots
+-- with a line, each sorted, and why a card on screen could not be read, if one could not.
 G.CARD_LINE = { size = 22, color = { R = 1.0, G = 0.82, B = 0.45 }, prefix = "FFRAP_Card_" }
 G.cardLinesMade, G.cardTraced = 0, false
 do
@@ -1770,18 +1758,23 @@ local function cardLineOf(box)
 end
 function G.SaveCards(lineFor, say)
     local okAll, all = pcall(FindAllOf, "WBP_SaveData_Entry_C")
-    local seen, lined = {}, {}
+    local seen, lined, why = {}, {}, nil
     if not (okAll and all) then return seen, lined end
-    local ticks
     for _, card in ipairs(all) do
         if Alive(card) and Shown(card) then
-            local slot, box
-            pcall(function() slot = Int(card.SlotIndex) end)
+            local vm, slot, ticks, box
+            pcall(function() vm = card.CPP_VM_SaveData end)
+            if Alive(vm) then
+                pcall(function() slot = Int(vm.SlotIndex) end)
+                pcall(function() if vm.bSummaryExists then ticks = tostring(vm.SaveDataSummary.DateTime.Ticks) end end)
+            end
             pcall(function() box = card.Vertical_Mid end)
+            if not Alive(vm) then why = why or "a card with no view model (CPP_VM_SaveData)"
+            elseif slot == nil then why = why or "a card's view model with no SlotIndex"
+            elseif not Alive(box) then why = why or "a card with no Vertical_Mid" end
             if slot and Alive(box) then
                 seen[#seen + 1] = slot
-                ticks = ticks or G.SlotTicks()
-                local text = lineFor(slot, ticks[slot])
+                local text = ticks and lineFor(ticks)
                 local tb = cardLineOf(box)
                 if text and not tb then
                     local was = G.feedTrace
@@ -1819,7 +1812,7 @@ function G.SaveCards(lineFor, say)
     end
     table.sort(seen)
     table.sort(lined)
-    return seen, lined
+    return seen, lined, why
 end
 end
 
