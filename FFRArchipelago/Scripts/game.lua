@@ -3987,13 +3987,13 @@ end
 -- part five: both NPC classes, null read at 0xd8), but gimmicks spawn safely (idea 16), and
 -- BP_MapGimmick_DotObject draws a sprite: its row in DT_MapGimmickAsset (`m_GimmickId`; the doves
 -- are 1390) has the same struct as DT_MapUnitAsset (UNIT_ASSET_DATA). So the boss's unit row is
--- copied into the gimmick table (its ID stays the unit's), the class default's gimmick id and
--- animation are set, a DotObject spawns 200 in front of the player, and the default is put back.
--- Each step is said before it runs. Returns the object's path and a summary.
+-- copied into the gimmick table (its ID stays the unit's), and a DotObject spawns 200 in front of
+-- the player with that gimmick id. Each step is said before it runs; `inspect(obj, label)` writes
+-- the spawned gimmick out. Returns the object's path and a summary.
 G.BOSS_DOT = { pkg = "/Game/BP/Map/Gimmick/BP_MapGimmick_DotObject", name = "BP_MapGimmick_DotObject",
     units = "/Game/Datatable/Asset/Map/DT_MapUnitAsset.DT_MapUnitAsset",
     gimmicks = "/Game/Datatable/Asset/Map/DT_MapGimmickAsset.DT_MapGimmickAsset" }
-function G.BossDotSpawn(unitId, anim, say)
+function G.BossDotSpawn(unitId, anim, say, inspect)
     local D = G.BOSS_DOT
     local pose, why = G.PlayerPose()
     if not pose then return nil, "no player: " .. tostring(why) end
@@ -4013,28 +4013,42 @@ function G.BossDotSpawn(unitId, anim, say)
     if not okAdd then return nil, "AddRow failed: " .. tostring(e) end
     say("load class " .. D.name)
     local cls = G.LoadBlueprintClass(D.pkg, D.name)
-    local cdo = Find(D.pkg .. ".Default__" .. D.name .. "_C")
-    if not (cls and cdo) then return nil, "could not load " .. D.name .. " or its default" end
-    local oldId, oldAnim = Int(cdo.m_GimmickId), cdo.m_AnimationName
-    say("class default: m_GimmickId " .. tostring(oldId) .. " -> " .. unitId .. ", m_AnimationName -> " .. anim)
-    pcall(function()
-        cdo.m_GimmickId = unitId
-        cdo.m_AnimationName = FName(anim)
-    end)
+    if not cls then return nil, "could not load " .. D.name end
     local at = { X = pose.x + 200 * pose.fx, Y = pose.y + 200 * pose.fy, Z = pose.z }
-    say(string.format("SpawnActor at %.0f, %.0f, %.0f", at.X, at.Y, at.Z))
+    local transform = { Rotation = { X = 0, Y = 0, Z = 0, W = 1 }, Translation = at, Scale3D = { X = 1, Y = 1, Z = 1 } }
+    -- Round 134, part six: the class default's id did not reach the spawned gimmick (it read -1). So
+    -- it spawns in two steps, and its own id and animation are written before it starts up.
+    local stats = Find("/Script/Engine.Default__GameplayStatics")
     local actor
-    local okSpawn, err = pcall(function() actor = pose.world:SpawnActor(cls, at, { Pitch = 0, Yaw = 0, Roll = 0 }) end)
-    say("class default put back")
-    pcall(function()
-        cdo.m_GimmickId = oldId
-        cdo.m_AnimationName = oldAnim
-    end)
-    if not (okSpawn and actor and Alive(actor)) then return nil, "SpawnActor failed: " .. tostring(err) end
+    say(string.format("BeginDeferredActorSpawnFromClass at %.0f, %.0f, %.0f", at.X, at.Y, at.Z))
+    local okBegin, err = pcall(function() actor = stats:BeginDeferredActorSpawnFromClass(pose.world, cls, transform, 1, nil) end)
+    if okBegin and actor and Alive(actor) then
+        say("write m_GimmickId " .. unitId .. " and m_AnimationName " .. anim)
+        pcall(function()
+            actor.m_GimmickId = unitId
+            actor.m_AnimationName = FName(anim)
+        end)
+        local readId = "?"
+        pcall(function() readId = tostring(Int(actor.m_GimmickId)) end)
+        say("m_GimmickId reads " .. readId .. "; FinishSpawningActor")
+        local okFinish, e2 = pcall(function() stats:FinishSpawningActor(actor, transform) end)
+        say("FinishSpawningActor " .. (okFinish and "returned" or ("failed: " .. tostring(e2))))
+    else
+        say("deferred spawn failed (" .. tostring(err) .. "); SpawnActor, then write the id")
+        local okSpawn, e3 = pcall(function() actor = pose.world:SpawnActor(cls, at, { Pitch = 0, Yaw = 0, Roll = 0 }) end)
+        if not (okSpawn and actor and Alive(actor)) then return nil, "SpawnActor failed: " .. tostring(e3) end
+        pcall(function()
+            actor.m_GimmickId = unitId
+            actor.m_AnimationName = FName(anim)
+        end)
+    end
+    if not (actor and Alive(actor)) then return nil, "the gimmick is gone" end
     local path = G.PathOf(actor)
-    local id = "?"
+    local id, project = "?", "?"
     pcall(function() id = tostring(Int(actor.m_GimmickId)) end)
-    return path, "spawned " .. tostring(path) .. " with gimmick id " .. id
+    pcall(function() project = tostring(G.PathOf(actor.m_pSsPlayerComponent.SsProject)) end)
+    if inspect then inspect(actor, "dot") end
+    return path, "spawned " .. tostring(path) .. " with gimmick id " .. id .. ", sprite project " .. project
 end
 
 -- Whether the spawned pawn at `path` still stands, and where.

@@ -2768,7 +2768,14 @@ command("ffrap_bosspawn", function(p)
         local say = function(step) log("boss pawn: " .. step) end
         local path, line
         if mode == "dot" then
-            path, line = game.BossDotSpawn(tonumber(p[2]), p[3] or "idle2", say)
+            path, line = game.BossDotSpawn(tonumber(p[2]), p[3] or "idle2", say, function(obj, label)
+                local f = io.open(MOD_DIR .. "inspect_boss" .. label .. ".tsv", "w")
+                if not f then return end
+                pcall(game.Inspect, game.PathOf(obj), function(key, value)
+                    f:write(key, "\t", (tostring(value):gsub("[\t\r\n]", " ")), "\n")
+                end)
+                f:close()
+            end)
         else
             path, line = game.BossPawnSpawn(tonumber(p[2]), p[3] or "BP_MapUnit_NPC", say)
         end

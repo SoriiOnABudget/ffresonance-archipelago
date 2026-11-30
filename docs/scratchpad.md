@@ -8,5 +8,5 @@
 - The 4 Dirnado - Shipyard locations should be renamed Dirnado - Dilmagia Shipyard to avoid confusion with the Mobliz Shipyard and to make it more obvious that they're in Dilmagia
 
 ## YAML stuff
-- Arrange the story boss priority item to be down with the other boss priority entry
-- Add
+- Arrange the story boss priority item to be down with the other boss priority entry.
+- Add "random" to the continent and starting party roster #1, #2, etc. entries and make "random" the default for continents and all starting roster entries.
