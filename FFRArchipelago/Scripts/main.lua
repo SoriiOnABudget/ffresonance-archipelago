@@ -1628,8 +1628,9 @@ state.welcomeText = function()
     end
     lines[#lines + 1] = "Optional checks: " .. (#on > 0 and table.concat(on, ", ") or "none") ..
         (#off > 0 and (". Off: " .. table.concat(off, ", ")) or "") .. "."
-    lines[#lines + 1] = "The main menu's Archipelago entry has your progress and settings."
-    return table.concat(lines, "\n")
+    lines[#lines + 1] = "You can check your settings and progress in the Archipelago menu."
+    -- Round 132 (the user): a blank line between items; the window looked crowded.
+    return table.concat(lines, "\n\n")
 end
 state.welcomeTick = function()
     if state.welcomeOpen and game.WelcomeRestore() then
