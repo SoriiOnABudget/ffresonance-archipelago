@@ -299,7 +299,7 @@ Where the base weapons come from:
 | Ancient Hammer (10497), Garment (11098) | radar treasures 6 and 2 |
 | Ancient Bow (10398) | Chloe's weapon event (`SubEv_C01_Chloe_Weapon_02`, after Secrets Unearthed) |
 | Ancient Cloak (11598), Tome (10598) | the merchant ships, 40,000 and 45,000 gil; locations with `include_merchant_ships` (round 136) |
-| Ancient Greatsword (10198), Cuirass (11398) | none in the tables: likely an enemy drop or steal |
+| Ancient Greatsword (10198), Cuirass (11398) | the Arena's Fledgling Battle 3 and Brawler Battle 5 first-time rewards; locations with `arena_ranks` (round 137) |
 
 ### Arena
 
@@ -338,4 +338,9 @@ Used to check names, levels and places. The game data wins where they differ.
 
 - **Behemoth (9051, flag 1260)** is a boss location again. His walkway (transition uid 11, map 3280) runs `C08_807_01` at story 8020, which Dante's step wrote in the story. With Dante a location (round 134) nothing writes it, and in leg 2 the walkway let the player through with no fight. The walkway is kind `data` with Lasswell's old fight and win rows; it has one entry, so after the win that entry is a plain walkway again. Tier B at 39 (round 73), weak to wind or light.
 - **Lasswell's duel (9042)** is out: his pawn showed, but the scene moved on before the player reached it (the user).
+
+## Round 137: the Arena's battles and the Chamber of Arms' weapons
+
+- **The Arena's battles** (the user): with `arena_ranks` N, each battle of ranks 1 to N is a location holding its first-time reward (`data/arena_battles.tsv`), checked by its `Status` 3 in the save's `colosseumProgress.RankBattle`. The rank locations stay, with their fragments. Fledgling Battle 5's first-time reward is the Gaia Hammer, which leg 2 met as a second hammer: with the espers on it always gives the stand-in.
+- **The Chamber of Arms** (the user): the awakened weapons are in the pool, and each awakening's win gives the stand-in. Alpherg (Greatsword) and Sadalsuud (Cuirass) are locations too, as the Arena holds their base weapons (ranks 1 and 2). Dabih (Bow) waits for Chloe's event.
 

@@ -492,7 +492,12 @@ ARENA_FIRST_CLEAR = 115                  # rank N's first clear sets flag 115 + 
 # three (the Ancient Greatsword, Bow and Cuirass) come from no location: an enemy or Chloe's event
 # (docs/bosses.md, Chamber of Arms).
 TWELVE_ARMS = {9932: 10298, 9929: 10497, 9927: 10798, 9922: 10898, 9945: 10697, 9934: 11098, 9940: 12098,
-               9924: 10598, 9943: 11598}
+               9924: 10598, 9943: 11598, 9957: 10198, 9954: 11398}
+# Round 137 (the user): each Arena battle's first-time reward is a location (data/arena_battles.tsv),
+# with the ranks up to arena_ranks. The Greatsword and the Cuirass come from there.
+ARENA_BATTLE_BASE = 8_600_000_000        # + the battle's ID (0 to 19)
+COLOSSEUM = 2016
+ARENA_RANK_GROUPS = {1: 9704, 2: 9709, 3: 9715, 4: 9720}
 # Round 136 (the user, 2026-11-30): the Gaia Hammer is a key item in the pool with the espers on, as
 # Titan's rock needs it. In the game only the Arena's rank 2 first clear gives it.
 GAIA_HAMMER = 10499
@@ -762,11 +767,12 @@ def main() -> None:
             place = "World Map" if r["kind"] == "esper" else "Lanzelt Desert"
         name = place if r["kind"] == "cave" else f"{place}: {r['name']}"
         reward = int(r["reward"]) if r["reward"] else 0
-        vanilla = item_for(reward, 1, 0) if r["kind"] == "cave" else None
+        # Round 137 (the user): a Chamber of Arms fight holds its awakened weapon, which goes into the pool.
+        vanilla = item_for(reward, 1, 0) if r["kind"] in ("cave", "arms") else None
         entry = {"key": f"boss:{group}", "name": name, "region": "Bosses", "area": r.get("area") or map_area(map_id),
                  "open_world": True, "id": BOSS_LOCATION_BASE + group, "vanilla": vanilla,
                  "kind": r["kind"], "tier": r["tier"], "level": int(r["level"])}
-        if r["kind"] != "cave" and reward >= SHUFFLE_ID_LIMIT:
+        if r["kind"] not in ("cave", "arms") and reward >= SHUFFLE_ID_LIMIT:
             entry["vision"] = reward * 1000 + 1
         # Round 135: an Arena rank is open once the rank before it is cleared, so it needs that
         # rank's fights too. Its first clear sets flag 115 + rank.
@@ -815,6 +821,13 @@ def main() -> None:
                       "open_world": True, "id": SHIP_LOCATION_BASE + int(r["flag"]), "vanilla": vanilla,
                       "flag": int(r["flag"]), "row": r["row"], "actor": r["actor"], "price": price,
                       "airship": True})
+    arena_battles = []
+    for r in read_tsv("arena_battles.tsv"):
+        battle, rank = int(r["battle"]), int(r["rank"])
+        arena_battles.append({"key": f"arena:{battle}", "name": f"Colosseum: {r['name']}", "region": "Bosses",
+                              "area": map_area(COLOSSEUM), "open_world": True, "id": ARENA_BATTLE_BASE + battle,
+                              "vanilla": item_for(int(r["first_win"]), 1, -1), "arena": rank,
+                              "after_boss": [ARENA_RANK_GROUPS[rank]]})
     # Two gifts with the same name (the two Mist Turbo Ethers in Pharm) are numbered, in id order.
     same = collections.Counter(g["name"] for g in gifts)
     numbered_gifts: collections.Counter = collections.Counter()
@@ -1110,7 +1123,7 @@ def main() -> None:
         fragments.append(fragment)
     readable_names(chests, radar_part_chests, shinies, tablet_shinies, radar, gifts, items, maps, continents)
     location_names = [e["name"] for e in chests + radar_part_chests + shinies + crystals + tablet_shinies + bosses
-                      + fragments + gifts + radar + side_quests + ships]
+                      + fragments + gifts + radar + side_quests + ships + arena_battles]
     assert len(location_names) == len(set(location_names)), "duplicate location names"
 
     write_field_items_lua()
@@ -1160,6 +1173,9 @@ def main() -> None:
         f.write("GIFTS = " + pprint.pformat(gifts, width=110, sort_dicts=True) + "\n\n")
         f.write("# The merchant ships' one-time sales (data/merchant_ships.tsv): flag is the check\n")
         f.write("SHIPS = " + pprint.pformat(ships, width=110, sort_dicts=True) + "\n\n")
+        f.write("# The Arena's battles' first-time rewards (data/arena_battles.tsv), checked by each battle's\n"
+                "# clear in the save; `arena` is the rank (round 137)\n")
+        f.write("ARENA_BATTLES = " + pprint.pformat(arena_battles, width=110, sort_dicts=True) + "\n\n")
         f.write(f"GAIA_HAMMER_ITEM = {GAIA_HAMMER * 1000 + 1}\n\n")
         f.write("# Chests and shinies that keep vanilla key items or valuables: not locations\n")
         f.write("KEPT_VANILLA = " + pprint.pformat(sorted(e["key"] for e in kept_chests + kept_shinies), width=110) + "\n\n")

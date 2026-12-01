@@ -2788,6 +2788,8 @@ G.BOSSES = {
     { group = 9940, flag = 912, option = "arms", need = 1 },
     -- Round 136: the Tome's and the Cloak's, whose weapons the merchant ships sell.
     { group = 9924, flag = 905, option = "arms", need = 1 }, { group = 9943, flag = 911, option = "arms", need = 1 },
+    -- Round 137: the Greatsword's (Alpherg) and the Cuirass's (Sadalsuud), from the Arena's battles.
+    { group = 9957, flag = 901, option = "arms", need = 1 }, { group = 9954, flag = 909, option = "arms", need = 1 },
     -- Round 136: the espers. Odin's Shadow's win only moves counter 17 to 30.
     { group = 9908, flag = 92, option = "espers", need = 1 }, { group = 9909, flag = 96, option = "espers", need = 1 },
     { group = 9910, flag = 94, option = "espers", need = 1 }, { group = 9911, flag = 95, option = "espers", need = 1 },
@@ -3299,6 +3301,111 @@ function G.ThroneKeyRowsPatch() return G.RowItemToStandIn(G.THRONE_KEY.rows, G.T
 -- Round 136: with the espers on, the Gaia Hammer is in the pool, and Titan's rock asks for exactly
 -- one ({item:10499}==1). The Arena's rank 2 first clear gives the stand-in in its place.
 G.GAIA_HAMMER = { item = 10499, rows = { Arena_RankRewardGet2_First = true } }
+
+-- Round 137 (the user): Sanctissimus Shrine's four steles (uids 101 to 104, rows C06_619_01_A to D)
+-- set flags 617 to 620 when read, and Dad Bomb's, the Test Rider's, Yakhanati's and the Arch
+-- Gargoyles' fights waited for them. The mod sets them on arrival, so each fight is there to walk into.
+G.SANCTISSIMUS = { map = 3250, steles = { 617, 618, 619, 620 } }
+-- Sets the steles' flags. Returns how many were off.
+function G.ReadSteles()
+    local set = 0
+    for _, flag in ipairs(G.SANCTISSIMUS.steles) do
+        if G.GetFlag(flag) ~= true then
+            G.SetFlag(flag, true)
+            set = set + 1
+        end
+    end
+    return set
+end
+
+-- Round 137 (the user): the Chamber of Arms' awakened weapons are in the pool, so a first
+-- awakening's win row gives the stand-in in place of its weapon. Only for fights that are
+-- locations: a fight whose base weapon comes from a location (`needs`: the seed's cfg line and the
+-- value it must reach; none for the chests' weapons, which are always locations).
+G.ARMS_REWARDS = {
+    ["12Arms_02Blade_1stAwake_Victory"] = { item = 10299 }, ["12Arms_06Gun_1stAwake_Victory"] = { item = 10799 },
+    ["12Arms_07Rod_1stAwake_Victory"] = { item = 10899 }, ["12Arms_08Whip_1stAwake_Victory"] = { item = 10698 },
+    ["12Arms_12Accessorie_1stAwake_Victory"] = { item = 12099 },
+    ["12Arms_04Hammer_1stAwake_Victory"] = { item = 10498, needs = { "radar", 1 } },
+    ["12Arms_10Armor_1stAwake_Victory"] = { item = 11099, needs = { "radar", 1 } },
+    ["12Arms_05Book_1stAwake_Victory"] = { item = 10599, needs = { "ships", 1 } },
+    ["12Arms_11Cloak_1stAwake_Victory"] = { item = 11599, needs = { "ships", 1 } },
+    ["12Arms_01Sword_1stAwake_Victory"] = { item = 10199, needs = { "arena", 1 } },
+    ["12Arms_09HeavyArmor_1stAwake_Victory"] = { item = 11399, needs = { "arena", 2 } },
+}
+-- `cfg` holds the seed's numbers (radar, ships, arena). Returns the entries written.
+function G.ArmsRewardsPatch(cfg)
+    local rows = {}
+    for key, r in pairs(G.ARMS_REWARDS) do
+        local have = r.needs and cfg[r.needs[1]]
+        if have == true then have = 1 elseif type(have) ~= "number" then have = 0 end
+        if not r.needs or have >= r.needs[2] then rows[key] = r.item end
+    end
+    local written = 0
+    EachTalkRow(function(key, row)
+        if not rows[key] then return end
+        local list = row.ObtainItemList
+        for i = 1, #list do
+            if Int(list[i].ID) == rows[key] then
+                list[i].ID = BOSS_STAND_IN
+                written = written + 1
+            end
+        end
+    end)
+    return written
+end
+
+-- Round 137 (the user): each Arena battle's first-time reward is a location, for the ranks up to
+-- the seed's `cfg arena`. Its row (CDT_Colosseum_RankBattle, which the four rank tables feed)
+-- gives the stand-in. Fledgling Battle 5's is the Gaia Hammer: with the espers on it gives the
+-- stand-in whatever the ranks, as Titan's rock asks for exactly one (round 137, leg 2's two hammers).
+-- A battle is won once its Status in the save's colosseumProgress.RankBattle is 3, as the game's
+-- `{colosseum:N}==3` conditions read it. Battle N is in rank N // 5 + 1.
+G.ARENA = {
+    tables = { "/Game/Datatable/UI/Colosseum/RankBattle/CDT_Colosseum_RankBattle.CDT_Colosseum_RankBattle",
+               "/Game/Datatable/UI/Colosseum/RankBattle/DT_Colosseum_RankBattle_Beginner.DT_Colosseum_RankBattle_Beginner",
+               "/Game/Datatable/UI/Colosseum/RankBattle/DT_Colosseum_RankBattle_Intermediate.DT_Colosseum_RankBattle_Intermediate",
+               "/Game/Datatable/UI/Colosseum/RankBattle/DT_Colosseum_RankBattle_Advanced.DT_Colosseum_RankBattle_Advanced",
+               "/Game/Datatable/UI/Colosseum/RankBattle/DT_Colosseum_RankBattle_Superlative.DT_Colosseum_RankBattle_Superlative" },
+    map = 2016, won = 3, hammer = 10499,
+}
+function G.ArenaRank(battle) return battle // 5 + 1 end
+-- Returns the first-time reward entries written.
+function G.ArenaFirstWinPatch(ranks, espers)
+    local written = 0
+    for _, path in ipairs(G.ARENA.tables) do
+        local dt = G.LoadObject(path)
+        if dt then
+            pcall(function()
+                dt:ForEachRow(function(_, row)
+                    local list = row.RewardData.FirstWinItemList
+                    local mine = G.ArenaRank(Int(row.ID)) <= ranks
+                    for i = 1, #list do
+                        local id = Int(list[i].ID)
+                        if id ~= BOSS_STAND_IN and (mine or (espers and id == G.ARENA.hammer)) then
+                            list[i].ID = BOSS_STAND_IN
+                            written = written + 1
+                        end
+                    end
+                end)
+            end)
+        end
+    end
+    return written
+end
+-- The IDs of the Arena battles won at least once.
+function G.ArenaWins()
+    local sd, won = G.SaveData(), {}
+    if not sd then return won end
+    pcall(function()
+        sd.colosseumProgress.RankBattle:ForEach(function(_, v)
+            local e = v:get()
+            if Int(e.Status) == G.ARENA.won then won[#won + 1] = Int(e.ID) end
+        end)
+    end)
+    table.sort(won)
+    return won
+end
 -- How many of the squad leader's triggers were turned off now. Call each tick on the map: a map
 -- load makes the trigger again as the game made it.
 function G.ThroneKeyTriggerOff()

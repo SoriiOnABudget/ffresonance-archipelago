@@ -1132,6 +1132,17 @@ local function scanBosses()
         end
         if won and report("check", "fragment:" .. b.group) then log("check fragment:" .. b.group) end
     end
+    -- Round 137 (the user): each Arena battle's first-time reward, by its clear in the save.
+    local ranks = seedCfg.arena or 0
+    if ranks < 1 then return end
+    for _, battle in ipairs(game.ArenaWins()) do
+        local key = "arena:" .. battle
+        if game.ArenaRank(battle) <= ranks and report("check", key) then
+            log("check " .. key)
+            local s = state.scouts[key]
+            if s then popup = { text = popupText(s), span = { text = s.item, flags = s.flags }, key = key, tries = BOSS_POPUP_TRIES } end
+        end
+    end
 end
 
 -- A chest with a table row is keyed by its row ("chest:3020:1"), because row mapIds do not always
@@ -1291,6 +1302,12 @@ local function scanLoot()
     if mapId ~= visit.mapId then
         log("map " .. tostring(visit.mapId) .. " -> " .. mapId .. " (save's Map.mapId " .. tostring(game.MapId()) .. ")")
         newVisit(mapId)
+        -- The Colosseum's tables may load only when needed: patched again on each visit.
+        if mapId == game.ARENA.map and sessionSave() then state.arenaPatch() end
+        if mapId == game.SANCTISSIMUS.map and sessionSave() then
+            local okSteles, set = pcall(game.ReadSteles)
+            log("sanctissimus: " .. tostring(set) .. " steles marked read" .. (okSteles and "" or " (failed)"))
+        end
         if state.blank and sessionSave() then
             log("chest blanking: " .. game.BlankChests(true) .. " rows emptied")
         end
@@ -1608,6 +1625,13 @@ end
 -- Round 131 (the user): the seed's own settings, not what every seed has (scaling, continents):
 -- the goal and what it needs, what is shuffled, and which optional checks are on.
 state.WELCOME_DELAY_TICKS = 2
+-- Round 137: the Arena battles' first-time rewards give the stand-in (their ranks, or the hammer).
+state.arenaPatch = function()
+    local ranks, espers = seedCfg.arena or 0, (seedCfg.espers or 0) >= 1
+    if ranks < 1 and not espers then return end
+    local ok, written = pcall(game.ArenaFirstWinPatch, ranks, espers)
+    log("arena: " .. tostring(written) .. " first-time rewards give the stand-in" .. (ok and "" or " (failed)"))
+end
 state.welcomeText = function()
     local lines = { "Welcome to Archipelago" .. (seedCfg.player and (", " .. seedCfg.player) or "") .. "!" }
     local goal, lock = seedCfg.goal, seedCfg.finalboss
@@ -2181,6 +2205,11 @@ local function tick()
                 if newSave and (seedCfg.espers or 0) >= 1 then
                     local okHammer, written = pcall(game.RowItemToStandIn, game.GAIA_HAMMER.rows, game.GAIA_HAMMER.item)
                     log("gaia hammer: " .. tostring(written) .. " Arena rows give the stand-in" .. (okHammer and "" or " (failed)"))
+                end
+                if newSave then state.arenaPatch() end
+                if newSave and (seedCfg.arms or 0) >= 1 then
+                    local okArms, written = pcall(game.ArmsRewardsPatch, seedCfg)
+                    log("arms: " .. tostring(written) .. " awakened weapons give the stand-in" .. (okArms and "" or " (failed)"))
                 end
                 if newSave and seedCfg.gifts then
                     local okGifts, written = pcall(game.GiftsPatch, seedCfg.radar, (seedCfg.ships or 0) >= 1)

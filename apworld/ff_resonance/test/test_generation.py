@@ -8,7 +8,7 @@ from worlds import AutoWorld
 from worlds.AutoWorld import call_all
 from test.general import gen_steps
 
-from ..data import ADAMANTITE_ITEM, AIRSHIP_ITEM, FORGE, BOSSES, CHESTS, FILLER_VALUE, FRAGMENTS, GIFTS, CHOCOBO_ITEM, MAGICITE_ITEMS, NO_ROUTE, POOL_ADDITIONS, RADAR, RADAR_ITEM, RADAR_PARTS, RADAR_PART_CHESTS, CONTINENT_UNLOCKS, CRYSTALS, FRAGMENT_ITEM, ITEMS, NO_BOX, SIDE_QUESTS, TABLET_SHINIES, PROGRESSION, SHINIES, SHUFFLE_ID_LIMIT, UNIT_ITEM_BASE, SHIPS
+from ..data import ADAMANTITE_ITEM, AIRSHIP_ITEM, FORGE, BOSSES, CHESTS, FILLER_VALUE, FRAGMENTS, GIFTS, CHOCOBO_ITEM, MAGICITE_ITEMS, NO_ROUTE, POOL_ADDITIONS, RADAR, RADAR_ITEM, RADAR_PARTS, RADAR_PART_CHESTS, CONTINENT_UNLOCKS, CRYSTALS, FRAGMENT_ITEM, ITEMS, NO_BOX, SIDE_QUESTS, TABLET_SHINIES, PROGRESSION, SHINIES, SHUFFLE_ID_LIMIT, UNIT_ITEM_BASE, SHIPS, ARENA_BATTLES
 from .. import boss_logic
 from ..boss_logic import BOSS_NEEDS, BOSS_TIER, ELEMENTS, awakening, has_capability
 from ..data import CAPABILITIES
@@ -33,7 +33,7 @@ CAVE_MASTERS, STORY_BOSSES, OPTIONAL_BOSSES = 15, 29, 4   # round 71: ten more; 
 ARENA_RANKS = 4   # round 135: one location per rank, behind arena_ranks
 # Round 135: the Chamber of Arms pedestals whose base weapon a location holds; round 136: two more,
 # whose weapons the merchant ships sell.
-ARMS_FIGHTS = 9
+ARMS_FIGHTS = 11   # round 137: Alpherg and Sadalsuud, from the Arena's battles
 ESPERS = 5        # round 136: Ramuh, Titan, Ifrit, Shiva, Odin's Shadow
 FRAGMENT_BOSSES = (CAVE_MASTERS + STORY_BOSSES + OPTIONAL_BOSSES + ARENA_RANKS + ARMS_FIGHTS
                    + ESPERS)   # round 97: every boss gives one
@@ -428,6 +428,7 @@ class TestDirnadoOnFoot(FFResonanceTestBase, real_defaults=True):
 DRAGONS_MAW_CHESTS = [f"chest:3010:{n}" for n in range(7)]
 DRAGONS_MAW_NORTH_SHINY = "shiny:1000:149"
 BYBLOS, INTANGIR, ROGUE_MAGITEK, BEHEMOTH_GROUP = 9035, 7042, 7057, 9051
+BATTLES_PER_RANK = 5
 
 
 class TestDragonsMaw(FFResonanceTestBase):
@@ -794,7 +795,8 @@ class TestBosses(FFResonanceTestBase):
 
     def test_bosses_are_locations(self) -> None:
         names = {loc.name for loc in self.multiworld.get_locations(self.player) if loc.address is not None}
-        self.assertEqual(names, {loc["name"] for loc in BASE + BOSSES_ON + FRAGMENTS_ON})
+        # Round 137: with arena_ranks 4, every Arena battle's first-time reward too
+        self.assertEqual(names, {loc["name"] for loc in BASE + BOSSES_ON + FRAGMENTS_ON + ARENA_BATTLES})
 
     def test_every_boss_holds_a_shuffled_item_and_gives_a_fragment(self) -> None:
         """Round 97 (the user): story bosses, cave masters and optional bosses alike."""
@@ -805,7 +807,7 @@ class TestBosses(FFResonanceTestBase):
             self.assertEqual((item.name, item.code, item.advancement), (FRAGMENT_NAME, FRAGMENT_ITEM, True), fragment["name"])
         pool = [item.code for item in self.multiworld.itempool if item.player == self.player]
         self.assertNotIn(FRAGMENT_ITEM, pool)
-        self.assertEqual(len(pool), len(BASE) + len(BOSSES_ON))
+        self.assertEqual(len(pool), len(BASE) + len(BOSSES_ON) + len(ARENA_BATTLES))
 
     def test_a_fragment_needs_what_its_boss_needs(self) -> None:
         boss, fragment = self.boss_location(TARTAROSAURUS), self.multiworld.get_location(
@@ -824,7 +826,8 @@ class TestBosses(FFResonanceTestBase):
             from_caves = sum(1 for b in BOSSES_ON if b["vanilla"] == ap_id)
             self.assertGreater(from_caves, 0, name)
             extra = additions(self.world).count(ap_id)
-            self.assertEqual(pool.count(ap_id), from_chests + from_caves + extra, name)
+            from_arena = sum(1 for b in ARENA_BATTLES if b["vanilla"] == ap_id)   # round 137
+            self.assertEqual(pool.count(ap_id), from_chests + from_caves + extra + from_arena, name)
 
     def test_the_goal_needs_the_fragments(self) -> None:
         goal = self.multiworld.get_location(GOAL_EVENT, self.player)
@@ -1291,7 +1294,8 @@ class TestData(FFResonanceTestBase):
                 self.assertEqual(loc.get("needs"), key, loc["name"])
 
     def test_bosses(self) -> None:
-        self.assertEqual(sum(1 for b in BOSSES if b["vanilla"] is not None), CAVE_MASTERS)
+        # Round 137: a Chamber of Arms fight holds its awakened weapon, as a cave master its Magicite
+        self.assertEqual(sum(1 for b in BOSSES if b["vanilla"] is not None), CAVE_MASTERS + ARMS_FIGHTS)
         kinds = [b["kind"] for b in BOSSES]
         self.assertEqual((kinds.count("cave"), kinds.count("story"), kinds.count("optional"), kinds.count("arena"),
                           kinds.count("arms"), kinds.count("esper")),
@@ -1337,7 +1341,7 @@ class TestData(FFResonanceTestBase):
         self.assertEqual(LOCATION_KEY_TO_ID[f"fragment:{MARAUDER}"], 7_000_000_000 + MARAUDER)
         self.assertEqual(len(LOCATION_KEY_TO_ID), len(CHESTS) + len(SHINIES) + len(CRYSTALS) + len(TABLET_SHINIES)
                          + len(BOSSES) + len(FRAGMENTS) + len(GIFTS) + len(RADAR) + len(RADAR_PART_CHESTS)
-                         + len(SIDE_QUESTS) + len(FORGE) + len(SHIPS))
+                         + len(SIDE_QUESTS) + len(FORGE) + len(SHIPS) + len(ARENA_BATTLES))
         self.assertEqual(LOCATION_KEY_TO_ID["gift:1400"], 8_000_000_000 + 1400)
         self.assertEqual(LOCATION_KEY_TO_ID["ship:946"], 8_500_000_000 + 946)
         self.assertEqual(LOCATION_KEY_TO_ID["forge:8"], 6_200_000_000 + 8)
@@ -1678,3 +1682,31 @@ class TestRound137Places(unittest.TestCase):
         self.assertEqual(self.entry("boss:9909")["name"], "World Map: Titan")
         self.assertEqual(self.entry(DRAGONS_MAW_NORTH_SHINY)["name"],
                          "World Map Shiny - Pharm - Small Islet ESE of Dragon's Maw")
+
+
+class TestArenaBattles(FFResonanceTestBase):
+    """Round 137 (the user): each Arena battle's first-time reward is a location, for the ranks up to
+    arena_ranks, and the Chamber of Arms' fights hold their awakened weapons."""
+    options = {"include_bosses": True, "arena_ranks": 1, "include_chamber_of_arms": True, "include_espers": True,
+               "final_boss_fragments": 3}
+
+    def test_rank_one_battles_are_locations(self) -> None:
+        names = {loc.name for loc in self.multiworld.get_locations(self.player)}
+        rank_one = [b["name"] for b in ARENA_BATTLES if b["arena"] == 1]
+        self.assertEqual(len(rank_one), BATTLES_PER_RANK)
+        self.assertTrue(set(rank_one) <= names)
+        self.assertFalse({b["name"] for b in ARENA_BATTLES if b["arena"] == 2} & names)
+
+    def test_one_gaia_hammer(self) -> None:
+        """Fledgling Battle 5 holds the hammer in the game; with the espers on the pool's copy is the one."""
+        pool = [item.name for item in self.multiworld.itempool if item.player == self.player]
+        self.assertEqual(pool.count("Gaia Hammer"), 1)
+
+    def test_the_greatswords_pedestal_is_a_location(self) -> None:
+        """Alpherg's base weapon is Fledgling Battle 3's reward; Sadalsuud's is in rank 2, not chosen."""
+        names = {loc.name for loc in self.multiworld.get_locations(self.player)}
+        self.assertIn("Chamber of Arms: Alpherg", names)
+        self.assertNotIn("Chamber of Arms: Sadalsuud", names)
+        pool = [item.name for item in self.multiworld.itempool if item.player == self.player]
+        self.assertIn("Ragnarok", pool)
+

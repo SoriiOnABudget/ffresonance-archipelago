@@ -266,6 +266,13 @@ G.OPEN_STARTS = { dock = { name = "dock", story = 8000, map = 3280, x = -2704.8,
 G.OPEN_START = G.OPEN_STARTS.dock
 function G.MarkChatsPlayed(sd) G.chatsMarked = (G.chatsMarked or 0) + 1; return G.chatsOk ~= false, "marked" end
 function G.SaveData() return {} end
+G.ARENA, G.arenaWins = { map = 2016 }, {}
+G.SANCTISSIMUS = { map = 3250 }
+function G.ReadSteles() G.stelesRead = (G.stelesRead or 0) + 1; return 4 end
+function G.ArenaRank(battle) return battle // 5 + 1 end
+function G.ArenaWins() return G.arenaWins end
+function G.ArenaFirstWinPatch(ranks, espers) G.arenaPatches = (G.arenaPatches or 0) + 1; return ranks * 5 end
+function G.ArmsRewardsPatch(cfg) G.armsPatches = (G.armsPatches or 0) + 1; return 7 end
 function G.ChatState() return "56 rows" end
 function G.VisionKeys() return "1 visions" end
 G.lockSyncs, G.lockOpens = 0, {}
@@ -3700,3 +3707,23 @@ inbox("seed\tS117x:0:1\ncfg\topenworld\t1\n", "w")
 tick(2)
 assert f"walked\t{GRANDPORT_117}" not in read("ap_state.txt"), read("ap_state.txt")
 print("fast travel after a walk in: ok")
+
+# Round 137 (the user): each Arena battle's first-time reward is a check, for the ranks in the seed
+# (battle N is in rank N // 5 + 1), from the battles the save says are won
+inbox("cfg\tbosses\t1\ncfg\tarena\t2\n")
+tick(1)
+L.execute("G.arenaWins = { 2, 7, 12 }")
+tick(2)
+out = read("ap_out.txt")
+assert "check\tarena:2\n" in out and "check\tarena:7\n" in out, out
+assert "arena:12" not in out, "rank 3 is not in the seed"
+print("arena battles: ok")
+
+# Round 137 (the user): arriving in Sanctissimus Shrine marks its four steles read
+L.execute("G.map = 3250")
+tick(2)
+assert (G.stelesRead or 0) >= 1, "the steles are marked on arrival"
+L.execute("G.map = 1000")
+tick(1)
+print("sanctissimus steles: ok")
+

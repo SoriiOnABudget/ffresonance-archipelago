@@ -2054,6 +2054,10 @@ local function talkTable(name, parents)
       SubEv_Dng_06Zol_44_GimEv_03_B = { ObtainItemList = { { ID = 20021, Num = 1 } } },
       SubEv_Dng_06Zol_44_GimEv_04 = { ObtainItemList = { { ID = 20, Num = 1 } } },
       Arena_RankRewardGet2_First = { ObtainItemList = { { ID = 29001, Num = 1 }, { ID = 10499, Num = 1 }, { ID = -1, Num = 2000 } } },
+      ["12Arms_02Blade_1stAwake_Victory"] = { ObtainItemList = { { ID = 10299, Num = 1 } } },
+      ["12Arms_04Hammer_1stAwake_Victory"] = { ObtainItemList = { { ID = 10498, Num = 1 } } },
+      ["12Arms_01Sword_1stAwake_Victory"] = { ObtainItemList = { { ID = 10199, Num = 1 } } },
+      ["12Arms_09HeavyArmor_1stAwake_Victory"] = { ObtainItemList = { { ID = 11399, Num = 1 } } },
       C01_ArijigokuWin = { ContinuousEventList = {
         { Condition = "!{flag:10}", EventId = FName("C01_ArijigokuWin_01") },
         { Condition = "{flag:10}", EventId = FName("C01_ArijigokuWin_02") } } },
@@ -2145,6 +2149,45 @@ assert L.eval("G.RowItemToStandIn(G.GAIA_HAMMER.rows, G.GAIA_HAMMER.item)") == 2
 for table in ("cdtTalk", "gimTalk"):
     ids = [L.eval(f"{table}.rows.Arena_RankRewardGet2_First.ObtainItemList[{i}].ID") for i in (1, 2, 3)]
     assert ids == [PROOF, STAND_IN, GIL], (table, ids)
+# Round 137: a Chamber of Arms win row gives the stand-in for its awakened weapon, but only where the
+# fight is a location: the Hammer's needs the radar treasures, the Cuirass's Arena rank 2
+RAGNAROK, CUIRASS_AWAKENED, HAMMER_AWAKENED = 10199, 11399, 10498
+assert L.eval("G.ArmsRewardsPatch({ radar = false, arena = 1 })") == 4, "Blade and Sword, in both tables"
+row = lambda key: L.eval(f'cdtTalk.rows["{key}"].ObtainItemList[1].ID')
+assert row("12Arms_02Blade_1stAwake_Victory") == STAND_IN and row("12Arms_01Sword_1stAwake_Victory") == STAND_IN
+assert row("12Arms_04Hammer_1stAwake_Victory") == HAMMER_AWAKENED, "the radar treasures are off"
+assert row("12Arms_09HeavyArmor_1stAwake_Victory") == CUIRASS_AWAKENED, "rank 2 is not in the seed"
+assert L.eval("G.ArmsRewardsPatch({ radar = true, arena = 2 })") == 4, "the other two now"
+# Round 137: the Arena battles' first-time rewards. Ranks up to the seed's give the stand-in, and
+# with the espers on, Fledgling Battle 5's Gaia Hammer always does
+GREATSWORD, HAMMER, MAGICITE, RIBBON = 10198, 10499, 25001, 12101
+L.execute(f'''
+arenaRows = {{ {{ ID = 2, RewardData = {{ FirstWinItemList = {{ {{ ID = {GREATSWORD}, Num = 1 }} }} }} }},
+  {{ ID = 4, RewardData = {{ FirstWinItemList = {{ {{ ID = {HAMMER}, Num = 1 }} }} }} }},
+  {{ ID = 5, RewardData = {{ FirstWinItemList = {{ {{ ID = {MAGICITE}, Num = 1 }} }} }} }},
+  {{ ID = 15, RewardData = {{ FirstWinItemList = {{ {{ ID = {RIBBON}, Num = 1 }} }} }} }} }}
+local cdt = {{ IsValid = function() return true end, ForEachRow = function(_, fn) for _, r in ipairs(arenaRows) do fn(nil, r) end end }}
+fakePaths[G.ARENA.tables[1]] = cdt''')
+first_win = lambda i: L.eval(f"arenaRows[{i}].RewardData.FirstWinItemList[1].ID")
+assert L.eval("G.ArenaFirstWinPatch(0, true)") == 1 and first_win(2) == STAND_IN and first_win(1) == GREATSWORD, "the hammer only"
+assert L.eval("G.ArenaFirstWinPatch(1, true)") == 1 and first_win(1) == STAND_IN and first_win(3) == MAGICITE, "rank 1"
+assert L.eval("G.ArenaFirstWinPatch(2, false)") == 1 and first_win(3) == STAND_IN and first_win(4) == RIBBON
+assert L.eval("G.ArenaFirstWinPatch(2, false)") == 0, "nothing twice"
+# A battle is won once its status in the save is 3
+L.execute('''local function entry(id, status) return { get = function() return { ID = id, Status = status } end } end
+prevArenaSD = G.SaveData
+G.SaveData = function() return { colosseumProgress = { RankBattle = { ForEach = function(_, fn)
+  fn(nil, entry(4, 3)); fn(nil, entry(0, 3)); fn(nil, entry(1, 1)) end } } } end''')
+assert list(L.eval("G.ArenaWins()").values()) == [0, 4], "won ones only, in order"
+assert L.eval("G.ArenaRank(4)") == 1 and L.eval("G.ArenaRank(5)") == 2 and L.eval("G.ArenaRank(19)") == 4
+L.execute("G.SaveData = prevArenaSD")
+# Round 137: the steles' flags (617 to 620) are set once; the second time none was off
+L.execute("steleFlags = {}; prevGet, prevSet = G.GetFlag, G.SetFlag; "
+          "G.GetFlag = function(f) return steleFlags[f] end; G.SetFlag = function(f, on) steleFlags[f] = on end; "
+          "steleFlags[618] = true")
+assert L.eval("G.ReadSteles()") == 3 and L.eval("steleFlags[617] and steleFlags[620]") is True
+assert L.eval("G.ReadSteles()") == 0
+L.execute("G.GetFlag, G.SetFlag = prevGet, prevSet")
 L.execute(r'''
 local function trigger(event)
   local a = { m_EventList = { { Condition = "{item:20021}==0", EventId = FName(event) } }, m_GimmickCondition = 0, collision = true }

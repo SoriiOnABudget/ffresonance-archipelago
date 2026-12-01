@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 from BaseClasses import ItemClassification, Location, LocationProgressType, Region
 
 from .data import (ADAMANTITE_ITEM, AIRSHIP_AREA, AIRSHIP_ITEM, BOSSES, CHESTS, CONTINENT_UNLOCKS, FORGE, FRAGMENTS,
-                   GIFTS, RADAR, RADAR_ITEM, SHIPS,
+                   GAIA_HAMMER_ITEM, GIFTS, RADAR, RADAR_ITEM, SHIPS, ARENA_BATTLES,
                    RADAR_PART_CHESTS, CRYSTALS, FINAL_AREA, ITEMS, OPEN_AREA, SHINIES, SIDE_QUESTS, TABLET_SHINIES)
 from .boss_logic import boss_rule
 from .items import FRAGMENT_NAME, GAME, FFResonanceItem, create_item, progression_ids
@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from .world import FFResonanceWorld
 
 ALL_LOCATIONS = (CHESTS + SHINIES + CRYSTALS + TABLET_SHINIES + BOSSES + FRAGMENTS + GIFTS + RADAR
-                 + RADAR_PART_CHESTS + SIDE_QUESTS + FORGE + SHIPS)
+                 + RADAR_PART_CHESTS + SIDE_QUESTS + FORGE + SHIPS + ARENA_BATTLES)
 # The quests whose reward gives a vision: with visions not shuffled, the quest holds its own.
 QUEST_VISIONS = [loc for loc in SIDE_QUESTS if "vision" in loc]
 LOCATION_NAME_TO_ID: dict[str, int] = {loc["name"]: loc["id"] for loc in ALL_LOCATIONS}
@@ -67,7 +67,7 @@ def chosen_bosses(world: FFResonanceWorld) -> list[dict]:
     """The boss locations the options turn on: the Arena's ranks up to arena_ranks, the Chamber of
     Arms' fights whose base weapon a chosen location holds (round 135), and the espers (round 136)."""
     ranks = world.options.arena_ranks.value
-    weapons = {loc["vanilla"] for loc in CHESTS}
+    weapons = {loc["vanilla"] for loc in CHESTS} | {b["vanilla"] for b in ARENA_BATTLES if b["arena"] <= ranks}
     if world.options.include_radar_treasures:
         weapons |= {loc["vanilla"] for loc in RADAR}
     if world.options.include_merchant_ships:
@@ -130,6 +130,8 @@ def create_regions_and_locations(world: FFResonanceWorld) -> None:
         chosen += FORGE
     if world.options.include_merchant_ships:
         chosen += SHIPS
+    if world.options.include_bosses:
+        chosen += [b for b in ARENA_BATTLES if b["arena"] <= world.options.arena_ranks.value]
     excluded = world.options.excluded_regions.value
     in_pool = set(progression_ids(world))
 
@@ -216,8 +218,11 @@ def create_regions_and_locations(world: FFResonanceWorld) -> None:
         # A key item's own spot keeps it when key items are not shuffled (round 97).
         elif loc.get("key_item") and not world.options.shuffle_key_items:
             location.place_locked_item(create_item(world, ITEMS[loc["vanilla"]]["name"]))
-        # A location that holds its own item adds nothing to the pool.
-        if loc["vanilla"] is not None and location.item is None:
+        # A location that holds its own item adds nothing to the pool. With the espers on, the Gaia
+        # Hammer is in the pool already (progression_ids): Fledgling Battle 5's copy is left out, as
+        # Titan's rock asks for exactly one (round 137).
+        hammer_twice = loc["vanilla"] == GAIA_HAMMER_ITEM and world.options.include_espers
+        if loc["vanilla"] is not None and location.item is None and not hammer_twice:
             world.vanilla_items.append(loc["vanilla"])
         # A gift's second item goes into the pool in place of a filler.
         world.extra_items += loc.get("extra", [])

@@ -150,6 +150,8 @@ BOSS_NEEDS: dict[int, Callable[[Callable[[str], bool]], bool]] = {
     9924: lambda has: has("lightning"),                                                     # Elnath
     # Earth does nothing to it.
     9943: lambda has: has("wind"),                                                          # Shaula
+    9957: lambda has: has("ice") or has("wind"),                                            # Alpherg
+    9954: lambda has: True,                                                                 # Sadalsuud: no weakness
     # Round 136: the espers, from the dump's weaknesses.
     # Lightning does nothing to it.
     9908: lambda has: has("earth"),                                                         # Ramuh

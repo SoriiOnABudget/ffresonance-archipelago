@@ -185,8 +185,9 @@ class IncludeSideQuests(DefaultOnToggle):
 class ArenaRanks(Range):
     """
     How many of the Colosseum's four Arena ranks are locations, from the first. Each rank's first
-    clear holds an item and a Crystal Fragment. The ranks are hard: rank 3 goes to level 70 and
-    rank 4 ends with Omega at level 99 (scaled to your party when boss scaling is on).
+    clear holds an item and a Crystal Fragment, and each of its five battles' first-time rewards
+    is a location too. The ranks are hard: rank 3 goes to level 70 and rank 4 ends with Omega at
+    level 99 (scaled to your party when boss scaling is on).
     """
     display_name = "Arena Ranks"
     range_start = 0
@@ -196,11 +197,12 @@ class ArenaRanks(Range):
 
 class IncludeChamberOfArms(Toggle):
     """
-    The Chamber of Arms' first awakenings are locations, each with a Crystal Fragment: the seven
-    whose base weapon (an Ancient Katana, Hammer, Firearm, Rod, Whip, Garment or Accessory) a
-    location holds. Each needs its base weapon, which becomes a progression item. The Hammer and
-    the Garment are radar treasures, so their two need include_radar_treasures. The fights are at
-    level 50.
+    The Chamber of Arms' first awakenings are locations, each with a Crystal Fragment, for every
+    pedestal whose base weapon a location holds. Each needs its base weapon, which becomes a
+    progression item, and the awakened weapon goes into the pool. The Hammer and the Garment are
+    radar treasures (include_radar_treasures), the Tome and the Cloak are merchant ship sales
+    (include_merchant_ships), and the Greatsword and the Cuirass are Arena rewards (arena_ranks
+    1 and 2). The fights are at level 50.
     """
     display_name = "Include Chamber of Arms"
 

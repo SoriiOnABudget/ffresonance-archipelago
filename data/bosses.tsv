@@ -51,17 +51,19 @@ group	flag	map	kind	name	reward	win_row	round	note	area	tier	level
 9709	117	2016	arena	Arena Rank 2		Arena_RankRewardGet2_First	135	Rank 2's first clear (flag 117). Wild Maneuverer to the Elementals, levels 40 to 48; also gives the Gaia Hammer		C	48
 9715	118	2016	arena	Arena Rank 3		Arena_RankRewardGet3_First	135	Rank 3's first clear (flag 118). Zone Eater to Gargantuan Gigantuar, levels 55 to 70		D	70
 9720	119	2016	arena	Arena Rank 4		Arena_RankRewardGet4_First	135	Rank 4's first clear (flag 119). Malboro Queen to Omega, levels 75 to 99		D	99
-9932	902	3290	arms	Aldhafera			135	First awakening of the Ancient Katana (10298), which the pedestal needs in the bag; its win sets flag 902 and gives the awakened weapon		D	50
-9929	904	3290	arms	Tegmine			135	First awakening of the Ancient Hammer (10497), which the pedestal needs in the bag; its win sets flag 904 and gives the awakened weapon		D	50
-9927	906	3290	arms	Alhena			135	First awakening of the Ancient Firearm (10798), which the pedestal needs in the bag; its win sets flag 906 and gives the awakened weapon		D	50
-9922	907	3290	arms	Sheratan			135	First awakening of the Ancient Rod (10898), which the pedestal needs in the bag; its win sets flag 907 and gives the awakened weapon		D	50
-9945	908	3290	arms	Nunki			135	First awakening of the Ancient Whip (10697), which the pedestal needs in the bag; its win sets flag 908 and gives the awakened weapon		D	50
-9934	910	3290	arms	Vindemiatrix			135	First awakening of the Ancient Garment (11098), which the pedestal needs in the bag; its win sets flag 910 and gives the awakened weapon		D	50
-9940	912	3290	arms	Brachium			135	First awakening of the Ancient Accessory (12098), which the pedestal needs in the bag; its win sets flag 912 and gives the awakened weapon		D	50
+9932	902	3290	arms	Aldhafera	10299	12Arms_02Blade_1stAwake_Victory	135	First awakening of the Ancient Katana (10298), which the pedestal needs in the bag; its win sets flag 902 and gives the awakened weapon		D	50
+9929	904	3290	arms	Tegmine	10498	12Arms_04Hammer_1stAwake_Victory	135	First awakening of the Ancient Hammer (10497), which the pedestal needs in the bag; its win sets flag 904 and gives the awakened weapon		D	50
+9927	906	3290	arms	Alhena	10799	12Arms_06Gun_1stAwake_Victory	135	First awakening of the Ancient Firearm (10798), which the pedestal needs in the bag; its win sets flag 906 and gives the awakened weapon		D	50
+9922	907	3290	arms	Sheratan	10899	12Arms_07Rod_1stAwake_Victory	135	First awakening of the Ancient Rod (10898), which the pedestal needs in the bag; its win sets flag 907 and gives the awakened weapon		D	50
+9945	908	3290	arms	Nunki	10698	12Arms_08Whip_1stAwake_Victory	135	First awakening of the Ancient Whip (10697), which the pedestal needs in the bag; its win sets flag 908 and gives the awakened weapon		D	50
+9934	910	3290	arms	Vindemiatrix	11099	12Arms_10Armor_1stAwake_Victory	135	First awakening of the Ancient Garment (11098), which the pedestal needs in the bag; its win sets flag 910 and gives the awakened weapon		D	50
+9940	912	3290	arms	Brachium	12099	12Arms_12Accessorie_1stAwake_Victory	135	First awakening of the Ancient Accessory (12098), which the pedestal needs in the bag; its win sets flag 912 and gives the awakened weapon		D	50
 9908	92	3050	esper	Ramuh			136	Ramuh's zone on Mt. Thunderclap; the win sets flag 92 and adds his summon		A	20
 9909	96	1000	esper	Titan			136	The rock east of Grandport on the world map, which needs the Gaia Hammer in the bag; the win sets flag 96	Lanzelt	B	30
 9910	94	1000	esper	Ifrit			136	A world map door on Zoldaad's continent; the win sets flag 94	Zoldaad	B	33
 9911	95	1000	esper	Shiva			136	A world map zone on Mysidia's continent; the win sets flag 95	Mysidia	B	35
 9913		1000	esper	Odin's Shadow			136	Bladerain Stele's stone, then a point on Gronoa's world map; the win sets no flag, only counter 17 to 30	Gronoa	C	45
-9924	905	3290	arms	Elnath			136	First awakening of the Ancient Tome (10598), which merchant ship 3 sells; its win sets flag 905		D	50
-9943	911	3290	arms	Shaula			136	First awakening of the Ancient Cloak (11598), which merchant ship 2 sells; its win sets flag 911		D	50
+9924	905	3290	arms	Elnath	10599	12Arms_05Book_1stAwake_Victory	136	First awakening of the Ancient Tome (10598), which merchant ship 3 sells; its win sets flag 905		D	50
+9943	911	3290	arms	Shaula	11599	12Arms_11Cloak_1stAwake_Victory	136	First awakening of the Ancient Cloak (11598), which merchant ship 2 sells; its win sets flag 911		D	50
+9957	901	3290	arms	Alpherg	10199	12Arms_01Sword_1stAwake_Victory	137	First awakening of the Ancient Greatsword (10198), the Arena's Fledgling Battle 3 first-time reward; its win sets flag 901 and gives Ragnarok (10199)		D	50
+9954	909	3290	arms	Sadalsuud	11399	12Arms_09HeavyArmor_1stAwake_Victory	137	First awakening of the Ancient Cuirass (11398), the Arena's Brawler Battle 5 first-time reward; its win sets flag 909 and gives its awakened armour (11399)		D	50
