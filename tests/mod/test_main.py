@@ -280,7 +280,7 @@ function G.ShopOnScreen() return G.shopOnScreen end
 function G.ShopRowsTick(shop) G.rowsTicks = (G.rowsTicks or 0) + 1 end
 function G.ShopRemoveSlot(slot) G.removedSlots = (G.removedSlots or 0) + 1; return true end
 function G.ShopPriceColors() return 0 end
-function G.ShopNameColors(spans) G.shopSpans = spans; return {} end
+function G.ShopNameColors(spans) G.shopSpans = spans; return {}, 0, 0, 0 end
 function G.ShopTooltipTick(descs) end
 function G.ReadSteles() G.stelesRead = (G.stelesRead or 0) + 1; return 4 end
 function G.ArenaRank(battle) return battle // 5 + 1 end
@@ -3788,4 +3788,13 @@ tick(2)
 assert L.eval("G.shopMax[1]") == 2 and L.eval("G.shopPatches") >= 1, "closed: handled and written"
 assert list(L.eval("G.taken").values()) == [SMOKE_BOMB], "taken back once"
 print("shops while open: ok")
+
+# Part seven: the fast tick finds the shop itself, so a shop's names are worked out as it opens,
+# not on the next slow tick
+L.execute("G.shopOnScreen = 25; G.shopSpans = nil")
+L.execute("fastFn()")
+assert L.eval("G.shopSpans") is not None, "the names come on the fast tick"
+L.execute("G.shopOnScreen = nil")
+L.execute("fastFn()")
+print("shops on the fast tick: ok")
 

@@ -2286,10 +2286,13 @@ tipText = "Deals damage" .. string.char(10) .. "and inflicts Poison."
 local tip = { IsValid = function() return true end, HasAnyInternalFlags = function() return false end, HasAnyFlags = function() return false end, IsVisible = function() return true end,
   Text_Description = { GetText = function() return { ToString = function() return tipText end } end } }
 tipBox = { IsValid = function() return true end, HasAnyInternalFlags = function() return false end, HasAnyFlags = function() return false end,
-  opacity = 1, SetRenderOpacity = function(self, v) self.opacity = v end }
+  opacity = 1, SetRenderOpacity = function(self, v) self.opacity = v end, GetRenderOpacity = function(self) return self.opacity end }
 FindAllOf = function(c) if c == G.SHOP.tooltipText then return { tip } elseif c == G.SHOP.tooltip then return { tipBox } end; return prevFindAllShop(c) end''')
 L.execute('G.ShopTooltipTick({ ["DealsdamageandinflictsPoison."] = true })')
 assert L.eval("tipBox.opacity") == 0
+# Part seven: a box made afresh (a shop opened again) is hidden too, though nothing else changed
+L.execute('tipBox.opacity = 1; G.ShopTooltipTick({ ["DealsdamageandinflictsPoison."] = true })')
+assert L.eval("tipBox.opacity") == 0, "every pass, not only on a change"
 L.execute('tipText = "Restores HP."; G.ShopTooltipTick({ ["DealsdamageandinflictsPoison."] = true })')
 assert L.eval("tipBox.opacity") == 1
 L.execute("FindAllOf, G.PathOf = prevFindAllShop, prevPathOfShop")

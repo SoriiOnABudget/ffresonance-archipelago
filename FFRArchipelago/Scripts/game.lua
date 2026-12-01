@@ -3479,8 +3479,13 @@ function G.SHOP_COLORS.iconOf(scaleBox)
     end
     return nil
 end
+-- Part seven: a line cost about 50 ms to make (a shop of 14 held the game 700 ms), so at most
+-- MAX_NEW are made a pass; the rest come on the next fast ticks. Returns the log's lines, the lines
+-- seen, how many were made and the time taken (ms).
+G.SHOP_COLORS.MAX_NEW = 3
 function G.ShopNameColors(spans, say)
     local C, out, seen = G.SHOP_COLORS, {}, {}
+    local t0, made = os.clock(), 0
     for blockPath, r in pairs(C.rows) do
         local block = Find(blockPath)
         if not (block and Alive(block)) or G.QUEST_COLORS.text(block) ~= r.label or not spans[r.label] then
@@ -3491,13 +3496,19 @@ function G.ShopNameColors(spans, say)
     for _, w in ipairs(ok and all or {}) do
         local name = ""
         pcall(function() name = w:GetFullName() end)
-        if Alive(w) and Shown(w) and name:find("WBP_SHOP", 1, true) then
+        if made < C.MAX_NEW and Alive(w) and Shown(w) and name:find("WBP_SHOP", 1, true) then
             local block
             pcall(function() block = w[G.SHOP.block] end)
-            if block and Alive(block) then G.ColourBlock(C, block, "property", spans, say, out, seen) end
+            if block and Alive(block) then
+                local before = #out
+                G.ColourBlock(C, block, "property", spans, say, out, seen)
+                for i = before + 1, #out do
+                    if out[i]:find("^coloured") then made = made + 1 end
+                end
+            end
         end
     end
-    return out, #seen
+    return out, #seen, made, (os.clock() - t0) * 1000
 end
 
 -- Part five hid a bought slot's row, but a gamepad still stopped on it (the user). Part six
@@ -3566,13 +3577,22 @@ function G.ShopTooltipTick(descs)
             pcall(function() text = G.QUEST_COLORS.text(w.Text_Description) end)
         end
     end
-    local hide = text ~= nil and descs[(text:gsub("%s", ""))] == true
-    if hide == (S.tooltipHidden == true) then return end
+    local key = text and (text:gsub("%s", "")) or nil
+    local hide = key ~= nil and descs[key] == true
+    local want, changed = hide and 0 or 1, 0
     local okBox, boxes = pcall(FindAllOf, S.tooltip)
     for _, box in ipairs(okBox and boxes or {}) do
-        if Alive(box) then pcall(function() box:SetRenderOpacity(hide and 0 or 1) end) end
+        if Alive(box) then
+            pcall(function()
+                if box:GetRenderOpacity() ~= want then
+                    box:SetRenderOpacity(want)
+                    changed = changed + 1
+                end
+            end)
+        end
     end
     S.tooltipHidden = hide
+    return text, hide, changed
 end
 
 -- The purchase dialog's entry (WBP_SHOP_ItemDetailEntry_C, its name the CommonTextBlock Text_Name

@@ -2,7 +2,7 @@
 
 Only open items that still need to be tested in game live here. Once tested, record the results in [docs/playtesting_archive.md](playtesting_archive.md) and remove completed items from this file. Automated suite tests are documented in [tests/README.md](../tests/README.md).
 
-Current builds: round 138 (v0.34.0 cycle, shopsanity), mod `0.64.1` (`10531817`), world `0.33.1` (`9efabe96`). Round 137's checks below were made on mod `f6cfc8da`, world `f8df934a`; they hold on the new builds.
+Current builds: round 138 (v0.34.0 cycle, shopsanity), mod `0.64.1` (`c3e82eda`), world `0.33.1` (`9efabe96`). Round 137's checks below were made on mod `f6cfc8da`, world `f8df934a`; they hold on the new builds.
 
 Install: copy `FFRArchipelago/Scripts` and the apworld (`dist/ff_resonance.apworld` into Archipelago's `custom_worlds`), then generate a new seed with radar treasures on. Close the Launcher and every client window first. Send the `[FFRAP]` lines of `UE4SS.log`. If the game crashes, send `Mods/FFRArchipelago/ap_trace.txt`, the crash folder, and the log before starting the game again.
 
@@ -21,10 +21,9 @@ Install: copy `FFRArchipelago/Scripts` and the apworld (`dist/ff_resonance.apwor
 - [ ] **Sanctissimus's steles (round 137).** On arrival the log says `sanctissimus: 4 steles marked read`. **Can you walk straight into Dad Bomb, the Test Rider, Yakhanati and the Arch Gargoyles without reading their steles?**
 - [ ] **Victoria's Shrine greyed out.** In leg 2 the first visit was a few seconds, too short to count as walked in (the round 117 rule), so the mod marked it unseen until the next visit. Yet fast travel to it worked. **If a place shows grey but fast travel still goes there, say which, and whether you stood in it for a few seconds.**
 - [ ] **No "Learned from the story" line** in the item feed. It is still in the log.
-- [ ] **Shops, fifth pass (round 138 part six).** Copy `Scripts` only (mod build `10531817`; the apworld is the same, `9efabe96`). The current seed is fine.
-  - Buy one slot: it should stay as the game's greyed "Sold Out" line, its Archipelago name greyed. **Buy a second: is the first line gone for good now, with no line a gamepad can stop on?**
-  - **On each purchase, how long do the game's own names (Knife of Poison and so on) show before the Archipelago names?** They are on the fast tick now (0.1 s).
-  - **Are the slots' prices white?** A price you cannot pay should still be red.
-  - Send the `perf:` lines again: `patches: shops, names` is now `fast: shop`, and the font is looked up once.
+- [ ] **Shops, sixth pass (round 138 part seven).** Copy `Scripts` only (mod build `c3e82eda`). The current seed is fine.
+  - **Are the slots' prices white the first time you open a shop?** The log says `shops: 2 price colours made white as shop N opened`.
+  - **Is the hover box gone on every slot's line, every time?** The log has one `shop tooltip: hidden|shown: <text>` line for each text it saw: send them if a slot's box still shows.
+  - **How long does the first switch to the Archipelago names take now?** Lines are made three at a time, so a long list fills in over a few tenths of a second instead of the game stopping for one. The log has `shop names: N lines made in M ms` once: send it, with any `perf:` lines.
 - [ ] **Late boss rules (from v0.33.0).** When logic puts a tier C or D boss in reach (cave masters, the Sanctissimus fights, Intangir, the Rogue Magitek Weapon, Sephiroth, and now Dante), could you win with what you had? Note any that felt out of reach.
 - [ ] **The laptop's timings.** On the laptop, play a few minutes on the field and in Dragon's Maw, and send the `perf:` lines.

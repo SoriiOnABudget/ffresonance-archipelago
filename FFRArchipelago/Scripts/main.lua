@@ -1640,14 +1640,36 @@ state.shopDone = function()
 end
 -- The fast tick's part while a shop is open: bought rows hidden, Held blanked, the hover box.
 state.shopFast = function()
-    local shop = state.shopOpen
-    if not shop then return end
+    -- Part seven: the shop is looked for here too, so its names need not wait for the slow tick.
+    local shop = game.ShopOnScreen()
+    state.shopOpen = shop
+    if not shop then
+        state.shopViewOf = nil
+        return
+    end
+    if state.shopViewOf ~= shop then
+        -- Just opened: the price colours are written now, while their data is in memory (part
+        -- six wrote them at load, and the game had loaded them afresh by the time a shop opened).
+        local okColors, colors = pcall(game.ShopPriceColors)
+        if okColors and colors > 0 then log("shops: " .. colors .. " price colours made white as shop " .. shop .. " opened") end
+        state.shopView(shop)
+    end
     pcall(game.ShopRowsTick, shop)
-    pcall(game.ShopTooltipTick, state.shopDescs or {})
+    local okTip, tip, hidden = pcall(game.ShopTooltipTick, state.shopDescs or {})
+    -- Once per text: what the hover box said, and whether it was hidden (part seven's probe).
+    if okTip and tip and not (state.shopTips or {})[tip] then
+        state.shopTips = state.shopTips or {}
+        state.shopTips[tip] = true
+        log("shop tooltip: " .. (hidden and "hidden" or "shown") .. ": " .. tip:gsub("%s+", " "))
+    end
     pcall(game.ShopDialogNames, state.shopNames or {})
     if not game.SHOP_COLORS.on then return end
     local C = game.SHOP_COLORS
-    local lines = game.ShopNameColors(state.shopSpans or {}, C.trace)
+    local lines, _, made, ms = game.ShopNameColors(state.shopSpans or {}, C.trace)
+    if made > 0 and not state.shopTimed then
+        state.shopTimed = true
+        log(string.format("shop names: %d lines made in %.0f ms", made, ms))
+    end
     for _, line in ipairs(lines) do
         if line:find("^not coloured") or not state.shopWorked then log("shop names: " .. line) end
         if line:find("^coloured") then
@@ -1659,7 +1681,7 @@ end
 state.SOLD_GREY = { R = 0.45, G = 0.45, B = 0.45 }   -- a slot bought this visit (part six)
 state.shopPatch = function()
     local okColors, colors = pcall(game.ShopPriceColors)
-    if okColors and colors > 0 then log("shops: " .. colors .. " price colours made white") end
+    if okColors and colors > 0 then state.shopColorsAt = colors end
     local ok, written = pcall(game.ShopListPatch, state.shopDone())
     log("shops: " .. tostring(written) .. " slots written" .. (ok and "" or " (failed)"))
 end
@@ -1701,9 +1723,14 @@ state.shopTick = function()
     end
     state.shopSold = sold
     if write then state.shopPatch() end
-    if not shop then return end
-    -- The names, the purchase dialog and the hover box are the fast tick's (part six: on the slow
-    -- tick the game's own names showed for up to half a second after each purchase).
+    if shop then state.shopView(shop) end
+end
+-- What the shop on screen shows for its slots: the names (`spans`, `names`) and the stand-ins'
+-- descriptions (`descs`). The names, the purchase dialog and the hover box are the fast tick's
+-- (part six: on the slow tick the game's own names showed for up to half a second after each
+-- purchase); part seven works it out on the fast tick too as the shop opens.
+state.shopView = function(shop)
+    local sold = state.shopSold or {}
     local done, spans, names, descs = state.shopDone(), {}, {}, {}
     for key, slot in pairs(game.SHOP_SLOTS) do
         local s = slot.shop == shop and state.scouts[key]
@@ -1715,7 +1742,7 @@ state.shopTick = function()
             descs[(slot.standinDesc:gsub("%s", ""))] = true
         end
     end
-    state.shopSpans, state.shopNames, state.shopDescs = spans, names, descs
+    state.shopSpans, state.shopNames, state.shopDescs, state.shopViewOf = spans, names, descs, shop
 end
 -- Round 137: the Arena battles' first-time rewards give the stand-in (their ranks, or the hammer).
 state.arenaPatch = function()
@@ -4616,7 +4643,7 @@ local function fastTick()
         state.mark("fast: cards")
         pcall(state.cardsTick, true)
     end
-    if state.shopOpen then
+    if (seedCfg.shops or 0) >= 1 and game.InGame() and sessionSave() then
         state.mark("fast: shop")
         pcall(state.shopFast)
     end
