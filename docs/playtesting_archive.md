@@ -2192,3 +2192,7 @@ The door is not judged by place, so the lift's height is not it. The fight's con
 - Sanctissimus: the four steles (uids 101 to 104) set flags 617 to 620 when read; the mod sets them on arrival (`G.ReadSteles`).
 - Victoria's Shrine (3213): leg 2's first visit was too short to count as walked in, so it was marked unseen until the second. Fast travel to it still worked: left open.
 
+**Round 138 part one (off-line, apworld build 9f83f536, world 0.33.1):** Stage C, the shops, world side.
+- The save keeps shop purchases: `CPP_MuchaGameSaveData.shop`, a list of `SaveData_ShopItem` (`ItemId`, `ShopID`, `MaxOrderNum`, `CurrentBuyNum`). Round 135's survey had missed it.
+- `include_shops` (off by default) makes every slot of a shop open at story 8000 a location (534), holding its own item. The mod side waits for the probe (idea 31).
+

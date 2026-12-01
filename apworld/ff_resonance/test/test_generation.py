@@ -1,3 +1,4 @@
+import collections
 import inspect
 import unittest
 import re
@@ -8,7 +9,7 @@ from worlds import AutoWorld
 from worlds.AutoWorld import call_all
 from test.general import gen_steps
 
-from ..data import ADAMANTITE_ITEM, AIRSHIP_ITEM, FORGE, BOSSES, CHESTS, FILLER_VALUE, FRAGMENTS, GIFTS, CHOCOBO_ITEM, MAGICITE_ITEMS, NO_ROUTE, POOL_ADDITIONS, RADAR, RADAR_ITEM, RADAR_PARTS, RADAR_PART_CHESTS, CONTINENT_UNLOCKS, CRYSTALS, FRAGMENT_ITEM, ITEMS, NO_BOX, SIDE_QUESTS, TABLET_SHINIES, PROGRESSION, SHINIES, SHUFFLE_ID_LIMIT, UNIT_ITEM_BASE, SHIPS, ARENA_BATTLES
+from ..data import ADAMANTITE_ITEM, AIRSHIP_ITEM, FORGE, BOSSES, CHESTS, FILLER_VALUE, FRAGMENTS, GIFTS, CHOCOBO_ITEM, MAGICITE_ITEMS, NO_ROUTE, POOL_ADDITIONS, RADAR, RADAR_ITEM, RADAR_PARTS, RADAR_PART_CHESTS, CONTINENT_UNLOCKS, CRYSTALS, FRAGMENT_ITEM, ITEMS, NO_BOX, SIDE_QUESTS, TABLET_SHINIES, PROGRESSION, SHINIES, SHUFFLE_ID_LIMIT, UNIT_ITEM_BASE, SHIPS, ARENA_BATTLES, SHOPS
 from .. import boss_logic
 from ..boss_logic import BOSS_NEEDS, BOSS_TIER, ELEMENTS, awakening, has_capability
 from ..data import CAPABILITIES
@@ -429,6 +430,9 @@ DRAGONS_MAW_CHESTS = [f"chest:3010:{n}" for n in range(7)]
 DRAGONS_MAW_NORTH_SHINY = "shiny:1000:149"
 BYBLOS, INTANGIR, ROGUE_MAGITEK, BEHEMOTH_GROUP = 9035, 7042, 7057, 9051
 BATTLES_PER_RANK = 5
+POTION, HI_POTION, MURAKUMO = 1, 2, 10296
+COLOSSEUM_WEAPONS, COLOSSEUM_ITEMS, AIRSHIP_ITEMS, DILMAGIA_ITEMS = 2022, 28, 25, 9
+ARENA_RANK_1, ARENA_RANK_3 = 9704, 9715
 
 
 class TestDragonsMaw(FFResonanceTestBase):
@@ -1341,7 +1345,7 @@ class TestData(FFResonanceTestBase):
         self.assertEqual(LOCATION_KEY_TO_ID[f"fragment:{MARAUDER}"], 7_000_000_000 + MARAUDER)
         self.assertEqual(len(LOCATION_KEY_TO_ID), len(CHESTS) + len(SHINIES) + len(CRYSTALS) + len(TABLET_SHINIES)
                          + len(BOSSES) + len(FRAGMENTS) + len(GIFTS) + len(RADAR) + len(RADAR_PART_CHESTS)
-                         + len(SIDE_QUESTS) + len(FORGE) + len(SHIPS) + len(ARENA_BATTLES))
+                         + len(SIDE_QUESTS) + len(FORGE) + len(SHIPS) + len(ARENA_BATTLES) + len(SHOPS))
         self.assertEqual(LOCATION_KEY_TO_ID["gift:1400"], 8_000_000_000 + 1400)
         self.assertEqual(LOCATION_KEY_TO_ID["ship:946"], 8_500_000_000 + 946)
         self.assertEqual(LOCATION_KEY_TO_ID["forge:8"], 6_200_000_000 + 8)
@@ -1709,4 +1713,40 @@ class TestArenaBattles(FFResonanceTestBase):
         self.assertNotIn("Chamber of Arms: Sadalsuud", names)
         pool = [item.name for item in self.multiworld.itempool if item.player == self.player]
         self.assertIn("Ragnarok", pool)
+
+
+class TestShops(FFResonanceTestBase):
+    """Stage C (the user, 2026-12-01): every slot of a shop open at story 8000 is a location holding
+    its own item, which goes into the pool."""
+    options = {"include_shops": True}
+
+    def test_every_slot_is_a_location(self) -> None:
+        names = {loc.name for loc in self.multiworld.get_locations(self.player)}
+        self.assertTrue({s["name"] for s in SHOPS} <= names)
+        self.assertIn("Town of Mitra Item Shop - Potion", names)
+
+    def test_their_gear_is_in_the_pool(self) -> None:
+        """The cheapest filler makes room for progression items, so a Potion slot's Potion can be left
+        out; the gear never is."""
+        pool = collections.Counter(item.code for item in self.multiworld.itempool if item.player == self.player)
+        gear = collections.Counter(s["vanilla"] for s in SHOPS if ITEMS[s["vanilla"]]["category"] == "equipment")
+        self.assertEqual([ITEMS[i]["name"] for i, n in gear.items() if pool[i] < n], [])
+
+    def test_the_colosseum_needs_its_ranks(self) -> None:
+        by_key = {s["key"]: s for s in SHOPS}
+        self.assertEqual(by_key[f"shop:{COLOSSEUM_WEAPONS}:{MURAKUMO}"]["after_boss"], [ARENA_RANK_1, ARENA_RANK_3])
+        self.assertEqual(by_key[f"shop:{COLOSSEUM_ITEMS}:{HI_POTION}"]["after_boss"], [ARENA_RANK_1])
+
+    def test_the_airship_shop_needs_the_airship(self) -> None:
+        self.assertTrue(all(s.get("airship") for s in SHOPS if s["key"].startswith(f"shop:{AIRSHIP_ITEMS}:")))
+
+    def test_dilmagia_is_this_side_of_liquid_thunder(self) -> None:
+        by_key = {s["key"]: s for s in SHOPS}
+        self.assertNotIn("past_boss", by_key[f"shop:{DILMAGIA_ITEMS}:{POTION}"])
+
+
+class TestShopsOff(FFResonanceTestBase):
+    def test_no_shop_location(self) -> None:
+        names = {loc.name for loc in self.multiworld.get_locations(self.player)}
+        self.assertFalse({s["name"] for s in SHOPS} & names)
 

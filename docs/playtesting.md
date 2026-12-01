@@ -8,7 +8,7 @@ Install: copy `FFRArchipelago/Scripts` and the apworld (`dist/ff_resonance.apwor
 
 ## Open from round 137
 
-- [ ] **Builds.** The log shows `version 0.64.1 (build f6cfc8da)`, and the client shows apworld build `f8df934a`. Copy `Scripts` and the apworld, and generate a new seed: the location names changed.
+- [x] **Builds.** The log shows `version 0.64.1 (build f6cfc8da)`, and the client shows apworld build `f8df934a`. Copy `Scripts` and the apworld, and generate a new seed: the location names changed.
 - [ ] **The new names.** The spoiler's names have no continent, such as "Town of Duggle - East-Central Street Chest". World map shinies and radar treasures read "World Map Shiny - Gronoa - North Bluff NW of Gaberada" and "World Map Radar Treasure - Dirnado - ...". Visions have no "(Vision)". **Do any names read wrong or clash?**
 - [ ] **The welcome window.** On a new start it lists the Arena, the Chamber of Arms, espers and merchant ships as on or off. **Does the text still fit?**
 - [ ] **Behemoth (round 137).** In leg 2 the walkway from the Crystal Tower's second section to its third let you through with no fight. It is a boss location now ("Crystal Tower: Behemoth", tier B, with a Crystal Fragment). **Does walking onto the walkway start the fight? After the win, does the walkway take you on, and do the check and fragment go out?** The log line is `story boss: map 3280 group 9051`. A sprite of Behemoth should stand on the walkway.

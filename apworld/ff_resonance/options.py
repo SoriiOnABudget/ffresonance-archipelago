@@ -2,7 +2,7 @@ from dataclasses import dataclass
 
 from Options import Choice, DefaultOnToggle, OptionGroup, OptionSet, PerGameCommonOptions, Range, Toggle, Visibility
 
-from .data import BOSSES, CHESTS, CRYSTALS, FORGE, RADAR, SHINIES, SIDE_QUESTS, TABLET_SHINIES
+from .data import BOSSES, CHESTS, CRYSTALS, FORGE, RADAR, SHINIES, SIDE_QUESTS, TABLET_SHINIES, SHOPS
 
 
 class Goal(Choice):
@@ -226,6 +226,17 @@ class IncludeMerchantShips(Toggle):
     display_name = "Include Merchant Ships"
 
 
+class IncludeShops(Toggle):
+    """
+    Every slot of the shops you can reach in the open world is a location: about 530, in the towns,
+    on the airship and at the Colosseum. A slot shows the Archipelago item it holds, at the price
+    of the item it sold, and its own item goes into the pool. Once bought it sells its own item
+    again. Logic does not count gil. The Colosseum's slots need its Arena ranks cleared, as its
+    Proofs of Victory open them.
+    """
+    display_name = "Include Shops"
+
+
 class IncludeAileensForge(Toggle):
     """
     Aileen's forge on the airship deck is eight locations: the first weapon you forge, the
@@ -268,7 +279,7 @@ class ExcludedRegions(OptionSet):
     """
     display_name = "Excluded Regions"
     valid_keys = sorted({loc["region"] for loc in CHESTS + SHINIES + CRYSTALS + TABLET_SHINIES + BOSSES + RADAR
-                          + SIDE_QUESTS + FORGE})
+                          + SIDE_QUESTS + FORGE + SHOPS})
 
 
 class ShufflePartyMembers(DefaultOnToggle):
@@ -359,6 +370,7 @@ class FFResonanceOptions(PerGameCommonOptions):
     include_chamber_of_arms: IncludeChamberOfArms
     include_espers: IncludeEspers
     include_merchant_ships: IncludeMerchantShips
+    include_shops: IncludeShops
     priority_bosses: PriorityBosses
     priority_story_bosses: PriorityStoryBosses
     excluded_regions: ExcludedRegions
@@ -375,7 +387,7 @@ option_groups = [
                           StartingCharacter3, StartingCharacter4, StartWithChocobo,
                           StartWithAirship]),
     OptionGroup("Locations", [IncludeRadarTreasures, IncludeSideQuests, HideQuestRewards, IncludeAileensForge, ArenaRanks, IncludeChamberOfArms, IncludeEspers,
-                              IncludeMerchantShips, PriorityBosses,
+                              IncludeMerchantShips, IncludeShops, PriorityBosses,
                               ExcludedRegions]),
     OptionGroup("Items", [ShufflePartyMembers, ShuffleVisions, ShuffleKeyItems, ExtraMagicite, EarlyHealingVision]),
 ]

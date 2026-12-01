@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 from BaseClasses import ItemClassification, Location, LocationProgressType, Region
 
 from .data import (ADAMANTITE_ITEM, AIRSHIP_AREA, AIRSHIP_ITEM, BOSSES, CHESTS, CONTINENT_UNLOCKS, FORGE, FRAGMENTS,
-                   GAIA_HAMMER_ITEM, GIFTS, RADAR, RADAR_ITEM, SHIPS, ARENA_BATTLES,
+                   GAIA_HAMMER_ITEM, GIFTS, RADAR, RADAR_ITEM, SHIPS, ARENA_BATTLES, SHOPS,
                    RADAR_PART_CHESTS, CRYSTALS, FINAL_AREA, ITEMS, OPEN_AREA, SHINIES, SIDE_QUESTS, TABLET_SHINIES)
 from .boss_logic import boss_rule
 from .items import FRAGMENT_NAME, GAME, FFResonanceItem, create_item, progression_ids
@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from .world import FFResonanceWorld
 
 ALL_LOCATIONS = (CHESTS + SHINIES + CRYSTALS + TABLET_SHINIES + BOSSES + FRAGMENTS + GIFTS + RADAR
-                 + RADAR_PART_CHESTS + SIDE_QUESTS + FORGE + SHIPS + ARENA_BATTLES)
+                 + RADAR_PART_CHESTS + SIDE_QUESTS + FORGE + SHIPS + ARENA_BATTLES + SHOPS)
 # The quests whose reward gives a vision: with visions not shuffled, the quest holds its own.
 QUEST_VISIONS = [loc for loc in SIDE_QUESTS if "vision" in loc]
 LOCATION_NAME_TO_ID: dict[str, int] = {loc["name"]: loc["id"] for loc in ALL_LOCATIONS}
@@ -132,6 +132,8 @@ def create_regions_and_locations(world: FFResonanceWorld) -> None:
         chosen += SHIPS
     if world.options.include_bosses:
         chosen += [b for b in ARENA_BATTLES if b["arena"] <= world.options.arena_ranks.value]
+    if world.options.include_shops:
+        chosen += SHOPS
     excluded = world.options.excluded_regions.value
     in_pool = set(progression_ids(world))
 

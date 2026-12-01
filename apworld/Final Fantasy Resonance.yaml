@@ -289,6 +289,15 @@ Final Fantasy Resonance:
     'false': 50
     'true': 0
 
+  include_shops:
+    # Every slot of the shops you can reach in the open world is a location: about 530, in the towns,
+    # on the airship and at the Colosseum. A slot shows the Archipelago item it holds, at the price
+    # of the item it sold, and its own item goes into the pool. Once bought it sells its own item
+    # again. Logic does not count gil. The Colosseum's slots need its Arena ranks cleared, as its
+    # Proofs of Victory open them.
+    'false': 50
+    'true': 0
+
   priority_bosses:
     # The cave masters and the optional bosses (the two Dragon's Maw bosses and the Antlion) are
     # priority locations: the generator puts items that someone needs on them first, so they are
