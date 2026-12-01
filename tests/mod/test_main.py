@@ -276,7 +276,9 @@ function G.ShopRecords() return G.shopRecords end
 function G.SetShopRecordMax(index, max) G.shopMax[index] = max; G.shopRecords[index].max = max end
 function G.TakeItem(id, n) G.taken[#G.taken + 1] = id; return "ok", "held 1 -> 0" end
 function G.ShopListPatch(done) G.shopPatches = G.shopPatches + 1; return 1 end
-function G.ShopOnScreen() return nil end
+function G.ShopOnScreen() return G.shopOnScreen end
+function G.ShopRowsTick(shop, sold) G.rowsTicks = (G.rowsTicks or 0) + 1 end
+function G.ShopTooltipTick(descs) end
 function G.ReadSteles() G.stelesRead = (G.stelesRead or 0) + 1; return 4 end
 function G.ArenaRank(battle) return battle // 5 + 1 end
 function G.ArenaWins() return G.arenaWins end
@@ -3761,4 +3763,24 @@ assert L.eval("G.shopPatches") >= 1, "the slots are written again after a purcha
 tick(2)
 assert list(L.eval("G.taken").values()) == [KNIFE_OF_POISON], "handled once"
 print("shops: ok")
+
+# Round 138 part five (the user): while the shop is open, a purchase sends its check and takes the
+# stand-in back at once, but the slots are written only once it closes (writing them while open
+# jumbled the list); the fast tick hides the bought row meanwhile
+ANTIDOTE, SMOKE_BOMB = 7, 24
+L.execute(f"""local s = {{ key = "shop:25:{ANTIDOTE}", shop = 25, item = {ANTIDOTE}, standin = {SMOKE_BOMB}, standinName = "Smoke Bomb", standinDesc = "x" }}
+G.SHOP_SLOTS[s.key] = s
+G.SHOP_BY_STANDIN["shop:25:{SMOKE_BOMB}"] = s
+G.shopRecords = {{ {{ shop = 25, item = {SMOKE_BOMB}, max = 1, bought = 1, index = 1 }} }}
+G.shopMax, G.taken, G.shopPatches, G.shopOnScreen = {{}}, {{}}, 0, 25""")
+tick(2)
+assert f"check\tshop:25:{ANTIDOTE}\n" in read("ap_out.txt")
+assert list(L.eval("G.taken").values()) == [SMOKE_BOMB] and L.eval("G.shopMax[1]") is None and L.eval("G.shopPatches") == 0
+L.execute("fastFn()")
+assert (L.eval("G.rowsTicks") or 0) >= 1, "the fast tick hides the bought row"
+L.execute("G.shopOnScreen = nil")
+tick(2)
+assert L.eval("G.shopMax[1]") == 2 and L.eval("G.shopPatches") >= 1, "closed: handled and written"
+assert list(L.eval("G.taken").values()) == [SMOKE_BOMB], "taken back once"
+print("shops while open: ok")
 

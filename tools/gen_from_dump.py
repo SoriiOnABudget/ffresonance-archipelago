@@ -119,9 +119,10 @@ def items():
             detail = enum(r.get("equipmentDetailType") or r.get("EquipmentType") or "")
             rows.append([r["ID"], table, enum(r.get("ItemType")), detail, text(r.get("Name")) or key,
                          r.get("buyingPrice", ""), r.get("sellingPrice", ""),
-                         str(r.get("isAvailableSale", "")).lower(), key])
+                         str(r.get("isAvailableSale", "")).lower(), key, text(r.get("Description"))])
     rows.sort(key=lambda r: r[0])
-    write_tsv("items.tsv", ["id", "table", "type", "detail", "name", "buy", "sell", "sellable", "row"], rows)
+    # Round 138: the description, for the shop stand-ins' tooltips (shops.lua).
+    write_tsv("items.tsv", ["id", "table", "type", "detail", "name", "buy", "sell", "sellable", "row", "description"], rows)
     return rows
 
 

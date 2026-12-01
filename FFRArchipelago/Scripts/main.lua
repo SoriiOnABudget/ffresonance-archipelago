@@ -1638,44 +1638,66 @@ state.shopDone = function()
     end
     return done
 end
+-- The fast tick's part while a shop is open: bought rows hidden, Held blanked, the hover box.
+state.shopFast = function()
+    local shop = state.shopOpen
+    if not shop then return end
+    pcall(game.ShopRowsTick, shop, state.shopSold or {})
+    pcall(game.ShopTooltipTick, state.shopDescs or {})
+end
 state.shopPatch = function()
     local ok, written = pcall(game.ShopListPatch, state.shopDone())
     log("shops: " .. tostring(written) .. " slots written" .. (ok and "" or " (failed)"))
 end
 -- Each pass with the seed's shops on: a stand-in's record bought with its limit still 1 is a new
--- purchase (the check, the stand-in taken back, the limit set to HANDLED, the slot back to its own
--- item); one bought before is sent again (report keeps it once); one not bought whose record has
--- another limit gets 1.
+-- purchase: the check, the stand-in taken back (once: state.shopTaken). While the shop is open
+-- the slots stay as they are, and the bought row is hidden (game.ShopRowsTick): part four wrote
+-- them at once, and the list came back jumbled (the user). Once it is closed, the record's limit
+-- goes to HANDLED and the slot back to its own item. One bought before is sent again (report keeps
+-- it once); one not bought whose record has another limit gets 1.
+state.shopTaken = {}
 state.shopTick = function()
-    local bought = false
+    state.mark("patches: shops, records")
+    local shop = game.ShopOnScreen()
+    state.shopOpen = shop
+    local write, sold = false, {}
     for _, r in ipairs(game.ShopRecords()) do
         local slot = game.SHOP_BY_STANDIN[game.ShopKey(r.shop, r.item)]
         if slot and r.bought >= 1 and r.max == 1 then
-            bought = true
-            game.SetShopRecordMax(r.index, game.SHOP.HANDLED)
-            local code, detail = game.TakeItem(r.item, 1)
-            log("shops: " .. slot.key .. " bought; " .. slot.standinName .. " taken back: " .. code .. ", " .. detail)
-            if report("check", slot.key) then log("check " .. slot.key) end
-            local s = state.scouts[slot.key]
-            -- Your own item comes back as "Received ...": one line is enough (the user).
-            if s and not s.own then notify("Bought " .. s.player .. "'s " .. s.item, { text = s.item, flags = s.flags }) end
+            sold[slot.key] = true
+            if not state.shopTaken[slot.key] then
+                state.shopTaken[slot.key] = true
+                local code, detail = game.TakeItem(r.item, 1)
+                log("shops: " .. slot.key .. " bought; " .. slot.standinName .. " taken back: " .. code .. ", " .. detail)
+                if report("check", slot.key) then log("check " .. slot.key) end
+                local s = state.scouts[slot.key]
+                -- Your own item comes back as "Received ...": one line is enough (the user).
+                if s and not s.own then notify("Bought " .. s.player .. "'s " .. s.item, { text = s.item, flags = s.flags }) end
+            end
+            if not shop then
+                game.SetShopRecordMax(r.index, game.SHOP.HANDLED)
+                write = true
+            end
         elseif slot and r.bought >= 1 then
             if report("check", slot.key) then log("check " .. slot.key) end
         elseif slot and r.max ~= 1 then
             game.SetShopRecordMax(r.index, 1)
         end
     end
-    if bought then state.shopPatch() end
-    local shop = game.SHOP_COLORS.on and game.ShopOnScreen()
-    if not shop then return end
-    local done, spans, names = state.shopDone(), {}, {}
+    state.shopSold = sold
+    if write then state.shopPatch() end
+    if not (shop and game.SHOP_COLORS.on) then return end
+    state.mark("patches: shops, names")
+    local done, spans, names, descs = state.shopDone(), {}, {}, {}
     for key, slot in pairs(game.SHOP_SLOTS) do
         local s = slot.shop == shop and not done[key] and state.scouts[key]
         if s then
             spans[slot.standinName] = { text = s.item, flags = s.flags, show = s.item }
             names[slot.standinName] = s.item
+            descs[(slot.standinDesc:gsub("%s", ""))] = true
         end
     end
+    state.shopDescs = descs
     pcall(game.ShopDialogNames, names)
     local C = game.SHOP_COLORS
     local lines = game.ShopNameColors(spans, C.trace)
@@ -4585,6 +4607,10 @@ local function fastTick()
     if state.cardsOpen then
         state.mark("fast: cards")
         pcall(state.cardsTick, true)
+    end
+    if state.shopOpen then
+        state.mark("fast: shop")
+        pcall(state.shopFast)
     end
     if not game.InGame() or state.inGameTicks <= SETTLE_TICKS or not sessionSave() then return end
     state.mark("fast: pop-up")

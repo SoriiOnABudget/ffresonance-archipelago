@@ -2191,7 +2191,12 @@ function G.ColourRestore(C, blockPath, r)
     local Q, block = C, Find(blockPath)
     local row, parent = Find(r.row), r.parent and Find(r.parent)
     if r.content and parent and Alive(parent) and block and Alive(block) then
-        pcall(function() parent:SetContent(block) end)
+        local slot
+        pcall(function() slot = parent:SetContent(block) end)
+        if slot and Q.ALIGN then
+            pcall(function() slot:SetHorizontalAlignment(Q.ALIGN.h) end)
+            pcall(function() slot:SetVerticalAlignment(Q.ALIGN.v) end)
+        end
     elseif row and Alive(row) then
         pcall(function() row:RemoveFromParent() end)
     end
@@ -2251,8 +2256,10 @@ function G.ColourBlock(C, block, how, spans, say, out, seen)
         end)
     end
     -- The block's alignment in its slot (the shop's names sit left; ours were centred).
-    local align
-    pcall(function() align = { h = Int(block.Slot.HorizontalAlignment), v = Int(block.Slot.VerticalAlignment) } end)
+    local align = Q.ALIGN
+    if not align then
+        pcall(function() align = { h = Int(block.Slot.HorizontalAlignment), v = Int(block.Slot.VerticalAlignment) } end)
+    end
     -- Round 138 (the user): the shop list's own icon stayed beside the Archipelago item's name.
     local icon = Q.iconOf and Q.iconOf(parent)
     row = parent and feed.row(spans[text].show or text, spans[text], look, tree)
@@ -3359,7 +3366,12 @@ for _, s in ipairs(require("shops")) do
 end
 G.SHOP = { list = "/Game/Datatable/Shop/DT_ShopList.DT_ShopList", HANDLED = 2,
            window = "WBP_SHOP_TradeWindow_C", entry = "WBP_ActionEntryBase_C", block = "Text_Name",
-           dialog = "WBP_SHOP_ItemDetailEntry_C" }
+           dialog = "WBP_SHOP_ItemDetailEntry_C",
+           -- Part five (the dump): a list row is WBP_SHOP_ItemData_C, its name button PathButton
+           -- (WBP_ItemEntryBase_C, GetItemId), its Held count InventryNum_1. The hover box is
+           -- WBP_Tooltip_C, its text WBP_Tooltip_Action_C's Text_Description (part four's layout).
+           row = "WBP_SHOP_ItemData_C", held = "InventryNum_1", NO_HELD = "-",
+           tooltip = "WBP_Tooltip_C", tooltipText = "WBP_Tooltip_Action_C", hiddenRows = {}, tooltipHidden = nil }
 function G.ShopKey(shop, item) return "shop:" .. shop .. ":" .. item end
 -- DT_ShopList: each slot not in `done` (key -> true) sells its stand-in, one at most, at the ratio
 -- that keeps its price; each in `done` its own item, at its own limit and ratio. Returns the
@@ -3441,7 +3453,9 @@ end
 -- (spans: the game's name -> { text, flags, show }). The list's entries are the game's
 -- WBP_ActionEntryBase_C, whose Text_Name sits in a ScaleBox (round 138's ffrap_layout), so the
 -- row goes in the block's place. Only entries made in the shop's widgets are touched.
-G.SHOP_COLORS = { on = true, rows = {}, fontFromBlock = true, trace = nil,
+-- ALIGN: part four's names in a list entry used again for another item came back centred (the
+-- ScaleBox's new slot); both ways now take the list's own, left and centred down.
+G.SHOP_COLORS = { on = true, rows = {}, fontFromBlock = true, trace = nil, ALIGN = { h = 1, v = 2 },
                   LOOK = { size = 18, spacing = 0, shadow = 0.5, offset = { X = 2, Y = 1 }, justify = 0 } }
 -- The entry's icon (round 138's ffrap_layout): the name's ScaleBox sits in Slot_32_Content, in
 -- HorizontalBox_47, in Slot_33_Content, in HorizontalBox_30, whose first child is the icon's
@@ -3477,6 +3491,52 @@ function G.ShopNameColors(spans, say)
         end
     end
     return out, #seen
+end
+
+-- Part five (the user): while the shop is open, the row of a slot bought there is hidden (the shop
+-- writes its slots again only once it closes, as writing them while open jumbled the list), and a
+-- slot's row shows no Held count (its stand-in's). `shop` is the shop on screen, `sold` its slots
+-- bought (key -> true). Rows hidden for a slot and used again for another item are shown again.
+function G.ShopRowsTick(shop, sold)
+    local S, ok, all = G.SHOP, pcall(FindAllOf, G.SHOP.row)
+    local now = {}
+    for _, row in ipairs(ok and all or {}) do
+        if Alive(row) then
+            local id
+            pcall(function() id = Int(row.PathButton:GetItemId()) end)
+            local slot = id and G.SHOP_BY_STANDIN[G.ShopKey(shop, id)]
+            local path = G.PathOf(row)
+            if slot and sold[slot.key] then
+                pcall(function() if Int(row:GetVisibility()) ~= COLLAPSED then row:SetVisibility(COLLAPSED) end end)
+                now[path] = true
+            elseif slot then
+                pcall(function()
+                    local held = row[S.held]
+                    if G.QUEST_COLORS.text(held) ~= S.NO_HELD then held:SetText(FText(S.NO_HELD)) end
+                end)
+            end
+            if S.hiddenRows[path] and not now[path] then pcall(function() row:SetVisibility(0) end) end
+        end
+    end
+    S.hiddenRows = now
+end
+-- The hover box of a slot's row shows its stand-in's description: the box is made see-through
+-- while its text is one of `descs` (the text without spaces -> true), and shown again after.
+function G.ShopTooltipTick(descs)
+    local S, text = G.SHOP, nil
+    local ok, all = pcall(FindAllOf, S.tooltipText)
+    for _, w in ipairs(ok and all or {}) do
+        if not text and Alive(w) and Shown(w) then
+            pcall(function() text = G.QUEST_COLORS.text(w.Text_Description) end)
+        end
+    end
+    local hide = text ~= nil and descs[(text:gsub("%s", ""))] == true
+    if hide == (S.tooltipHidden == true) then return end
+    local okBox, boxes = pcall(FindAllOf, S.tooltip)
+    for _, box in ipairs(okBox and boxes or {}) do
+        if Alive(box) then pcall(function() box:SetRenderOpacity(hide and 0 or 1) end) end
+    end
+    S.tooltipHidden = hide
 end
 
 -- The purchase dialog's entry (WBP_SHOP_ItemDetailEntry_C, its name the CommonTextBlock Text_Name

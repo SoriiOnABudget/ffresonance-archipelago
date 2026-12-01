@@ -2245,6 +2245,42 @@ fakePaths["shopIconPath"] = shopIcon
 G.SHOP_COLORS.rows["blockPath"] = { row = "nowhere", label = "Potion", visibility = 0, icon = "shopIconPath", iconVisibility = 0 }
 G.ColourRestore(G.SHOP_COLORS, "blockPath", G.SHOP_COLORS.rows["blockPath"])''')
 assert L.eval("shopIcon.vis") == 0 and L.eval('G.SHOP_COLORS.rows["blockPath"]') is None, "the icon is back"
+# Part five: rows found by their item; a bought slot's row is hidden, a slot's Held count blanked, and
+# a hidden row used again for another item shown again
+L.execute('''
+G.SHOP_BY_STANDIN = { ["shop:25:9"] = { key = "shop:25:1" }, ["shop:25:19"] = { key = "shop:25:4" } }
+local function row(id)
+  local r = { IsValid = function() return true end, HasAnyInternalFlags = function() return false end,
+    HasAnyFlags = function() return false end, vis = 0, id = id,
+    GetVisibility = function(self) return self.vis end, SetVisibility = function(self, v) self.vis = v end,
+    InventryNum_1 = { text = "3", GetText = function(self) local t = self.text; return { ToString = function() return t end } end,
+                      SetText = function(self, t) self.text = t:ToString() end } }
+  r.PathButton = { GetItemId = function() return r.id end }
+  return r
+end
+shopRowList = { row(9), row(19), row(2) }
+prevFindAllShop = FindAllOf
+FindAllOf = function(c) if c == G.SHOP.row then return shopRowList end; return prevFindAllShop(c) end
+prevPathOfShop, prevShownShop = G.PathOf, Shown
+G.PathOf = function(o) return "row_" .. tostring(o) end''')
+L.execute('G.ShopRowsTick(25, { ["shop:25:1"] = true })')
+assert L.eval("shopRowList[1].vis") == 1, "the bought slot's row is hidden"
+assert L.eval("shopRowList[2].InventryNum_1.text") == "-" and L.eval("shopRowList[3].InventryNum_1.text") == "3"
+L.execute("shopRowList[1].id = 2; G.ShopRowsTick(25, { ['shop:25:1'] = true })")
+assert L.eval("shopRowList[1].vis") == 0, "used again for another item: shown"
+# The hover box goes see-through on a stand-in's description, and comes back after
+L.execute('''
+tipText = "Deals damage" .. string.char(10) .. "and inflicts Poison."
+local tip = { IsValid = function() return true end, HasAnyInternalFlags = function() return false end, HasAnyFlags = function() return false end, IsVisible = function() return true end,
+  Text_Description = { GetText = function() return { ToString = function() return tipText end } end } }
+tipBox = { IsValid = function() return true end, HasAnyInternalFlags = function() return false end, HasAnyFlags = function() return false end,
+  opacity = 1, SetRenderOpacity = function(self, v) self.opacity = v end }
+FindAllOf = function(c) if c == G.SHOP.tooltipText then return { tip } elseif c == G.SHOP.tooltip then return { tipBox } end; return prevFindAllShop(c) end''')
+L.execute('G.ShopTooltipTick({ ["DealsdamageandinflictsPoison."] = true })')
+assert L.eval("tipBox.opacity") == 0
+L.execute('tipText = "Restores HP."; G.ShopTooltipTick({ ["DealsdamageandinflictsPoison."] = true })')
+assert L.eval("tipBox.opacity") == 1
+L.execute("FindAllOf, G.PathOf = prevFindAllShop, prevPathOfShop")
 L.execute(r'''
 local function trigger(event)
   local a = { m_EventList = { { Condition = "{item:20021}==0", EventId = FName(event) } }, m_GimmickCondition = 0, collision = true }
