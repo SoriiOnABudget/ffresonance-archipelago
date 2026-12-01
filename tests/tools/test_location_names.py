@@ -21,7 +21,7 @@ gen = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(gen)
 gen.DATA, gen.OUT = str(WORK / "data"), str(OUT)
 gen.write_field_items_lua = lambda: None
-gen.write_gifts_lua = lambda _: None
+gen.write_gifts_lua = lambda *_: None
 gen.write_quests_lua = lambda *_: None
 
 NAMES = WORK / "data" / "location_names.tsv"

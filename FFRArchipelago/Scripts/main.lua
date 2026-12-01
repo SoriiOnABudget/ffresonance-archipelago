@@ -538,6 +538,7 @@ local function newSession(key)
     seedCfg.quests, seedCfg.quest2, seedCfg.goal, seedCfg.checks, seedCfg.hidequests = nil, nil, nil, nil, nil
     seedCfg.forge, seedCfg.keyitems, seedCfg.server, seedCfg.player = nil, nil, nil, nil
     seedCfg.partymembers, seedCfg.visions, seedCfg.arena, seedCfg.arms = nil, nil, nil, nil
+    seedCfg.espers, seedCfg.ships = nil, nil
     game.blankRadarParts, game.blankAdamantite = false, false
     if save.apObj ~= nil and save.apObj == save.obj and save.autoDone then save.reskip = true end
     save.obj = nil     -- judge the loaded save again for this session
@@ -590,7 +591,7 @@ local function readInbox(initial)
             seedCfg.hidequests = f[3] == "1"
         elseif f[1] == "cfg" and f[2] == "forge" then
             seedCfg.forge = f[3] == "1"
-        elseif f[1] == "cfg" and (f[2] == "arena" or f[2] == "arms") then
+        elseif f[1] == "cfg" and (f[2] == "arena" or f[2] == "arms" or f[2] == "espers" or f[2] == "ships") then
             seedCfg[f[2]] = tonumber(f[3]) or 0
         elseif f[1] == "cfg" and f[2] == "keyitems" then
             seedCfg.keyitems = f[3] == "1"
@@ -1000,16 +1001,22 @@ end
 -- or it wrote the next chest's (1411, 1405). In an event on a gift's map, with its check not sent
 -- yet (its flag may be on already), an item pop-up is the gift of the nearest such NPC within TALK;
 -- written once per gift and loaded save, which the check then leaves alone.
+-- Round 136: a merchant ship's sale too, by the ship's live place; SHIP_TALK is a guess, and the
+-- log line gives the distance.
 state.giftPopups = {}
-state.GIFT_TALK = 500
+state.GIFT_TALK, state.SHIP_TALK = 500, 3000
+function state.giftOn(g)
+    return (seedCfg.radar or not g.radar) and (not g.ship or (seedCfg.ships or 0) >= 1)
+end
 function state.earlyGiftPopup()
     if not (seedCfg.gifts and sessionSave()) or game.OnField() then return end
     local mapId, best, bestAt = game.CurrentMap(), nil, nil
     for _, g in ipairs(game.GIFTS) do
-        if g.map == mapId and (seedCfg.radar or not g.radar) and state.giftPopups[g.key] ~= save.obj
+        if g.map == mapId and state.giftOn(g) and state.giftPopups[g.key] ~= save.obj
             and not state.reported["check|" .. g.key] and state.scouts[g.key] then
-            local d = PLACE.distance(g.x, g.y)
-            if d and d <= state.GIFT_TALK and (not bestAt or d < bestAt) then best, bestAt = g, d end
+            local d = g.ship and game.MerchantShipDistance(g.ship) or (not g.ship and PLACE.distance(g.x, g.y))
+            local reach = g.ship and state.SHIP_TALK or state.GIFT_TALK
+            if d and d <= reach and (not bestAt or d < bestAt) then best, bestAt = g, d end
         end
     end
     if not best then return end
@@ -1017,7 +1024,7 @@ function state.earlyGiftPopup()
     local ok, detail = game.ChestPopup(popupText(s), { text = s.item, flags = s.flags })
     if ok then
         state.giftPopups[best.key] = save.obj
-        log("chest pop-up for " .. best.key .. " before its check: " .. detail)
+        log(string.format("chest pop-up for %s before its check (%.0f away): %s", best.key, bestAt, detail))
     end
 end
 
@@ -1102,7 +1109,7 @@ local function scanBosses()
     -- Round 97 (the user): the one-time NPC gifts, by their flags; the pop-up waits for the gift's.
     if seedCfg.gifts and sessionSave() then
         for _, g in ipairs(game.GIFTS) do
-            if (seedCfg.radar or not g.radar) and game.GetFlag(g.flag) == true and report("check", g.key) then
+            if state.giftOn(g) and game.GetFlag(g.flag) == true and report("check", g.key) then
                 log("check " .. g.key)
                 local s = state.scouts[g.key]
                 if s and state.giftPopups[g.key] ~= save.obj then
@@ -1116,7 +1123,8 @@ local function scanBosses()
     -- with the fight's (and on its own for a fight won before this build).
     for _, b in ipairs(game.BOSSES) do
         local key = "boss:" .. b.group
-        local won = game.GetFlag(b.flag) == true and (not b.option or (seedCfg[b.option] or 0) >= b.need)
+        local won = (b.flag and game.GetFlag(b.flag) == true or b.progress and (game.ProgressValue(b.progress) or 0) >= b.value)
+            and (not b.option or (seedCfg[b.option] or 0) >= b.need)
         if won and report("check", key) then
             log("check " .. key)
             local s = state.scouts[key]
@@ -2162,8 +2170,12 @@ local function tick()
                     local okForge, written = pcall(game.ForgePatch)
                     log("forge: " .. tostring(written) .. " rows end the forge only with all eight weapons" .. (okForge and "" or " (failed)"))
                 end
+                if newSave and (seedCfg.espers or 0) >= 1 then
+                    local okHammer, written = pcall(game.RowItemToStandIn, game.GAIA_HAMMER.rows, game.GAIA_HAMMER.item)
+                    log("gaia hammer: " .. tostring(written) .. " Arena rows give the stand-in" .. (okHammer and "" or " (failed)"))
+                end
                 if newSave and seedCfg.gifts then
-                    local okGifts, written = pcall(game.GiftsPatch, seedCfg.radar)
+                    local okGifts, written = pcall(game.GiftsPatch, seedCfg.radar, (seedCfg.ships or 0) >= 1)
                     log("gifts: " .. tostring(written) .. " NPC gift rows give the stand-in" .. (okGifts and "" or " (failed)"))
                 end
                 state.mark("patches: prizes")

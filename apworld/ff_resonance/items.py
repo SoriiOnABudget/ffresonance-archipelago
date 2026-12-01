@@ -7,7 +7,7 @@ from BaseClasses import Item, ItemClassification, LocationProgressType
 from Options import OptionError
 
 from .data import (ADAMANTITE_ITEM, AIRSHIP_ITEM, BOSSES, CAPABILITIES, CHOCOBO_ITEM, CONTINENT_UNLOCKS, FILLER_VALUE, FORGE,
-                   FRAGMENT_ITEM, ITEMS, MAGICITE_ITEMS, POOL_ADDITIONS, PROGRESSION, RADAR_ITEM, RADAR_PARTS,
+                   FRAGMENT_ITEM, GAIA_HAMMER_ITEM, ITEMS, MAGICITE_ITEMS, POOL_ADDITIONS, PROGRESSION, RADAR_ITEM, RADAR_PARTS,
                    UNIT_ITEM_BASE)
 
 if TYPE_CHECKING:
@@ -93,6 +93,9 @@ def progression_ids(world: FFResonanceWorld) -> list[int]:
         chosen.append(CHOCOBO_ITEM)
     if not world.options.start_with_airship:
         chosen.append(AIRSHIP_ITEM)
+    # Round 136 (the user): Titan's rock needs the Gaia Hammer, which only the Arena gives in the game.
+    if world.options.include_espers:
+        chosen.append(GAIA_HAMMER_ITEM)
     # Three Progressive Radars replace individual radar parts when radar treasures are included.
     if world.options.include_radar_treasures:
         chosen = [ap_id for ap_id in chosen if ap_id not in RADAR_PARTS] + [RADAR_ITEM] * 3

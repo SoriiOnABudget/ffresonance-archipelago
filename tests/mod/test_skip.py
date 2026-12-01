@@ -360,9 +360,12 @@ assert lua("bossGroups[9004].isResultSkipOnWin") is False
 assert lua("#bossRows.StrEne_CompleteTrophyGet.ObtainItemList") == 1 and lua("#bossRows.StrEne_CompleteTrophyGet.ProgressList") == 1
 L.execute('libs["/Game/Datatable/Encount/DT_BattleGroup.DT_BattleGroup"] = nil')
 _bosses = [r.split("\t") for r in (paths.REPO / "data/bosses.tsv").read_text(encoding="utf8").splitlines()[1:]]
-_lua = [(b["group"], b["flag"]) for b in L.eval("G.BOSSES").values()]
-assert sorted(_lua) == sorted((int(r[0]), int(r[1])) for r in _bosses), "data/bosses.tsv and G.BOSSES differ"
-assert len({flag for _, flag in _lua}) == len(_lua), "a win flag is one boss"
+_lua = [(b["group"], b["flag"] or 0) for b in L.eval("G.BOSSES").values()]
+assert sorted(_lua) == sorted((int(r[0]), int(r[1] or 0)) for r in _bosses), "data/bosses.tsv and G.BOSSES differ"
+_flags = [flag for _, flag in _lua if flag]
+assert len(set(_flags)) == len(_flags), "a win flag is one boss"
+# Round 136: a boss with no win flag is won by its counter (Odin's Shadow)
+assert [(b["progress"], b["value"]) for b in L.eval("G.BOSSES").values() if not b["flag"]] == [(17, 30)]
 L.execute("shopRows = crystalRows")
 # Round 46: a shiny that is a location is blanked; a key item, a story spot and an open one are not
 L.execute("""

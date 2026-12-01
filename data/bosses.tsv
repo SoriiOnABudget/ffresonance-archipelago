@@ -58,3 +58,10 @@ group	flag	map	kind	name	reward	win_row	round	note	area	tier	level
 9945	908	3290	arms	Nunki			135	First awakening of the Ancient Whip (10697), which the pedestal needs in the bag; its win sets flag 908 and gives the awakened weapon		D	50
 9934	910	3290	arms	Vindemiatrix			135	First awakening of the Ancient Garment (11098), which the pedestal needs in the bag; its win sets flag 910 and gives the awakened weapon		D	50
 9940	912	3290	arms	Brachium			135	First awakening of the Ancient Accessory (12098), which the pedestal needs in the bag; its win sets flag 912 and gives the awakened weapon		D	50
+9908	92	3050	esper	Ramuh			136	Ramuh's zone on Mt. Thunderclap; the win sets flag 92 and adds his summon		A	20
+9909	96	1000	esper	Titan			136	The rock east of Grandport on the world map, which needs the Gaia Hammer in the bag; the win sets flag 96	Lanzelt	B	30
+9910	94	1000	esper	Ifrit			136	A world map door on Zoldaad's continent; the win sets flag 94	Zoldaad	B	33
+9911	95	1000	esper	Shiva			136	A world map zone on Mysidia's continent; the win sets flag 95	Mysidia	B	35
+9913		1000	esper	Odin's Shadow			136	Bladerain Stele's stone, then a point on Gronoa's world map; the win sets no flag, only counter 17 to 30	Gronoa	C	45
+9924	905	3290	arms	Elnath			136	First awakening of the Ancient Tome (10598), which merchant ship 3 sells; its win sets flag 905		D	50
+9943	911	3290	arms	Shaula			136	First awakening of the Ancient Cloak (11598), which merchant ship 2 sells; its win sets flag 911		D	50

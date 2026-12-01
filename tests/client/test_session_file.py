@@ -54,6 +54,7 @@ async def main():
     assert "cfg\tadamantite\t0" in lines, "round 133: an older seed keeps its Adamantite chests vanilla"
     assert "cfg\tarena\t0" in lines, "round 135: a seed without the option has no Arena locations"
     assert "cfg\tarms\t0" in lines, "round 135: nor Chamber of Arms locations"
+    assert "cfg\tespers\t0" in lines and "cfg\tships\t0" in lines, "round 136: nor espers or merchant ships"
     assert "cfg\tpartymembers\t1" in lines and "cfg\tvisions\t1" in lines, \
         "round 131: the shuffles for the welcome window, on in a seed without the options"
     assert "server\tarchipelago.gg:38281" in lines and "player\tJones" in lines, \

@@ -118,17 +118,17 @@ Final Fantasy Resonance:
   final_boss_fragments:
     # With the final_boss goal: how many Crystal Fragments you need before the way to the top of the
     # Crystal Tower opens. Every boss gives one when you beat it, story bosses, cave masters and the
-    # optional bosses alike, and each Arena rank and Chamber of Arms fight the options turn on. A
-    # number above the fragments the seed has is lowered to that.
+    # optional bosses alike, and each Arena rank, Chamber of Arms fight and esper the options turn
+    # on. A number above the fragments the seed has is lowered to that.
     #
     # You can define additional values between the minimum and maximum values.
     # Minimum value is 0
-    # Maximum value is 59
+    # Maximum value is 66
     14: 50
     random: 0
     random-low: 0 # random value weighted towards lower values
     random-high: 0 # random value weighted towards higher values
-    random-range-0-59: 0 # random value between 0 and 59
+    random-range-0-66: 0 # random value between 0 and 66
 
   #########
   # Start #
@@ -269,6 +269,21 @@ Final Fantasy Resonance:
     # location holds. Each needs its base weapon, which becomes a progression item. The Hammer and
     # the Garment are radar treasures, so their two need include_radar_treasures. The fights are at
     # level 50.
+    'false': 50
+    'true': 0
+
+  include_espers:
+    # The esper fights are locations, each with a Crystal Fragment: Ramuh, Titan, Ifrit, Shiva and
+    # Odin's Shadow. Titan's rock needs the Gaia Hammer, which becomes a key item in the pool. Bahamut
+    # is left out. The fights are at levels 20 to 45.
+    'false': 50
+    'true': 0
+
+  include_merchant_ships:
+    # The merchant ships' four one-time sales are locations: what you buy from each ship is an
+    # Archipelago item. They need the Airship, and cost 35,000 to 60,000 gil, which logic does not
+    # count. With the Chamber of Arms on, the Ancient Cloak and Tome they sell open two more
+    # pedestals.
     'false': 50
     'true': 0
 

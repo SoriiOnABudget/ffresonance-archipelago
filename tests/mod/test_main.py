@@ -110,8 +110,12 @@ G.QUEST_COLORS = { on = false }
 G.GIFTS = { { key = "gift:1400", flag = 1400, row = "FEV_Town_01Gra_05_981_01", map = 2016, x = 25910, y = -4960 },
             { key = "gift:1405", flag = 1405, row = "FEV_Town_08Gro_01_1540_01", map = 2150, x = 4635, y = -4670, radar = true },
             { key = "gift:1401", flag = 1401, row = "FEV_Town_09Pha_01_1232_01", map = 2170, x = 1100, y = 20810 },
-            { key = "gift:1413", flag = 1413, row = "FEV_Town_09Pha_01_9012_02", map = 2170, x = 1165, y = 525 } }
-function G.GiftsPatch(radar) G.giftPatches = (G.giftPatches or 0) + 1; G.giftRadar = radar; return 9 end
+            { key = "gift:1413", flag = 1413, row = "FEV_Town_09Pha_01_9012_02", map = 2170, x = 1165, y = 525 },
+            { key = "ship:946", flag = 946, row = "GimEv_MerchantShip_Buy_02", map = 1000, ship = "BP_MapGimmick_MerchantShip_C_3" } }
+function G.GiftsPatch(radar, ships)
+  G.giftPatches, G.giftRadar, G.giftShips = (G.giftPatches or 0) + 1, radar, ships
+  return 9
+end
 function G.QuestColorHook() if G.QUEST_COLORS.hooked then return nil end G.QUEST_COLORS.hooked = true return "registered" end
 function G.QuestRewardColors(spans, say)
   G.questSpans = spans
@@ -186,7 +190,7 @@ function G.VisionShopGuard() return nil end
 G.CRYSTALS = { { event = 10, map = 10200, flag = 1000 } }
 function G.CrystalsPatch() G.crystalPatches = (G.crystalPatches or 0) + 1; return 3 end
 G.BOSSES = { { group = 9079, flag = 146 }, { group = 9083, flag = 215 }, { group = 9704, flag = 116, option = "arena", need = 1 },
-  { group = 9922, flag = 907, option = "arms", need = 1 } }
+  { group = 9922, flag = 907, option = "arms", need = 1 }, { group = 9913, progress = 17, value = 30, option = "espers", need = 1 } }
 function G.BossesPatch() G.bossPatches = (G.bossPatches or 0) + 1; return 2 end
 G.QUESTS = { { key = "quest:13", counter = 28, value = 40, map = 2030, before = 30, rows = { "SubEv_C01_Zairu_04" },
                key2 = "quest2:13", item2 = -1 },
@@ -2540,7 +2544,8 @@ print("forge: ok")
 # v0.31.1 already holds 144 and gets 145 alone.
 VISION_MOOGLE_FLAG, MOOGLE_SCENE_SEEN, ZOLDAAD_CASTLE = 144, 145, 3160
 for keyitems in ("1", "0"):
-    inbox(f"seed\tS107{keyitems}:0:1\ncfg\topenworld\t1\ncfg\tkeyitems\t{keyitems}\n", "w")
+    # Round 136: the espers' cfg line rides along: with it, the Arena's hammer gives the stand-in
+    inbox(f"seed\tS107{keyitems}:0:1\ncfg\topenworld\t1\ncfg\tkeyitems\t{keyitems}\ncfg\tespers\t{keyitems}\n", "w")
     L, G = boot5("SD_107_" + keyitems, "0", {})
     L.globals().G = G
     L.execute(SCALE_STUB)
@@ -2548,6 +2553,8 @@ for keyitems in ("1", "0"):
 function G.GetFlag(i) return G.flags107[i] == true end
 function G.SetFlag(i, on) G.flags107[i] = on; G.flagSets = G.flagSets + 1; return "ok", "" end
 function G.ThroneKeyRowsPatch() G.rowPatches = G.rowPatches + 1; return 4 end
+G.GAIA_HAMMER = { item = 10499, rows = {} }
+function G.RowItemToStandIn(rows, item) G.hammerPatches = (G.hammerPatches or 0) + 1; return 2 end
 function G.ThroneKeyTriggerOff() G.triggerCalls = G.triggerCalls + 1; return 0 end
 G.map = 2030""")
     G.chests = L.table()
@@ -2566,6 +2573,7 @@ G.map = 2030""")
         assert G.rowPatches >= 1 and G.triggerCalls >= 1, (G.rowPatches, G.triggerCalls)
     else:
         assert G.rowPatches == 0 and G.triggerCalls == 0, "key items not in the pool: the game's own key stays"
+    assert (G.hammerPatches or 0) == (1 if keyitems == "1" else 0), G.hammerPatches
 inbox("seed\tS107v:0:1\ncfg\topenworld\t1\n", "w")
 L, G = boot5("SD_107_v0311", "0", {})
 L.globals().G = G
@@ -3081,7 +3089,7 @@ L.execute("G.wonFlags[146] = true")
 tick(4)
 # Round 97 (the user): with the gifts' cfg line, the gift rows are patched once per save, a gift
 # reports by its flag, and its pop-up waits for the gift's; the Magi-tenna's only with the radar
-assert G.giftPatches == 1 and not G.giftRadar, (G.giftPatches, G.giftRadar)
+assert G.giftPatches == 1 and not G.giftRadar and not G.giftShips, (G.giftPatches, G.giftRadar, G.giftShips)
 assert any("gifts: 9 NPC gift rows give the stand-in" in x for x in logs()), logs()
 L.execute("G.wonFlags[1400] = true; G.wonFlags[1405] = true")
 tick(4)
@@ -3113,6 +3121,15 @@ assert f"boss:{SHERATAN}" not in read("ap_out.txt"), "no Chamber of Arms without
 inbox("cfg\tarms\t1\n", "a")
 tick(4)
 assert f"check\tboss:{SHERATAN}\n" in read("ap_out.txt")
+# Round 136: Odin's Shadow sets no flag; his win is counter 17 at 30
+ODIN, ODIN_COUNTER, ODIN_WON = 9913, 17, 30
+L.execute(f"G.progress[{ODIN_COUNTER}] = {ODIN_WON - 10}")
+inbox("cfg\tespers\t1\n", "a")
+tick(4)
+assert f"boss:{ODIN}" not in read("ap_out.txt"), "the fight not won yet"
+L.execute(f"G.progress[{ODIN_COUNTER}] = {ODIN_WON}")
+tick(4)
+assert f"check\tboss:{ODIN}\n" in read("ap_out.txt") and f"check\tfragment:{ODIN}\n" in read("ap_out.txt")
 # Round 98 (the user): a gift's check came after its pop-up had closed. In an event on its map, a
 # pop-up is the gift of the nearest NPC whose check is not sent; the check writes no second one
 SIAN, NEAR_THE_CAT, FAR_FROM_BOTH = 2170, "{ x = 1200, y = 600 }", "{ x = 9000, y = 9000 }"
@@ -3133,6 +3150,28 @@ assert len(G.popups) == written + 1, "once"
 L.execute("G.wonFlags[1413] = true")
 tick(4)
 assert "check\tgift:1413\n" in read("ap_out.txt") and len(G.popups) == written + 1, "the check writes no second pop-up"
+# Round 136: a merchant ship's sale is a gift on the world map, by the ship's live place, and
+# only with the seed's cfg ships
+SHIP_2 = "BP_MapGimmick_MerchantShip_C_3"
+inbox(b64_scout("ship:946", "Cloak", "Bob", 0, 0), "a")
+L.execute(f"function G.MerchantShipDistance(name) if name == '{SHIP_2}' then return G.shipAway end end")
+G.map, G.shipAway = 1000, 9000
+tick(3)
+assert len(G.popups) == written + 1, "the ship is far off"
+G.shipAway = 800
+tick(3)
+assert len(G.popups) == written + 1, "no cfg ships: the sale is no location"
+L.execute("G.wonFlags[946] = true")
+tick(4)
+assert "ship:946" not in read("ap_out.txt")
+L.execute("G.wonFlags[946] = nil")
+inbox("cfg\tships\t1\n", "a")
+tick(3)
+assert len(G.popups) == written + 2 and G.popups[written + 2] == "You found Bob's:\nCloak", list(G.popups.values())
+assert any("chest pop-up for ship:946 before its check (800 away)" in x for x in logs()), logs()
+L.execute("G.wonFlags[946] = true")
+tick(4)
+assert "check\tship:946\n" in read("ap_out.txt") and len(G.popups) == written + 2, "the check writes no second pop-up"
 G.onField = True
 L.execute("function G.PlayerPose() return { x = 15000, y = -55300 } end")
 G.map = 3280

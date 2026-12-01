@@ -2764,7 +2764,8 @@ G.BOSSES = {
     -- Round 134, Stage B.2a: bosses on a map with another boss
     { group = 9904, flag = 1258 }, { group = 9042, flag = 1259 },
     -- Round 135: bosses behind an option, sent when the seed's `cfg <option>` is at least `need`,
-    -- and left to their own scaling. The Arena's ranks, each by its first clear's flag and keyed
+    -- and left to their own scaling. A boss whose win sets no flag is won once its counter
+    -- (`progress`) reaches `value` (round 136). The Arena's ranks, each by its first clear's flag and keyed
     -- by its last fight (their fights scale as ARENA_BOSS_GROUPS says).
     { group = 9704, flag = 116, option = "arena", need = 1 }, { group = 9709, flag = 117, option = "arena", need = 2 },
     { group = 9715, flag = 118, option = "arena", need = 3 }, { group = 9720, flag = 119, option = "arena", need = 4 },
@@ -2773,6 +2774,12 @@ G.BOSSES = {
     { group = 9927, flag = 906, option = "arms", need = 1 }, { group = 9922, flag = 907, option = "arms", need = 1 },
     { group = 9945, flag = 908, option = "arms", need = 1 }, { group = 9934, flag = 910, option = "arms", need = 1 },
     { group = 9940, flag = 912, option = "arms", need = 1 },
+    -- Round 136: the Tome's and the Cloak's, whose weapons the merchant ships sell.
+    { group = 9924, flag = 905, option = "arms", need = 1 }, { group = 9943, flag = 911, option = "arms", need = 1 },
+    -- Round 136: the espers. Odin's Shadow's win only moves counter 17 to 30.
+    { group = 9908, flag = 92, option = "espers", need = 1 }, { group = 9909, flag = 96, option = "espers", need = 1 },
+    { group = 9910, flag = 94, option = "espers", need = 1 }, { group = 9911, flag = 95, option = "espers", need = 1 },
+    { group = 9913, progress = 17, value = 30, option = "espers", need = 1 },
 }
 -- Win rows whose own reward is the location's item now: the 15 cave masters' Magicite, and
 -- Sephiroth's vision.
@@ -3256,13 +3263,14 @@ end
 -- case the scene starts before the mod sees the trigger.
 G.THRONE_KEY = { item = 20021, map = 3160, event = "SubEv_Dng_06Zol_44_GimEv_03", never = "{progress:0}<0",
                  rows = { SubEv_Dng_06Zol_44_GimEv_03_A = true, SubEv_Dng_06Zol_44_GimEv_03_B = true } }
-function G.ThroneKeyRowsPatch()
-    local T, written = G.THRONE_KEY, 0
+-- Each talk row in `rows` gives the stand-in in place of `item`. Returns the entries written.
+function G.RowItemToStandIn(rows, item)
+    local written = 0
     EachTalkRow(function(key, row)
-        if not T.rows[key] then return end
+        if not rows[key] then return end
         local list = row.ObtainItemList
         for i = 1, #list do
-            if Int(list[i].ID) == T.item then
+            if Int(list[i].ID) == item then
                 list[i].ID = BOSS_STAND_IN
                 written = written + 1
             end
@@ -3270,6 +3278,10 @@ function G.ThroneKeyRowsPatch()
     end)
     return written
 end
+function G.ThroneKeyRowsPatch() return G.RowItemToStandIn(G.THRONE_KEY.rows, G.THRONE_KEY.item) end
+-- Round 136: with the espers on, the Gaia Hammer is in the pool, and Titan's rock asks for exactly
+-- one ({item:10499}==1). The Arena's rank 2 first clear gives the stand-in in its place.
+G.GAIA_HAMMER = { item = 10499, rows = { Arena_RankRewardGet2_First = true } }
 -- How many of the squad leader's triggers were turned off now. Call each tick on the map: a map
 -- load makes the trigger again as the game made it.
 function G.ThroneKeyTriggerOff()
@@ -3603,11 +3615,12 @@ end
 -- The NPC gifts' rows give the stand-in in place of their items, as the cave masters' do, so the
 -- gift's pop-up comes up for the location's item. The gift sets its flag before the pop-up shows,
 -- so the check writes it. The Magi-tenna's gift is a location only with the radar treasures
--- (`radar`). Returns the rows written.
-function G.GiftsPatch(radar)
+-- (`radar`), and a merchant ship's sale only with the ships (`ships`, round 136); a sale still
+-- takes its gil. Returns the rows written.
+function G.GiftsPatch(radar, ships)
     local rows = {}
     for _, g in ipairs(G.GIFTS) do
-        if radar or not g.radar then rows[g.row] = true end
+        if (radar or not g.radar) and (ships or not g.ship) then rows[g.row] = true end
     end
     local written = 0
     EachTalkRow(function(key, row)
@@ -4882,6 +4895,24 @@ function G.NewStartWhere(a)
     local d = math.sqrt((pose.x - a.x) ^ 2 + (pose.y - a.y) ^ 2)
     return map == a.map and d or nil, string.format("map %s (arrival %d), pawn %s at %.0f, %.0f, %.0f, %.0f from the arrival",
         tostring(map), a.map, pose.class, pose.x, pose.y, pose.z, d), pose.z
+end
+
+-- Round 136: how far the player stands from the merchant ship `name` (its actor in Wld_GD), or
+-- nil. The ships sail, so the place is read live.
+G.MERCHANT_SHIP_CLASS = "BP_MapGimmick_MerchantShip_C"
+function G.MerchantShipDistance(name)
+    local pose = G.PlayerPose()
+    if not pose then return nil end
+    local okAll, all = pcall(FindAllOf, G.MERCHANT_SHIP_CLASS)
+    for _, ship in ipairs(okAll and all or {}) do
+        local full = Alive(ship) and ship:GetFullName()
+        if full and full:sub(-#name - 1) == "." .. name then
+            local at
+            pcall(function() at = ship:K2_GetActorLocation() end)
+            if at then return math.sqrt((pose.x - at.X) ^ 2 + (pose.y - at.Y) ^ 2) end
+        end
+    end
+    return nil
 end
 
 -- Moves each airship actor on the map that stands farther than `far` from `a` to it. step(what)

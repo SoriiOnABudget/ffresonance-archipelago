@@ -2053,6 +2053,7 @@ local function talkTable(name, parents)
       SubEv_Dng_06Zol_44_GimEv_03_A = { ObtainItemList = { { ID = 20021, Num = 1 } } },
       SubEv_Dng_06Zol_44_GimEv_03_B = { ObtainItemList = { { ID = 20021, Num = 1 } } },
       SubEv_Dng_06Zol_44_GimEv_04 = { ObtainItemList = { { ID = 20, Num = 1 } } },
+      Arena_RankRewardGet2_First = { ObtainItemList = { { ID = 29001, Num = 1 }, { ID = 10499, Num = 1 }, { ID = -1, Num = 2000 } } },
       C01_ArijigokuWin = { ContinuousEventList = {
         { Condition = "!{flag:10}", EventId = FName("C01_ArijigokuWin_01") },
         { Condition = "{flag:10}", EventId = FName("C01_ArijigokuWin_02") } } },
@@ -2137,6 +2138,13 @@ for table in ("cdtTalk", "gimTalk"):
         assert L.eval(f"{table}.rows.{row}.ObtainItemList[1].ID") == STAND_IN, (table, row)
     assert L.eval(f"{table}.rows.SubEv_Dng_06Zol_44_GimEv_04.ObtainItemList[1].ID") == SPY_GIFT
 assert L.eval("G.ThroneKeyRowsPatch()") == 0, "nothing to write the second time"
+# Round 136: with the espers on, the Arena's rank 2 clear gives the stand-in for the Gaia Hammer;
+# the Proof of Victory and the gil stay
+PROOF, GIL = 29001, -1
+assert L.eval("G.RowItemToStandIn(G.GAIA_HAMMER.rows, G.GAIA_HAMMER.item)") == 2, "both tables"
+for table in ("cdtTalk", "gimTalk"):
+    ids = [L.eval(f"{table}.rows.Arena_RankRewardGet2_First.ObtainItemList[{i}].ID") for i in (1, 2, 3)]
+    assert ids == [PROOF, STAND_IN, GIL], (table, ids)
 L.execute(r'''
 local function trigger(event)
   local a = { m_EventList = { { Condition = "{item:20021}==0", EventId = FName(event) } }, m_GimmickCondition = 0, collision = true }
@@ -2593,6 +2601,7 @@ questRows = {
   SubEv_C05_MogChase_06_NPC01_01 = { ObtainItemList = itemList({ { 33, 1 } }) },
   FEV_Town_01Gra_05_981_01 = { ObtainItemList = itemList({ { 10113, 1 }, { 11014, 1 } }) },
   FEV_Town_08Gro_01_1540_01 = { ObtainItemList = itemList({ { 27006, 1 } }) },
+  GimEv_MerchantShip_Buy_02 = { ObtainItemList = itemList({ { 11598, 1 } }) },
 }
 questTable = { rows = questRows, ParentTables = {} }
 function questTable:IsValid() return true end
@@ -2629,13 +2638,40 @@ assert L.eval("G.QuestsPatch(true)") == 0
 # Round 97 (the user): an NPC gift's row gives the stand-in in place of both its items; the
 # Magi-tenna's only with the radar treasures
 GIFT_ROWS = 7   # round 98: 1407 and 1409 left out; 1403 unreachable at story 8000
-assert L.eval("#G.GIFTS") == GIFT_ROWS and L.eval("G.GIFTS[1].key") == "gift:1400" and L.eval("G.GIFTS[1].flag") == 1400
+SHIP_SALES = 4  # round 136: the merchant ships' sales go with the gifts; ship 5's radar part is out
+assert L.eval("#G.GIFTS") == GIFT_ROWS + SHIP_SALES and L.eval(f"G.GIFTS[{GIFT_ROWS + 1}].ship") == "BP_MapGimmick_MerchantShip_C_4"
+assert L.eval("G.GIFTS[1].key") == "gift:1400" and L.eval("G.GIFTS[1].flag") == 1400
 assert L.eval("G.GIFTS[1].map") == 2016 and L.eval("G.GIFTS[1].x") == 25910, "round 98: where the NPC stands"
 assert L.eval("G.GiftsPatch(false)") == 1
+assert L.eval("rewards('GimEv_MerchantShip_Buy_02')") == "11598x1", "no ships: the sale stays the game's"
+assert L.eval("G.GiftsPatch(false, true)") == 1 and L.eval("rewards('GimEv_MerchantShip_Buy_02')") == STAND_IN_POTION
 assert L.eval("rewards('FEV_Town_01Gra_05_981_01')") == STAND_IN_POTION, "the Lunar Sword and the Brigandine go"
 assert L.eval("rewards('FEV_Town_08Gro_01_1540_01')") == "27006x1", "no radar treasures: the Magi-tenna stays"
 assert L.eval("G.GiftsPatch(true)") == 1 and L.eval("rewards('FEV_Town_08Gro_01_1540_01')") == STAND_IN_POTION
 assert L.eval("G.GiftsPatch(true)") == 0, "once"
+# Round 136: a merchant ship sails, so its distance is read from its live actor, matched by name
+L.execute("""
+prevPoseShip, prevFindAllShip = G.PlayerPose, FindAllOf
+G.PlayerPose = function() return { x = 1000, y = 0 } end
+local function shipActor(name, x)
+  local a = {}
+  function a:IsValid() return true end
+  function a:HasAnyInternalFlags() return false end
+  function a:HasAnyFlags() return false end
+  function a:GetFullName() return "BP_MapGimmick_MerchantShip_C /Game/Map/Wld/GD/Wld_GD.Wld_GD:PersistentLevel." .. name end
+  function a:K2_GetActorLocation() return { X = x, Y = 0, Z = 0 } end
+  return a
+end
+FindAllOf = function(c)
+  if c == "BP_MapGimmick_MerchantShip_C" then
+    return { shipActor("BP_MapGimmick_MerchantShip_C_14", 1000), shipActor("BP_MapGimmick_MerchantShip_C_4", 4000) }
+  end
+  return prevFindAllShip(c)
+end
+""")
+assert L.eval("G.MerchantShipDistance('BP_MapGimmick_MerchantShip_C_4')") == 3000, "not _C_14, which ends the same"
+assert L.eval("G.MerchantShipDistance('BP_MapGimmick_MerchantShip_C_0')") is None
+L.execute("G.PlayerPose, FindAllOf = prevPoseShip, prevFindAllShip")
 # quests.lua, generated from data/quests.tsv: 31 quests (round 133: the three Mechabo quests), each with a counter, a value and rows
 assert L.eval("#G.QUESTS") == 31
 assert L.eval("G.QUESTS[1].key") == "quest:0" and L.eval("G.QUESTS[1].counter") == 1 and L.eval("G.QUESTS[1].value") == 50

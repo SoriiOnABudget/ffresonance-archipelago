@@ -18,6 +18,7 @@ Known work in progress:
 - A few NPCs and pickup spots that hold key items or visions in the base game are not shuffled locations yet and still give their normal contents, so you may get a key item or vision you already received from the multiworld. A quest's own fetch items (Ruby Fragments and the like) also stay where they are.
 - Espers are all rewarded in their vanilla manner (with the exception of Siren, which is granted from the start).
 - The Arena's ranks can be locations with `arena_ranks`, and seven Chamber of Arms fights with `include_chamber_of_arms` (both off by default; round 135).
+- The espers (Ramuh, Titan, Ifrit, Shiva, Odin's Shadow) can be locations with `include_espers`, and the merchant ships' sales with `include_merchant_ships` (both off by default; round 136). With the espers on, the Gaia Hammer is in the pool and the Arena no longer gives it. Keep the hammer in the bag for Titan's rock. A ship's sale still costs its gil.
 
 ## Installing a release
 

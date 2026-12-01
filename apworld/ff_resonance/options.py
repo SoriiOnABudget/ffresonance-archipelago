@@ -55,8 +55,8 @@ class FinalBossFragments(Range):
     """
     With the final_boss goal: how many Crystal Fragments you need before the way to the top of the
     Crystal Tower opens. Every boss gives one when you beat it, story bosses, cave masters and the
-    optional bosses alike, and each Arena rank and Chamber of Arms fight the options turn on. A
-    number above the fragments the seed has is lowered to that.
+    optional bosses alike, and each Arena rank, Chamber of Arms fight and esper the options turn
+    on. A number above the fragments the seed has is lowered to that.
     """
     display_name = "Final Boss Fragments"
     range_start = 0
@@ -205,6 +205,25 @@ class IncludeChamberOfArms(Toggle):
     display_name = "Include Chamber of Arms"
 
 
+class IncludeEspers(Toggle):
+    """
+    The esper fights are locations, each with a Crystal Fragment: Ramuh, Titan, Ifrit, Shiva and
+    Odin's Shadow. Titan's rock needs the Gaia Hammer, which becomes a key item in the pool. Bahamut
+    is left out. The fights are at levels 20 to 45.
+    """
+    display_name = "Include Espers"
+
+
+class IncludeMerchantShips(Toggle):
+    """
+    The merchant ships' four one-time sales are locations: what you buy from each ship is an
+    Archipelago item. They need the Airship, and cost 35,000 to 60,000 gil, which logic does not
+    count. With the Chamber of Arms on, the Ancient Cloak and Tome they sell open two more
+    pedestals.
+    """
+    display_name = "Include Merchant Ships"
+
+
 class IncludeAileensForge(Toggle):
     """
     Aileen's forge on the airship deck is eight locations: the first weapon you forge, the
@@ -336,6 +355,8 @@ class FFResonanceOptions(PerGameCommonOptions):
     include_aileens_forge: IncludeAileensForge
     arena_ranks: ArenaRanks
     include_chamber_of_arms: IncludeChamberOfArms
+    include_espers: IncludeEspers
+    include_merchant_ships: IncludeMerchantShips
     priority_bosses: PriorityBosses
     priority_story_bosses: PriorityStoryBosses
     excluded_regions: ExcludedRegions
@@ -351,7 +372,8 @@ option_groups = [
     OptionGroup("Start", [StartingContinent, StartingRoster, StartingCharacter1, StartingCharacter2,
                           StartingCharacter3, StartingCharacter4, StartWithChocobo,
                           StartWithAirship]),
-    OptionGroup("Locations", [IncludeRadarTreasures, IncludeSideQuests, HideQuestRewards, IncludeAileensForge, ArenaRanks, IncludeChamberOfArms, PriorityBosses,
+    OptionGroup("Locations", [IncludeRadarTreasures, IncludeSideQuests, HideQuestRewards, IncludeAileensForge, ArenaRanks, IncludeChamberOfArms, IncludeEspers,
+                              IncludeMerchantShips, PriorityBosses,
                               ExcludedRegions]),
     OptionGroup("Items", [ShufflePartyMembers, ShuffleVisions, ShuffleKeyItems, ExtraMagicite, EarlyHealingVision]),
 ]

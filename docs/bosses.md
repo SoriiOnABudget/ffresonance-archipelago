@@ -251,7 +251,7 @@ So only Ignis has a ready host on his own map. The others need a host chosen wit
 - Gilgamesh: counter 54 at 10 (9139, Siren's Tower's trap chest, map 3030), at 40 (9140, an NPC on the deck; gives the Genji Gloves) and at 80 (9141, an NPC on the world map; gives the Genji Armor).
 - The character-quest bosses, by the counter values their wins write (section "Tier 2: character-quest fights").
 
-`G.BOSSES` checks flags only; Odin, Gilgamesh and the quest bosses need a counter check (`progress` and `value`) added beside it.
+`G.BOSSES` checked flags only; Odin, Gilgamesh and the quest bosses need a counter check (`progress` and `value`) added beside it. Round 136 added it, for Odin's Shadow.
 
 Still left out: Umbra 9001 (a scripted loss), Ignis 9024 and 9025 (a scripted loss and the fight after it), Archwitch Fina 9037 (event-only maps), Behemoth 9051 (the user, round 72), the final fights 9053 to 9056, and the opening battlefield's fights 9057 to 9059.
 
@@ -270,6 +270,8 @@ Each esper's chain runs on its own counter. Every first step holds at story 8000
 
 - **The Gaia Hammer comes only from the Arena's rank 2 first clear** (`Arena_RankRewardGet2_First`). It is in no chest, shiny or shop. So Titan needs the Arena, or the hammer as a key item.
 - An esper's win row also adds its summon to both Finas (`AbilitySettings`). That stays as in the game.
+- **Built in round 136:** `include_espers` (off by default) makes Ramuh, Titan, Ifrit, Shiva and Odin's Shadow boss locations, each with a Crystal Fragment. The mod checks the first four by their win flags and Odin's Shadow by counter 17 at 30 (`progress` and `value` in `G.BOSSES`). Each chain's first step and fight are on one continent, and the chains run from counter 0, so each needs only its continent and its fight's rule (from the dump's weaknesses: Ramuh earth, Titan wind, Ifrit water, Shiva fire, Odin lightning). The fights keep their own levels. Bahamut is left out.
+- **Titan's rock asks for exactly one hammer** (`{item:10499}==1`). With the espers on, the Gaia Hammer is a key item in the pool, and the Arena's rank 2 row gives the stand-in in its place (`G.GAIA_HAMMER`), so the player cannot hold two. Whether the game counts an equipped hammer is not known: keep it in the bag.
 
 ### Tier 2: Gilgamesh and Ultima Weapon
 
@@ -285,6 +287,7 @@ These are steps of quests that are locations already. The named bosses could als
 - Each of the 12 pedestals in map 3290 has two fights. The first awakening (level 50) needs the pedestal's base weapon in the bag and its flag (901 to 912) off. Its win gives the awakened weapon and sets the flag.
 - **The second awakening (level 75) also needs the weapon's owner at level 70** (`{unitLevel:N}<70` turns it away). That is far past a seed's usual level, so leave it out.
 - A first awakening's win also sets flags 1237 and 944, and its pedestal is shown while the final weapon (`{item:10N97}`) is not held.
+- **Round 136:** with `include_merchant_ships` on as well, Elnath (Tome, 905) and Shaula (Cloak, 911) are locations too, as ships 3 and 2 sell their weapons. Their rules: lightning and wind.
 - **Built in round 135:** `include_chamber_of_arms` (off by default) makes the first awakenings boss locations, each with a Crystal Fragment, checked by its flag. Only the seven whose base weapon a location holds: Aldhafera (Katana, 902), Tegmine (Hammer, 904), Alhena (Firearm, 906), Sheratan (Rod, 907), Nunki (Whip, 908), Vindemiatrix (Garment, 910) and Brachium (Accessory, 912). The Hammer and the Garment are radar treasures, so their two need `include_radar_treasures`. Each fight needs its base weapon, which is a progression item while the option is on, and its rule is tier D at level 50 with the weakness from the dump. The other five (Alpherg, Dabih, Elnath, Sadalsuud, Shaula) wait: their weapons come from an enemy, Chloe's event or a merchant ship, none a location. The mod sends a fight's check only with the seed's `cfg arms`, and leaves the fights' scaling as it was. The win still gives the awakened weapon.
 - Each pedestal also has one to six more groups with no start of their own. They are likely the fight's later waves.
 
@@ -295,7 +298,7 @@ Where the base weapons come from:
 | Ancient Katana (10298), Firearm (10798), Rod (10898), Whip (10697), Accessory (12098) | chests: Crystal Tower, Oblivion Palace (two, behind Tablet Shards), Pharm, a Zoldaad dungeon |
 | Ancient Hammer (10497), Garment (11098) | radar treasures 6 and 2 |
 | Ancient Bow (10398) | Chloe's weapon event (`SubEv_C01_Chloe_Weapon_02`, after Secrets Unearthed) |
-| Ancient Cloak (11598), Tome (10598) | the merchant ships, 40,000 and 45,000 gil |
+| Ancient Cloak (11598), Tome (10598) | the merchant ships, 40,000 and 45,000 gil; locations with `include_merchant_ships` (round 136) |
 | Ancient Greatsword (10198), Cuirass (11398) | none in the tables: likely an enemy drop or steal |
 
 ### Arena

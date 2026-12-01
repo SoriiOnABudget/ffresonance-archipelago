@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 from BaseClasses import ItemClassification, Location, LocationProgressType, Region
 
 from .data import (ADAMANTITE_ITEM, AIRSHIP_AREA, AIRSHIP_ITEM, BOSSES, CHESTS, CONTINENT_UNLOCKS, FORGE, FRAGMENTS,
-                   GIFTS, RADAR, RADAR_ITEM,
+                   GIFTS, RADAR, RADAR_ITEM, SHIPS,
                    RADAR_PART_CHESTS, CRYSTALS, FINAL_AREA, ITEMS, OPEN_AREA, SHINIES, SIDE_QUESTS, TABLET_SHINIES)
 from .boss_logic import boss_rule
 from .items import FRAGMENT_NAME, GAME, FFResonanceItem, create_item, progression_ids
@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from .world import FFResonanceWorld
 
 ALL_LOCATIONS = (CHESTS + SHINIES + CRYSTALS + TABLET_SHINIES + BOSSES + FRAGMENTS + GIFTS + RADAR
-                 + RADAR_PART_CHESTS + SIDE_QUESTS + FORGE)
+                 + RADAR_PART_CHESTS + SIDE_QUESTS + FORGE + SHIPS)
 # The quests whose reward gives a vision: with visions not shuffled, the quest holds its own.
 QUEST_VISIONS = [loc for loc in SIDE_QUESTS if "vision" in loc]
 LOCATION_NAME_TO_ID: dict[str, int] = {loc["name"]: loc["id"] for loc in ALL_LOCATIONS}
@@ -33,6 +33,7 @@ location_name_groups["Story Bosses"] = {loc["name"] for loc in BOSSES if loc["ki
 location_name_groups["Cave Masters"] = {loc["name"] for loc in BOSSES if loc["kind"] == "cave"}
 location_name_groups["Arena"] = {loc["name"] for loc in BOSSES if loc["kind"] == "arena"}
 location_name_groups["Chamber of Arms"] = {loc["name"] for loc in BOSSES if loc["kind"] == "arms"}
+location_name_groups["Espers"] = {loc["name"] for loc in BOSSES if loc["kind"] == "esper"}
 
 # Sephiroth takes negligible damage at midgame levels even at minimum scaling, so priority_bosses
 # avoids placing required items on him.
@@ -63,13 +64,17 @@ class FFResonanceLocation(Location):
 
 
 def chosen_bosses(world: FFResonanceWorld) -> list[dict]:
-    """The boss locations the options turn on: the Arena's ranks up to arena_ranks, and the Chamber
-    of Arms' fights whose base weapon a chosen location holds (round 135)."""
+    """The boss locations the options turn on: the Arena's ranks up to arena_ranks, the Chamber of
+    Arms' fights whose base weapon a chosen location holds (round 135), and the espers (round 136)."""
     ranks = world.options.arena_ranks.value
-    weapons = {loc["vanilla"] for loc in CHESTS} | ({loc["vanilla"] for loc in RADAR}
-                                                    if world.options.include_radar_treasures else set())
-    arms = world.options.include_chamber_of_arms
-    return [b for b in BOSSES if b.get("arena", 0) <= ranks and ("weapon" not in b or (arms and b["weapon"] in weapons))]
+    weapons = {loc["vanilla"] for loc in CHESTS}
+    if world.options.include_radar_treasures:
+        weapons |= {loc["vanilla"] for loc in RADAR}
+    if world.options.include_merchant_ships:
+        weapons |= {loc["vanilla"] for loc in SHIPS}
+    arms, espers = world.options.include_chamber_of_arms, world.options.include_espers
+    return [b for b in BOSSES if b.get("arena", 0) <= ranks and (b["kind"] != "esper" or espers)
+            and ("weapon" not in b or (arms and b["weapon"] in weapons))]
 
 
 def create_regions_and_locations(world: FFResonanceWorld) -> None:
@@ -123,6 +128,8 @@ def create_regions_and_locations(world: FFResonanceWorld) -> None:
         chosen += SIDE_QUESTS
     if world.options.include_aileens_forge:
         chosen += FORGE
+    if world.options.include_merchant_ships:
+        chosen += SHIPS
     excluded = world.options.excluded_regions.value
     in_pool = set(progression_ids(world))
 

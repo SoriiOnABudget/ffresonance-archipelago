@@ -7,7 +7,7 @@ from worlds import AutoWorld
 from worlds.AutoWorld import call_all
 from test.general import gen_steps
 
-from ..data import ADAMANTITE_ITEM, AIRSHIP_ITEM, FORGE, BOSSES, CHESTS, FILLER_VALUE, FRAGMENTS, GIFTS, CHOCOBO_ITEM, MAGICITE_ITEMS, NO_ROUTE, POOL_ADDITIONS, RADAR, RADAR_ITEM, RADAR_PARTS, RADAR_PART_CHESTS, CONTINENT_UNLOCKS, CRYSTALS, FRAGMENT_ITEM, ITEMS, NO_BOX, SIDE_QUESTS, TABLET_SHINIES, PROGRESSION, SHINIES, SHUFFLE_ID_LIMIT, UNIT_ITEM_BASE
+from ..data import ADAMANTITE_ITEM, AIRSHIP_ITEM, FORGE, BOSSES, CHESTS, FILLER_VALUE, FRAGMENTS, GIFTS, CHOCOBO_ITEM, MAGICITE_ITEMS, NO_ROUTE, POOL_ADDITIONS, RADAR, RADAR_ITEM, RADAR_PARTS, RADAR_PART_CHESTS, CONTINENT_UNLOCKS, CRYSTALS, FRAGMENT_ITEM, ITEMS, NO_BOX, SIDE_QUESTS, TABLET_SHINIES, PROGRESSION, SHINIES, SHUFFLE_ID_LIMIT, UNIT_ITEM_BASE, SHIPS
 from .. import boss_logic
 from ..boss_logic import BOSS_NEEDS, BOSS_TIER, ELEMENTS, awakening, has_capability
 from ..data import CAPABILITIES
@@ -30,11 +30,19 @@ QUEST_SECOND_REWARDS = 17   # round 98: 9 quests give a second item or a vision,
 QUEST_ONLY_ITEMS = (20020, 20023, 20024, 20025, 20026, 20027, 20028, 20029, 20030, 20031, 20032)
 CAVE_MASTERS, STORY_BOSSES, OPTIONAL_BOSSES = 15, 29, 4   # round 71: ten more; round 72: Behemoth out; round 121: Adrastea; round 134: seven more
 ARENA_RANKS = 4   # round 135: one location per rank, behind arena_ranks
-ARMS_FIGHTS = 7   # round 135: the Chamber of Arms pedestals whose base weapon a location holds
-FRAGMENT_BOSSES = CAVE_MASTERS + STORY_BOSSES + OPTIONAL_BOSSES + ARENA_RANKS + ARMS_FIGHTS   # round 97: every boss gives one
-# The bosses TestBosses turns on: all but the Chamber of Arms (its own test turns it on).
-BOSSES_ON = [b for b in BOSSES if "weapon" not in b]
-FRAGMENTS_ON = [f for f in FRAGMENTS if "weapon" not in f]
+# Round 135: the Chamber of Arms pedestals whose base weapon a location holds; round 136: two more,
+# whose weapons the merchant ships sell.
+ARMS_FIGHTS = 9
+ESPERS = 5        # round 136: Ramuh, Titan, Ifrit, Shiva, Odin's Shadow
+FRAGMENT_BOSSES = (CAVE_MASTERS + STORY_BOSSES + OPTIONAL_BOSSES + ARENA_RANKS + ARMS_FIGHTS
+                   + ESPERS)   # round 97: every boss gives one
+ESPER_GROUPS = {int(b["key"].split(":")[1]) for b in BOSSES if b["kind"] == "esper"}
+# The bosses TestBosses turns on: all but the Chamber of Arms and the espers (their own tests).
+BOSSES_ON = [b for b in BOSSES if "weapon" not in b and b["kind"] != "esper"]
+FRAGMENTS_ON = [f for f in FRAGMENTS if "weapon" not in f and f["boss"] not in ESPER_GROUPS]
+TITAN, ODIN, GAIA_HAMMER = 9909, 9913, "Gaia Hammer"
+ELNATH, SHAULA = 9924, 9943   # the Tome's and the Cloak's pedestals
+SHIP_SALES = 4   # ship 5's radar part is left out
 TEGMINE, ANCIENT_HAMMER, SHERATAN = 9929, "Ancient Hammer", 9922   # a radar treasure's weapon, and a chest's
 ARENA_RANK_1, ARENA_RANK_2, ARENA_RANK_3 = 9704, 9709, 9715   # each rank's last fight keys it
 # Round 97: the NPC gifts are always locations, but the Magi-tenna's, which goes with the radar.
@@ -1283,7 +1291,8 @@ class TestData(FFResonanceTestBase):
         self.assertEqual(sum(1 for b in BOSSES if b["vanilla"] is not None), CAVE_MASTERS)
         kinds = [b["kind"] for b in BOSSES]
         self.assertEqual((kinds.count("cave"), kinds.count("story"), kinds.count("optional"), kinds.count("arena"),
-                          kinds.count("arms")), (CAVE_MASTERS, STORY_BOSSES, OPTIONAL_BOSSES, ARENA_RANKS, ARMS_FIGHTS))
+                          kinds.count("arms"), kinds.count("esper")),
+                         (CAVE_MASTERS, STORY_BOSSES, OPTIONAL_BOSSES, ARENA_RANKS, ARMS_FIGHTS, ESPERS))
         self.assertEqual(len(FRAGMENTS), FRAGMENT_BOSSES)
         areas = {b["key"]: b["area"] for b in BOSSES}
         self.assertEqual((areas[f"boss:{MARAUDER}"], areas[f"boss:{LIQUID_THUNDER}"]), ("Lanzelt", "Dirnado"))
@@ -1325,8 +1334,9 @@ class TestData(FFResonanceTestBase):
         self.assertEqual(LOCATION_KEY_TO_ID[f"fragment:{MARAUDER}"], 7_000_000_000 + MARAUDER)
         self.assertEqual(len(LOCATION_KEY_TO_ID), len(CHESTS) + len(SHINIES) + len(CRYSTALS) + len(TABLET_SHINIES)
                          + len(BOSSES) + len(FRAGMENTS) + len(GIFTS) + len(RADAR) + len(RADAR_PART_CHESTS)
-                         + len(SIDE_QUESTS) + len(FORGE))
+                         + len(SIDE_QUESTS) + len(FORGE) + len(SHIPS))
         self.assertEqual(LOCATION_KEY_TO_ID["gift:1400"], 8_000_000_000 + 1400)
+        self.assertEqual(LOCATION_KEY_TO_ID["ship:946"], 8_500_000_000 + 946)
         self.assertEqual(LOCATION_KEY_TO_ID["forge:8"], 6_200_000_000 + 8)
         self.assertEqual(LOCATION_KEY_TO_ID["quest:13"], 6_000_000_000 + 13)
 
@@ -1526,7 +1536,7 @@ class TestArena(FFResonanceTestBase):
         self.assertEqual(rank_2_rule(self.multiworld.state), rank_2.can_reach(self.multiworld.state))
 
     def test_the_fragments_needed_are_no_more_than_the_seed_has(self) -> None:
-        self.assertEqual(self.world.final_boss_fragments, FRAGMENT_BOSSES - ARENA_RANKS - ARMS_FIGHTS + 2)
+        self.assertEqual(self.world.final_boss_fragments, FRAGMENT_BOSSES - ARENA_RANKS - ARMS_FIGHTS - ESPERS + 2)
 
 
 class TestChamberOfArms(FFResonanceTestBase):
@@ -1567,4 +1577,74 @@ class TestChamberOfArmsOff(FFResonanceTestBase):
                           if b["name"] in {loc.name for loc in self.multiworld.get_locations(self.player)}])
         hammer = self.world.create_item(ANCIENT_HAMMER)
         self.assertFalse(hammer.advancement)
+
+
+class TestEspers(FFResonanceTestBase):
+    """Round 136: the espers are boss locations, and Titan's rock needs the Gaia Hammer, a key item."""
+    options = {"include_bosses": True, "include_espers": True}
+
+    def fight(self, group):
+        name = next(b["name"] for b in BOSSES if b["key"] == f"boss:{group}")
+        return self.multiworld.get_location(name, self.player)
+
+    def test_titan_needs_the_gaia_hammer(self) -> None:
+        titan = self.fight(TITAN)
+        self.collect_all_but([GAIA_HAMMER])
+        self.assertFalse(titan.can_reach(self.multiworld.state))
+        self.collect_by_name([GAIA_HAMMER])
+        self.assertTrue(titan.can_reach(self.multiworld.state))
+
+    def test_the_hammer_is_one_progression_item(self) -> None:
+        hammers = [i for i in self.multiworld.itempool if i.player == self.player and i.name == GAIA_HAMMER]
+        self.assertEqual(len(hammers), 1)
+        self.assertTrue(hammers[0].advancement)
+
+    def test_every_esper_is_a_location(self) -> None:
+        names = {loc.name for loc in self.multiworld.get_locations(self.player)}
+        for group in ESPER_GROUPS:
+            name = next(b["name"] for b in BOSSES if b["key"] == f"boss:{group}")
+            self.assertIn(name, names)
+            self.assertIn(f"{name} - Crystal Fragment", names)
+        self.assertEqual(self.fight(ODIN).parent_region.name, "Gronoa")
+        self.assertEqual(self.world.fill_slot_data()["include_espers"], 1)
+
+
+class TestEspersOff(FFResonanceTestBase):
+    options = {"include_bosses": True}
+
+    def test_no_esper_and_no_hammer(self) -> None:
+        names = {loc.name for loc in self.multiworld.get_locations(self.player)}
+        self.assertFalse([b["name"] for b in BOSSES if b["kind"] == "esper" and b["name"] in names])
+        self.assertNotIn(GAIA_HAMMER, [i.name for i in self.multiworld.itempool if i.player == self.player])
+
+
+class TestMerchantShips(FFResonanceTestBase):
+    """Round 136: the merchant ships' sales are locations that need the Airship, and the Cloak and
+    Tome they sell open two more Chamber of Arms pedestals."""
+    options = {"include_merchant_ships": True, "include_bosses": True, "include_chamber_of_arms": True,
+               "start_with_airship": False}
+
+    def test_a_sale_needs_the_airship(self) -> None:
+        sale = self.multiworld.get_location(next(s["name"] for s in SHIPS if s["key"] == "ship:946"), self.player)
+        self.collect_all_but(["Airship"])
+        self.assertFalse(sale.can_reach(self.multiworld.state))
+        self.collect_by_name(["Airship"])
+        self.assertTrue(sale.can_reach(self.multiworld.state))
+
+    def test_the_sales_and_their_pedestals(self) -> None:
+        names = {loc.name for loc in self.multiworld.get_locations(self.player)}
+        self.assertEqual(len([s for s in SHIPS if s["name"] in names]), SHIP_SALES)
+        for group in (ELNATH, SHAULA):
+            self.assertIn(next(b["name"] for b in BOSSES if b["key"] == f"boss:{group}"), names)
+        self.assertEqual(self.world.fill_slot_data()["include_merchant_ships"], 1)
+
+
+class TestChamberOfArmsWithoutShips(FFResonanceTestBase):
+    options = {"include_bosses": True, "include_chamber_of_arms": True}
+
+    def test_no_tome_or_cloak_pedestal(self) -> None:
+        names = {loc.name for loc in self.multiworld.get_locations(self.player)}
+        for group in (ELNATH, SHAULA):
+            self.assertNotIn(next(b["name"] for b in BOSSES if b["key"] == f"boss:{group}"), names)
+        self.assertFalse([s for s in SHIPS if s["name"] in names])
 
