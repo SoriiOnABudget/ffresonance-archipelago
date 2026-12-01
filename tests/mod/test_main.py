@@ -268,9 +268,10 @@ function G.MarkChatsPlayed(sd) G.chatsMarked = (G.chatsMarked or 0) + 1; return 
 function G.SaveData() return {} end
 G.ARENA, G.arenaWins = { map = 2016 }, {}
 G.SANCTISSIMUS = { map = 3250 }
-G.SHOP_SLOTS, G.SHOP_COLORS, G.shopRecords, G.shopMax, G.taken, G.shopPatches = {}, { on = true }, {}, {}, {}, 0
+G.SHOP_SLOTS, G.SHOP_BY_STANDIN, G.SHOP_COLORS, G.shopRecords, G.shopMax, G.taken, G.shopPatches = {}, {}, { on = true }, {}, {}, {}, 0
+G.SHOP = { HANDLED = 2 }
 function G.ShopKey(shop, item) return "shop:" .. shop .. ":" .. item end
-function G.ShopDoneMax(max) return max > 0 and max + 1 or 999 end
+function G.ShopDialogNames(names) return 0 end
 function G.ShopRecords() return G.shopRecords end
 function G.SetShopRecordMax(index, max) G.shopMax[index] = max; G.shopRecords[index].max = max end
 function G.TakeItem(id, n) G.taken[#G.taken + 1] = id; return "ok", "held 1 -> 0" end
@@ -3735,24 +3736,29 @@ L.execute("G.map = 1000")
 tick(1)
 print("sanctissimus steles: ok")
 
-# Round 138: shopsanity. A slot's save record bought with its limit still 1 is a purchase: the
-# check, the item taken back, and the limit raised to the game's own plus one; a record bought with
-# a raised limit is only sent again; one not bought with another limit (from before) gets 1
-X_POTION, MAGIC_STAFF, ETHER = 14, 10805, 3
-L.execute(f"""G.SHOP_SLOTS = {{ ["shop:25:{X_POTION}"] = {{ key = "shop:25:{X_POTION}", shop = 25, item = {X_POTION}, max = 5, name = "X-Potion" }},
-  ["shop:2:{MAGIC_STAFF}"] = {{ key = "shop:2:{MAGIC_STAFF}", shop = 2, item = {MAGIC_STAFF}, max = -1, name = "Staff" }},
-  ["shop:7:{ETHER}"] = {{ key = "shop:7:{ETHER}", shop = 7, item = {ETHER}, max = -1, name = "Ether" }} }}
-G.shopRecords = {{ {{ shop = 25, item = {X_POTION}, max = 1, bought = 1, index = 1 }},
-  {{ shop = 2, item = {MAGIC_STAFF}, max = 999, bought = 1, index = 2 }},
-  {{ shop = 7, item = {ETHER}, max = 3, bought = 0, index = 3 }} }}""")
-inbox("cfg\tshops\t1\n")
+# Round 138: shopsanity. A stand-in's save record bought with its limit still 1 is a purchase: the
+# check, the stand-in taken back, the limit set to HANDLED; a record bought with another limit is
+# only sent again; one not bought with another limit (from before) gets 1
+X_POTION, MAGIC_STAFF, ETHER, KNIFE_OF_POISON, HEALING_SPRING, SHURIKEN = 14, 10805, 3, 9, 19, 206
+L.execute(f"""for _, s in ipairs({{ {{ key = "shop:25:{X_POTION}", shop = 25, item = {X_POTION}, standin = {KNIFE_OF_POISON}, standinName = "Knife of Poison" }},
+  {{ key = "shop:2:{MAGIC_STAFF}", shop = 2, item = {MAGIC_STAFF}, standin = {HEALING_SPRING}, standinName = "Healing Spring" }},
+  {{ key = "shop:7:{ETHER}", shop = 7, item = {ETHER}, standin = {SHURIKEN}, standinName = "Shuriken" }} }}) do
+  G.SHOP_SLOTS[s.key] = s
+  G.SHOP_BY_STANDIN["shop:" .. s.shop .. ":" .. s.standin] = s
+end
+G.shopRecords = {{ {{ shop = 25, item = {KNIFE_OF_POISON}, max = 1, bought = 1, index = 1 }},
+  {{ shop = 2, item = {HEALING_SPRING}, max = 2, bought = 1, index = 2 }},
+  {{ shop = 7, item = {SHURIKEN}, max = 3, bought = 0, index = 3 }},
+  {{ shop = 25, item = {X_POTION}, max = 5, bought = 4, index = 4 }} }}""")
+inbox("cfg\tbosses\t1\ncfg\tshops\t1\n")
 tick(2)
 out = read("ap_out.txt")
 assert f"check\tshop:25:{X_POTION}\n" in out and f"check\tshop:2:{MAGIC_STAFF}\n" in out, out
-assert list(L.eval("G.taken").values()) == [X_POTION], "only the new purchase is taken back"
-assert L.eval("G.shopMax[1]") == 6 and L.eval("G.shopMax[3]") == 1 and L.eval("G.shopMax[2]") is None
-assert L.eval("G.shopPatches") >= 1, "the limits are written again after a purchase"
+assert list(L.eval("G.taken").values()) == [KNIFE_OF_POISON], "only the new purchase's stand-in is taken back"
+assert L.eval("G.shopMax[1]") == 2 and L.eval("G.shopMax[3]") == 1 and L.eval("G.shopMax[2]") is None
+assert L.eval("G.shopMax[4]") is None, "a record of the slot's own item is the game's"
+assert L.eval("G.shopPatches") >= 1, "the slots are written again after a purchase"
 tick(2)
-assert list(L.eval("G.taken").values()) == [X_POTION], "handled once"
+assert list(L.eval("G.taken").values()) == [KNIFE_OF_POISON], "handled once"
 print("shops: ok")
 

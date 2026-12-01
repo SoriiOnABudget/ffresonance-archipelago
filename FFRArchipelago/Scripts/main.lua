@@ -1628,29 +1628,33 @@ end
 -- Round 131 (the user): the seed's own settings, not what every seed has (scaling, continents):
 -- the goal and what it needs, what is shuffled, and which optional checks are on.
 state.WELCOME_DELAY_TICKS = 2
--- Shopsanity (round 138): the shop list's limits, from the save's records (game.ShopListPatch).
-state.shopPatch = function()
+-- Shopsanity (round 138): the shop list's slots, from the save's records (game.ShopListPatch): a
+-- slot whose stand-in was bought is done.
+state.shopDone = function()
     local done = {}
     for _, r in ipairs(game.ShopRecords()) do
-        local slot = game.SHOP_SLOTS[game.ShopKey(r.shop, r.item)]
+        local slot = game.SHOP_BY_STANDIN[game.ShopKey(r.shop, r.item)]
         if slot and r.bought >= 1 then done[slot.key] = true end
     end
-    local ok, written = pcall(game.ShopListPatch, done)
-    log("shops: " .. tostring(written) .. " slots' limits written" .. (ok and "" or " (failed)"))
+    return done
 end
--- Each pass with the seed's shops on: a slot's record bought with its limit still 1 is a new
--- purchase (the check, the item taken back, the limit raised); one bought before is sent again
--- (report keeps it once); one not bought whose record has another limit (made before this build)
--- gets 1.
+state.shopPatch = function()
+    local ok, written = pcall(game.ShopListPatch, state.shopDone())
+    log("shops: " .. tostring(written) .. " slots written" .. (ok and "" or " (failed)"))
+end
+-- Each pass with the seed's shops on: a stand-in's record bought with its limit still 1 is a new
+-- purchase (the check, the stand-in taken back, the limit set to HANDLED, the slot back to its own
+-- item); one bought before is sent again (report keeps it once); one not bought whose record has
+-- another limit gets 1.
 state.shopTick = function()
     local bought = false
     for _, r in ipairs(game.ShopRecords()) do
-        local slot = game.SHOP_SLOTS[game.ShopKey(r.shop, r.item)]
+        local slot = game.SHOP_BY_STANDIN[game.ShopKey(r.shop, r.item)]
         if slot and r.bought >= 1 and r.max == 1 then
             bought = true
-            game.SetShopRecordMax(r.index, game.ShopDoneMax(slot.max))
+            game.SetShopRecordMax(r.index, game.SHOP.HANDLED)
             local code, detail = game.TakeItem(r.item, 1)
-            log("shops: " .. slot.key .. " bought; " .. slot.name .. " taken back: " .. code .. ", " .. detail)
+            log("shops: " .. slot.key .. " bought; " .. slot.standinName .. " taken back: " .. code .. ", " .. detail)
             if report("check", slot.key) then log("check " .. slot.key) end
             local s = state.scouts[slot.key]
             -- Your own item comes back as "Received ...": one line is enough (the user).
@@ -1664,14 +1668,15 @@ state.shopTick = function()
     if bought then state.shopPatch() end
     local shop = game.SHOP_COLORS.on and game.ShopOnScreen()
     if not shop then return end
-    local done, spans = {}, {}
-    for _, r in ipairs(game.ShopRecords()) do
-        if r.shop == shop and r.bought >= 1 then done[game.ShopKey(r.shop, r.item)] = true end
-    end
+    local done, spans, names = state.shopDone(), {}, {}
     for key, slot in pairs(game.SHOP_SLOTS) do
         local s = slot.shop == shop and not done[key] and state.scouts[key]
-        if s then spans[slot.name] = { text = s.item, flags = s.flags, show = s.item } end
+        if s then
+            spans[slot.standinName] = { text = s.item, flags = s.flags, show = s.item }
+            names[slot.standinName] = s.item
+        end
     end
+    pcall(game.ShopDialogNames, names)
     local C = game.SHOP_COLORS
     local lines = game.ShopNameColors(spans, C.trace)
     for _, line in ipairs(lines) do

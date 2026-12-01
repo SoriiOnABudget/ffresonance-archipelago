@@ -2188,23 +2188,29 @@ L.execute("steleFlags = {}; prevGet, prevSet = G.GetFlag, G.SetFlag; "
 assert L.eval("G.ReadSteles()") == 3 and L.eval("steleFlags[617] and steleFlags[620]") is True
 assert L.eval("G.ReadSteles()") == 0
 L.execute("G.GetFlag, G.SetFlag = prevGet, prevSet")
-# Round 138: shopsanity. A slot not bought gets a limit of 1; one bought, the game's own plus one
-# (999 for none); entries that are no location are left alone
-X_POTION, HI_POTION, BROADSWORD = 14, 2, 10101
+# Round 138: shopsanity. A slot not bought sells its stand-in, one at most, at the ratio that keeps
+# its price; one bought, its own item at its own limit and ratio; entries that are no location stay
+X_POTION, HI_POTION, BROADSWORD, KNIFE_OF_POISON, HEALING_SPRING = 14, 2, 10101, 9, 19
 L.execute(f'''
-G.SHOP_SLOTS = {{ ["shop:25:{X_POTION}"] = {{ key = "shop:25:{X_POTION}", max = 5 }},
-                  ["shop:25:{HI_POTION}"] = {{ key = "shop:25:{HI_POTION}", max = -1 }},
-                  ["shop:2001:{BROADSWORD}"] = {{ key = "shop:2001:{BROADSWORD}", max = -1 }} }}
-shopRows = {{ {{ ShopID = 25, ItemList = {{ {{ ItemId = {X_POTION}, MaxOrderNum = 5 }}, {{ ItemId = {HI_POTION}, MaxOrderNum = -1 }},
-                                             {{ ItemId = 99, MaxOrderNum = -1 }} }} }},
-             {{ ShopID = 2001, ItemList = {{ {{ ItemId = {BROADSWORD}, MaxOrderNum = -1 }} }} }} }}
+G.SHOP_BY_ITEM, G.SHOP_BY_STANDIN = {{}}, {{}}
+for _, s in ipairs({{ {{ key = "shop:25:{X_POTION}", shop = 25, item = {X_POTION}, max = 5, ratio = 1.0, standin = {KNIFE_OF_POISON}, standinRatio = 6.0 }},
+                      {{ key = "shop:25:{HI_POTION}", shop = 25, item = {HI_POTION}, max = -1, ratio = 1.0, standin = {HEALING_SPRING}, standinRatio = 0.16 }},
+                      {{ key = "shop:2001:{BROADSWORD}", shop = 2001, item = {BROADSWORD}, max = -1, ratio = 1.0, standin = {KNIFE_OF_POISON}, standinRatio = 0.4 }} }}) do
+  G.SHOP_BY_ITEM["shop:" .. s.shop .. ":" .. s.item] = s
+  G.SHOP_BY_STANDIN["shop:" .. s.shop .. ":" .. s.standin] = s
+end
+shopRows = {{ {{ ShopID = 25, ItemList = {{ {{ ItemId = {X_POTION}, MaxOrderNum = 5, PriceRatio = 1.0 }}, {{ ItemId = {HI_POTION}, MaxOrderNum = -1, PriceRatio = 1.0 }},
+                                             {{ ItemId = 99, MaxOrderNum = -1, PriceRatio = 1.0 }} }} }},
+             {{ ShopID = 2001, ItemList = {{ {{ ItemId = {BROADSWORD}, MaxOrderNum = -1, PriceRatio = 1.0 }} }} }} }}
 fakePaths[G.SHOP.list] = {{ IsValid = function() return true end,
   ForEachRow = function(_, fn) for _, r in ipairs(shopRows) do fn(nil, r) end end }}''')
-limit = lambda row, i: L.eval(f"shopRows[{row}].ItemList[{i}].MaxOrderNum")
-assert L.eval(f'G.ShopListPatch({{ ["shop:25:{HI_POTION}"] = true }})') == 3
-assert (limit(1, 1), limit(1, 2), limit(1, 3), limit(2, 1)) == (1, 999, -1, 1)
-assert L.eval("G.ShopListPatch({})") == 1 and limit(1, 2) == 1, "the Hi-Potion's back to 1"
-assert L.eval("G.ShopDoneMax(5)") == 6 and L.eval("G.ShopDoneMax(-1)") == 999
+entry = lambda row, i: tuple(L.eval(f"shopRows[{row}].ItemList[{i}].{f}") for f in ("ItemId", "MaxOrderNum", "PriceRatio"))
+assert L.eval(f'G.ShopListPatch({{ ["shop:25:{HI_POTION}"] = true }})') == 2
+assert entry(1, 1) == (KNIFE_OF_POISON, 1, 6.0) and entry(1, 2) == (HI_POTION, -1, 1.0) and entry(1, 3) == (99, -1, 1.0)
+assert entry(2, 1) == (KNIFE_OF_POISON, 1, 0.4), "the same stand-in in another shop is fine"
+assert L.eval(f'G.ShopListPatch({{ ["shop:25:{X_POTION}"] = true }})') == 2, "found by its stand-in too"
+assert entry(1, 1) == (X_POTION, 5, 1.0) and entry(1, 2) == (HEALING_SPRING, 1, 0.16)
+assert L.eval(f'G.ShopListPatch({{ ["shop:25:{X_POTION}"] = true }})') == 0, "nothing twice"
 # The save's records, and a limit written back to one
 L.execute(f'''prevShopSD = G.SaveData
 shopSD = {{ shop = {{ {{ ShopID = 25, ItemId = {X_POTION}, MaxOrderNum = 1, CurrentBuyNum = 1 }} }} }}

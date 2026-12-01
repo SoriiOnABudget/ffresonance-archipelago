@@ -3345,32 +3345,39 @@ G.GAIA_HAMMER = { item = 10499, rows = { Arena_RankRewardGet2_First = true } }
 -- (`shops.lua`, generated). The save keeps a record per shop and item for an item with a limit
 -- (CPP_MuchaGameSaveData.shop: ShopID, ItemId, MaxOrderNum, CurrentBuyNum), made as the shop
 -- opens from DT_ShopList's MaxOrderNum; the round 138 probe saw an X-Potion bought move its
--- CurrentBuyNum from 0 to 1, and a Hi-Potion, with no limit, make no record. So a slot that is a
--- location has a limit of 1, and its record shows the purchase. Once seen, the record's and the
--- table's limit go to the game's own plus one (DONE_UNLIMITED for no limit): the slot sells as
--- before, and a limit above 1 with one bought says the purchase is handled. The slot keeps its item
--- and so its price; the bought item is taken back out of the bag, as the location's item is the
--- shuffled one.
-G.SHOP_SLOTS = {}
-for _, s in ipairs(require("shops")) do G.SHOP_SLOTS[s.key] = s end
-G.SHOP = { list = "/Game/Datatable/Shop/DT_ShopList.DT_ShopList", DONE_UNLIMITED = 999,
-           window = "WBP_SHOP_TradeWindow_C", entry = "WBP_ActionEntryBase_C", block = "Text_Name" }
+-- CurrentBuyNum from 0 to 1, and a Hi-Potion, with no limit, make no record.
+-- Part four (the user): a slot that is a location sells its stand-in, a consumable this shop does
+-- not sell, with a limit of 1 and the price ratio that keeps the slot's own price. Gear had asked
+-- "Equip now?" and compared stats. The stand-in's record shows the purchase; the stand-in is taken
+-- back out of the bag, and the record's limit goes to HANDLED, so it is seen once. A bought slot
+-- sells its own item again, at its own limit and price.
+G.SHOP_SLOTS, G.SHOP_BY_ITEM, G.SHOP_BY_STANDIN = {}, {}, {}
+for _, s in ipairs(require("shops")) do
+    G.SHOP_SLOTS[s.key] = s
+    G.SHOP_BY_ITEM["shop:" .. s.shop .. ":" .. s.item] = s
+    G.SHOP_BY_STANDIN["shop:" .. s.shop .. ":" .. s.standin] = s
+end
+G.SHOP = { list = "/Game/Datatable/Shop/DT_ShopList.DT_ShopList", HANDLED = 2,
+           window = "WBP_SHOP_TradeWindow_C", entry = "WBP_ActionEntryBase_C", block = "Text_Name",
+           dialog = "WBP_SHOP_ItemDetailEntry_C" }
 function G.ShopKey(shop, item) return "shop:" .. shop .. ":" .. item end
--- The limit of a slot whose purchase is handled.
-function G.ShopDoneMax(max) return max > 0 and max + 1 or G.SHOP.DONE_UNLIMITED end
--- DT_ShopList's limits: 1 for each slot not bought yet, the handled limit for one in `done` (key ->
--- true). Returns the entries written.
+-- DT_ShopList: each slot not in `done` (key -> true) sells its stand-in, one at most, at the ratio
+-- that keeps its price; each in `done` its own item, at its own limit and ratio. Returns the
+-- entries written.
 function G.ShopListPatch(done)
     local dt, written = G.LoadObject(G.SHOP.list), 0
     if not dt then return 0 end
     dt:ForEachRow(function(_, row)
         local shop, list = Int(row.ShopID), row.ItemList
         for i = 1, #list do
-            local slot = G.SHOP_SLOTS[G.ShopKey(shop, Int(list[i].ItemId))]
+            local e = list[i]
+            local key = G.ShopKey(shop, Int(e.ItemId))
+            local slot = G.SHOP_BY_ITEM[key] or G.SHOP_BY_STANDIN[key]
             if slot then
-                local want = done[slot.key] and G.ShopDoneMax(slot.max) or 1
-                if Int(list[i].MaxOrderNum) ~= want then
-                    list[i].MaxOrderNum = want
+                local item, max, ratio = slot.standin, 1, slot.standinRatio
+                if done[slot.key] then item, max, ratio = slot.item, slot.max, slot.ratio end
+                if Int(e.ItemId) ~= item or Int(e.MaxOrderNum) ~= max then
+                    e.ItemId, e.MaxOrderNum, e.PriceRatio = item, max, ratio
                     written = written + 1
                 end
             end
@@ -3430,7 +3437,7 @@ function G.ShopOnScreen()
     end
     return nil
 end
--- The shop list's names, each a slot's item's, become the Archipelago item's in its colour
+-- The shop list's names, each a slot's stand-in's, become the Archipelago item's in its colour
 -- (spans: the game's name -> { text, flags, show }). The list's entries are the game's
 -- WBP_ActionEntryBase_C, whose Text_Name sits in a ScaleBox (round 138's ffrap_layout), so the
 -- row goes in the block's place. Only entries made in the shop's widgets are touched.
@@ -3470,6 +3477,27 @@ function G.ShopNameColors(spans, say)
         end
     end
     return out, #seen
+end
+
+-- The purchase dialog's entry (WBP_SHOP_ItemDetailEntry_C, its name the CommonTextBlock Text_Name
+-- in a WidgetSwitcher: part three's ffrap_layout) names the stand-in: it gets the Archipelago
+-- item's name (names: the stand-in's name -> the name to show), and its icon is hidden. Returns
+-- how many it wrote.
+function G.ShopDialogNames(names)
+    local ok, all, written = pcall(FindAllOf, G.SHOP.dialog)
+    written = 0
+    for _, w in ipairs(ok and all or {}) do
+        local block
+        pcall(function() block = w[G.SHOP.block] end)
+        local text = block and Alive(block) and Shown(w) and G.QUEST_COLORS.text(block)
+        if text and names[text] then
+            pcall(function() block:SetText(FText(names[text])) end)
+            local icon = G.SHOP_COLORS.iconOf(block)
+            if icon then pcall(function() icon:SetVisibility(2) end) end
+            written = written + 1
+        end
+    end
+    return written
 end
 
 -- Round 137 (the user): Sanctissimus Shrine's four steles (uids 101 to 104, rows C06_619_01_A to D)
