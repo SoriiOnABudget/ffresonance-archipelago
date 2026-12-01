@@ -2207,6 +2207,8 @@ function G.ColourRestore(C, blockPath, r)
     if block and Alive(block) then pcall(function() block:SetVisibility(r.visibility) end) end
     local icon = r.icon and Find(r.icon)
     if icon and Alive(icon) then pcall(function() icon:SetVisibility(r.iconVisibility or 0) end) end
+    local entry = r.entry and Find(r.entry)
+    if entry and Alive(entry) then pcall(function() entry.bAllowDisplayTooltip = true end) end
     Q.rows[blockPath] = nil
     return "taken out: " .. r.label
 end
@@ -3370,12 +3372,20 @@ for _, s in ipairs(require("shops")) do
 end
 G.SHOP = { list = "/Game/Datatable/Shop/DT_ShopList.DT_ShopList", HANDLED = 2,
            window = "WBP_SHOP_TradeWindow_C", entry = "WBP_ActionEntryBase_C", block = "Text_Name",
-           dialog = "WBP_SHOP_ItemDetailEntry_C",
+           dialog = "WBP_SHOP_ItemDetailEntry_C", buyDialog = "WBP_DialogCustomContet_ShopBuy_C",
            -- Part five (the dump): a list row is WBP_SHOP_ItemData_C, its name button PathButton
            -- (WBP_ItemEntryBase_C, GetItemId), its Held count InventryNum_1. The hover box is
            -- WBP_Tooltip_C, its text WBP_Tooltip_Action_C's Text_Description (part four's layout).
            row = "WBP_SHOP_ItemData_C", held = "InventryNum_1", NO_HELD = "-",
-           tooltip = "WBP_Tooltip_C", tooltipText = "WBP_Tooltip_Action_C", removed = {}, tooltipHidden = nil }
+           tooltip = "WBP_Tooltip_C", tooltipText = "WBP_Tooltip_Action_C", removed = {}, tooltipHidden = nil,
+           HOOK_ORDER = { "open", "row", "focus", "detail", "buy" },
+           HOOKS = {
+               open = "/Script/mucha.CPP_VM_Shop_TradeWindow:SetShopID",
+               row = "/Game/UI/Shop/Entry/WBP_SHOP_ItemData.WBP_SHOP_ItemData_C:SetOptionMenuEntryInfo",
+               focus = "/Game/UI/Shop/widget/WBP_SHOP_TradeWindow.WBP_SHOP_TradeWindow_C:HandleChangeFocusedList",
+               detail = "/Game/UI/Shop/widget/Detail/WBP_SHOP_ItemDetailEntry.WBP_SHOP_ItemDetailEntry_C:SetItemID",
+               buy = "/Game/UI/Shop/widget/WBP_SHOP_TradeWindow.WBP_SHOP_TradeWindow_C:HandleOpenTradeDialog",
+           } }
 function G.ShopKey(shop, item) return "shop:" .. shop .. ":" .. item end
 -- DT_ShopList: each slot not in `done` (key -> true) sells its stand-in, one at most, at the ratio
 -- that keeps its price; each in `done` its own item, at its own limit and ratio. Returns the
@@ -3444,17 +3454,20 @@ function G.TakeItem(id, n)
     after = Held(inv, id)
     return done and "ok" or "fail", "held " .. before .. " -> " .. tostring(after) .. " (the save's row)"
 end
--- The ID of the shop list on screen, or nil.
+-- The ID of the shop list on screen (nil on the Sell tab), and whether the shop window is open.
 function G.ShopOnScreen()
     local ok, all = pcall(FindAllOf, G.SHOP.window)
     for _, w in ipairs(ok and all or {}) do
         if Alive(w) and Shown(w) then
-            local id
-            pcall(function() id = Int(w.VM_Shop_TradeWindow.ShopID) end)
-            if id then return id end
+            local id, buy
+            pcall(function()
+                id = Int(w.VM_Shop_TradeWindow.ShopID)
+                buy = w.VM_Shop_TradeWindow.IsBuy
+            end)
+            if id then return buy ~= false and id or nil, true end
         end
     end
-    return nil
+    return nil, false
 end
 -- The shop list's names, each a slot's stand-in's, become the Archipelago item's in its colour
 -- (spans: the game's name -> { text, flags, show }). The list's entries are the game's
@@ -3462,7 +3475,8 @@ end
 -- row goes in the block's place. Only entries made in the shop's widgets are touched.
 -- ALIGN: part four's names in a list entry used again for another item came back centred (the
 -- ScaleBox's new slot); both ways now take the list's own, left and centred down.
-G.SHOP_COLORS = { on = true, rows = {}, fontFromBlock = true, trace = nil, ALIGN = { h = 1, v = 2 },
+G.SHOP_COLORS = { on = true, instant = false, hooked = {}, allHooked = false,
+                  rows = {}, fontFromBlock = true, trace = nil, ALIGN = { h = 1, v = 2 },
                   LOOK = { size = 18, spacing = 0, shadow = 0.5, offset = { X = 2, Y = 1 }, justify = 0 } }
 -- The entry's icon (round 138's ffrap_layout): the name's ScaleBox sits in Slot_32_Content, in
 -- HorizontalBox_47, in Slot_33_Content, in HorizontalBox_30, whose first child is the icon's
@@ -3492,18 +3506,20 @@ function G.ShopNameColors(spans, say)
             out[#out + 1] = G.ColourRestore(C, blockPath, r)
         end
     end
-    local ok, all = pcall(FindAllOf, G.SHOP.entry)
-    for _, w in ipairs(ok and all or {}) do
-        local name = ""
-        pcall(function() name = w:GetFullName() end)
-        if made < C.MAX_NEW and Alive(w) and Shown(w) and name:find("WBP_SHOP", 1, true) then
-            local block
-            pcall(function() block = w[G.SHOP.block] end)
-            if block and Alive(block) then
-                local before = #out
-                G.ColourBlock(C, block, "property", spans, say, out, seen)
-                for i = before + 1, #out do
-                    if out[i]:find("^coloured") then made = made + 1 end
+    if next(spans) ~= nil then
+        local ok, all = pcall(FindAllOf, G.SHOP.entry)
+        for _, w in ipairs(ok and all or {}) do
+            local name = ""
+            pcall(function() name = w:GetFullName() end)
+            if made < C.MAX_NEW and Alive(w) and Shown(w) and name:find("WBP_SHOP", 1, true) then
+                local block
+                pcall(function() block = w[G.SHOP.block] end)
+                if block and Alive(block) then
+                    local before = #out
+                    G.ColourBlock(C, block, "property", spans, say, out, seen)
+                    for i = before + 1, #out do
+                        if out[i]:find("^coloured") then made = made + 1 end
+                    end
                 end
             end
         end
@@ -3595,25 +3611,179 @@ function G.ShopTooltipTick(descs)
     return text, hide, changed
 end
 
--- The purchase dialog's entry (WBP_SHOP_ItemDetailEntry_C, its name the CommonTextBlock Text_Name
--- in a WidgetSwitcher: part three's ffrap_layout) names the stand-in: it gets the Archipelago
--- item's name (names: the stand-in's name -> the name to show), and its icon is hidden. Returns
--- how many it wrote.
+-- Renames one WBP_SHOP_ItemDetailEntry_C and hides its icon when it shows a stand-in, or puts
+-- its icon back when recycled for a vanilla item. Returns 1 if renamed, 0 otherwise.
+function G.ShopDetailEntry(w, names, kept)
+    local isCdo = false
+    pcall(function() isCdo = w:HasAnyFlags(0x10) end)
+    if not (w and Alive(w)) or isCdo then return 0 end
+    if not kept then
+        kept = {}
+        for _, v in pairs(names) do kept[v] = true end
+    end
+    local block
+    pcall(function() block = w[G.SHOP.block] end)
+    local text = block and Alive(block) and G.QUEST_COLORS.text(block)
+    if not text then return 0 end
+    local icon = G.SHOP_COLORS.iconOf(block)
+    if names[text] then
+        pcall(function() block:SetText(FText(names[text])) end)
+        if icon and Alive(icon) then pcall(function() icon:SetVisibility(2) end) end
+        return 1
+    end
+    if not kept[text] and icon and Alive(icon) then
+        local vis
+        pcall(function() vis = icon:GetVisibility() end)
+        if vis == 2 then pcall(function() icon:SetVisibility(0) end) end
+    end
+    return 0
+end
+-- The purchase dialog's detail entry (WBP_SHOP_ItemDetailEntry_C) and buy confirmation dialog
+-- (WBP_DialogCustomContet_ShopBuy_C) name the stand-in: each gets the Archipelago item's name and
+-- has its icon hidden. Returns how many were written.
 function G.ShopDialogNames(names)
-    local ok, all, written = pcall(FindAllOf, G.SHOP.dialog)
-    written = 0
+    local kept, written = {}, 0
+    for _, v in pairs(names) do kept[v] = true end
+    local ok, all = pcall(FindAllOf, G.SHOP.dialog)
     for _, w in ipairs(ok and all or {}) do
-        local block
-        pcall(function() block = w[G.SHOP.block] end)
-        local text = block and Alive(block) and Shown(w) and G.QUEST_COLORS.text(block)
-        if text and names[text] then
-            pcall(function() block:SetText(FText(names[text])) end)
-            local icon = G.SHOP_COLORS.iconOf(block)
-            if icon then pcall(function() icon:SetVisibility(2) end) end
-            written = written + 1
+        if Alive(w) and Shown(w) then written = written + G.ShopDetailEntry(w, names, kept) end
+    end
+    local okBuy, buys = pcall(FindAllOf, G.SHOP.buyDialog)
+    for _, w in ipairs(okBuy and buys or {}) do
+        if Alive(w) and Shown(w) then
+            local buy, block, icon
+            pcall(function()
+                buy = w.Buy
+                block = w.itemName
+                icon = w.WBP_ItemIcon
+            end)
+            local text = buy ~= false and block and Alive(block) and G.QUEST_COLORS.text(block)
+            if text and names[text] then
+                pcall(function() block:SetText(FText(names[text])) end)
+                if icon and Alive(icon) then pcall(function() icon:SetVisibility(2) end) end
+                written = written + 1
+            elseif text and not kept[text] and icon and Alive(icon) then
+                local vis
+                pcall(function() vis = icon:GetVisibility() end)
+                if vis == 2 then pcall(function() icon:SetVisibility(0) end) end
+            end
         end
     end
     return written
+end
+-- Hook helper for WBP_SHOP_ItemData_C:SetOptionMenuEntryInfo. Handles a single shop row on the
+-- frame it is populated, or restores it when the widget is recycled on the Sell tab.
+function G.ShopHookRow(row, shop, spans, say)
+    if not (row and Alive(row)) then return nil end
+    local buy, btn, id, entry, block
+    pcall(function()
+        buy = row["In Is Buy"]
+        btn = row.PathButton
+        if btn and Alive(btn) then
+            id = Int(btn:GetItemId())
+            entry = btn.WBP_ActionEntryBase
+            if entry and Alive(entry) then block = entry[G.SHOP.block] end
+        end
+    end)
+    local out = {}
+    local isSlot = (buy ~= false) and (shop ~= nil) and (id ~= nil) and (G.SHOP_BY_STANDIN[G.ShopKey(shop, id)] ~= nil)
+    if isSlot then
+        if say then say("shop row: blank Held") end
+        pcall(function()
+            local held = row[G.SHOP.held]
+            if held and Alive(held) and G.QUEST_COLORS.text(held) ~= G.SHOP.NO_HELD then held:SetText(FText(G.SHOP.NO_HELD)) end
+        end)
+        if entry and Alive(entry) then
+            if say then say("shop row: disable button tooltip") end
+            pcall(function() entry.bAllowDisplayTooltip = false end)
+        end
+        if G.SHOP_COLORS.on and block and Alive(block) then
+            G.ColourBlock(G.SHOP_COLORS, block, "hook", spans, say, out, {})
+            local path = G.PathOf(block)
+            if path and G.SHOP_COLORS.rows[path] and entry and Alive(entry) then
+                G.SHOP_COLORS.rows[path].entry = G.PathOf(entry)
+            end
+        end
+        return out
+    end
+    if entry and Alive(entry) then pcall(function() entry.bAllowDisplayTooltip = true end) end
+    if block and Alive(block) then
+        local path = G.PathOf(block)
+        local r = path and G.SHOP_COLORS.rows[path]
+        if r then
+            if say then say("shop row: restore block") end
+            out[#out + 1] = G.ColourRestore(G.SHOP_COLORS, path, r)
+        end
+    end
+    return out
+end
+-- Hook helper for WBP_SHOP_TradeWindow_C:HandleChangeFocusedList. Hides the stand-in's tooltip
+-- immediately on focus change and restores tooltip opacity on vanilla or Sell rows.
+function G.ShopHookFocus(w, say)
+    if not (w and Alive(w)) then return false, nil end
+    local shop, buy, item
+    pcall(function()
+        local vm = w.VM_Shop_TradeWindow
+        if vm and Alive(vm) then
+            shop = Int(vm.ShopID)
+            buy = vm.IsBuy
+        end
+        local itemVm = w.CPP_VM_ShopItemData
+        if itemVm and Alive(itemVm) then item = Int(itemVm.ItemId) end
+    end)
+    local hide = (buy ~= false) and (shop ~= nil) and (item ~= nil) and (G.SHOP_BY_STANDIN[G.ShopKey(shop, item)] ~= nil)
+    if hide then
+        if say then say("shop focus: HideTooltip for " .. tostring(item)) end
+        local sub = Live("CPP_TooltipSubsystem")
+        if sub then pcall(function() sub:HideTooltip() end) end
+        local okBox, boxes = pcall(FindAllOf, G.SHOP.tooltip)
+        for _, box in ipairs(okBox and boxes or {}) do
+            if Alive(box) then pcall(function() box:SetRenderOpacity(0) end) end
+        end
+        G.SHOP.tooltipHidden = true
+    elseif G.SHOP.tooltipHidden then
+        local okBox, boxes = pcall(FindAllOf, G.SHOP.tooltip)
+        for _, box in ipairs(okBox and boxes or {}) do
+            if Alive(box) then pcall(function() box:SetRenderOpacity(1) end) end
+        end
+        G.SHOP.tooltipHidden = false
+    end
+    return hide, item
+end
+-- Registers the instant shop UI hooks whose classes are loaded (`open` is native and loads at
+-- startup; Blueprint hooks register once a shop loads). Returns newly registered hook names.
+function G.ShopHooks(h)
+    local C, added = G.SHOP_COLORS, {}
+    C.handlers = h or C.handlers
+    for _, name in ipairs(G.SHOP.HOOK_ORDER) do
+        local path = G.SHOP.HOOKS[name]
+        if not C.hooked[name] and Find(path:match("^(.-):")) then
+            local ok
+            if name == "open" then
+                ok = pcall(RegisterHook, path, function(_, inShopId)
+                    local id = Int(inShopId)
+                    local newly = G.ShopHooks(C.handlers)
+                    if C.handlers and C.handlers.open then C.handlers.open(id, newly) end
+                end)
+            else
+                ok = pcall(RegisterHook, path, function(self)
+                    local w
+                    pcall(function() w = self:get() end)
+                    if C.handlers and C.handlers[name] then C.handlers[name](w) end
+                end)
+            end
+            if ok then
+                C.hooked[name] = true
+                added[#added + 1] = name
+            end
+        end
+    end
+    local all = true
+    for _, name in ipairs(G.SHOP.HOOK_ORDER) do
+        if not C.hooked[name] then all = false end
+    end
+    C.allHooked = all
+    return added
 end
 
 -- Round 137 (the user): Sanctissimus Shrine's four steles (uids 101 to 104, rows C06_619_01_A to D)

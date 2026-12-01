@@ -268,20 +268,29 @@ function G.MarkChatsPlayed(sd) G.chatsMarked = (G.chatsMarked or 0) + 1; return 
 function G.SaveData() return {} end
 G.ARENA, G.arenaWins = { map = 2016 }, {}
 G.SANCTISSIMUS = { map = 3250 }
-G.SHOP_SLOTS, G.SHOP_BY_STANDIN, G.SHOP_COLORS, G.shopRecords, G.shopMax, G.taken, G.shopPatches = {}, {}, { on = true }, {}, {}, {}, 0
+G.SHOP_SLOTS, G.SHOP_BY_STANDIN, G.shopRecords, G.shopMax, G.taken, G.shopPatches = {}, {}, {}, {}, {}, 0
+G.SHOP_COLORS = { on = true, instant = false, hooked = {}, allHooked = false, rows = {} }
 G.SHOP = { HANDLED = 2 }
 function G.ShopKey(shop, item) return "shop:" .. shop .. ":" .. item end
-function G.ShopDialogNames(names) return 0 end
+function G.ShopDialogNames(names) G.dialogNames = names; return 0 end
+function G.ShopDetailEntry(w, names) return 0 end
 function G.ShopRecords() return G.shopRecords end
 function G.SetShopRecordMax(index, max) G.shopMax[index] = max; G.shopRecords[index].max = max end
 function G.TakeItem(id, n) G.taken[#G.taken + 1] = id; return "ok", "held 1 -> 0" end
 function G.ShopListPatch(done) G.shopPatches = G.shopPatches + 1; return 1 end
-function G.ShopOnScreen() return G.shopOnScreen end
+function G.ShopOnScreen() return G.shopOnScreen, G.shopWindowOpen ~= nil and G.shopWindowOpen or (G.shopOnScreen ~= nil) end
 function G.ShopRowsTick(shop) G.rowsTicks = (G.rowsTicks or 0) + 1 end
 function G.ShopRemoveSlot(slot) G.removedSlots = (G.removedSlots or 0) + 1; return true end
 function G.ShopPriceColors() return 0 end
 function G.ShopNameColors(spans) G.shopSpans = spans; return {}, 0, 0, 0 end
-function G.ShopTooltipTick(descs) end
+function G.ShopTooltipTick(descs) G.shopDescs = descs end
+function G.ShopHooks(h)
+  G.shopHookHandlers = h
+  G.SHOP_COLORS.allHooked = G.shopAllHooked == true
+  return G.shopHookAdded or {}
+end
+function G.ShopHookRow(w, shop, spans) G.hookRowShop = shop; G.hookRowSpans = spans; return { "coloured: standin (hook)" } end
+function G.ShopHookFocus(w) G.hookFocusCalls = (G.hookFocusCalls or 0) + 1; return true, 9 end
 function G.ReadSteles() G.stelesRead = (G.stelesRead or 0) + 1; return 4 end
 function G.ArenaRank(battle) return battle // 5 + 1 end
 function G.ArenaWins() return G.arenaWins end
@@ -3797,4 +3806,41 @@ assert L.eval("G.shopSpans") is not None, "the names come on the fast tick"
 L.execute("G.shopOnScreen = nil")
 L.execute("fastFn()")
 print("shops on the fast tick: ok")
+
+# Part eight: Sell tab keeps the shop open (slots are not rewritten yet), restores Buy-tab colours
+# and tooltips, and stops renaming rows; `ffrap_shop instant on` enables the hook handlers and
+# turns off fast-tick polling once all hooks are registered.
+L.execute(f"""G.shopRecords = {{ {{ shop = 25, item = {SMOKE_BOMB}, max = 1, bought = 1, index = 1 }} }}
+G.shopMax = {{}}
+G.shopOnScreen = 25; G.shopWindowOpen = true; G.shopPatches = 0; G.rowsTicks = 0""")
+L.execute("fastFn()")
+assert L.eval("G.shopSpans['Smoke Bomb']") is not None
+L.execute("G.shopOnScreen = nil; G.shopWindowOpen = true; G.SHOP.tooltipHidden = true")
+L.execute("G.SHOP_COLORS.rows = { a = {} }")
+L.execute("fastFn()")
+assert L.eval("G.shopSpans['Smoke Bomb']") is None, "Sell tab restores coloured rows"
+assert L.eval("G.shopDescs['x']") is None, "Sell tab restores tooltip"
+assert L.eval("G.rowsTicks") == 1, "Sell tab skips ShopRowsTick"
+tick(2)
+assert L.eval("G.shopPatches") == 0 and L.eval("G.shopMax[1]") is None, "Sell tab does not rewrite DT_ShopList while shop is open"
+L.execute("G.shopWindowOpen = false; G.SHOP.tooltipHidden = nil; G.SHOP_COLORS.rows = {}")
+tick(2)
+assert L.eval("G.shopPatches") >= 1 and L.eval("G.shopMax[1]") == 2, "closing the shop writes the slots"
+
+L.execute("G.shopAllHooked = true; G.shopHookAdded = {'open', 'row', 'focus', 'detail', 'buy'}; G.rowsTicks = 0")
+L.execute('commands["ffrap_shop"]("ffrap_shop", { "instant", "on" })')
+assert L.eval("G.SHOP_COLORS.instant") is True and L.eval("G.SHOP_COLORS.allHooked") is True
+L.execute("G.shopOnScreen = 25; G.shopWindowOpen = true")
+L.execute("fastFn()")
+assert L.eval("G.rowsTicks") == 0, "fast-tick polling pauses when all instant hooks are registered"
+L.execute("G.shopHookHandlers.open(25, {})")
+L.execute("G.shopHookHandlers.row({})")
+assert L.eval("G.hookRowShop") == 25 and L.eval("G.hookRowSpans['Smoke Bomb']") is not None
+L.execute("G.shopHookHandlers.focus({})")
+assert L.eval("G.hookFocusCalls") == 1
+L.execute('commands["ffrap_shop"]("ffrap_shop", { "instant", "off" })')
+L.execute("fastFn()")
+assert L.eval("G.rowsTicks") == 1, "turning instant off resumes fast-tick polling"
+L.execute("G.shopOnScreen = nil; G.shopWindowOpen = false")
+print("shops sell tab and instant hooks: ok")
 

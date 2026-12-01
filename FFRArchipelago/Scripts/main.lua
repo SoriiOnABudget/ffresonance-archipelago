@@ -32,7 +32,7 @@
 --   ffrap_apmenu split on|off  the page's two tabs, Settings and Seed (on), or one (off)
 --   ffrap_apmenu seedrows command|heading  the Seed tab's lines as rows the cursor can take (the default) or headings
 --   ffrap_welcome              round 130: the welcome window, now (it opens by itself after a new start)
---   ffrap_shop [on|off|trace]  round 138: the shop list's Archipelago names (on); trace logs each step of the next
+--   ffrap_shop [on|off|trace|instant [on|off]]  round 138: shop names (on); trace next; instant UI hooks (off)
 --   ffrap_cards [on|off]      round 128: the save cards' records, or their Archipelago line on or off
 --   ffrap_apmenu live on|off  round 126 test: a flip of Custom scaling builds the Settings list again at once
 --   ffrap_logo                   place the Archipelago logo on the mod's title line manually
@@ -1638,15 +1638,110 @@ state.shopDone = function()
     end
     return done
 end
+-- Round 138 part eight: first-frame shop UI hook probe (off by default, ffrap_shop instant on).
+state.shopHookHandlers = {
+    open = function(shop, added)
+        if not (game.SHOP_COLORS.instant and (seedCfg.shops or 0) >= 1 and sessionSave()) then return end
+        state.mark("hook: shop open")
+        local ok, err = pcall(function()
+            if added and #added > 0 then log("shop hooks: registered " .. table.concat(added, ", ")) end
+            if not shop then return end
+            state.shopHookId = shop
+            local colors = game.ShopPriceColors()
+            if colors > 0 then log("shops: " .. colors .. " price colours made white as shop " .. shop .. " opened") end
+            state.shopView(shop)
+            if state.shopHookReady ~= shop then
+                state.shopHookReady = shop
+                log("shop hook: view ready for shop " .. shop)
+            end
+        end)
+        if not ok then log("shop hook open failed: " .. tostring(err)) end
+        state.mark("hook: shop open done")
+    end,
+    row = function(w)
+        if not (game.SHOP_COLORS.instant and (seedCfg.shops or 0) >= 1 and sessionSave()) then return end
+        state.mark("hook: shop row")
+        local ok, err = pcall(function()
+            local C = game.SHOP_COLORS
+            local t0 = os.clock()
+            local shop = game.ShopOnScreen() or state.shopHookId
+            if shop and state.shopViewOf ~= shop then state.shopView(shop) end
+            local lines = game.ShopHookRow(w, shop, state.shopSpans or {}, C.trace)
+            for _, line in ipairs(lines or {}) do
+                if line:find("^not coloured") or not state.shopWorked then
+                    log(string.format("shop hook: %s (%.1f ms)", line, (os.clock() - t0) * 1000))
+                end
+                if line:find("^coloured") then
+                    state.shopWorked = true
+                    C.trace = nil
+                end
+            end
+        end)
+        if not ok then log("shop hook row failed: " .. tostring(err)) end
+        state.mark("hook: shop row done")
+    end,
+    focus = function(w)
+        if not (game.SHOP_COLORS.instant and (seedCfg.shops or 0) >= 1 and sessionSave()) then return end
+        state.mark("hook: shop focus")
+        local ok, err = pcall(function()
+            local hide, item = game.ShopHookFocus(w, game.SHOP_COLORS.trace)
+            if hide and not state.shopHookFocusLogged then
+                state.shopHookFocusLogged = true
+                log("shop hook: tooltip hidden on focus (stand-in " .. tostring(item) .. ")")
+            end
+        end)
+        if not ok then log("shop hook focus failed: " .. tostring(err)) end
+        state.mark("hook: shop focus done")
+    end,
+    detail = function(w)
+        if not (game.SHOP_COLORS.instant and (seedCfg.shops or 0) >= 1 and sessionSave()) then return end
+        state.mark("hook: shop detail")
+        local ok, err = pcall(function()
+            local shop, open = game.ShopOnScreen()
+            local buying = shop ~= nil or (not open and state.shopHookId ~= nil)
+            local n = game.ShopDetailEntry(w, buying and (state.shopNames or {}) or {})
+            if n > 0 and not state.shopHookDetailLogged then
+                state.shopHookDetailLogged = true
+                log("shop hook: detail named")
+            end
+        end)
+        if not ok then log("shop hook detail failed: " .. tostring(err)) end
+        state.mark("hook: shop detail done")
+    end,
+    buy = function()
+        if not (game.SHOP_COLORS.instant and (seedCfg.shops or 0) >= 1 and sessionSave()) then return end
+        state.mark("hook: shop buy")
+        local ok, err = pcall(function()
+            local shop = game.ShopOnScreen()
+            local n = game.ShopDialogNames(shop and (state.shopNames or {}) or {})
+            if n > 0 and not state.shopHookBuyLogged then
+                state.shopHookBuyLogged = true
+                log("shop hook: buy dialog named")
+            end
+        end)
+        if not ok then log("shop hook buy failed: " .. tostring(err)) end
+        state.mark("hook: shop buy done")
+    end,
+}
 -- The fast tick's part while a shop is open: bought rows hidden, Held blanked, the hover box.
 state.shopFast = function()
     -- Part seven: the shop is looked for here too, so its names need not wait for the slow tick.
-    local shop = game.ShopOnScreen()
+    local C = game.SHOP_COLORS
+    local shop, open = game.ShopOnScreen()
+    if C.instant and not C.allHooked and open then
+        local added = game.ShopHooks(state.shopHookHandlers)
+        if added and #added > 0 then log("shop hooks: registered " .. table.concat(added, ", ")) end
+    end
     state.shopOpen = shop
     if not shop then
         state.shopViewOf = nil
+        if not open then state.shopHookId = nil end
+        if next(C.rows or {}) then game.ShopNameColors({}) end
+        if game.SHOP.tooltipHidden then pcall(game.ShopTooltipTick, {}) end
+        if open then pcall(game.ShopDialogNames, {}) end
         return
     end
+    state.shopHookId = shop
     if state.shopViewOf ~= shop then
         -- Just opened: the price colours are written now, while their data is in memory (part
         -- six wrote them at load, and the game had loaded them afresh by the time a shop opened).
@@ -1654,6 +1749,7 @@ state.shopFast = function()
         if okColors and colors > 0 then log("shops: " .. colors .. " price colours made white as shop " .. shop .. " opened") end
         state.shopView(shop)
     end
+    if C.instant and C.allHooked then return end
     pcall(game.ShopRowsTick, shop)
     local okTip, tip, hidden = pcall(game.ShopTooltipTick, state.shopDescs or {})
     -- Once per text: what the hover box said, and whether it was hidden (part seven's probe).
@@ -1663,8 +1759,10 @@ state.shopFast = function()
         log("shop tooltip: " .. (hidden and "hidden" or "shown") .. ": " .. tip:gsub("%s+", " "))
     end
     pcall(game.ShopDialogNames, state.shopNames or {})
-    if not game.SHOP_COLORS.on then return end
-    local C = game.SHOP_COLORS
+    if not C.on then
+        if next(C.rows or {}) then game.ShopNameColors({}) end
+        return
+    end
     local lines, _, made, ms = game.ShopNameColors(state.shopSpans or {}, C.trace)
     if made > 0 and not state.shopTimed then
         state.shopTimed = true
@@ -1694,7 +1792,7 @@ end
 state.shopTaken = {}
 state.shopTick = function()
     state.mark("patches: shops, records")
-    local shop = game.ShopOnScreen()
+    local shop, open = game.ShopOnScreen()
     state.shopOpen = shop
     local write, sold = false, {}
     for _, r in ipairs(game.ShopRecords()) do
@@ -1703,7 +1801,7 @@ state.shopTick = function()
             sold[slot.key] = true
             if not state.shopTaken[slot.key] then
                 state.shopTaken[slot.key] = true
-                if shop then pcall(game.ShopRemoveSlot, slot) end
+                if shop or open then pcall(game.ShopRemoveSlot, slot) end
                 local code, detail = game.TakeItem(r.item, 1)
                 log("shops: " .. slot.key .. " bought; " .. slot.standinName .. " taken back: " .. code .. ", " .. detail)
                 if report("check", slot.key) then log("check " .. slot.key) end
@@ -1711,7 +1809,7 @@ state.shopTick = function()
                 -- Your own item comes back as "Received ...": one line is enough (the user).
                 if s and not s.own then notify("Bought " .. s.player .. "'s " .. s.item, { text = s.item, flags = s.flags }) end
             end
-            if not shop then
+            if not (shop or open) then
                 game.SetShopRecordMax(r.index, game.SHOP.HANDLED)
                 write = true
             end
@@ -4230,9 +4328,25 @@ bossTest.tick = function()
 end
 command("ffrap_shop", function(p)
     local C, arg = game.SHOP_COLORS, tostring(p[1] or ""):lower()
-    if arg == "on" or arg == "off" then C.on = arg == "on" end
-    if arg == "trace" then C.trace, state.shopWorked = log, false end
-    notify("Shop names " .. (C.on and "on" or "off") .. (C.trace and ", the next one traced" or ""))
+    local second = tostring(p[2] or ""):lower()
+    if arg == "on" or arg == "off" then
+        C.on = arg == "on"
+        if not C.on and next(C.rows or {}) then game.ShopNameColors({}) end
+        notify("Shop names " .. (C.on and "on" or "off"))
+    elseif arg == "trace" then
+        C.trace, state.shopWorked = function(s) log("shop step: " .. s) end, false
+        notify("Shop names " .. (C.on and "on" or "off") .. ", the next one traced")
+    elseif arg == "instant" then
+        C.instant = second ~= "off"
+        if C.instant then
+            C.trace, state.shopWorked = function(s) log("shop step: " .. s) end, false
+            local added = game.ShopHooks(state.shopHookHandlers)
+            if added and #added > 0 then log("shop hooks: registered " .. table.concat(added, ", ")) end
+        end
+        notify("Shop instant hooks " .. (C.instant and "on" or "off") .. (C.allHooked and " (all hooked)" or ""))
+    else
+        notify("Shop names " .. (C.on and "on" or "off") .. ", instant " .. (C.instant and "on" or "off"))
+    end
 end)
 command("ffrap_bossfight", function(p)
     local first = tostring(p[1] or ""):lower()

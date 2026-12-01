@@ -3814,3 +3814,151 @@ assert called[-1] == f"CallSwitch({TOP_STOP}, {UP}): true" and L.eval("liftCalls
 assert list(L.eval(f"G.LiftProbe({SHIPYARD_TOP_LIFT}, 'exec', {TOP_STOP})").values())[-1] == f"Execute_BP({TOP_STOP}): called"
 assert list(L.eval("G.LiftProbe(72)").values()) == ["no keypad lift 72 on this map"]
 print("lift probe: ok")
+
+# Round 138 part eight: ShopOnScreen checks IsBuy (Sell tab -> nil, true), ShopHookRow colours on
+# Buy and restores when the recycled row holds an item on Sell, ShopHookFocus hides the tooltip
+# on stand-ins, ShopDetailEntry / ShopDialogNames handle details and buy dialogs, and ShopHooks
+# registers native `open` first and Blueprint hooks once loaded.
+L.execute(r'''
+local prevFAO8, prevFFO8, prevReg8, prevPath8 = FindAllOf, FindFirstOf, RegisterHook, G.PathOf
+local function uobj(t)
+  t.IsValid = function() return true end
+  t.HasAnyInternalFlags = function() return false end
+  t.HasAnyFlags = function(self, f) return (self._flags or 0) & f ~= 0 end
+  t.GetFName = function(self) return { ToString = function() return self.name or "" end } end
+  t.GetClass = function(self) return { GetFName = function() return { ToString = function() return self.cls or "Obj" end } end } end
+  t.GetFullName = function(self) return (self.cls or "Obj") .. " " .. (self.path or self.name or "") end
+  return t
+end
+shopTradeWin = uobj({
+  vis = true,
+  IsVisible = function(self) return self.vis end,
+  VM_Shop_TradeWindow = uobj({ ShopID = 25, IsBuy = true }),
+  CPP_VM_ShopItemData = uobj({ ItemId = 9 }),
+})
+tipSub = uobj({ path = "/Engine/Transient.TipSub", hides = 0, HideTooltip = function(self) self.hides = self.hides + 1 end })
+shopTipBox = uobj({ opacity = 1, GetRenderOpacity = function(self) return self.opacity end, SetRenderOpacity = function(self, v) self.opacity = v end })
+
+-- Build a recycled shop row matching IconOf's parent chain (ScaleBox -> Slot_32_Content -> HorizontalBox_47 -> Slot_33_Content -> HorizontalBox_30 -> Slot_32_Icon)
+local slotIcon = uobj({ name = "Slot_32_Icon_0", path = "ShopIcon", vis = 0, GetVisibility = function(self) return self.vis end, SetVisibility = function(self, v) self.vis = v end })
+local h30 = uobj({ name = "HorizontalBox_30", GetChildAt = function() return slotIcon end })
+local s33 = uobj({ name = "Slot_33_Content", GetParent = function() return h30 end })
+local h47 = uobj({ name = "HorizontalBox_47", GetParent = function() return s33 end })
+local s32 = uobj({ name = "Slot_32_Content", GetParent = function() return h47 end })
+local sb = uobj({ name = "ScaleBox_0", cls = "ScaleBox", path = "ShopScale", GetParent = function() return s32 end, content = nil,
+  AddChild = function() return { IsValid = function() return false end } end,
+  SetContent = function(self, c) self.content = c; return uobj({ SetHorizontalAlignment = function() end, SetVerticalAlignment = function() end }) end })
+local rowBlock = uobj({
+  name = "Text_Name", cls = "CommonTextBlock", path = "/Engine/Transient.ShopRowBlock",
+  text = "Knife of Poison", vis = 0, parent = sb,
+  GetParent = function(self) return self.parent end, GetOuter = function() return hudTree end,
+  GetText = function(self) local t = self.text; return { ToString = function() return t end } end,
+  SetText = function(self, t) self.text = t:ToString() end,
+  GetVisibility = function(self) return self.vis end, SetVisibility = function(self, v) self.vis = v end,
+})
+sb.content = rowBlock
+local actionEntry = uobj({ path = "/Engine/Transient.ShopActionEntry", bAllowDisplayTooltip = true, Text_Name = rowBlock })
+local heldText = uobj({ text = "3", GetText = function(self) local t = self.text; return { ToString = function() return t end } end, SetText = function(self, t) self.text = t:ToString() end })
+shopHookRow = uobj({
+  ["In Is Buy"] = true,
+  InventryNum_1 = heldText,
+  PathButton = uobj({ itemId = 9, GetItemId = function(self) return self.itemId end, WBP_ActionEntryBase = actionEntry }),
+})
+shopDetailIcon = uobj({ name = "Slot_32_Icon", path = "DetailIcon", vis = 0, GetVisibility = function(self) return self.vis end, SetVisibility = function(self, v) self.vis = v end })
+local dh30 = uobj({ name = "HorizontalBox_30", GetChildAt = function() return shopDetailIcon end })
+local dBlock = uobj({
+  name = "Text_Name", text = "Knife of Poison",
+  GetParent = function() return dh30 end,
+  GetText = function(self) local t = self.text; return { ToString = function() return t end } end,
+  SetText = function(self, t) self.text = t:ToString() end,
+})
+shopDetail = uobj({ vis = true, IsVisible = function(self) return self.vis end, Text_Name = dBlock })
+buyDlgIcon = uobj({ vis = 0, GetVisibility = function(self) return self.vis end, SetVisibility = function(self, v) self.vis = v end })
+buyDlgBlock = uobj({ text = "Knife of Poison", GetText = function(self) local t = self.text; return { ToString = function() return t end } end, SetText = function(self, t) self.text = t:ToString() end })
+buyDlg = uobj({ vis = true, IsVisible = function(self) return self.vis end, Buy = true, itemName = buyDlgBlock, WBP_ItemIcon = buyDlgIcon })
+
+fakePaths["ShopIcon"] = slotIcon
+fakePaths["ShopScale"] = sb
+fakePaths["/Engine/Transient.TipSub"] = tipSub
+fakePaths["/Engine/Transient.ShopRowBlock"] = rowBlock
+fakePaths["/Engine/Transient.ShopActionEntry"] = actionEntry
+G.PathOf = function(o) return o and o.path or tostring(o) end
+G.SHOP_BY_STANDIN = { ["shop:25:9"] = { key = "shop:25:14" } }
+
+function FindFirstOf(c)
+  if c == "CPP_TooltipSubsystem" then return tipSub end
+  return prevFFO8(c)
+end
+function FindAllOf(c)
+  if c == G.SHOP.window then return { shopTradeWin }
+  elseif c == G.SHOP.tooltip then return { shopTipBox }
+  elseif c == G.SHOP.dialog then return { shopDetail }
+  elseif c == G.SHOP.buyDialog then return { buyDlg }
+  end
+  return prevFAO8(c)
+end
+
+shopHooks8 = {}
+function RegisterHook(p, fn) shopHooks8[p] = fn end
+G.SHOP_COLORS.hooked, G.SHOP_COLORS.allHooked, G.SHOP_COLORS.rows = {}, false, {}
+shopSlotIcon, shopRowSlot, shopRowBlock, shopActionEntry, shopHeldText = slotIcon, sb, rowBlock, actionEntry, heldText
+shopDetailObj, shopDetailBlk, shopBuyDlg, shopBuyBlk, shopBuyIcon = shopDetail, dBlock, buyDlg, buyDlgBlock, buyDlgIcon
+_restore8 = function()
+  FindAllOf, FindFirstOf, RegisterHook, G.PathOf = prevFAO8, prevFFO8, prevReg8, prevPath8
+  G.ForgetObjects()
+  G.SHOP_COLORS.rows, G.SHOP_COLORS.hooked, G.SHOP_COLORS.allHooked = {}, {}, false
+end
+''')
+
+assert tuple(L.execute("return G.ShopOnScreen()")) == (25, True)
+L.execute("shopTradeWin.VM_Shop_TradeWindow.IsBuy = false")
+assert tuple(L.execute("return G.ShopOnScreen()")) == (None, True), "Sell tab returns nil, true"
+L.execute("shopTradeWin.vis = false")
+assert tuple(L.execute("return G.ShopOnScreen()")) == (None, False), "closed returns nil, false"
+L.execute("shopTradeWin.vis = true; shopTradeWin.VM_Shop_TradeWindow.IsBuy = true")
+
+# ShopHookRow: Buy colours row, blanks Held, disables button tooltip; Sell recycles and restores
+L.execute('shopSpans8 = { ["Knife of Poison"] = { text = "Hookshot", flags = 2, show = "Hookshot" } }')
+out_buy = list(L.eval("G.ShopHookRow(shopHookRow, 25, shopSpans8)").values())
+assert any(x.startswith("coloured: Knife of Poison") for x in out_buy), out_buy
+assert L.eval("shopHeldText.text") == "-" and L.eval("shopActionEntry.bAllowDisplayTooltip") is False
+assert L.eval("shopSlotIcon.vis") == 2 and L.eval("shopRowSlot.content.cls") == "HorizontalBox"
+
+L.execute('shopHookRow["In Is Buy"] = false; shopHeldText.text = "2"')
+out_sell = list(L.eval("G.ShopHookRow(shopHookRow, nil, shopSpans8)").values())
+assert out_sell == ["taken out: Knife of Poison"], out_sell
+assert L.eval("shopActionEntry.bAllowDisplayTooltip") is True and L.eval("shopSlotIcon.vis") == 0
+assert L.eval("shopRowSlot.content == shopRowBlock") is True and L.eval("shopHeldText.text") == "2"
+
+# ShopHookFocus: hides tooltip on Buy stand-in, restores on Sell tab or vanilla item
+assert tuple(L.execute("return G.ShopHookFocus(shopTradeWin)")) == (True, 9)
+assert L.eval("tipSub.hides") == 1 and L.eval("shopTipBox.opacity") == 0
+L.execute("shopTradeWin.VM_Shop_TradeWindow.IsBuy = false")
+assert tuple(L.execute("return G.ShopHookFocus(shopTradeWin)")) == (False, 9)
+assert L.eval("shopTipBox.opacity") == 1, "Sell tab restores tooltip opacity"
+
+# ShopDetailEntry and ShopDialogNames: rename on Buy, restore icon for vanilla item, skip Sell buy dialog
+assert L.eval('G.ShopDialogNames({ ["Knife of Poison"] = "Hookshot" })') == 2
+assert L.eval("shopDetailBlk.text") == "Hookshot" and L.eval("shopDetailIcon.vis") == 2
+assert L.eval("shopBuyBlk.text") == "Hookshot" and L.eval("shopBuyIcon.vis") == 2
+L.execute('shopDetailBlk.text = "Potion"')
+assert L.eval('G.ShopDetailEntry(shopDetailObj, { ["Knife of Poison"] = "Hookshot" })') == 0
+assert L.eval("shopDetailIcon.vis") == 0, "recycled detail entry gets its icon back"
+L.execute('shopBuyDlg.Buy = false; shopBuyBlk.text = "Knife of Poison"')
+assert L.eval('G.ShopDialogNames({ ["Knife of Poison"] = "Hookshot" })') == 0 and L.eval("shopBuyBlk.text") == "Knife of Poison"
+
+# ShopHooks: native `open` registers at startup; opening a shop loads Blueprint classes and hooks them
+L.execute('fakePaths["/Script/mucha.CPP_VM_Shop_TradeWindow"] = { IsValid = function() return true end }')
+assert list(L.eval("G.ShopHooks({})").values()) == ["open"] and L.eval("G.SHOP_COLORS.allHooked") is False
+L.execute('''
+for _, k in ipairs({ "row", "focus", "detail", "buy" }) do
+  fakePaths[G.SHOP.HOOKS[k]:match("^(.-):")] = { IsValid = function() return true end }
+end
+hookOpenId8, hookOpenAdded8 = nil, nil
+G.SHOP_COLORS.handlers = { open = function(id, added) hookOpenId8, hookOpenAdded8 = id, added end }
+shopHooks8[G.SHOP.HOOKS.open](nil, { get = function() return 25 end })
+''')
+assert L.eval("hookOpenId8") == 25 and L.eval("G.SHOP_COLORS.allHooked") is True
+assert set(L.eval("hookOpenAdded8").values()) == {"row", "focus", "detail", "buy"}
+L.execute("_restore8()")
+print("shop sell tab and hooks: ok")
