@@ -3947,9 +3947,10 @@ assert L.eval("shopDetailIcon.vis") == 0, "recycled detail entry gets its icon b
 L.execute('shopBuyDlg.Buy = false; shopBuyBlk.text = "Knife of Poison"')
 assert L.eval('G.ShopDialogNames({ ["Knife of Poison"] = "Hookshot" })') == 0 and L.eval("shopBuyBlk.text") == "Knife of Poison"
 
-# ShopHooks: native `open` registers at startup; opening a shop loads Blueprint classes and hooks them
+# ShopHooks: native `open` and `list` register at startup; opening a shop loads Blueprint classes and hooks them
+assert L.eval("G.SHOP_COLORS.instant") is True, "part nine: instant shops on by default"
 L.execute('fakePaths["/Script/mucha.CPP_VM_Shop_TradeWindow"] = { IsValid = function() return true end }')
-assert list(L.eval("G.ShopHooks({})").values()) == ["open"] and L.eval("G.SHOP_COLORS.allHooked") is False
+assert list(L.eval("G.ShopHooks({})").values()) == ["open", "list"] and L.eval("G.SHOP_COLORS.allHooked") is False
 L.execute('''
 for _, k in ipairs({ "row", "focus", "detail", "buy" }) do
   fakePaths[G.SHOP.HOOKS[k]:match("^(.-):")] = { IsValid = function() return true end }
@@ -3960,5 +3961,109 @@ shopHooks8[G.SHOP.HOOKS.open](nil, { get = function() return 25 end })
 ''')
 assert L.eval("hookOpenId8") == 25 and L.eval("G.SHOP_COLORS.allHooked") is True
 assert set(L.eval("hookOpenAdded8").values()) == {"row", "focus", "detail", "buy"}
+
+# Round 138 part nine: ShopPriceColors patches live FindAllOf instances too; PopupDialogReady,
+# Frame-0 ChestPopup(dialog), ChestPopupRestore(force), and PopupHooks.
+L.execute('''
+local function uobj(t)
+  t.IsValid = function() return true end
+  t.HasAnyInternalFlags = function() return false end
+  t.HasAnyFlags = function(self, f) return (self._flags or 0) & f ~= 0 end
+  return t
+end
+local function kv(k, c) return { get = function() return k end }, { get = function() return c end } end
+livePriceMap = { [1] = { R = 0, G = 0.85, B = 1 }, [2] = { R = 1, G = 0.95, B = 0.1 } }
+local liveDA = uobj({ path = "LivePriceDA", ColorMap = { ForEach = function(_, fn)
+  for k = 1, 2 do fn(kv(k, livePriceMap[k])) end end } })
+local prevShopFAO = FindAllOf
+FindAllOf = function(c) if c == "CPP_DA_ShopCorrectPriceTextData" then return { liveDA } end return prevShopFAO(c) end
+livePricePatched = G.ShopPriceColors()
+FindAllOf = prevShopFAO
+''')
+assert L.eval("livePricePatched") == 2 and L.eval("livePriceMap[1].G") == 1 and L.eval("livePriceMap[2].B") == 1
+
+L.execute(r'''
+local function uobj(t)
+  t.IsValid = function() return true end
+  t.HasAnyInternalFlags = function() return false end
+  t.HasAnyFlags = function(self, f) return (self._flags or 0) & f ~= 0 end
+  return t
+end
+dlgOpen = false
+dlgMsgText = "You obtained the following:"
+dlgLineVis = 4
+dlgRows = {}
+dlgBox = uobj({
+  kids = {},
+  AddChildToVerticalBox = function(self, row)
+    self.kids[#self.kids + 1] = row
+    row.parent = self
+    row.path = "/Engine/Transient.DlgRow_" .. #self.kids
+    fakePaths[row.path] = row
+    return uobj({ SetHorizontalAlignment = function() end, SetPadding = function() end })
+  end,
+})
+dlgMsg = uobj({
+  path = "/Engine/Transient.DlgMsg",
+  IsVisible = function() return dlgOpen end,
+  GetParent = function() return dlgBox end,
+  GetOuter = function() return hudTree end,
+  GetText = function() local t = dlgMsgText; return { ToString = function() return t end } end,
+  SetText = function(_, t) dlgMsgText = t:ToString() end,
+})
+dlgLine = uobj({
+  path = "/Engine/Transient.DlgLine",
+  GetVisibility = function() return dlgLineVis end,
+  SetVisibility = function(_, v) dlgLineVis = v end,
+})
+dlgWidget = uobj({ Text_Message = dlgMsg, Overlay_Custom = dlgLine })
+fakePaths["/Engine/Transient.DlgMsg"] = dlgMsg
+fakePaths["/Engine/Transient.DlgLine"] = dlgLine
+G.POPUP_COLORS.on = true
+G.POPUP_COLORS.hooked, G.POPUP_COLORS.allHooked = {}, false
+popupHooks9 = {}
+RegisterHook = function(p, fn) popupHooks9[p] = fn end
+''')
+
+assert L.eval("(G.PopupDialogReady(dlgWidget))") is True
+L.execute("dlgLineVis = 1")
+assert L.eval("(G.PopupDialogReady(dlgWidget))") is False, "collapsed Overlay_Custom (stat bonus) is skipped"
+L.execute('dlgLineVis = 4; dlgMsgText = "Welcome!"')
+assert L.eval("(G.PopupDialogReady(dlgWidget))") is False, "non-item dialog is skipped"
+
+# Frame-0 ChestPopup during SetDialogTag (dlgOpen == false): rewrites before OpenWidget
+L.execute('dlgMsgText = "You obtained the following:"')
+ok, detail = L.execute('return G.ChestPopup("You found Alice\'s:\\nHookshot", { text = "Hookshot", flags = 2 }, dlgWidget)')
+assert ok is True and "hidden" in detail, detail
+assert L.eval("dlgMsgText") == "You found Alice's:" and L.eval("dlgLineVis") == 1
+assert L.eval("#dlgBox.kids") == 1
+
+# ChestPopupRestore keeps the row while still opening (seenShown == false), keeps it while open,
+# drops the coloured row on a follow-up message, and restores Overlay_Custom when closed.
+L.execute("G.ChestPopupRestore()")
+assert L.eval("#dlgBox.kids") == 1 and L.eval("dlgLineVis") == 1, "not torn down before OpenWidget"
+L.execute("dlgOpen = true; G.ChestPopupRestore()")
+assert L.eval("#dlgBox.kids") == 1 and L.eval("dlgLineVis") == 1, "kept while open"
+L.execute('dlgMsgText = "You can now summon Ifrit!"; G.ChestPopupRestore()')
+assert L.eval("#dlgBox.kids") == 0 and L.eval("dlgLineVis") == 1, "follow-up message removes coloured row"
+L.execute("dlgOpen = false; G.ChestPopupRestore()")
+assert L.eval("dlgLineVis") == 4, "closing restores Overlay_Custom"
+
+# Force restore tears down immediately even if open
+L.execute('dlgMsgText = "You obtained the following:"; dlgOpen = true')
+assert L.eval('(G.ChestPopup("You found:\\nTent", { text = "Tent", flags = 0 }, dlgWidget))') is True
+L.execute("G.ChestPopupRestore(true)")
+assert L.eval("#dlgBox.kids") == 0 and L.eval("dlgLineVis") == 4
+
+# PopupHooks registers open at startup, then setTag and update once WBP_DialogBox_C loads
+L.execute('fakePaths["/Script/mucha.CPP_BFL_Dialog"] = { IsValid = function() return true end }')
+assert list(L.eval("G.PopupHooks({})").values()) == ["open"] and L.eval("G.POPUP_COLORS.allHooked") is False
+L.execute('''
+fakePaths["/Game/UI/Common/Dialog/WBP_DialogBox.WBP_DialogBox_C"] = { IsValid = function() return true end }
+popupHooks9["/Script/mucha.CPP_BFL_Dialog:OpenDialog"]()
+''')
+assert L.eval("G.POPUP_COLORS.allHooked") is True
+assert L.eval('G.POPUP_COLORS.hooked.setTag') is True and L.eval('G.POPUP_COLORS.hooked.update') is True
+
 L.execute("_restore8()")
 print("shop sell tab and hooks: ok")

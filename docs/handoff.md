@@ -6,7 +6,7 @@ A note for the next agent picking up this work. Read `CLAUDE.md` first: it has t
 
 - Branch `main`, clean, nothing pushed (the user pushes).
 - Versions: world `0.33.1`, mod `0.64.1`, both already bumped for the v0.34.0 cycle. Do not bump them again until the user releases.
-- Current builds: mod `ce186aed`, apworld `9efabe96`. Get them with:
+- Current builds: mod `5a1856ee`, apworld `9efabe96`. Get them with:
 
 ```powershell
 python -c "import sys; sys.path.insert(0,'tools'); import package_release as p; print(p.mod_build(p.MOD))"
@@ -26,23 +26,24 @@ python tools/build_apworld.py
 | `a5fd92b` (round 137 part one) | Location names without continents (world map shinies and radar treasures read "World Map Shiny - <continent> - <place>"); no "(Vision)" suffix; Behemoth is a boss location again (flag 1260, his walkway); Lasswell's duel out; battle sprites for every boss; Byblos's sprite shifted towards the camera; sprite range 8,000; Adrastea's zone walk target cleared (`m_MoveTargetPoint`); reward pop-up font falls back to SystemText; welcome window lists the newer options; "Learned from the story" only in the log; logic: Ifrit and Shiva need the Airship, Ever Blooming needs Byblos, the islet ESE of Dragon's Maw needs both its bosses. |
 | `37f7371` (round 137 part two) | Arena battles' first-time rewards as locations (`arena:<ID>`, with `arena_ranks`); Chamber of Arms awakened weapons in the pool (win rows give the stand-in); Alpherg and Sadalsuud added; Sanctissimus steles marked read on arrival (flags 617 to 620). |
 | `15e2a19` to `72f7c46` (round 138, parts one to seven) | Shopsanity: `include_shops`, 534 slots. See below. |
-| Round 138 part eight (mod `ce186aed`) | Sell tab fix (`IsBuy` check and restoring recycled rows) and opt-in first-frame UI hook probe (`ffrap_shop instant on`). |
+| `a937860` (round 138 part eight) | Sell tab fix (`IsBuy` check and restoring recycled rows) and opt-in first-frame UI hook probe (`ffrap_shop instant on`). |
+| Round 138 part nine (mod `5a1856ee`) | Shop `instant` hooks turned on by default; `ClearBuyItemSelect` `list` hook removes bought slots before list rebuild and re-whites `DA_ShopCorrectPriceTextData` after every purchase; opt-in `ffrap_popup instant on` probe for `WBP_DialogBox_C` AP item pop-ups. |
 
 ## Shopsanity: how it works now
 
 - **Locations:** `shop:<shop>:<item>`, every slot of a shop open at story 8000 (`tools/gen_apworld_data.py`: `SHOP_MAPS`, `ITEM_SHOP_MAPS`, `COLOSSEUM_SHOPS`). The Colosseum's slots need Arena rank 1 (and later ranks per proof).
 - **Stand-ins:** each slot sells a consumable its shop does not sell (`FFRArchipelago/Scripts/shops.lua`, generated), at a price ratio that keeps the slot's own price (`tests/tools/test_shop_standins.py` checks every price with float32). This avoids "Equip now?" and stat comparisons.
 - **Detecting a purchase:** the save's `shop` list (`SaveData_ShopItem`: ShopID, ItemId, MaxOrderNum, CurrentBuyNum) records items with a limit. A slot's stand-in has limit 1; bought 1 with limit 1 is a new purchase. The mod sends the check, takes the stand-in back (`G.TakeItem`, `AddInventory` with -1), and empties the slot's table entry (ItemId -1, `G.ShopRemoveSlot`) so the next list build leaves it out. Once the shop closes, the record's limit goes to 2 (`HANDLED`) and the slot sells its own item again (`G.ShopListPatch`).
-- **UI (fast tick, 0.1 s):** names replaced with coloured rows (`G.ShopNameColors` through `G.ColourBlock`, at most 3 new rows a pass); Held column "-"; the hover box made see-through when its text is a stand-in's description (`items.tsv` has descriptions now); price colours (`DA_ShopCorrectPriceTextData`, Discount and Premium) set white as each shop opens, because the game reloads that asset.
-- `ffrap_shop on|off|trace|instant [on|off]` toggles names, tracing, or the opt-in first-frame hook probe.
+- **UI (fast tick, 0.1 s + instant hooks):** names replaced with coloured rows (`G.ShopNameColors` through `G.ColourBlock`, at most 3 new rows a pass); Held column "-"; the hover box made see-through or suppressed via `bAllowDisplayTooltip`; price colours (`DA_ShopCorrectPriceTextData`, Discount and Premium) set white as each shop opens and on each purchase (`ClearBuyItemSelect` `list` hook). Shop `instant` hooks are on by default.
+- `ffrap_shop on|off|trace|instant [on|off]` toggles names, tracing, or the first-frame shop hooks; `ffrap_popup instant [on|off]` toggles the opt-in first-frame AP item pop-up hook probe (`CPP_BFL_Dialog:OpenDialog`, `WBP_DialogBox_C:SetDialogTag`, `OnUpdateMessage`).
 
 ## Open in-game checks
 
-`docs/playtesting.md` holds them. The user tested shops part seven: timing feels better; the tooltip shows briefly, then hides. Part eight (Sell tab fix and `ffrap_shop instant on` hook probe) is built and waiting on in-game testing. Round 137 checks (Behemoth, battle sprites, Adrastea, the reward font, the logic changes, Arena battles, Chamber of Arms, steles, Victoria's Shrine) are mostly still untested.
+`docs/playtesting.md` holds them. The user tested round 138 part eight: Sell tab, hover hiding, and `ffrap_shop instant on` passed with no crashes. Part nine (`5a1856ee`) turns shop `instant` on by default, fixes the two purchase nits (prices returning to yellow and bought items moving to the bottom as Sold Out), and adds the opt-in `ffrap_popup instant on` probe. Round 137 checks (Behemoth, battle sprites, Adrastea, the reward font, the logic changes, Arena battles, Chamber of Arms, steles, Victoria's Shrine) are mostly still untested.
 
 ## Next steps, in order
 
-1. **Verify Sell tab & `ffrap_shop instant on` in game** (`docs/playtesting.md`). Dump checks showed `WBP_Tooltip_Action_C:SetText` is an empty stub (MVVM-bound), so the probe hooks `SetShopID` (at startup, registering the Blueprint hooks when the shop opens), `WBP_SHOP_ItemData_C:SetOptionMenuEntryInfo`, `WBP_SHOP_TradeWindow_C:HandleChangeFocusedList`, `WBP_SHOP_ItemDetailEntry_C:SetItemID`, and `WBP_SHOP_TradeWindow_C:HandleOpenTradeDialog`. Once verified in game, turn `instant` on by default.
+1. **Verify round 138 part nine in game** (`docs/playtesting.md`, mod `5a1856ee`): confirm shop prices stay white after buying, bought slots vanish immediately, and `ffrap_popup instant on` rewrites AP item pop-ups on frame 0 without flashing `"You obtained the following:"` or crashing. Once verified in game, turn `popup` `instant` on by default (`G.POPUP_COLORS.instant = true`).
 2. **Only if hooks cannot do it:** a small UE4SS C++ mod for the UI-heavy parts (it can pass `FSlateColor`, which crashes from Lua, e.g. `WBP_Money_C:SetTextColor`). Keep game logic in Lua. The user and the last session agreed **not** to mod the game's pak files: per-seed data must stay runtime patches, and pak modding means a UE 5.6 editor toolchain, more for players to manage, and breakage on game updates.
 3. **Stage C.3:** hints bought with gil (`docs/roadmap.md`, idea 25).
 4. **Decisions waiting on the user:** `final_boss_fragments`' default (still 14; the maximum is now 68, `len(BOSSES)`); Sephiroth's rule; whether the islet ESE of Dragon's Maw is reachable by airship (round 74 said yes, the user now says no; logic follows the user).

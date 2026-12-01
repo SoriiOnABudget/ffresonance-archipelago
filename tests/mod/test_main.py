@@ -99,13 +99,21 @@ print("blanking: ok")
 # 3. main with a stub game (0.3.1)
 STUB = r'''
 local G = { log = {}, ready = true, story = 1020, map = 2002, saveMap = 3020, saveOpen = {} }
+function G.Alive(o) return o ~= nil end
+function G.Int(v) return v end
 function G.InGame() return G.ready end
 function G.CurrentMap() return G.map end
 function G.MapId() return G.saveMap end
 function G.StoryCounter() return G.story end
 function G.PartyIds() return {1001} end
 function G.Toast() return false end
-G.POPUP_COLORS = { on = false }
+G.POPUP_COLORS = { on = false, instant = false, hooked = {}, allHooked = false, inHook = false }
+function G.PopupDialogReady(w) return w and w.ready == true end
+function G.PopupHooks(h)
+  G.popupHookHandlers = h
+  G.POPUP_COLORS.allHooked = G.popupAllHooked == true
+  return G.popupHookAdded or {}
+end
 G.QUEST_COLORS = { on = false }
 G.GIFTS = { { key = "gift:1400", flag = 1400, row = "FEV_Town_01Gra_05_981_01", map = 2016, x = 25910, y = -4960 },
             { key = "gift:1405", flag = 1405, row = "FEV_Town_08Gro_01_1540_01", map = 2150, x = 4635, y = -4670, radar = true },
@@ -281,7 +289,8 @@ function G.ShopListPatch(done) G.shopPatches = G.shopPatches + 1; return 1 end
 function G.ShopOnScreen() return G.shopOnScreen, G.shopWindowOpen ~= nil and G.shopWindowOpen or (G.shopOnScreen ~= nil) end
 function G.ShopRowsTick(shop) G.rowsTicks = (G.rowsTicks or 0) + 1 end
 function G.ShopRemoveSlot(slot) G.removedSlots = (G.removedSlots or 0) + 1; return true end
-function G.ShopPriceColors() return 0 end
+G.shopPriceColorsCalls = 0
+function G.ShopPriceColors() G.shopPriceColorsCalls = G.shopPriceColorsCalls + 1; return 2 end
 function G.ShopNameColors(spans) G.shopSpans = spans; return {}, 0, 0, 0 end
 function G.ShopTooltipTick(descs) G.shopDescs = descs end
 function G.ShopHooks(h)
@@ -371,12 +380,17 @@ end
 function G.FeedTick() return 0 end
 function G.Toast(msg) G.toasts[#G.toasts + 1] = msg; return true end
 G.popups, G.popupReady, G.restores = {}, true, 0
-function G.ChestPopup(text)
+function G.ChestPopup(text, span, dialog)
   if not G.popupReady then return false, "no chest pop-up on screen" end
   G.popups[#G.popups + 1] = text
+  G.lastPopupDialog = dialog
   return true, "text set, item line hidden"
 end
-function G.ChestPopupRestore() G.restores = G.restores + 1 end
+function G.ChestPopupRestore(force)
+  G.restores = G.restores + 1
+  if force then G.forceRestores = (G.forceRestores or 0) + 1 end
+  G.lastPopupForce = force
+end
 G.popupOpen = false
 function G.PopupJustOpened() local o = G.popupOpen; G.popupOpen = false; return o end
 G.layoutAsks = 0
@@ -3843,4 +3857,62 @@ L.execute("fastFn()")
 assert L.eval("G.rowsTicks") == 1, "turning instant off resumes fast-tick polling"
 L.execute("G.shopOnScreen = nil; G.shopWindowOpen = false")
 print("shops sell tab and instant hooks: ok")
+
+# Part nine: `list` hook (ClearBuyItemSelect) removes the bought slot, takes the stand-in back,
+# and re-whites prices before GetBuyCommandEntryInfo rebuilds the shop list.
+L.execute(f"""
+G.SHOP_COLORS.instant = true
+G.SHOP_COLORS.allHooked = true
+G.shopRecords = {{ {{ shop = 25, item = {SMOKE_BOMB}, max = 1, bought = 1, index = 1 }} }}
+G.shopTakenDone = nil
+G.removedSlots, G.shopPriceColorsCalls, G.taken = 0, 0, {{}}
+""")
+L.execute(f"""local s = {{ key = "shop:25:99", shop = 25, item = 99, standin = {SMOKE_BOMB}, standinName = "Smoke Bomb", standinDesc = "x" }}
+G.SHOP_SLOTS[s.key] = s
+G.SHOP_BY_STANDIN["shop:25:{SMOKE_BOMB}"] = s
+state_shop_reset = true""")
+# Use a fresh slot key not yet in state.shopTaken:
+L.execute(f"""local s2 = {{ key = "shop:25:98", shop = 25, item = 98, standin = 207, standinName = "Potion207", standinDesc = "y" }}
+G.SHOP_SLOTS[s2.key] = s2
+G.SHOP_BY_STANDIN["shop:25:207"] = s2
+G.shopRecords = {{ {{ shop = 25, item = 207, max = 1, bought = 1, index = 1 }} }}
+G.shopOnScreen = 25; G.shopWindowOpen = true""")
+inbox(b64_scout("shop:25:98", "Broadsword", "Bob", 1, 0))
+tick(1)
+# Wait: tick(1) ran slow shopTick; test list hook directly on a fresh purchase!
+L.execute(f"""local s3 = {{ key = "shop:25:97", shop = 25, item = 97, standin = 208, standinName = "Potion208", standinDesc = "z" }}
+G.SHOP_SLOTS[s3.key] = s3
+G.SHOP_BY_STANDIN["shop:25:208"] = s3
+G.shopRecords = {{ {{ shop = 25, item = 208, max = 1, bought = 1, index = 1 }} }}
+G.removedSlots, G.shopPriceColorsCalls, G.taken = 0, 0, {{}}
+G.shopHookHandlers.list({{ IsValid = function() return true end, HasAnyInternalFlags = function() return false end, HasAnyFlags = function() return false end, ShopID = 25 }})
+""")
+assert L.eval("G.removedSlots") == 1, "list hook empties the bought slot before list rebuild"
+assert list(L.eval("G.taken").values()) == [208]
+assert L.eval("G.shopPriceColorsCalls") >= 1, "list hook re-whites prices before GetBuyCommandEntryInfo"
+assert "check\tshop:25:97\n" in read("ap_out.txt")
+L.execute('commands["ffrap_shop"]("ffrap_shop", { "instant", "off" }); G.shopOnScreen = nil; G.shopWindowOpen = false')
+print("shop list hook: ok")
+
+# Round 138 part nine: ffrap_popup instant on registers popup hooks and handles Frame-0 SetDialogTag
+# and follow-up OnUpdateMessage cleanup.
+L.execute("G.popupAllHooked = true; G.popupHookAdded = {'open', 'setTag', 'update'}")
+L.execute('commands["ffrap_popup"]("ffrap_popup", { "instant", "on" })')
+assert L.eval("G.POPUP_COLORS.instant") is True and L.eval("G.POPUP_COLORS.allHooked") is True
+inbox(b64_scout("chest:3020:6", "Ocarina", "Carol", 1, 0))
+L.execute("G.map = 2002")
+tick(8)
+L.execute("""G.chests = { { uid = 6, open = true, rowMap = 3020, rowId = 6, uniqueId = 11, typeId = 11, itemId = 1, itemNum = 1, money = -1 } }
+G.saveOpen["2002:11"] = true
+G.lastPopupDialog = nil; G.forceRestores = 0
+dlg9 = { ready = true, tag = "hook9" }
+G.popupHookHandlers.setTag(dlg9)""")
+assert "check\tchest:3020:6\n" in read("ap_out.txt")
+assert L.eval("G.popups[#G.popups]") == "You found Carol's:\nOcarina"
+assert L.eval("G.lastPopupDialog.tag") == "hook9" and L.eval("G.forceRestores") == 1
+L.execute("dlg9.ready = false; G.restores = 0; G.popupHookHandlers.update(dlg9)")
+assert L.eval("G.restores") == 1 and L.eval("G.lastPopupForce") is None
+L.execute('commands["ffrap_popup"]("ffrap_popup", { "instant", "off" })')
+assert L.eval("G.POPUP_COLORS.instant") is False
+print("popup instant hooks: ok")
 

@@ -911,7 +911,7 @@ function state.questColorsTick()
         end
     end
 end
-function state.earlyQuestPopup()
+function state.earlyQuestPopup(dialog)
     if not (seedCfg.quests and sessionSave()) or game.OnField() then return end
     local mapId = game.CurrentMap()
     for _, q in ipairs(game.QUESTS) do
@@ -920,7 +920,7 @@ function state.earlyQuestPopup()
         if q.map == mapId and state.questPopups[q.key] ~= save.obj and state.questRewardDue(q) then
             local text, span = state.questPopup(q)
             if not text then return end
-            local ok, detail = game.ChestPopup(text, span)
+            local ok, detail = game.ChestPopup(text, span, dialog)
             if ok then
                 state.questPopups[q.key] = save.obj
                 log("chest pop-up for " .. q.key .. " before its check: " .. detail)
@@ -930,14 +930,14 @@ function state.earlyQuestPopup()
     end
 end
 
-local function popupTick()
+local function popupTick(dialog)
     pcall(game.ChestPopupRestore)
     if not popup then
-        state.earlyQuestPopup()
-        state.earlyGiftPopup()
+        state.earlyQuestPopup(dialog)
+        state.earlyGiftPopup(dialog)
         return
     end
-    local ok, detail = game.ChestPopup(popup.text, popup.span)
+    local ok, detail = game.ChestPopup(popup.text, popup.span, dialog)
     if ok then
         log("chest pop-up for " .. popup.key .. ": " .. detail)
         popup = nil
@@ -1009,7 +1009,7 @@ state.GIFT_TALK, state.SHIP_TALK = 500, 3000
 function state.giftOn(g)
     return (seedCfg.radar or not g.radar) and (not g.ship or (seedCfg.ships or 0) >= 1)
 end
-function state.earlyGiftPopup()
+function state.earlyGiftPopup(dialog)
     if not (seedCfg.gifts and sessionSave()) or game.OnField() then return end
     local mapId, best, bestAt = game.CurrentMap(), nil, nil
     for _, g in ipairs(game.GIFTS) do
@@ -1022,7 +1022,7 @@ function state.earlyGiftPopup()
     end
     if not best then return end
     local s = state.scouts[best.key]
-    local ok, detail = game.ChestPopup(popupText(s), { text = s.item, flags = s.flags })
+    local ok, detail = game.ChestPopup(popupText(s), { text = s.item, flags = s.flags }, dialog)
     if ok then
         state.giftPopups[best.key] = save.obj
         log(string.format("chest pop-up for %s before its check (%.0f away): %s", best.key, bestAt, detail))
@@ -1277,6 +1277,62 @@ local function scanShinies(mapId)
         end
     end
 end
+
+function state.popupScanAndApply(dialog)
+    local mapId = game.CurrentMap()
+    if mapId and mapId == visit.mapId and visit.scans > MAP_SETTLE_SCANS then
+        pcall(scanChests, mapId)
+        pcall(scanShinies, mapId)
+    end
+    pcall(scanBosses)
+    if seedCfg.forge then pcall(state.forge.tick) end
+    pcall(popupTick, dialog)
+end
+
+-- Round 138 part nine: first-frame AP pop-up hook probe (off by default, ffrap_popup instant on).
+state.popupHookHandlers = {
+    open = function(added)
+        if not (game.POPUP_COLORS.instant and sessionSave()) then return end
+        if added and #added > 0 then log("popup hooks: registered " .. table.concat(added, ", ")) end
+    end,
+    setTag = function(w)
+        local P = game.POPUP_COLORS
+        if not (P.instant and game.InGame() and state.inGameTicks > SETTLE_TICKS and sessionSave()) or P.inHook then return end
+        P.inHook = true
+        state.mark("hook: popup setTag")
+        local ok, err = pcall(function()
+            game.ChestPopupRestore(true)
+            if game.PopupDialogReady(w) then
+                local t0 = os.clock()
+                if P.trace then P.trace("popup hook: SetDialogTag ready") end
+                state.popupScanAndApply(w)
+                if not state.popupHookWorked then
+                    state.popupHookWorked = true
+                    log(string.format("popup hook: SetDialogTag handled in %.1f ms", (os.clock() - t0) * 1000))
+                end
+            end
+        end)
+        if not ok then log("popup hook setTag failed: " .. tostring(err)) end
+        P.inHook = false
+        state.mark("hook: popup setTag done")
+    end,
+    update = function(w)
+        local P = game.POPUP_COLORS
+        if not (P.instant and game.InGame() and state.inGameTicks > SETTLE_TICKS and sessionSave()) or P.inHook then return end
+        P.inHook = true
+        state.mark("hook: popup update")
+        local ok, err = pcall(function()
+            game.ChestPopupRestore()
+            if game.PopupDialogReady(w) then
+                if P.trace then P.trace("popup hook: OnUpdateMessage ready") end
+                state.popupScanAndApply(w)
+            end
+        end)
+        if not ok then log("popup hook update failed: " .. tostring(err)) end
+        P.inHook = false
+        state.mark("hook: popup update done")
+    end,
+}
 
 -- Re-sync from the save: every location in seen.tsv the save says is looted gets reported,
 -- wherever the player is. A client would run this after a reconnect, or after ap_out.txt was
@@ -1638,7 +1694,7 @@ state.shopDone = function()
     end
     return done
 end
--- Round 138 part eight: first-frame shop UI hook probe (off by default, ffrap_shop instant on).
+-- Round 138 part eight: first-frame shop UI hook probe (on by default since part nine).
 state.shopHookHandlers = {
     open = function(shop, added)
         if not (game.SHOP_COLORS.instant and (seedCfg.shops or 0) >= 1 and sessionSave()) then return end
@@ -1657,6 +1713,26 @@ state.shopHookHandlers = {
         end)
         if not ok then log("shop hook open failed: " .. tostring(err)) end
         state.mark("hook: shop open done")
+    end,
+    list = function(vm)
+        if not (game.SHOP_COLORS.instant and (seedCfg.shops or 0) >= 1 and sessionSave()) then return end
+        state.mark("hook: shop list")
+        local ok, err = pcall(function()
+            state.shopProcessPurchases(true)
+            local colors = game.ShopPriceColors()
+            if colors > 0 then log("shops: " .. colors .. " price colours made white before list build") end
+            local shop = state.shopHookId
+            if vm and game.Alive(vm) then
+                local okId, got = pcall(function() return game.Int(vm.ShopID) end)
+                if okId and got then shop = got end
+            end
+            if shop then
+                state.shopHookId = shop
+                state.shopView(shop)
+            end
+        end)
+        if not ok then log("shop hook list failed: " .. tostring(err)) end
+        state.mark("hook: shop list done")
     end,
     row = function(w)
         if not (game.SHOP_COLORS.instant and (seedCfg.shops or 0) >= 1 and sessionSave()) then return end
@@ -1728,7 +1804,7 @@ state.shopFast = function()
     -- Part seven: the shop is looked for here too, so its names need not wait for the slow tick.
     local C = game.SHOP_COLORS
     local shop, open = game.ShopOnScreen()
-    if C.instant and not C.allHooked and open then
+    if C.instant and (not C.hooked.open or (not C.allHooked and open)) then
         local added = game.ShopHooks(state.shopHookHandlers)
         if added and #added > 0 then log("shop hooks: registered " .. table.concat(added, ", ")) end
     end
@@ -1790,10 +1866,7 @@ end
 -- goes to HANDLED and the slot back to its own item. One bought before is sent again (report keeps
 -- it once); one not bought whose record has another limit gets 1.
 state.shopTaken = {}
-state.shopTick = function()
-    state.mark("patches: shops, records")
-    local shop, open = game.ShopOnScreen()
-    state.shopOpen = shop
+state.shopProcessPurchases = function(isOpen)
     local write, sold = false, {}
     for _, r in ipairs(game.ShopRecords()) do
         local slot = game.SHOP_BY_STANDIN[game.ShopKey(r.shop, r.item)]
@@ -1801,7 +1874,7 @@ state.shopTick = function()
             sold[slot.key] = true
             if not state.shopTaken[slot.key] then
                 state.shopTaken[slot.key] = true
-                if shop or open then pcall(game.ShopRemoveSlot, slot) end
+                if isOpen then pcall(game.ShopRemoveSlot, slot) end
                 local code, detail = game.TakeItem(r.item, 1)
                 log("shops: " .. slot.key .. " bought; " .. slot.standinName .. " taken back: " .. code .. ", " .. detail)
                 if report("check", slot.key) then log("check " .. slot.key) end
@@ -1809,7 +1882,7 @@ state.shopTick = function()
                 -- Your own item comes back as "Received ...": one line is enough (the user).
                 if s and not s.own then notify("Bought " .. s.player .. "'s " .. s.item, { text = s.item, flags = s.flags }) end
             end
-            if not (shop or open) then
+            if not isOpen then
                 game.SetShopRecordMax(r.index, game.SHOP.HANDLED)
                 write = true
             end
@@ -1820,6 +1893,13 @@ state.shopTick = function()
         end
     end
     state.shopSold = sold
+    return write
+end
+state.shopTick = function()
+    state.mark("patches: shops, records")
+    local shop, open = game.ShopOnScreen()
+    state.shopOpen = shop
+    local write = state.shopProcessPurchases(shop or open)
     if write then state.shopPatch() end
     if shop then state.shopView(shop) end
 end
@@ -2665,16 +2745,25 @@ end)
 -- Round 91 (the user: item names in their colour in the chest pop-up and the Quests screen).
 -- The pop-up's colours are on by default since round 92; the Quests screen's are a probe, off at
 -- each start. `on` also logs each step of the next coloured line.
---   ffrap_popup colors on|off   the pop-up's name line as our own coloured row
+--   ffrap_popup colors on|off | instant [on|off]  pop-up name colours (on) and first-frame hooks (off)
 --   ffrap_quest colors on|off   the Quests screen's Rewards, the same way
 command("ffrap_popup", function(p)
-    local P = game.POPUP_COLORS
-    if p and p[1] == "colors" and (p[2] == "on" or p[2] == "off") then
-        P.on = p[2] == "on"
+    local P, arg = game.POPUP_COLORS, tostring(p and p[1] or ""):lower()
+    local second = tostring(p and p[2] or ""):lower()
+    if arg == "colors" and (second == "on" or second == "off") then
+        P.on = second == "on"
         P.trace = P.on and function(step) log("popup step: " .. step) end or nil
-        notify("Pop-up colours: " .. p[2])
+        notify("Pop-up colours: " .. second)
+    elseif arg == "instant" then
+        P.instant = second ~= "off"
+        if P.instant then
+            P.trace, state.popupHookWorked = function(step) log("popup step: " .. step) end, false
+            local added = game.PopupHooks(state.popupHookHandlers)
+            if added and #added > 0 then log("popup hooks: registered " .. table.concat(added, ", ")) end
+        end
+        notify("Pop-up instant hooks: " .. (P.instant and "on" or "off") .. (P.allHooked and " (all hooked)" or ""))
     else
-        notify("Usage: ffrap_popup colors on | off")
+        notify("Usage: ffrap_popup colors on|off | instant [on|off]")
     end
 end)
 -- ffrap_quest colors on|off: the Quests screen's colours (on by default since round 96); `on`
@@ -4762,16 +4851,14 @@ local function fastTick()
         pcall(state.shopFast)
     end
     if not game.InGame() or state.inGameTicks <= SETTLE_TICKS or not sessionSave() then return end
+    if game.POPUP_COLORS.instant and not game.POPUP_COLORS.allHooked then
+        local added = game.PopupHooks(state.popupHookHandlers)
+        if added and #added > 0 then log("popup hooks: registered " .. table.concat(added, ", ")) end
+    end
     state.mark("fast: pop-up")
     if not game.PopupJustOpened() then return end
     state.mark("fast: scans")
-    local mapId = game.CurrentMap()
-    if mapId and mapId == visit.mapId and visit.scans > MAP_SETTLE_SCANS then
-        pcall(scanChests, mapId)
-        pcall(scanShinies, mapId)
-    end
-    pcall(scanBosses)
-    pcall(popupTick)
+    state.popupScanAndApply()
 end
 
 -- Run both timers on UE4SS's game thread: LoopAsync invokes Lua on an async worker thread while

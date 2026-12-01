@@ -2049,24 +2049,31 @@ function G.PopupJustOpened()
     return false
 end
 
--- Writes `text` into the chest pop-up on screen and collapses its item line. Returns true and a
--- detail, or false and why not (no pop-up on screen yet). A message with no item line beside it is
--- another dialog: in round 78 a character quest's stat bonus said "obtained" before the item
+-- Writes `text` into the chest pop-up on screen (or `dialog` if passed from a hook) and collapses
+-- its item line. Returns true and a detail, or false and why not. A message with no item line beside
+-- it is another dialog: in round 78 a character quest's stat bonus said "obtained" before the item
 -- pop-up came, took the text, and left the item pop-up as the game made it.
-function G.ChestPopup(text, span)
-    local msg = PopupMessage()
-    if not msg then return false, "no chest pop-up on screen" end
-    local parent, line
-    pcall(function() parent = msg:GetParent() end)
-    local n = 0
-    pcall(function() n = parent:GetChildrenCount() end)
-    for i = 0, n - 1 do
-        local child, name
-        pcall(function() child = parent:GetChildAt(i) end)
-        pcall(function() name = child:GetFName():ToString() end)
-        if name == POPUP_ITEM_LINE and Alive(child) then line = child end
+function G.ChestPopup(text, span, dialog)
+    local msg, parent, line
+    if dialog then
+        local ready, dMsg, dLine = G.PopupDialogReady(dialog)
+        if not ready then return false, "dialog is not an item pop-up" end
+        msg, line = dMsg, dLine
+        pcall(function() parent = msg:GetParent() end)
+    else
+        msg = PopupMessage()
+        if not msg then return false, "no chest pop-up on screen" end
+        pcall(function() parent = msg:GetParent() end)
+        local n = 0
+        pcall(function() n = parent:GetChildrenCount() end)
+        for i = 0, n - 1 do
+            local child, name
+            pcall(function() child = parent:GetChildAt(i) end)
+            pcall(function() name = child:GetFName():ToString() end)
+            if name == POPUP_ITEM_LINE and Alive(child) then line = child end
+        end
+        if not line then return false, "an \"obtained\" message with no item line: not the item pop-up" end
     end
-    if not line then return false, "an \"obtained\" message with no item line: not the item pop-up" end
     local message, nameLines = G.PopupSplit(text, span)
     local written = message or text
     if not pcall(function() msg:SetText(FText(written)) end) then return false, "SetText failed" end
@@ -2099,11 +2106,13 @@ function G.ChestPopup(text, span)
         step("pop-up: done")
         G.feedTrace = was
     end
+    popupMsgCache = G.PathOf(msg) or popupMsgCache
     popupWasShown = true   -- this pop-up is handled; the fast check waits for the next one
     local was = 0
     pcall(function() was = line:GetVisibility() end)
     if not pcall(function() line:SetVisibility(COLLAPSED) end) then return true, "text set (the item line would not hide)" .. how end
-    popupHidden = { line = G.PathOf(line), message = G.PathOf(msg), visibility = was, rows = rowPaths, text = written }
+    popupHidden = { line = G.PathOf(line), message = G.PathOf(msg), visibility = was, rows = rowPaths,
+                    text = written, seenShown = Shown(msg), at = os.clock() }
     return true, "text set, item line hidden" .. how
 end
 
@@ -2114,10 +2123,67 @@ end
 -- message's text style (BP_SystemTextStyle: size 18, letter spacing 4, shadow 2, 1 at 0.5).
 -- Round 91's probe worked: on since round 92 (ffrap_popup colors off). `trace` logs each step of the
 -- next coloured pop-up (ffrap_popup colors on).
-G.POPUP_COLORS = { on = true, trace = nil, CENTER = 2,
+G.POPUP_COLORS = { on = true, instant = false, hooked = {}, allHooked = false, inHook = false,
+                   trace = nil, CENTER = 2,
                    LOOK = { size = 18, spacing = 4, shadow = 0.5, offset = { X = 2, Y = 1 }, justify = 1 },
                    -- Round 106 (the user): a quest's two names touched. Space above the second.
-                   GAP = { Left = 0, Top = 10, Right = 0, Bottom = 0 } }
+                   GAP = { Left = 0, Top = 10, Right = 0, Bottom = 0 },
+                   HOOK_ORDER = { "open", "setTag", "update" },
+                   HOOKS = {
+                       open = "/Script/mucha.CPP_BFL_Dialog:OpenDialog",
+                       setTag = "/Game/UI/Common/Dialog/WBP_DialogBox.WBP_DialogBox_C:SetDialogTag",
+                       update = "/Game/UI/Common/Dialog/WBP_DialogBox.WBP_DialogBox_C:OnUpdateMessage",
+                   } }
+-- True, msg, line when a WBP_DialogBox_C holds an item pop-up ("obtained" with a visible item line).
+function G.PopupDialogReady(w)
+    local isCdo = false
+    pcall(function() isCdo = w:HasAnyFlags(0x10) end)
+    if not (w and Alive(w)) or isCdo then return false end
+    local msg, line
+    pcall(function()
+        msg = w.Text_Message
+        line = w.Overlay_Custom
+    end)
+    if not (msg and Alive(msg) and line and Alive(line)) then return false end
+    local text, vis = PopupText(msg), nil
+    pcall(function() vis = line:GetVisibility() end)
+    if text and text:find(POPUP_MARKER, 1, true) and vis ~= COLLAPSED then return true, msg, line end
+    return false
+end
+-- Registers the instant pop-up hooks whose classes are loaded (`open` is native; WBP_DialogBox_C
+-- hooks register once a dialog loads). Returns newly registered hook names.
+function G.PopupHooks(h)
+    local P, added = G.POPUP_COLORS, {}
+    P.handlers = h or P.handlers
+    for _, name in ipairs(P.HOOK_ORDER) do
+        local path = P.HOOKS[name]
+        if not P.hooked[name] and Find(path:match("^(.-):")) then
+            local ok
+            if name == "open" then
+                ok = pcall(RegisterHook, path, function()
+                    local newly = G.PopupHooks(P.handlers)
+                    if P.handlers and P.handlers.open then P.handlers.open(newly) end
+                end)
+            else
+                ok = pcall(RegisterHook, path, function(self)
+                    local w
+                    pcall(function() w = self:get() end)
+                    if P.handlers and P.handlers[name] then P.handlers[name](w) end
+                end)
+            end
+            if ok then
+                P.hooked[name] = true
+                added[#added + 1] = name
+            end
+        end
+    end
+    local all = true
+    for _, name in ipairs(P.HOOK_ORDER) do
+        if not P.hooked[name] then all = false end
+    end
+    P.allHooked = all
+    return added
+end
 -- The message without the lines that hold the spans, and those lines ({ line, span }, in order);
 -- or nil with colours off or no span found. `span` is one span or a list (a quest's two rewards).
 function G.PopupSplit(text, span)
@@ -2140,12 +2206,13 @@ function G.PopupSplit(text, span)
     return table.concat(lines, "\n"), picked
 end
 
--- Makes the item line visible again once the pop-up has closed. Call every tick.
+-- Makes the item line visible again once the pop-up has closed. Call every tick, or force = true
+-- when a new dialog tag arrives.
 -- Round 99 (the user): a quest with a stat bonus and an esper showed its next two messages (the
 -- bonus, "You can now summon...") in the same dialog, which stayed open, and our coloured names
 -- stayed under them. The rows go as soon as the message is no longer ours; the item line stays
 -- hidden until the dialog closes, as before.
-function G.ChestPopupRestore()
+function G.ChestPopupRestore(force)
     if not popupHidden then return end
     local function RemovePopupRows()
         for _, path in ipairs(popupHidden.rows) do
@@ -2156,9 +2223,15 @@ function G.ChestPopupRestore()
     end
     local line = popupHidden.line and Find(popupHidden.line)
     local msg = popupHidden.message and Find(popupHidden.message)
-    if line and Alive(line) and msg and Alive(msg) and Shown(msg) then
-        if #popupHidden.rows > 0 and PopupText(msg) ~= popupHidden.text then RemovePopupRows() end
-        return
+    if not force and line and Alive(line) and msg and Alive(msg) then
+        if Shown(msg) then
+            popupHidden.seenShown = true
+            if #popupHidden.rows > 0 and PopupText(msg) ~= popupHidden.text then RemovePopupRows() end
+            return
+        end
+        if not popupHidden.seenShown and (os.clock() - (popupHidden.at or 0)) < 0.5 then
+            return
+        end
     end
     RemovePopupRows()
     local v = popupHidden.visibility
@@ -3378,9 +3451,10 @@ G.SHOP = { list = "/Game/Datatable/Shop/DT_ShopList.DT_ShopList", HANDLED = 2,
            -- WBP_Tooltip_C, its text WBP_Tooltip_Action_C's Text_Description (part four's layout).
            row = "WBP_SHOP_ItemData_C", held = "InventryNum_1", NO_HELD = "-",
            tooltip = "WBP_Tooltip_C", tooltipText = "WBP_Tooltip_Action_C", removed = {}, tooltipHidden = nil,
-           HOOK_ORDER = { "open", "row", "focus", "detail", "buy" },
+           HOOK_ORDER = { "open", "list", "row", "focus", "detail", "buy" },
            HOOKS = {
                open = "/Script/mucha.CPP_VM_Shop_TradeWindow:SetShopID",
+               list = "/Script/mucha.CPP_VM_Shop_TradeWindow:ClearBuyItemSelect",
                row = "/Game/UI/Shop/Entry/WBP_SHOP_ItemData.WBP_SHOP_ItemData_C:SetOptionMenuEntryInfo",
                focus = "/Game/UI/Shop/widget/WBP_SHOP_TradeWindow.WBP_SHOP_TradeWindow_C:HandleChangeFocusedList",
                detail = "/Game/UI/Shop/widget/Detail/WBP_SHOP_ItemDetailEntry.WBP_SHOP_ItemDetailEntry_C:SetItemID",
@@ -3475,7 +3549,7 @@ end
 -- row goes in the block's place. Only entries made in the shop's widgets are touched.
 -- ALIGN: part four's names in a list entry used again for another item came back centred (the
 -- ScaleBox's new slot); both ways now take the list's own, left and centred down.
-G.SHOP_COLORS = { on = true, instant = false, hooked = {}, allHooked = false,
+G.SHOP_COLORS = { on = true, instant = true, hooked = {}, allHooked = false,
                   rows = {}, fontFromBlock = true, trace = nil, ALIGN = { h = 1, v = 2 },
                   LOOK = { size = 18, spacing = 0, shadow = 0.5, offset = { X = 2, Y = 1 }, justify = 0 } }
 -- The entry's icon (round 138's ffrap_layout): the name's ScaleBox sits in Slot_32_Content, in
@@ -3569,18 +3643,33 @@ end
 -- a price you cannot pay (Shortage, red) stays. ePriceType: None 0, Discount 1, Premium 2.
 G.SHOP.priceColors = "/Game/Datatable/Shop/Item/DA_ShopCorrectPriceTextData.DA_ShopCorrectPriceTextData"
 function G.ShopPriceColors()
-    local da, written = G.LoadObject(G.SHOP.priceColors), 0
-    if not da then return 0 end
-    da.ColorMap:ForEach(function(k, v)
-        local kind = Int(k:get())
-        if kind == 1 or kind == 2 then
-            local c = v:get()
-            if c.R ~= 1 or c.G ~= 1 or c.B ~= 1 then
-                c.R, c.G, c.B = 1, 1, 1
-                written = written + 1
-            end
+    local seen, written = {}, 0
+    local function patch(da, checkAlive)
+        local valid = false
+        if da then
+            if checkAlive then valid = Alive(da)
+            else pcall(function() valid = da:IsValid() end) end
         end
-    end)
+        if not valid then return end
+        local key = G.PathOf(da) or da
+        if seen[key] then return end
+        seen[key] = true
+        pcall(function()
+            da.ColorMap:ForEach(function(k, v)
+                local kind = Int(k:get())
+                if kind == 1 or kind == 2 then
+                    local c = v:get()
+                    if c.R ~= 1 or c.G ~= 1 or c.B ~= 1 then
+                        c.R, c.G, c.B = 1, 1, 1
+                        written = written + 1
+                    end
+                end
+            end)
+        end)
+    end
+    patch(G.LoadObject(G.SHOP.priceColors), false)
+    local ok, all = pcall(FindAllOf, "CPP_DA_ShopCorrectPriceTextData")
+    for _, da in ipairs(ok and all or {}) do patch(da, true) end
     return written
 end
 -- The hover box of a slot's row shows its stand-in's description: the box is made see-through
