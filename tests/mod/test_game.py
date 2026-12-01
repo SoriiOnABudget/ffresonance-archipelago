@@ -2213,6 +2213,32 @@ assert L.eval("G.ShopRecords()[1].bought") == 1 and L.eval("G.ShopRecords()[1].i
 L.execute("G.SetShopRecordMax(1, 6)")
 assert L.eval("shopSD.shop[1].MaxOrderNum") == 6
 L.execute("G.SaveData = prevShopSD")
+# Round 138 (the user): the shop list's icon is hidden beside an Archipelago name, found up the
+# name's ScaleBox: Slot_32_Content, HorizontalBox_47, Slot_33_Content, HorizontalBox_30, whose first
+# child is the icon's slot. Hidden (2) keeps its space; the restore puts its visibility back
+HIDDEN = 2
+L.execute('''
+local function w(name, parent, first)
+  return { IsValid = function() return true end, HasAnyInternalFlags = function() return false end,
+    HasAnyFlags = function() return false end, vis = 0, name = name,
+    GetParent = function() return parent end, GetChildAt = function(_, i) return first end,
+    GetFName = function(self) return { ToString = function() return self.name end } end,
+    GetVisibility = function(self) return self.vis end, SetVisibility = function(self, v) self.vis = v end }
+end
+shopIcon = w("Slot_32_Icon")
+local row30 = w("HorizontalBox_30", nil, shopIcon)
+local slot33 = w("Slot_33_Content", row30, w("HorizontalBox_47"))
+local row47 = w("HorizontalBox_47", slot33, w("Slot_32_Content"))
+local slot32 = w("Slot_32_Content", row47, w("ScaleBox_0"))
+shopScaleBox = w("ScaleBox_0", slot32, w("Text_Name"))
+lonelyBox = w("ScaleBox_0", w("Overlay", nil, w("Image")), w("Text_Name"))''')
+assert L.eval("G.SHOP_COLORS.iconOf(shopScaleBox) == shopIcon") is True
+assert L.eval("G.SHOP_COLORS.iconOf(lonelyBox)") is None, "not the shop list's shape: nothing hidden"
+L.execute('''shopIcon.vis = 2
+fakePaths["shopIconPath"] = shopIcon
+G.SHOP_COLORS.rows["blockPath"] = { row = "nowhere", label = "Potion", visibility = 0, icon = "shopIconPath", iconVisibility = 0 }
+G.ColourRestore(G.SHOP_COLORS, "blockPath", G.SHOP_COLORS.rows["blockPath"])''')
+assert L.eval("shopIcon.vis") == 0 and L.eval('G.SHOP_COLORS.rows["blockPath"]') is None, "the icon is back"
 L.execute(r'''
 local function trigger(event)
   local a = { m_EventList = { { Condition = "{item:20021}==0", EventId = FName(event) } }, m_GimmickCondition = 0, collision = true }

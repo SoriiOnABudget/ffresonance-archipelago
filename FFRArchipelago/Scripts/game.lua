@@ -2196,6 +2196,8 @@ function G.ColourRestore(C, blockPath, r)
         pcall(function() row:RemoveFromParent() end)
     end
     if block and Alive(block) then pcall(function() block:SetVisibility(r.visibility) end) end
+    local icon = r.icon and Find(r.icon)
+    if icon and Alive(icon) then pcall(function() icon:SetVisibility(r.iconVisibility or 0) end) end
     Q.rows[blockPath] = nil
     return "taken out: " .. r.label
 end
@@ -2238,10 +2240,21 @@ function G.ColourBlock(C, block, how, spans, say, out, seen)
     pcall(function() vis = block:GetVisibility() end)
     local look = Q.LOOK
     if Q.fontFromBlock then
+        -- Round 138: size 24 drew the shop's names far bigger than the game's: the block's own
+        -- size is taken when it has one.
         look = {}
         for k, v in pairs(Q.LOOK) do look[k] = v end
         look.fontFrom = block
+        pcall(function()
+            local size = Int(block.Font.Size)
+            if size and size > 0 then look.size = size end
+        end)
     end
+    -- The block's alignment in its slot (the shop's names sit left; ours were centred).
+    local align
+    pcall(function() align = { h = Int(block.Slot.HorizontalAlignment), v = Int(block.Slot.VerticalAlignment) } end)
+    -- Round 138 (the user): the shop list's own icon stayed beside the Archipelago item's name.
+    local icon = Q.iconOf and Q.iconOf(parent)
     row = parent and feed.row(spans[text].show or text, spans[text], look, tree)
     -- Round 94: a NamedSlot holds one child, so AddChild failed, but UE4SS hands back a null
     -- object, which Lua takes as true: the block was hidden and the row went nowhere.
@@ -2263,7 +2276,17 @@ function G.ColourBlock(C, block, how, spans, say, out, seen)
             step("quest: hide the game's line (SetVisibility)")
             pcall(function() block:SetVisibility(COLLAPSED) end)
         end
-        Q.rows[path] = { row = G.PathOf(row), label = text, visibility = vis, content = content, parent = G.PathOf(parent) }
+        if content and align then
+            pcall(function() slot:SetHorizontalAlignment(align.h) end)
+            pcall(function() slot:SetVerticalAlignment(align.v) end)
+        end
+        local iconVis
+        if icon then
+            pcall(function() iconVis = icon:GetVisibility() end)
+            pcall(function() icon:SetVisibility(2) end)   -- Hidden: it keeps its space, so the name stays put
+        end
+        Q.rows[path] = { row = G.PathOf(row), label = text, visibility = vis, content = content, parent = G.PathOf(parent),
+                         icon = icon and G.PathOf(icon), iconVisibility = iconVis }
         out[#out + 1] = "coloured: " .. text .. " (in a " .. parentName .. (content and ", in its place" or "") .. ")"
     else
         out[#out + 1] = "not coloured: " .. text .. " (in a " .. parentName .. ")"
@@ -3412,7 +3435,22 @@ end
 -- WBP_ActionEntryBase_C, whose Text_Name sits in a ScaleBox (round 138's ffrap_layout), so the
 -- row goes in the block's place. Only entries made in the shop's widgets are touched.
 G.SHOP_COLORS = { on = true, rows = {}, fontFromBlock = true, trace = nil,
-                  LOOK = { size = 24, spacing = 0, shadow = 0.5, offset = { X = 2, Y = 1 }, justify = 0 } }
+                  LOOK = { size = 18, spacing = 0, shadow = 0.5, offset = { X = 2, Y = 1 }, justify = 0 } }
+-- The entry's icon (round 138's ffrap_layout): the name's ScaleBox sits in Slot_32_Content, in
+-- HorizontalBox_47, in Slot_33_Content, in HorizontalBox_30, whose first child is the icon's
+-- named slot (Slot_32_Icon). Walked up from the ScaleBox; nil when the shape is not that.
+function G.SHOP_COLORS.iconOf(scaleBox)
+    local w = scaleBox
+    for _ = 1, 6 do
+        pcall(function() w = w:GetParent() end)
+        if not (w and Alive(w)) then return nil end
+        local first, name
+        pcall(function() first = w:GetChildAt(0) end)
+        pcall(function() name = first:GetFName():ToString() end)
+        if name and name:find("^Slot_32_Icon") then return first end
+    end
+    return nil
+end
 function G.ShopNameColors(spans, say)
     local C, out, seen = G.SHOP_COLORS, {}, {}
     for blockPath, r in pairs(C.rows) do

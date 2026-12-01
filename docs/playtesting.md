@@ -2,7 +2,7 @@
 
 Only open items that still need to be tested in game live here. Once tested, record the results in [docs/playtesting_archive.md](playtesting_archive.md) and remove completed items from this file. Automated suite tests are documented in [tests/README.md](../tests/README.md).
 
-Current builds: round 138 (v0.34.0 cycle, shopsanity), mod `0.64.1` (`96dd23a6`), world `0.33.1` (`3b506ba8`). Round 137's checks below were made on mod `f6cfc8da`, world `f8df934a`; they hold on the new builds.
+Current builds: round 138 (v0.34.0 cycle, shopsanity), mod `0.64.1` (`5bcd9a03`), world `0.33.1` (`3b506ba8`). Round 137's checks below were made on mod `f6cfc8da`, world `f8df934a`; they hold on the new builds.
 
 Install: copy `FFRArchipelago/Scripts` and the apworld (`dist/ff_resonance.apworld` into Archipelago's `custom_worlds`), then generate a new seed with radar treasures on. Close the Launcher and every client window first. Send the `[FFRAP]` lines of `UE4SS.log`. If the game crashes, send `Mods/FFRArchipelago/ap_trace.txt`, the crash folder, and the log before starting the game again.
 
@@ -21,10 +21,11 @@ Install: copy `FFRArchipelago/Scripts` and the apworld (`dist/ff_resonance.apwor
 - [ ] **Sanctissimus's steles (round 137).** On arrival the log says `sanctissimus: 4 steles marked read`. **Can you walk straight into Dad Bomb, the Test Rider, Yakhanati and the Arch Gargoyles without reading their steles?**
 - [ ] **Victoria's Shrine greyed out.** In leg 2 the first visit was a few seconds, too short to count as walked in (the round 117 rule), so the mod marked it unseen until the next visit. Yet fast travel to it worked. **If a place shows grey but fast travel still goes there, say which, and whether you stood in it for a few seconds.**
 - [ ] **No "Learned from the story" line** in the item feed. It is still in the log.
-- [ ] **Shops (round 138).** Install `Scripts` (a new file, `shops.lua`, is in it) and the apworld (build `3b506ba8`), and generate a seed with `include_shops: true`. The log shows `version 0.64.1 (build 96dd23a6)`, and `shops: N slots' limits written` after the load and on each map.
-  - Open a town shop. **Does each item show the Archipelago item's name in its colour, at the original price?** The log says `shop names: coloured: ...` the first time, and `shop names: not coloured: ...` with why if it fails. If the names look wrong, `ffrap_shop off` turns them off; `ffrap_shop trace` logs each step of the next one.
-  - Buy one. **Does it let you buy only one, does the check go out (`check shop:<shop>:<item>`), and does the feed say "Bought ..."?** The log line `shops: shop:... bought; X taken back: ok` says whether the item left the bag. Gear you equip as you buy may stay (`taken back: fail, held 0`): say if so.
-  - **Then can you buy that item again as usual, with its own name?** Leave the shop and come back too.
-  - Try the airship's item shop and one gear shop (weapons or armour).
+- [ ] **Shops, second pass (round 138 part three).** Copy `Scripts` only (mod build `5bcd9a03`; the apworld is the same, `3b506ba8`). The first pass worked: the checks went out and the bought items left the bag. Now:
+  - **Are the Archipelago names the size of the game's, and left-aligned like them?** They take the game block's own font size now.
+  - **Is the item icon gone from those lines,** and back once a slot is bought?
+  - **Does "Knight's Jacket" (Felicitas's armour shop) show its Archipelago item now?** Names with an apostrophe never matched.
+  - Buy one of your own items: **only "Received ..." in the feed**, no "Bought ...". Another player's item still says "Bought".
+  - The purchase dialog ("Purchase the following?") and the equip question still show the game's item. With each on screen, run `ffrap_layout <the item's name>` (for example `ffrap_layout Longsword`) and send the `[FFRAP]` lines, so I can name them too.
 - [ ] **Late boss rules (from v0.33.0).** When logic puts a tier C or D boss in reach (cave masters, the Sanctissimus fights, Intangir, the Rogue Magitek Weapon, Sephiroth, and now Dante), could you win with what you had? Note any that felt out of reach.
 - [ ] **The laptop's timings.** On the laptop, play a few minutes on the field and in Dragon's Maw, and send the `perf:` lines.

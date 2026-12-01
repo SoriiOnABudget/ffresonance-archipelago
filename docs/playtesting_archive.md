@@ -2203,3 +2203,7 @@ The door is not judged by place, so the lift's height is not it. The fight's con
 - The shop list's names: in `WBP_SHOP` entries, a `Text_Name` showing a slot's item not bought yet becomes a row with the Archipelago item's name in its colour (`G.ShopNameColors`, through `G.ColourBlock`, which the Quests screen's rewards now share). `ffrap_shop on|off|trace`.
 - The welcome window lists shops.
 
+**Round 138 part two, tested (the user, 2026-12-01, mod build 96dd23a6, apworld build 3b506ba8):** shops work. Each purchase sent its check, and the bought item left the bag (`AddInventory` with -1), even when equipped from the shop's equip question. The UI: the Archipelago names were far bigger than the game's and centred; Felicitas's Knight's Jacket stayed the game's (the shop list shows "Knight’s Jacket" with a curly apostrophe, `shops.lua` had a straight one); the item icon stayed; the purchase dialog and the equip question name the game's item; your own item gave both "Bought" and "Received" in the feed.
+
+**Round 138 part three (mod build 5bcd9a03):** the coloured names take the block's own font size and its alignment in its slot; the entry's icon (`Slot_32_Icon`, found up from the name's ScaleBox) is hidden while the Archipelago name shows; `shops.lua` names come from the game's own item names; no "Bought" line for your own item. The two dialogs wait for a layout probe.
+

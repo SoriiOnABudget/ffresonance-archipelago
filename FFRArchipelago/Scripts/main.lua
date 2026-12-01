@@ -1653,7 +1653,8 @@ state.shopTick = function()
             log("shops: " .. slot.key .. " bought; " .. slot.name .. " taken back: " .. code .. ", " .. detail)
             if report("check", slot.key) then log("check " .. slot.key) end
             local s = state.scouts[slot.key]
-            if s then notify("Bought " .. (s.own and s.item or (s.player .. "'s " .. s.item)), { text = s.item, flags = s.flags }) end
+            -- Your own item comes back as "Received ...": one line is enough (the user).
+            if s and not s.own then notify("Bought " .. s.player .. "'s " .. s.item, { text = s.item, flags = s.flags }) end
         elseif slot and r.bought >= 1 then
             if report("check", slot.key) then log("check " .. slot.key) end
         elseif slot and r.max ~= 1 then
