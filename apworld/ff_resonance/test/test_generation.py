@@ -1,4 +1,5 @@
 import inspect
+import unittest
 import re
 from argparse import Namespace
 
@@ -54,8 +55,8 @@ RIBBON = 12065001
 FORGE_WEAPONS = 8   # round 105: Aileen's forge, one Adamantite a weapon
 RIBBONS = 2     # round 104: Ribbon is a rare steal and a story boss's drop, so no location holds one
 COLOSSEUM_PROOFS = (29000, 29001, 29002, 29003)   # Fledgling, Brawler, Gladiator, Champion
-HEALERS = {"Leah (Vision)", "Ayaka (Vision)", "Warrior of Light (Vision)", "Cecil (Vision)", "Tidus (Vision)",
-           "Y'shtola (Vision)", "Lightning (Vision)"}
+HEALERS = {"Leah", "Ayaka", "Warrior of Light", "Cecil", "Tidus",
+           "Y'shtola", "Lightning"}
 
 
 def chest_location(test, key):
@@ -149,18 +150,18 @@ class TestDefault(FFResonanceTestBase):
         names = {loc.name for loc in self.multiworld.get_locations(self.player)}
         self.assertNotIn("Grandshelt Castle Chest 8", names)
         self.assertNotIn("Old Town, Olderion Chest 1", names)
-        residences = self.multiworld.get_location("Zoldaad - Residential District - West House Chest", self.player)
+        residences = self.multiworld.get_location("Residential District - West House Chest", self.player)
         self.assertEqual(residences.progress_type, LocationProgressType.DEFAULT)
         self.assertEqual(residences.parent_region.name, "Zoldaad")
         # Round 44 walked into the Earth Shrine's inner part and opened its chests.
-        self.assertNotEqual(self.multiworld.get_location("Grandshelt - Earth Shrine - Interior Central-East Alcove Chest", self.player).progress_type,
+        self.assertNotEqual(self.multiworld.get_location("Earth Shrine - Interior Central-East Alcove Chest", self.player).progress_type,
                             LocationProgressType.EXCLUDED)
 
     def test_fina_psyche_is_behind_tellus(self) -> None:
         """Round 71: Fina's Psyche is reached past Tellus (Tower of Mysidia, tier B): a third party
         member and two continents, on top of Mysidia. Round 73: and Wind, a healer, and a group heal
         or Earth resistance. Fina heals, Jake has Wind."""
-        chest = self.multiworld.get_location("Mysidia - Fina's Psyche - West Camp Tent NE Corner Chest", self.player)
+        chest = self.multiworld.get_location("Fina's Psyche - West Camp Tent NE Corner Chest", self.player)
         self.assertNotEqual(chest.progress_type, LocationProgressType.EXCLUDED)
         # Round 74: Tower of Mysidia Chest 3, on the top floor, is past Tellus too (a tester's seed).
         top = chest_location(self, "chest:3200:2")
@@ -202,7 +203,7 @@ class TestDefault(FFResonanceTestBase):
         (tier C): four party members and four continents, on top of Gronoa. Round 73: and a group
         heal or a revive, which Fina has from level 25. Round 74: Dad Bomb, Test Rider and Lux (on
         the way) act twice a turn, so five members."""
-        chest = self.multiworld.get_location("Gronoa - Sanctissimus Shrine - Upper East Hall NW Corner Chest", self.player)
+        chest = self.multiworld.get_location("Sanctissimus Shrine - Upper East Hall NW Corner Chest", self.player)
         self.collect_by_name(["Gronoa Unlock", "Pharm Unlock", "Mysidia Unlock"])
         self.collect_by_name(["Nichol", "Lid", "Jake"])
         self.assertFalse(chest.can_reach(self.multiworld.state), "no group heal or revive")
@@ -213,7 +214,7 @@ class TestDefault(FFResonanceTestBase):
         self.assertFalse(chest.can_reach(self.multiworld.state), "four members are not enough")
 
     def test_zoldaad_dungeon_needs_its_key(self) -> None:
-        chest = self.multiworld.get_location("Zoldaad - Dungeon - East Wing West Cell Chest", self.player)
+        chest = self.multiworld.get_location("Zoldaad Dungeon - East Wing West Cell Chest", self.player)
         self.collect_by_name(["Zoldaad Unlock"])
         self.assertFalse(chest.can_reach(self.multiworld.state))
         self.collect_by_name(["Dungeon Key"])
@@ -222,7 +223,7 @@ class TestDefault(FFResonanceTestBase):
     def test_zoldaad_throne_room_needs_its_key(self) -> None:
         # Round 107 (the user): both chests are past the Throne Room Key's door.
         chests = [self.multiworld.get_location(name, self.player) for name in
-                  ("Zoldaad - Castle - Throne Room West Bushes Chest", "Zoldaad - Castle - Upper Tower SW Alcove Chest")]
+                  ("Zoldaad Castle - Throne Room West Bushes Chest", "Zoldaad Castle - Upper Tower SW Alcove Chest")]
         self.collect_by_name(["Zoldaad Unlock"])
         for chest in chests:
             self.assertFalse(chest.can_reach(self.multiworld.state), chest.name)
@@ -232,7 +233,7 @@ class TestDefault(FFResonanceTestBase):
 
     def test_abandoned_cabin_needs_its_key(self) -> None:
         # Round 106 (the user): the cabin's door says it is locked without the Cabin Key.
-        chest = self.multiworld.get_location("Pharm - Abandoned Cabin - NW Corner Chest", self.player)
+        chest = self.multiworld.get_location("Abandoned Cabin - NW Corner Chest", self.player)
         self.collect_by_name(["Pharm Unlock"])
         self.assertFalse(chest.can_reach(self.multiworld.state))
         self.collect_by_name(["Cabin Key"])
@@ -389,7 +390,7 @@ class TestDirnadoOnFoot(FFResonanceTestBase, real_defaults=True):
     def test_forge_quests_wait_for_liquid_thunder(self) -> None:
         for name in self.FORGE_QUESTS:
             self.assertFalse(self.reachable(name), name)
-        self.collect_by_name(["Lid", "Lanzelt Unlock", "Leah (Vision)"])
+        self.collect_by_name(["Lid", "Lanzelt Unlock", "Leah"])
         for name in self.FORGE_QUESTS:
             self.assertTrue(self.reachable(name), name)
 
@@ -399,11 +400,11 @@ class TestDirnadoOnFoot(FFResonanceTestBase, real_defaults=True):
             self.assertTrue(self.reachable(name), name)
 
     def test_only_dilmagia_at_first(self) -> None:
-        self.assertTrue(self.reachable("Dirnado - Dilmagia - NE Branch Corridor Chest"))
-        self.assertTrue(self.reachable("Dirnado - Dilmagia Shipyard - Upper East Dock Tip Chest"))
-        self.assertTrue(self.reachable("Dirnado - Mt. Thunderclap - Far-East Loop Bend Tablet Shard"))
-        for name in ("Mt. Thunderclap: Liquid Thunder", "Dirnado - Mt. Thunderclap - Lower-Central Alcove Chest", "Dirnado - Dwarven Forge - SE Corridor Alcove Chest",
-                     "Dwarven Forge: Mom Bomb", "Dirnado - World Map - Shiny on Rocky Cove SE of Sanctum of Onion Knight", "Sanctum of Light (Zidane)"):
+        self.assertTrue(self.reachable("Dilmagia - NE Branch Corridor Chest"))
+        self.assertTrue(self.reachable("Dilmagia Shipyard - Upper East Dock Tip Chest"))
+        self.assertTrue(self.reachable("Mt. Thunderclap - Far-East Loop Bend Tablet Shard"))
+        for name in ("Mt. Thunderclap: Liquid Thunder", "Mt. Thunderclap - Lower-Central Alcove Chest", "Dwarven Forge - SE Corridor Alcove Chest",
+                     "Dwarven Forge: Mom Bomb", "World Map Shiny - Dirnado - Rocky Cove SE of Sanctum of Onion Knight", "Sanctum of Light (Zidane)"):
             self.assertFalse(self.reachable(name), name)
 
     def test_liquid_thunder_opens_the_rest(self) -> None:
@@ -412,20 +413,21 @@ class TestDirnadoOnFoot(FFResonanceTestBase, real_defaults=True):
         self.assertFalse(self.reachable("Mt. Thunderclap: Liquid Thunder"), "a second continent too")
         self.collect_by_name(["Lanzelt Unlock"])
         self.assertFalse(self.reachable("Mt. Thunderclap: Liquid Thunder"), "no healer")
-        self.collect_by_name(["Leah (Vision)"])
-        for name in ("Mt. Thunderclap: Liquid Thunder", "Dirnado - Dwarven Forge - SE Corridor Alcove Chest", "Dirnado - Wind Shrine - Upper-West Corridor Chest",
+        self.collect_by_name(["Leah"])
+        for name in ("Mt. Thunderclap: Liquid Thunder", "Dwarven Forge - SE Corridor Alcove Chest", "Wind Shrine - Upper-West Corridor Chest",
                      "Sanctum of Light (Zidane)"):
             self.assertTrue(self.reachable(name), name)
 
     def test_the_airship_flies_over_it(self) -> None:
         self.collect_by_name(["Airship"])
         self.assertFalse(self.reachable("Mt. Thunderclap: Liquid Thunder"))
-        self.assertTrue(self.reachable("Dirnado - Dwarven Forge - SE Corridor Alcove Chest"))
-        self.assertTrue(self.reachable("Dirnado - Wind Shrine - Upper-West Corridor Chest"))
+        self.assertTrue(self.reachable("Dwarven Forge - SE Corridor Alcove Chest"))
+        self.assertTrue(self.reachable("Wind Shrine - Upper-West Corridor Chest"))
 
 
 DRAGONS_MAW_CHESTS = [f"chest:3010:{n}" for n in range(7)]
 DRAGONS_MAW_NORTH_SHINY = "shiny:1000:149"
+BYBLOS, INTANGIR, ROGUE_MAGITEK, BEHEMOTH_GROUP = 9035, 7042, 7057, 9051
 
 
 class TestDragonsMaw(FFResonanceTestBase):
@@ -437,23 +439,24 @@ class TestDragonsMaw(FFResonanceTestBase):
         state = self.multiworld.state
         chests = [chest_location(self, key) for key in DRAGONS_MAW_CHESTS]
         north = self.multiworld.get_location(NAME_OF_KEY[DRAGONS_MAW_NORTH_SHINY], self.player)
-        self.assertTrue(north.can_reach(state), "the airship lands by the north door")
+        # Round 137 (the user): the islet ESE of Dragon's Maw needs both its bosses beaten
+        self.assertFalse(north.can_reach(state), "the islet is reached only through Dragon's Maw")
         self.assertEqual([c.name for c in chests if c.can_reach(state)], [], "not before Intangir")
         self.collect_all_but([])
-        self.assertTrue(all(c.can_reach(state) for c in chests))
+        self.assertTrue(all(c.can_reach(state) for c in chests) and north.can_reach(state))
 
 
 class TestDragonsMawOnFoot(FFResonanceTestBase):
     """Round 74 (a tester): on foot, Intangir (tier D) holds the world map past Dragon's Maw's north
-    door. Tier D wants the Airship, and the Airship lands on the north side, so on foot that shiny
-    needs the Airship."""
+    door. Round 137 (the user): the islet ESE of it is reached only through Dragon's Maw, so the
+    Airship alone does not put its shiny in logic."""
     options = {"start_with_airship": False, "starting_continent": "pharm", "include_shinies": True}
 
     def test_the_north_side_needs_the_airship(self) -> None:
         north = self.multiworld.get_location(NAME_OF_KEY[DRAGONS_MAW_NORTH_SHINY], self.player)
         self.assertFalse(north.can_reach(self.multiworld.state))
         self.collect_by_name(["Airship"])
-        self.assertTrue(north.can_reach(self.multiworld.state))
+        self.assertFalse(north.can_reach(self.multiworld.state), "Intangir and the Rogue Magitek Weapon")
         self.assertFalse(chest_location(self, "chest:3010:0").can_reach(self.multiworld.state), "Intangir")
 
 
@@ -464,7 +467,7 @@ class TestUnshuffledVisions(FFResonanceTestBase):
 
     def test_starters_are_given(self) -> None:
         state = self.multiworld.state
-        self.assertTrue(state.has("Tronn (Vision)", self.player) and state.has("Leah (Vision)", self.player))
+        self.assertTrue(state.has("Tronn", self.player) and state.has("Leah", self.player))
 
     def test_each_sanctum_holds_its_own_vision(self) -> None:
         for crystal in CRYSTALS:
@@ -532,7 +535,7 @@ class TestRadarTreasures(FFResonanceTestBase):
         # Round 75: Mt. Reizan's chest kept its vanilla Resonance Stone, so a tester found the
         # radar part the Progressive Radars replace. The mod empties it; here it is a location.
         names = {loc.name for loc in self.multiworld.get_locations(self.player)}
-        self.assertIn("Pharm - Mt. Reizan - South Base Corner Chest", names)
+        self.assertIn("Mt. Reizan - South Base Corner Chest", names)
         self.assertEqual([c["key"] for c in RADAR_PART_CHESTS], ["chest:3260:3"])
 
     def test_tiers_and_the_airship(self) -> None:
@@ -718,7 +721,7 @@ class TestRadarPartChestWithoutTreasures(FFResonanceTestBase):
 
     def test_no_radar_no_chest(self) -> None:
         names = {loc.name for loc in self.multiworld.get_locations(self.player)}
-        self.assertNotIn("Pharm - Mt. Reizan - South Base Corner Chest", names)
+        self.assertNotIn("Mt. Reizan - South Base Corner Chest", names)
 
 
 class TestShinies(FFResonanceTestBase):
@@ -900,7 +903,7 @@ class TestBossCapabilities(FFResonanceTestBase):
     def test_a_vision_awakens_with_magicite(self) -> None:
         """Leah's Esuna is at awakening 1. Round 74: awakening 1 needs two Magicite Shards (one
         for each of two Visions), not a second continent."""
-        self.collect_by_name(["Leah (Vision)", "Lanzelt Unlock", "Kolobos Unlock", "Dirnado Unlock"])
+        self.collect_by_name(["Leah", "Lanzelt Unlock", "Kolobos Unlock", "Dirnado Unlock"])
         self.assertTrue(self.has("heal", EARLY_LEVEL), "Cure at awakening 0")
         self.assertFalse(self.has("cleanse", MAX_LEVEL), "continents no longer stand in for Magicite")
         self.collect(self.world.create_item("Magicite Shard"))
@@ -976,7 +979,7 @@ class TestLabKeyCards(FFResonanceTestBase):
             self.assertEqual(pool.count(f"Level {n} Lab Key Card"), 1, n)
 
     def test_the_second_card_is_behind_the_first_door(self) -> None:
-        spot = self.multiworld.get_location("Gronoa - Research Center Ruins - Level 2 Lab Key Card Shiny", self.player)
+        spot = self.multiworld.get_location("Research Center Ruins - Level 2 Lab Key Card Shiny", self.player)
         self.collect_by_name(["Gronoa Unlock"])
         self.assertFalse(spot.can_reach(self.multiworld.state))
         self.collect_by_name(["Level 1 Lab Key Card"])
@@ -988,22 +991,22 @@ class TestLabKeyCardsNotShuffled(FFResonanceTestBase):
 
     def test_each_spot_keeps_its_card(self) -> None:
         for n in (1, 2, 3):
-            spot = self.multiworld.get_location(f"Gronoa - Research Center Ruins - Level {n} Lab Key Card Shiny", self.player)
+            spot = self.multiworld.get_location(f"Research Center Ruins - Level {n} Lab Key Card Shiny", self.player)
             self.assertEqual(spot.item.name, f"Level {n} Lab Key Card")
 
 
 class TestGifts(FFResonanceTestBase):
     """Round 97 (the user): the one-time NPC gifts are locations, always on."""
     options = {"include_radar_treasures": False}
-    LUNAR_SWORD_GIFT = "Grandshelt - Colosseum - Upper East Terrace Gift"
-    PHARM_CAT_GIFT = "Pharm - Town of Sian - Central Terrace Cat Gift"
+    LUNAR_SWORD_GIFT = "Colosseum - Upper East Terrace Gift"
+    PHARM_CAT_GIFT = "Town of Sian - Central Terrace Cat Gift"
 
     def test_the_gifts_are_locations(self) -> None:
         names = {loc.name for loc in self.multiworld.get_locations(self.player) if loc.address is not None}
         self.assertTrue({g["name"] for g in GIFTS_ON} <= names)
         self.assertEqual(len(GIFTS), 7, "1403 (Zoldaad Dungeon), 1407 (Ether NPC), and 1409 (castle Mist Potion NPC) left out")
         self.assertFalse({g["flag"] for g in GIFTS} & {1403, 1407, 1409})
-        self.assertNotIn("Gronoa - Gaberada - West Edge Upper Alcove Gift", names, "the radar's goes with it")
+        self.assertNotIn("Gaberada - West Edge Upper Alcove Gift", names, "the radar's goes with it")
 
     def test_a_second_item_goes_into_the_pool(self) -> None:
         pool = [item.name for item in self.multiworld.itempool if item.player == self.player]
@@ -1023,7 +1026,7 @@ class TestGiftsWithRadar(FFResonanceTestBase):
 
     def test_the_magi_tenna_npc_is_a_location(self) -> None:
         names = {loc.name for loc in self.multiworld.get_locations(self.player) if loc.address is not None}
-        self.assertIn("Gronoa - Gaberada - West Edge Upper Alcove Gift", names)
+        self.assertIn("Gaberada - West Edge Upper Alcove Gift", names)
         pool = [item.name for item in self.multiworld.itempool if item.player == self.player]
         self.assertNotIn("Magi-tenna", pool, "the Progressive Radars take the parts' place")
 
@@ -1418,18 +1421,18 @@ class TestNames(FFResonanceTestBase):
 
     def test_locations_are_named_after_the_game_maps(self) -> None:
         names = {c["key"]: c["name"] for c in CHESTS}
-        self.assertEqual(names["chest:2020:1"], "Lanzelt - Village of Kol - NW House Chest")
-        self.assertEqual(names["chest:3000:1"], "Grandshelt - Earth Shrine - Interior Central-East Alcove Chest")   # row 0 has no box
-        self.assertEqual(names["chest:3001:0"], "Grandshelt - Earth Shrine - Entrance NE Alcove West Chest")   # one place over two maps
-        self.assertEqual(names["chest:2001:0"], "Grandshelt - Royal Capital - North Avenue NE Spur Chest")
-        self.assertEqual(names["chest:3150:0"], "Zoldaad - Dungeon - East Wing West Cell Chest")
+        self.assertEqual(names["chest:2020:1"], "Village of Kol - NW House Chest")
+        self.assertEqual(names["chest:3000:1"], "Earth Shrine - Interior Central-East Alcove Chest")   # row 0 has no box
+        self.assertEqual(names["chest:3001:0"], "Earth Shrine - Entrance NE Alcove West Chest")   # one place over two maps
+        self.assertEqual(names["chest:2001:0"], "Royal Capital - North Avenue NE Spur Chest")
+        self.assertEqual(names["chest:3150:0"], "Zoldaad Dungeon - East Wing West Cell Chest")
         self.assertTrue(all(name.isascii() for name in names.values()))
         # Round 77: world-map spots by continent, compass point and nearest door
         shiny = {s["key"]: s["name"] for s in SHINIES}
-        self.assertEqual(shiny["shiny:1000:167"], "Gronoa - World Map - Shiny on Far-NW Coastal Terrace")
-        self.assertEqual(NAME_OF_KEY["radar:2"], "Gronoa - World Map - Radar Treasure on Central Bay Ridge NE of Town of Duggle")
-        self.assertEqual(NAME_OF_KEY["chest:3260:3"], "Pharm - Mt. Reizan - South Base Corner Chest")
-        self.assertEqual(NAME_OF_KEY["shiny:3180:14"], "Mysidia - Nameless Ruins - Upper Chamber SW Alcove Tablet Shard")
+        self.assertEqual(shiny["shiny:1000:167"], "World Map Shiny - Gronoa - Far-NW Coastal Terrace")
+        self.assertEqual(NAME_OF_KEY["radar:2"], "World Map Radar Treasure - Gronoa - Central Bay Ridge NE of Town of Duggle")
+        self.assertEqual(NAME_OF_KEY["chest:3260:3"], "Mt. Reizan - South Base Corner Chest")
+        self.assertEqual(NAME_OF_KEY["shiny:3180:14"], "Nameless Ruins - Upper Chamber SW Alcove Tablet Shard")
         every = [loc["name"] for loc in CHESTS + SHINIES + RADAR + TABLET_SHINIES + RADAR_PART_CHESTS + BOSSES + CRYSTALS]
         self.assertEqual(len(every), len(set(every)))
         self.assertEqual({c["region"] for c in CHESTS if c["key"].startswith("chest:2020:")}, {"Lanzelt"})
@@ -1440,7 +1443,7 @@ class TestNames(FFResonanceTestBase):
         self.assertEqual(ITEMS[UNIT_ITEM_BASE + 1004]["kind"], "unit")
         self.assertEqual(len(PROGRESSION["vision"]), 26)
         self.assertTrue(all(ITEMS[i]["kind"] == "vision" for i in PROGRESSION["vision"]))
-        self.assertIn("Charlotte (Vision)", {ITEMS[i]["name"] for i in PROGRESSION["vision"]})
+        self.assertIn("Charlotte", {ITEMS[i]["name"] for i in PROGRESSION["vision"]})
         keys = {ITEMS[i]["name"] for i in PROGRESSION["key"]}
         self.assertIn("Cabin Key", keys)
         for left_out in ("Magicite", "Tablet Shard", "Magitek Armor Key", "White Jade Stone", "Black Jade Stone",
@@ -1648,3 +1651,30 @@ class TestChamberOfArmsWithoutShips(FFResonanceTestBase):
             self.assertNotIn(next(b["name"] for b in BOSSES if b["key"] == f"boss:{group}"), names)
         self.assertFalse([s for s in SHIPS if s["name"] in names])
 
+
+
+class TestRound137Places(unittest.TestCase):
+    """Round 137 (the user's leg 2 notes): places that need more than their continent."""
+
+    def entry(self, key: str) -> dict:
+        return next(e for e in BOSSES + SIDE_QUESTS + SHINIES if e["key"] == key)
+
+    def test_ifrit_and_shiva_need_the_airship(self) -> None:
+        for key in ("boss:9910", "boss:9911"):
+            self.assertTrue(self.entry(key).get("airship"), key)
+
+    def test_ever_blooming_waits_for_byblos(self) -> None:
+        self.assertIn(BYBLOS, self.entry("quest:7")["after_boss"])
+
+    def test_the_islet_past_dragons_maw_needs_both_its_bosses(self) -> None:
+        self.assertLessEqual({INTANGIR, ROGUE_MAGITEK}, set(self.entry(DRAGONS_MAW_NORTH_SHINY)["after_boss"]))
+
+    def test_behemoth_is_a_boss_and_lasswell_is_not(self) -> None:
+        groups = {e["key"] for e in BOSSES}
+        self.assertIn(f"boss:{BEHEMOTH_GROUP}", groups)
+        self.assertNotIn("boss:9042", groups)
+
+    def test_no_continent_in_a_place_name(self) -> None:
+        self.assertEqual(self.entry("boss:9909")["name"], "World Map: Titan")
+        self.assertEqual(self.entry(DRAGONS_MAW_NORTH_SHINY)["name"],
+                         "World Map Shiny - Pharm - Small Islet ESE of Dragon's Maw")

@@ -80,7 +80,7 @@ spec_gifts = importlib.util.spec_from_file_location("data_gifts", OUT)
 generated = importlib.util.module_from_spec(spec_gifts)
 spec_gifts.loader.exec_module(generated)
 assert all(g["key"] != "gift:1403" for g in generated.GIFTS)
-assert locs["gift:1408"]["name"] == "Kolobos - Town of Felicitas - East Bridge Gift", locs["gift:1408"]["name"]
-assert locs["chest:3150:0"]["name"].startswith("Zoldaad - Dungeon - "), locs["chest:3150:0"]["name"]
+assert locs["gift:1408"]["name"] == "Town of Felicitas - East Bridge Gift", locs["gift:1408"]["name"]
+assert locs["chest:3150:0"]["name"].startswith("Zoldaad Dungeon - "), locs["chest:3150:0"]["name"]
 print("gift names: ok")
 shutil.rmtree(WORK)

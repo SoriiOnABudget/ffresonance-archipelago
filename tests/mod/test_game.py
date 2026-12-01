@@ -2565,6 +2565,10 @@ assert L.eval("spriteTick(true)") == "sprite removed (won)" and L.eval("spriteAc
 assert L.eval("spriteTick(true)") is None and L.eval("spriteCount") == 2, "won: never again"
 L.execute('spriteBoss.sprite.z = -30; spriteBoss.group = 9041')
 assert L.eval("spriteTick(false)").endswith("at 1000, 2000, 370"), "a boss's own nudge"
+# Round 137: Byblos stood in the shelves; `shift` brings a sprite towards the camera (-Y)
+L.execute('spriteBoss.sprite.z = nil; spriteBoss.sprite.shift = { X = 0, Y = -350 }; spriteBoss.group = 9035')
+assert L.eval("spriteTick(false)").endswith("at 1000, 1650, 400"), "moved off its spot"
+L.execute('spriteBoss.sprite.shift = nil')
 # A row whose colour texture is in another sprite's folder: it is loaded first, else a white square
 OUTSIDE_TEXTURE = "/Game/Chara/monster/monster199/monster199_tex.monster199_tex"
 L.execute(f"""spriteBoss.group = 9018; spriteBoss.sprite.load = {{ "{OUTSIDE_TEXTURE}" }}

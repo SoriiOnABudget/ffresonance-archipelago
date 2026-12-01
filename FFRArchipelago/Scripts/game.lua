@@ -1614,6 +1614,7 @@ end
 -- `look`: size (FEED_FONT_SIZE), justify (right), spacing (letter spacing), shadow (opacity, 0.85),
 -- offset ({ X, Y }, the shadow's), bold (the font's Bold typeface), color ({ R, G, B }),
 -- fontFrom (a text widget whose font to take, in place of the key guide's).
+G.SYSTEM_FONT = "/Game/UI/Font/SystemText.SystemText"
 local function StyleLine(tb, look)
     -- Key guide uses a CommonTextBlock whose style may supply the font while Font.FontObject is
     -- nil; copying an empty FontObject renders invisible text, so only copy when present.
@@ -1631,6 +1632,14 @@ local function StyleLine(tb, look)
             end
         end
     end)
+    -- Round 137: a quest's reward pop-up on a black screen had no key guide on screen, and its
+    -- names drew in the engine's default font. The key guide's font is SystemText.
+    if not fontObject then
+        pcall(function()
+            local system = G.LoadObject(G.SYSTEM_FONT)
+            if system and system:IsValid() then fontObject, typeface = system, FName("Default") end
+        end)
+    end
     local fontName = "none, the default font is kept"
     pcall(function() if fontObject then fontName = fontObject:GetFullName() end end)
     step("style: font object and typeface (field writes): " .. fontName)
@@ -2762,7 +2771,10 @@ G.BOSSES = {
     { group = 9018, flag = 1253 }, { group = 9061, flag = 1254 }, { group = 9027, flag = 1255 },
     { group = 9035, flag = 1256 }, { group = 9050, flag = 1257 },
     -- Round 134, Stage B.2a: bosses on a map with another boss
-    { group = 9904, flag = 1258 }, { group = 9042, flag = 1259 },
+    { group = 9904, flag = 1258 },
+    -- Round 137: Behemoth (flag 1260). Lasswell's duel (9042, flag 1259) is out again: his pawn
+    -- stood where the scene moved on to the next room before it was reached (the user).
+    { group = 9051, flag = 1260 },
     -- Round 135: bosses behind an option, sent when the seed's `cfg <option>` is at least `need`,
     -- and left to their own scaling. A boss whose win sets no flag is won once its counter
     -- (`progress`) reaches `value` (round 136). The Arena's ranks, each by its first clear's flag and keyed
@@ -2813,14 +2825,14 @@ local STORY_BOSS_FIGHT, STORY_BOSS_WIN, POT_FLAGS = "SubEv_C02_SymbolEnemy_Encou
 G.STORY_BOSSES = {
     [3000] = { group = 9004, flag = 1240, event = "C01_008_02", unit = 10003, kind = "trigger" },
     [3040] = { group = 9012, flag = 1241, event = "C01_030_01", point = 5000, kind = "transition",
-               sprite = { map = 10038, anim = "idle" } },
+               sprite = { battle = 113, anim = "idle" } },
     [2050] = { group = 9014, flag = 1242, event = "C02_208_01", unit = 10037, kind = "npc" },
     -- Siren, at the top of Siren's Tower: the jump spot's door
     [3030] = { group = 9013, flag = 1243, event = "C01_036_01", kind = "list", class = "BP_MapTransitionTrigger_C", field = "m_EventList",
                sprite = { battle = 451, anim = "idle" } },
     -- Aether, Wind Shrine
     [3070] = { group = 9017, flag = 1244, event = "C02_221_01", kind = "list", class = "BP_MapTransitionTrigger_C", field = "m_EventList",
-               sprite = { map = 120, anim = "idle2" } },
+               sprite = { battle = 409, anim = "idle" } },
     -- Adrastea, Mobliz Shipyard (round 121, the user): in the story the third lift leads to a scene,
     -- the cart escape (map 5041) and this fight, which ends in Dwarven Forge. At 8000 the map loads
     -- Dng_04Dir_41_02_GD, which has no story zones, but the event level Dng_04Dir_41_01_EV streams
@@ -2841,62 +2853,67 @@ G.STORY_BOSSES = {
           class = "BP_MapGimmick_EventTrigger_C", field = "m_EventList", win = "Gim_EV_Majipot_Delete_01",
           move = { uid = 47, at = { X = -400, Y = 13780, Z = 40 }, size = { X = 8, Y = 8, Z = 4 } },
           -- The moved zone's walk still led to the story's spot, back towards the entrance (round 134).
-          nowalk = true, sprite = { map = 10014, anim = "idle" } },
+          nowalk = true, sprite = { battle = 407, anim = "idle" } },
         { group = 9904, flag = 1258, event = "C02_Moburizu_008_01", kind = "list", class = "BP_MapGimmick_EventTrigger_C",
           field = "m_EventList", fight = "C05_Library_EncountA", win = "Gim_EV_Majipot_Delete_03",
-          sprite = { map = 10022, anim = "idle" } },
+          sprite = { battle = 406, anim = "idle" } },
     },
     -- Tellus, Nameless Ruins: a door like The Hunger's. Its second entry goes nowhere (map -1), so
     -- after the win the first entry is a plain door again: the stairs to the upper floor (round 74).
     [3180] = { group = 9031, flag = 1245, event = "C05_510_01", point = 5000, kind = "transition", reopen = true,
-               sprite = { map = 160, anim = "idle2" } },
+               sprite = { battle = 421, anim = "idle" } },
     -- Tellus, Tower of Mysidia. The entry walks the player to a point east of the zone first; from
     -- the zone's sides a stairway is in the way and the walk never ends (round 75). `nowalk` clears it.
     [3200] = { group = 9038, flag = 1246, event = "C05_540_Retry", kind = "list", class = "BP_MapGimmick_EventTrigger_C", field = "m_EventList", nowalk = true,
-               sprite = { map = 160, anim = "idle2" } },
+               sprite = { battle = 421, anim = "idle" } },
     -- Lux, Rugged Mountain Path
     [3230] = { group = 9039, flag = 1247, event = "C06_611_01", kind = "list", class = "BP_MapGimmick_EventTrigger_C", field = "m_EventList",
-               sprite = { map = 150, anim = "idle2" } },
+               sprite = { battle = 417, anim = "idle" } },
     -- Elfdrit, Gronoa Shrine. `size` is the zone's new scale. The zone is its actor's root, so the
     -- level's own scale is replaced, not multiplied: round 73's 4 x 4 x 4 made the long, thin lines
     -- shorter (2 x 25 x 2 here; round 75).
     [3240] = { group = 9040, flag = 1248, event = "C06_616_01", kind = "list", class = "CPP_MapGimmick_EventTrigger", field = "m_EventList", size = { X = 6, Y = 30, Z = 4 },
-               sprite = { map = 380, anim = "idle2" } },
-    -- Gelidus, Sanctissimus Shrine: an automatic door. Round 134 (Stage B.2a): Lasswell's first duel
-    -- too, at his own pawn (unit 20, uid 8, shown in the story at 6150), talked to as Mom Bomb is.
-    -- The duel is Rain alone in the story; the shared fight row has no fixed party (the user's call).
-    [3250] = {
-        { group = 9044, flag = 1249, event = "C06_627_01", kind = "list", class = "BP_MapTransitionTrigger_C", field = "m_EventList2",
-          sprite = { map = 180, anim = "idle2" } },
-        { group = 9042, flag = 1259, event = "C06_623_01", unit = 20, uid = 8, kind = "npc",
-          fight = "C05_Library_EncountB", win = "Gim_EV_Majipot_Delete_05" },
-    },
-    -- Ignis, Mt. Reizan
+               sprite = { battle = 418, anim = "idle" } },
+    -- Gelidus, Sanctissimus Shrine: an automatic door. Lasswell's duel there (round 134) is out
+    -- again (round 137): his pawn was seen, but the scene moved on before the player reached it.
+    [3250] = { group = 9044, flag = 1249, event = "C06_627_01", kind = "list", class = "BP_MapTransitionTrigger_C", field = "m_EventList2",
+               sprite = { battle = 420, anim = "idle" } },
+    -- Ignis, Mt. Reizan. His spot is up a slope, and at the old reach of 3000 his sprite came only
+    -- as the fight started (round 137).
     [3260] = { group = 9046, flag = 1250, event = "C07_707_01", kind = "list", class = "BP_MapGimmick_EventTrigger_C", field = "m_EventList",
-               sprite = { map = 140, anim = "idle2" } },
+               sprite = { battle = 413, anim = "idle" } },
     -- Tellus, Forest Path (3271, at -1215, 40122, a line across the path, 14.1 x 0.44 x 3). The
     -- story fights him in the Wandering Lands (3270) too; that zone is left to the story, so the
     -- one fight is where its location says (round 76).
     [3271] = { group = 9048, flag = 1251, event = "C07_713_01", kind = "list", class = "BP_MapGimmick_EventTrigger_C", field = "m_EventList", size = { X = 20, Y = 6, Z = 4 },
-               sprite = { map = 160, anim = "idle2" } },
+               sprite = { battle = 421, anim = "idle" } },
     -- Round 134 (Stage B, bosses.md section 4b). Kind "data": a door whose entry in
     -- mTransitionDataList runs the boss's row from its eventList2 while a story value holds. That
     -- entry's condition becomes the fight's, so once won the door takes its next entry, a door.
     -- Wave Lopros, the Cave of Waters' back chamber (the user's scratchpad)
     -- Its sprite is the Lesser Lopros field row: the same monster198, with the field material.
-    [3080] = { group = 9018, flag = 1253, event = "C03_307_01", kind = "data", sprite = { map = 10049, anim = "idle",
+    [3080] = { group = 9018, flag = 1253, event = "C03_307_01", kind = "data", sprite = { battle = 2013, anim = "idle",
                load = { "/Game/Chara/monster/monster199/monster199_tex.monster199_tex" } } },
     -- Alluvion, Water Shrine
-    [3110] = { group = 9061, flag = 1254, event = "C03_326_01", kind = "data", sprite = { map = 130, anim = "idle2" } },
+    [3110] = { group = 9061, flag = 1254, event = "C03_326_01", kind = "data", sprite = { battle = 411, anim = "idle" } },
     -- The Emperor of Zoldaad, at the throne room's door (the Throne Room Key in logic)
-    [3160] = { group = 9027, flag = 1255, event = "C04_432_01", kind = "data", sprite = { map = 330, anim = "idle2" } },
-    -- Byblos, Arcane Library: the bookshelf shows only at story 5108, so `show` shows it
+    [3160] = { group = 9027, flag = 1255, event = "C04_432_01", kind = "data", sprite = { battle = 426, anim = "idle" } },
+    -- Byblos, Arcane Library: the bookshelf shows only at story 5108, so `show` shows it. His
+    -- sprite stood in the shelves (round 137): `shift` brings it towards the camera, which looks
+    -- along +Y (the save point, 470 lower in Y, drew nearer the screen's bottom).
     [3190] = { group = 9035, flag = 1256, event = "C05_Library_Bookshelf_Boss", kind = "list",
                class = "BP_MapGimmick_InteractEventTrigger_C", field = "m_EventList", show = true,
-               sprite = { battle = 428, anim = "idle" } },
-    -- Dante, Crystal Tower: the door before Behemoth's floor
-    [3280] = { group = 9050, flag = 1257, event = "C08_803_01", kind = "data", sprite = { map = 10079, anim = "idle",
-               load = { "/Game/Chara/monster/monster161/monster161_tex.monster161_tex" } } },
+               sprite = { battle = 428, anim = "idle", shift = { X = 0, Y = -350 } } },
+    -- Crystal Tower: Dante on the warp to the second section, and Behemoth (round 137) on the
+    -- walkway to the third. Behemoth's walkway runs its row at story 8020, which Dante's step wrote
+    -- in the story; with Dante a location nothing writes it, and in leg 2 the walkway let the player
+    -- through with no fight. Behemoth takes Lasswell's old fight and win rows.
+    [3280] = {
+        { group = 9050, flag = 1257, event = "C08_803_01", kind = "data", sprite = { battle = 161, anim = "idle",
+          load = { "/Game/Chara/monster/monster161/monster161_tex.monster161_tex" } } },
+        { group = 9051, flag = 1260, event = "C08_807_01", kind = "data",
+          fight = "C05_Library_EncountB", win = "Gim_EV_Majipot_Delete_05", sprite = { battle = 422, anim = "idle" } },
+    },
 }
 -- Round 134: a map's entry is one boss or a list of them, as several bosses can share a map, each
 -- with its own fight row (`fight`) and win row (`win`). G.STORY_BOSSES_ON is each map's list.
@@ -3863,7 +3880,10 @@ function G.SyncStoryBossTrigger(say)
                         for i = 1, #data do
                             local list = data[i].eventList2
                             local ev = #list >= 1 and ObjText(list[1].EventId) or nil
-                            local plain = won and G.PlainTransition(data, i)
+                            -- An entry with no other to stand in for it (Behemoth's walkway) goes
+                            -- where it always went once the boss is won.
+                            local plain = won and (G.PlainTransition(data, i)
+                                or { mapId = Int(data[i].mapId), pointId = Int(data[i].pointId) })
                             if (ev == boss.event or ev == fight) and plain then
                                 seen(a)
                                 step("story boss: transition mTransitionDataList[" .. i .. "] -> a door again (won), to "
@@ -3931,8 +3951,15 @@ function G.SyncStoryBossTrigger(say)
                                 if boss.nowalk then
                                     step("story boss: " .. boss.field .. "[" .. i .. "].MoveInfo.MoveTargetPoint -> none")
                                     pcall(function() list[i].MoveInfo.MoveTargetPoint = nil end)
-                                    local target = list[i].MoveInfo.MoveTargetPoint
-                                    walks = "; walk " .. ((target == nil or not target:IsValid()) and "off" or "kept")
+                                    -- Round 137: Adrastea's walk still ran with the entry's target
+                                    -- gone. The zone has a walk target of its own
+                                    -- (CPP_MapGimmick_EventTrigger.m_MoveTargetPoint).
+                                    step("story boss: m_MoveTargetPoint -> none")
+                                    pcall(function() a.m_MoveTargetPoint = nil end)
+                                    local target, own = list[i].MoveInfo.MoveTargetPoint, nil
+                                    pcall(function() own = a.m_MoveTargetPoint end)
+                                    local off = (target == nil or not target:IsValid()) and (own == nil or not own:IsValid())
+                                    walks = "; walk " .. (off and "off" or "kept")
                                 end
                             end
                         end
@@ -3974,8 +4001,10 @@ end
 -- standing there (Wave Lopros's door: 900, the player at it 902), once the player is within `near`.
 -- Round 134, part ten took the player's own height instead: from the floor below the door the
 -- sprite went 800 under the floor, out of sight.
+-- Round 137: `near` went from 3000 to 8000, as Ignis's sprite, up a slope, came only as his fight
+-- started. `shift` in a sprite moves it from its spot (X, Y).
 G.BOSS_SPRITE = {
-    near = 3000,
+    near = 8000,
     tables = { map = "/Game/Datatable/Asset/Map/DT_MapUnitAsset.DT_MapUnitAsset",
                battle = "/Game/Datatable/Asset/Battle/Unit/DT_BtlUnitAsset.DT_BtlUnitAsset" },
     gimmicks = "/Game/Datatable/Asset/Map/DT_MapGimmickAsset.DT_MapGimmickAsset",
@@ -4057,7 +4086,8 @@ function G.BossSpriteTick(boss, won, spot, step)
     local source = sprite.map and "map" or "battle"
     local id, why = G.BossSpriteRow(source, sprite.map or sprite.battle)
     if not id then return "sprite: " .. why end
-    local at = { X = spot.X, Y = spot.Y, Z = spot.Z + (sprite.z or 0) }
+    local shift = sprite.shift or { X = 0, Y = 0 }
+    local at = { X = spot.X + shift.X, Y = spot.Y + shift.Y, Z = spot.Z + (sprite.z or 0) }
     path, why = G.SpawnBossSprite(id, sprite.anim, at, step)
     if not path then return "sprite: " .. why end
     S.spawned[boss.group] = path

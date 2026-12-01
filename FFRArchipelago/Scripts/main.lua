@@ -1638,6 +1638,14 @@ state.welcomeText = function()
         local list = seedCfg[k[1]] and on or off
         list[#list + 1] = k[2]
     end
+    -- Round 137 (the user): the options of rounds 135 and 136 too. Their cfg lines are numbers.
+    local ranks = seedCfg.arena or 0
+    if ranks >= 1 then on[#on + 1] = ranks == 1 and "the Arena (rank 1)" or ("the Arena (ranks 1 to " .. ranks .. ")")
+    else off[#off + 1] = "the Arena" end
+    for _, k in ipairs({ { "arms", "the Chamber of Arms" }, { "espers", "espers" }, { "ships", "merchant ships" } }) do
+        local list = (seedCfg[k[1]] or 0) >= 1 and on or off
+        list[#list + 1] = k[2]
+    end
     lines[#lines + 1] = "Optional checks: " .. (#on > 0 and table.concat(on, ", ") or "none") ..
         (#off > 0 and (". Off: " .. table.concat(off, ", ")) or "") .. "."
     lines[#lines + 1] = "You can check your settings and progress in the Archipelago menu."
@@ -3584,7 +3592,8 @@ seedExtrasTick = function()
         if okRows and rows > 0 then log("story skills: " .. rows .. " level table rows " .. (seedSave and "list them" or "put back")) end
         local okSkills, added = false, {}
         if seedSave then okSkills, added = pcall(game.GrantStoryAbilities) end
-        if okSkills and #added > 0 then notify("Learned from the story: " .. table.concat(added, ", ")) end
+        -- Round 137 (the user): the log only, not the item feed.
+        if okSkills and #added > 0 then log("Learned from the story: " .. table.concat(added, ", ")) end
     end
     state.mark("extras: key items")
     if seedSave and seedCfg.keyitems and game.CurrentMap() == game.THRONE_KEY.map then

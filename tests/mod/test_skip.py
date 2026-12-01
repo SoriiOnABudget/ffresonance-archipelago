@@ -710,6 +710,7 @@ local function shipyardZone(uid, event, x, y, z)
     loc = { X = x, Y = y, Z = z }, K2_GetActorLocation = function(s) return s.loc end,
     K2_SetActorLocation = function(s, v) s.loc = { X = v.X, Y = v.Y, Z = v.Z } end,
     SetActorScale3D = function(s, v) s.size = v end,
+    m_MoveTargetPoint = { IsValid = function() return true end },
     m_EventList = arr({ { Condition = "x", EventId = nameOf(event), MoveInfo = { MoveTargetPoint = { IsValid = function() return true end } } } }) }
 end
 storyActors.BP_MapGimmick_EventTrigger_C[4] = shipyardZone(47, "C02_Moburizu_006_01", -940, 12019, 0)
@@ -728,6 +729,8 @@ assert (lua(lift + ".loc.X"), lua(lift + ".loc.Y"), lua(lift + ".loc.Z")) == (-4
 assert lua(lift + ".size.X") == 8 and lua(upper + ".loc.Y") == 13085 and lua(upper + ".size") is None
 assert "zone 47 moved from -940, 12019, 0 to -400, 13780, 40" in detail, detail
 assert lua(lift + ".m_EventList[1].MoveInfo.MoveTargetPoint") is None, "round 134: no walk back to the story's spot"
+# Round 137: the walk still ran; the zone has a walk target of its own
+assert lua(lift + ".m_MoveTargetPoint") is None and "walk off" in detail.split(" | ")[0], detail
 ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
 assert detail.split(" | ")[0].endswith("; zone 47 in place"), detail
 # Round 134 (Stage B.2a): Guardian on the same map, at zone 50, with a fight row and a win row of
@@ -754,29 +757,40 @@ L.execute("mockMap = 1000")
 L.execute("G.SyncStoryBossTrigger(say)")
 assert lua(shipyard_win + ".OnFlagList[1]") == 914 and lua(f"#{shipyard_win}.ObtainItemList") == 0, "Siren's Tower pot's row again"
 assert lua(guardian_win + ".OnFlagList[1]") == 916, "the Wind Shrine pot's row again"
-# Lasswell's pawn (unit 20, uid 8) on Gelidus's map: only that pawn, not the other Lasswell (uid 7)
+# Round 137: Lasswell's duel is out again, so Gelidus is alone on his map and Lasswell's pawn is
+# the story's. Behemoth takes Lasswell's fight and win rows, on the Crystal Tower's walkway beside
+# Dante's warp. The walkway has one entry; once won, that entry is a plain walkway again.
 L.execute("""
 talkRows.C05_Library_EncountB = { EventType = 0, encountGroupId = 9097, OnFlagList = arr({ 536 }) }
 talkRows.Gim_EV_Majipot_Delete_05 = { EventType = 0, OnFlagList = arr({ 918 }), ObtainItemList = arr({}, { ID = 0, Num = 0 }) }
-local function lasswell(uid, cond)
-  return { IsValid = function() return true end, HasAnyInternalFlags = function() return false end,
-    HasAnyFlags = function() return false end, m_MapUnitId = 20, m_UniqueId = uid, m_VisiblFlagCondition = cond,
-    m_EventSettings = { EventList = arr({ { Condition = "", EventList = arr({ { Condition = "", EventId = nameOf("C06_623_01") } }) } }) },
-    SetVisible = function(s, v) s.vis = v end, SetActorHiddenInGame = function(s, v) s.bHidden = v end,
-    SetActorEnableCollision = function(s, v) s.col = v end }
-end
-storyActors.BP_MapUnit_NPC_C[3] = lasswell(7, "{progress:0}==6140")
-storyActors.BP_MapUnit_NPC_C[4] = lasswell(8, "{progress:0}==6150")
 mockMap = 3250""")
 ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
-gelidus_part, lasswell_part = detail.split(" | ")
-assert "1 npcs" in lasswell_part and "1 fight, 1 win" in lasswell_part, lasswell_part
-pawn = "storyActors.BP_MapUnit_NPC_C[4]"
-assert lua(pawn + ".m_VisiblFlagCondition") == "!{flag:1259}" and lua(pawn + ".bHidden") is False
-assert lua(pawn + ".m_EventSettings.EventList[1].Condition") == "!{flag:1259}&!{flag:1441}"
-assert lua(pawn + ".m_EventSettings.EventList[1].EventList[1].EventId:ToString()") == "C05_Library_EncountB"
-assert lua("storyActors.BP_MapUnit_NPC_C[3].m_VisiblFlagCondition") == "{progress:0}==6140", "the other pawn stays the story's"
-assert lua("talkRows.Gim_EV_Majipot_Delete_05.OnFlagList[1]") == 1259 and lua(pot) == 1249, "Gelidus keeps the shared win row"
+assert " | " not in detail and detail.startswith("map 3250 group 9044"), detail
+BEHEMOTH_POINT = 30003
+L.execute("""storyActors.BP_MapTransitionTrigger_C[4] = { IsValid = function() return true end,
+  HasAnyInternalFlags = function() return false end, HasAnyFlags = function() return false end,
+  K2_GetActorLocation = function() return { X = 8100, Y = -297650, Z = 3500 } end,
+  m_IsEventOnly = false, m_MapId = -1, m_PointID = 30003,
+  mTransitionDataList = arr({
+    { FlagCondition = "", isEventOnly = false, mapId = -1, pointId = 30003,
+      eventList2 = arr({ { Condition = "{progress:0}==8020", EventId = nameOf("C08_807_01") } }) } }) }
+mockMap = 3280""")
+ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
+behemoth_part = next(p for p in detail.split(" | ") if p.startswith("map 3280 group 9051"))
+assert "1 transitions" in behemoth_part, behemoth_part
+walkway = "storyActors.BP_MapTransitionTrigger_C[4].mTransitionDataList[1]"
+assert lua(walkway + ".FlagCondition") == "!{flag:1260}&!{flag:1441}" and lua(walkway + ".isEventOnly") is True
+assert lua(walkway + ".eventList2[1].EventId:ToString()") == "C05_Library_EncountB", "Lasswell's old fight row"
+assert lua("talkRows.C05_Library_EncountB.encountGroupId") == 9051
+assert lua("talkRows.Gim_EV_Majipot_Delete_05.OnFlagList[1]") == 1260
+L.execute("sd.Progress.eventFlag[1261] = true")
+ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
+behemoth_part = next(p for p in detail.split(" | ") if p.startswith("map 3280 group 9051"))
+assert "won true" in behemoth_part and "1 transitions" in behemoth_part, behemoth_part
+assert lua(walkway + ".FlagCondition") == "" and lua(walkway + ".isEventOnly") is False, "a walkway again"
+assert lua(walkway + ".pointId") == BEHEMOTH_POINT and lua(walkway + ".mapId") == -1, "where it always went"
+assert lua(walkway + ".eventList2[1].Condition") == "!{flag:1260}", "the fight never plays again"
+L.execute("sd.Progress.eventFlag[1261] = false; storyActors.BP_MapTransitionTrigger_C[4] = nil")
 L.execute("mockMap = 1000")   # the world map: no story boss (3060 has Adrastea since round 121)
 ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
 assert ok is None and lua(pot) == 915, "off a story boss map, magic pot win row restores flag 915"

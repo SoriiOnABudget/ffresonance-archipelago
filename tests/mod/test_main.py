@@ -1097,7 +1097,7 @@ assert any("move input given back (at the arrival)" in m for m in logged())
 # user): the seed's own settings. Here no goal, slot name or shuffles are sent, and no optional checks.
 welcomes = lambda: list(G.welcomes.values())
 assert welcomes() == ["Welcome to Archipelago!\n\n"
-                      "Optional checks: none. Off: radar treasures, Aileen's forge, side quests.\n\n"
+                      "Optional checks: none. Off: radar treasures, Aileen's forge, side quests, the Arena, the Chamber of Arms, espers, merchant ships.\n\n"
                       "You can check your settings and progress in the Archipelago menu."], welcomes()
 assert any("welcome: shown" in m for m in logged())
 assert not any("welcome: closed" in m for m in logged()), "the row keeps our text while the window is open"
@@ -1114,16 +1114,18 @@ assert len(welcomes()) == 1, "another dialog was open: it waits"
 tick(3)
 assert welcomes()[-1] == ("Welcome to Archipelago, Jones!\n\nGoal: receive 20 Tablet Shards.\n\n"
                           "Shuffled: party members, key items.\n\nIn their usual places: Visions.\n\n"
-                          "Optional checks: radar treasures, side quests. Off: Aileen's forge.\n\n"
+                          "Optional checks: radar treasures, side quests. Off: Aileen's forge, the Arena, the Chamber of Arms, espers, merchant ships.\n\n"
                           "You can check your settings and progress in the Archipelago menu."), welcomes()
 # The last battle's goal names what the tower's top needs (a need of 0 is left out)
 G.welcomeOpen = False
-inbox("cfg\tgoal\tfinal_boss\t0\t0\ncfg\tfinalboss\t2\t6\t1\t12\t0\t0\ncfg\tforge\t1\n")
+inbox("cfg\tgoal\tfinal_boss\t0\t0\ncfg\tfinalboss\t2\t6\t1\t12\t0\t0\ncfg\tforge\t1\ncfg\tarena\t2\ncfg\tespers\t1\n")
 L.execute('commands["ffrap_welcome"]("ffrap_welcome", {})')
 tick(2)
 assert welcomes()[-1].startswith("Welcome to Archipelago, Jones!\n\nGoal: win the last battle at the top of the Crystal Tower.\n\n"
                                  "The tower's top needs 6 party members and 12 Visions.\n\n"), welcomes()[-1]
-assert "Optional checks: radar treasures, Aileen's forge, side quests.\n\n" in welcomes()[-1], welcomes()[-1]
+# Round 137: the options of rounds 135 and 136 are listed too
+assert ("Optional checks: radar treasures, Aileen's forge, side quests, the Arena (ranks 1 to 2), espers. "
+        "Off: the Chamber of Arms, merchant ships.\n\n") in welcomes()[-1], welcomes()[-1]
 G.welcomeOpen = False
 # Round 109: far from the arrival (where the world map puts a new game): moved. Found below the
 # arrival after it (its island not loaded yet): moved again, but only once more.

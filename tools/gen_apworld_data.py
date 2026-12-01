@@ -209,6 +209,11 @@ AFTER_BOSS_KEYS = {9051: {"chest:3280:2", "chest:3280:5", "chest:3280:6", "chest
                    # Round 74, from positions. Tower of Mysidia Chest 3 is on the top floor (z 11247), past
                    # Tellus's trigger (z 10950); a tester found it in logic without Tellus.
                    9038: {"chest:3200:2"},
+                   # Round 137 (the user): Mysidia, Ever Blooming moves on only once Byblos is beaten.
+                   9035: {"quest:7"},
+                   # Round 137 (the user): the islet ESE of Dragon's Maw is reached only through it,
+                   # past both its bosses; the airship cannot land there.
+                   7042: {"shiny:1000:149"}, 7057: {"shiny:1000:149"},
                    # Nameless Ruins Chest 4 is on the upper floor, up the stairs that Tellus's door is.
                    9031: {"chest:3180:3"},
                    # Round 77 (a pre-release player): the Nameless Ruins' south half is past both barriers,
@@ -750,11 +755,11 @@ def main() -> None:
         group, map_id = int(r["group"]), int(r["map"])
         boss_maps[f"boss:{group}"] = map_id
         # Round 69: a boss on the world map (the Antlion) names its place and continent itself.
-        # Round 136: an esper's spot on the world map is named by its continent.
+        # Round 137 (the user): no continent in a name, so an esper on the world map is "World Map".
         if map_id != WORLD_MAP:
             place = ascii_name(maps[map_id]["name"])
         else:
-            place = r["area"] if r["kind"] == "esper" else "Lanzelt Desert"
+            place = "World Map" if r["kind"] == "esper" else "Lanzelt Desert"
         name = place if r["kind"] == "cave" else f"{place}: {r['name']}"
         reward = int(r["reward"]) if r["reward"] else 0
         vanilla = item_for(reward, 1, 0) if r["kind"] == "cave" else None
@@ -1031,9 +1036,11 @@ def main() -> None:
                     for ap_id, info in items.items() if info["category"] in ("consumable", "gil")}
 
     # Item names must be unique: two ids with one English name get the id appended. A vision
-    # shares its name with a party member or a unit (Charlotte): it gets "Vision" after it.
+    # that shares its name with another item (Charlotte, a unit) gets "(Vision)" after it; the
+    # others are plain names (round 137, the user).
+    other_names = {info["name"] for info in items.values() if info["category"] != "vision"}
     for ap_id, info in items.items():
-        if info["category"] == "vision":
+        if info["category"] == "vision" and info["name"] in other_names:
             info["name"] = f"{info['name']} (Vision)"
     seen: dict[str, int] = {}
     for ap_id in sorted(items):

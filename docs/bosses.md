@@ -253,7 +253,7 @@ So only Ignis has a ready host on his own map. The others need a host chosen wit
 
 `G.BOSSES` checked flags only; Odin, Gilgamesh and the quest bosses need a counter check (`progress` and `value`) added beside it. Round 136 added it, for Odin's Shadow.
 
-Still left out: Umbra 9001 (a scripted loss), Ignis 9024 and 9025 (a scripted loss and the fight after it), Archwitch Fina 9037 (event-only maps), Behemoth 9051 (the user, round 72), the final fights 9053 to 9056, and the opening battlefield's fights 9057 to 9059.
+Still left out: Umbra 9001 (a scripted loss), Ignis 9024 and 9025 (a scripted loss and the fight after it), Archwitch Fina 9037 (event-only maps), Lasswell 9042 (round 137: his pawn could not be reached), the final fights 9053 to 9056, and the opening battlefield's fights 9057 to 9059.
 
 ### Tier 2: espers
 
@@ -333,3 +333,9 @@ Used to check names, levels and places. The game data wins where they differ.
 - [allthings.how, bosses list](https://allthings.how/final-fantasy-resonance-bosses-list/): hand-written, 95 bosses with level, HP and weakness. Few locations.
 - [KeenGamer, the 15 cave masters](https://www.keengamer.com/articles/guides/final-fantasy-resonance-all-15-cave-master-locations-weaknesses-and-rewards/): where each cave is, and that each can be fought once, at any time after the story. It puts Marauder's cave in Grandshelt's desert. `maps.tsv` has it under Lanzelt.
 - [MeowDB, bosses](https://meowdb.com/db/final-fantasy-resonance/bosses): made from the game's files. Chapter tags and HP, no locations or triggers.
+
+## Round 137: Behemoth and Lasswell
+
+- **Behemoth (9051, flag 1260)** is a boss location again. His walkway (transition uid 11, map 3280) runs `C08_807_01` at story 8020, which Dante's step wrote in the story. With Dante a location (round 134) nothing writes it, and in leg 2 the walkway let the player through with no fight. The walkway is kind `data` with Lasswell's old fight and win rows; it has one entry, so after the win that entry is a plain walkway again. Tier B at 39 (round 73), weak to wind or light.
+- **Lasswell's duel (9042)** is out: his pawn showed, but the scene moved on before the player reached it (the user).
+
