@@ -268,6 +268,14 @@ function G.MarkChatsPlayed(sd) G.chatsMarked = (G.chatsMarked or 0) + 1; return 
 function G.SaveData() return {} end
 G.ARENA, G.arenaWins = { map = 2016 }, {}
 G.SANCTISSIMUS = { map = 3250 }
+G.SHOP_SLOTS, G.SHOP_COLORS, G.shopRecords, G.shopMax, G.taken, G.shopPatches = {}, { on = true }, {}, {}, {}, 0
+function G.ShopKey(shop, item) return "shop:" .. shop .. ":" .. item end
+function G.ShopDoneMax(max) return max > 0 and max + 1 or 999 end
+function G.ShopRecords() return G.shopRecords end
+function G.SetShopRecordMax(index, max) G.shopMax[index] = max; G.shopRecords[index].max = max end
+function G.TakeItem(id, n) G.taken[#G.taken + 1] = id; return "ok", "held 1 -> 0" end
+function G.ShopListPatch(done) G.shopPatches = G.shopPatches + 1; return 1 end
+function G.ShopOnScreen() return nil end
 function G.ReadSteles() G.stelesRead = (G.stelesRead or 0) + 1; return 4 end
 function G.ArenaRank(battle) return battle // 5 + 1 end
 function G.ArenaWins() return G.arenaWins end
@@ -1104,7 +1112,7 @@ assert any("move input given back (at the arrival)" in m for m in logged())
 # user): the seed's own settings. Here no goal, slot name or shuffles are sent, and no optional checks.
 welcomes = lambda: list(G.welcomes.values())
 assert welcomes() == ["Welcome to Archipelago!\n\n"
-                      "Optional checks: none. Off: radar treasures, Aileen's forge, side quests, the Arena, the Chamber of Arms, espers, merchant ships.\n\n"
+                      "Optional checks: none. Off: radar treasures, Aileen's forge, side quests, the Arena, the Chamber of Arms, espers, merchant ships, shops.\n\n"
                       "You can check your settings and progress in the Archipelago menu."], welcomes()
 assert any("welcome: shown" in m for m in logged())
 assert not any("welcome: closed" in m for m in logged()), "the row keeps our text while the window is open"
@@ -1121,7 +1129,7 @@ assert len(welcomes()) == 1, "another dialog was open: it waits"
 tick(3)
 assert welcomes()[-1] == ("Welcome to Archipelago, Jones!\n\nGoal: receive 20 Tablet Shards.\n\n"
                           "Shuffled: party members, key items.\n\nIn their usual places: Visions.\n\n"
-                          "Optional checks: radar treasures, side quests. Off: Aileen's forge, the Arena, the Chamber of Arms, espers, merchant ships.\n\n"
+                          "Optional checks: radar treasures, side quests. Off: Aileen's forge, the Arena, the Chamber of Arms, espers, merchant ships, shops.\n\n"
                           "You can check your settings and progress in the Archipelago menu."), welcomes()
 # The last battle's goal names what the tower's top needs (a need of 0 is left out)
 G.welcomeOpen = False
@@ -1132,7 +1140,7 @@ assert welcomes()[-1].startswith("Welcome to Archipelago, Jones!\n\nGoal: win th
                                  "The tower's top needs 6 party members and 12 Visions.\n\n"), welcomes()[-1]
 # Round 137: the options of rounds 135 and 136 are listed too
 assert ("Optional checks: radar treasures, Aileen's forge, side quests, the Arena (ranks 1 to 2), espers. "
-        "Off: the Chamber of Arms, merchant ships.\n\n") in welcomes()[-1], welcomes()[-1]
+        "Off: the Chamber of Arms, merchant ships, shops.\n\n") in welcomes()[-1], welcomes()[-1]
 G.welcomeOpen = False
 # Round 109: far from the arrival (where the world map puts a new game): moved. Found below the
 # arrival after it (its island not loaded yet): moved again, but only once more.
@@ -3552,7 +3560,7 @@ build = mod_build(Path(WORK))
 assert any(f"version {VERSION} (build {build})" in x for x in list(L.eval("logged").values())), "logged on load"
 crlf = tempfile.mkdtemp(prefix="ffrap_crlf_")
 os.makedirs(os.path.join(crlf, "Scripts"))
-for name in ("main.lua", "game.lua", "bridge.lua", "field_items.lua", "quests.lua", "gifts.lua", "cards.lua"):
+for name in ("main.lua", "game.lua", "bridge.lua", "field_items.lua", "quests.lua", "gifts.lua", "cards.lua", "shops.lua"):
     text = open(os.path.join(WORK, "Scripts", name), "rb").read().replace(b"\r\n", b"\n")
     open(os.path.join(crlf, "Scripts", name), "wb").write(text.replace(b"\n", b"\r\n"))
 B = runtime()
@@ -3726,4 +3734,25 @@ assert (G.stelesRead or 0) >= 1, "the steles are marked on arrival"
 L.execute("G.map = 1000")
 tick(1)
 print("sanctissimus steles: ok")
+
+# Round 138: shopsanity. A slot's save record bought with its limit still 1 is a purchase: the
+# check, the item taken back, and the limit raised to the game's own plus one; a record bought with
+# a raised limit is only sent again; one not bought with another limit (from before) gets 1
+X_POTION, MAGIC_STAFF, ETHER = 14, 10805, 3
+L.execute(f"""G.SHOP_SLOTS = {{ ["shop:25:{X_POTION}"] = {{ key = "shop:25:{X_POTION}", shop = 25, item = {X_POTION}, max = 5, name = "X-Potion" }},
+  ["shop:2:{MAGIC_STAFF}"] = {{ key = "shop:2:{MAGIC_STAFF}", shop = 2, item = {MAGIC_STAFF}, max = -1, name = "Staff" }},
+  ["shop:7:{ETHER}"] = {{ key = "shop:7:{ETHER}", shop = 7, item = {ETHER}, max = -1, name = "Ether" }} }}
+G.shopRecords = {{ {{ shop = 25, item = {X_POTION}, max = 1, bought = 1, index = 1 }},
+  {{ shop = 2, item = {MAGIC_STAFF}, max = 999, bought = 1, index = 2 }},
+  {{ shop = 7, item = {ETHER}, max = 3, bought = 0, index = 3 }} }}""")
+inbox("cfg\tshops\t1\n")
+tick(2)
+out = read("ap_out.txt")
+assert f"check\tshop:25:{X_POTION}\n" in out and f"check\tshop:2:{MAGIC_STAFF}\n" in out, out
+assert list(L.eval("G.taken").values()) == [X_POTION], "only the new purchase is taken back"
+assert L.eval("G.shopMax[1]") == 6 and L.eval("G.shopMax[3]") == 1 and L.eval("G.shopMax[2]") is None
+assert L.eval("G.shopPatches") >= 1, "the limits are written again after a purchase"
+tick(2)
+assert list(L.eval("G.taken").values()) == [X_POTION], "handled once"
+print("shops: ok")
 

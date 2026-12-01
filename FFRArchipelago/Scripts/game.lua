@@ -2185,9 +2185,10 @@ function G.QUEST_COLORS.text(w)
     pcall(function() t = w:GetText():ToString() end)
     return t
 end
--- Puts the game's block back in place of our row. Returns a line for the log.
-function G.QUEST_COLORS.restore(blockPath, r)
-    local Q, block = G.QUEST_COLORS, Find(blockPath)
+-- Puts the game's block back in place of our row (C: G.QUEST_COLORS or G.SHOP_COLORS). Returns a
+-- line for the log.
+function G.ColourRestore(C, blockPath, r)
+    local Q, block = C, Find(blockPath)
     local row, parent = Find(r.row), r.parent and Find(r.parent)
     if r.content and parent and Alive(parent) and block and Alive(block) then
         pcall(function() parent:SetContent(block) end)
@@ -2213,10 +2214,19 @@ function G.QUEST_COLORS.line(w, spans, say, out, seen)
         seen[#seen + 1] = "no text block"
         return
     end
+    G.ColourBlock(Q, block, how, spans, say, out, seen)
+end
+-- Puts a row of our own TextBlocks in place of the game's `block` when its text is a key of
+-- `spans` (label -> { text, flags, show }): the row shows `show` (the shops: the Archipelago
+-- item's name in place of the game's), or else the block's own text, with the span coloured.
+-- C holds the rows made (block path -> row) and the LOOK. A row whose block shows something else
+-- now is taken out first.
+function G.ColourBlock(C, block, how, spans, say, out, seen)
+    local Q = C
     local path, text = G.PathOf(block), G.QUEST_COLORS.text(block)
     seen[#seen + 1] = (text and ('"' .. text .. '"' .. (spans[text] and " (scouted)" or "")) or "no text") .. " by " .. how
     local r = path and Q.rows[path]
-    if r and (text ~= r.label or not spans[r.label]) then out[#out + 1] = Q.restore(path, r) end
+    if r and (text ~= r.label or not spans[r.label]) then out[#out + 1] = G.ColourRestore(Q, path, r) end
     if not (path and not Q.rows[path] and text and spans[text]) then return end
     local was = G.feedTrace
     G.feedTrace = say
@@ -2226,7 +2236,13 @@ function G.QUEST_COLORS.line(w, spans, say, out, seen)
     local parentName = "nil"
     pcall(function() parentName = parent:GetClass():GetFName():ToString() end)
     pcall(function() vis = block:GetVisibility() end)
-    row = parent and feed.row(text, spans[text], Q.LOOK, tree)
+    local look = Q.LOOK
+    if Q.fontFromBlock then
+        look = {}
+        for k, v in pairs(Q.LOOK) do look[k] = v end
+        look.fontFrom = block
+    end
+    row = parent and feed.row(spans[text].show or text, spans[text], look, tree)
     -- Round 94: a NamedSlot holds one child, so AddChild failed, but UE4SS hands back a null
     -- object, which Lua takes as true: the block was hidden and the row went nowhere.
     local function valid(o)
@@ -2260,7 +2276,7 @@ function G.QuestRewardColors(spans, say)
     for blockPath, r in pairs(Q.rows) do
         local block = Find(blockPath)
         if not (block and Alive(block)) or G.QUEST_COLORS.text(block) ~= r.label or not spans[r.label] then
-            out[#out + 1] = Q.restore(blockPath, r)
+            out[#out + 1] = G.ColourRestore(Q, blockPath, r)
         end
     end
     local ok, all = pcall(FindAllOf, Q.LINE)
@@ -3301,6 +3317,122 @@ function G.ThroneKeyRowsPatch() return G.RowItemToStandIn(G.THRONE_KEY.rows, G.T
 -- Round 136: with the espers on, the Gaia Hammer is in the pool, and Titan's rock asks for exactly
 -- one ({item:10499}==1). The Arena's rank 2 first clear gives the stand-in in its place.
 G.GAIA_HAMMER = { item = 10499, rows = { Arena_RankRewardGet2_First = true } }
+
+-- Shopsanity (round 138, the user): every slot of a shop open at story 8000 is a location
+-- (`shops.lua`, generated). The save keeps a record per shop and item for an item with a limit
+-- (CPP_MuchaGameSaveData.shop: ShopID, ItemId, MaxOrderNum, CurrentBuyNum), made as the shop
+-- opens from DT_ShopList's MaxOrderNum; the round 138 probe saw an X-Potion bought move its
+-- CurrentBuyNum from 0 to 1, and a Hi-Potion, with no limit, make no record. So a slot that is a
+-- location has a limit of 1, and its record shows the purchase. Once seen, the record's and the
+-- table's limit go to the game's own plus one (DONE_UNLIMITED for no limit): the slot sells as
+-- before, and a limit above 1 with one bought says the purchase is handled. The slot keeps its item
+-- and so its price; the bought item is taken back out of the bag, as the location's item is the
+-- shuffled one.
+G.SHOP_SLOTS = {}
+for _, s in ipairs(require("shops")) do G.SHOP_SLOTS[s.key] = s end
+G.SHOP = { list = "/Game/Datatable/Shop/DT_ShopList.DT_ShopList", DONE_UNLIMITED = 999,
+           window = "WBP_SHOP_TradeWindow_C", entry = "WBP_ActionEntryBase_C", block = "Text_Name" }
+function G.ShopKey(shop, item) return "shop:" .. shop .. ":" .. item end
+-- The limit of a slot whose purchase is handled.
+function G.ShopDoneMax(max) return max > 0 and max + 1 or G.SHOP.DONE_UNLIMITED end
+-- DT_ShopList's limits: 1 for each slot not bought yet, the handled limit for one in `done` (key ->
+-- true). Returns the entries written.
+function G.ShopListPatch(done)
+    local dt, written = G.LoadObject(G.SHOP.list), 0
+    if not dt then return 0 end
+    dt:ForEachRow(function(_, row)
+        local shop, list = Int(row.ShopID), row.ItemList
+        for i = 1, #list do
+            local slot = G.SHOP_SLOTS[G.ShopKey(shop, Int(list[i].ItemId))]
+            if slot then
+                local want = done[slot.key] and G.ShopDoneMax(slot.max) or 1
+                if Int(list[i].MaxOrderNum) ~= want then
+                    list[i].MaxOrderNum = want
+                    written = written + 1
+                end
+            end
+        end
+    end)
+    return written
+end
+-- The save's shop records: { shop, item, max, bought, index }.
+function G.ShopRecords()
+    local sd, out = G.SaveData(), {}
+    if not sd then return out end
+    pcall(function()
+        local list = sd.shop
+        for i = 1, #list do
+            local e = list[i]
+            out[#out + 1] = { shop = Int(e.ShopID), item = Int(e.ItemId), max = Int(e.MaxOrderNum),
+                              bought = Int(e.CurrentBuyNum), index = i }
+        end
+    end)
+    return out
+end
+function G.SetShopRecordMax(index, max)
+    local sd = G.SaveData()
+    if sd then pcall(function() sd.shop[index].MaxOrderNum = max end) end
+end
+-- Takes n of an item out of the bag: the inventory library with a negative count, or else the
+-- save's own inventory row. Returns "ok" or "fail", and a detail.
+function G.TakeItem(id, n)
+    local inv = Lib("CPP_BFL_SaveDataInventory")
+    local before = inv and Held(inv, id)
+    if not before or before < n then return "fail", "held " .. tostring(before) .. " (equipped on purchase?)" end
+    pcall(function() inv:AddInventory(id, -n) end)
+    local after = Held(inv, id)
+    if after == before - n then return "ok", "held " .. before .. " -> " .. after .. " (AddInventory)" end
+    local sd, done = G.SaveData(), false
+    pcall(function()
+        local list = sd.inventory
+        for i = 1, #list do
+            if not done and Int(list[i].ItemId) == id and Int(list[i].Num) >= n then
+                list[i].Num = Int(list[i].Num) - n
+                done = true
+            end
+        end
+    end)
+    after = Held(inv, id)
+    return done and "ok" or "fail", "held " .. before .. " -> " .. tostring(after) .. " (the save's row)"
+end
+-- The ID of the shop list on screen, or nil.
+function G.ShopOnScreen()
+    local ok, all = pcall(FindAllOf, G.SHOP.window)
+    for _, w in ipairs(ok and all or {}) do
+        if Alive(w) and Shown(w) then
+            local id
+            pcall(function() id = Int(w.VM_Shop_TradeWindow.ShopID) end)
+            if id then return id end
+        end
+    end
+    return nil
+end
+-- The shop list's names, each a slot's item's, become the Archipelago item's in its colour
+-- (spans: the game's name -> { text, flags, show }). The list's entries are the game's
+-- WBP_ActionEntryBase_C, whose Text_Name sits in a ScaleBox (round 138's ffrap_layout), so the
+-- row goes in the block's place. Only entries made in the shop's widgets are touched.
+G.SHOP_COLORS = { on = true, rows = {}, fontFromBlock = true, trace = nil,
+                  LOOK = { size = 24, spacing = 0, shadow = 0.5, offset = { X = 2, Y = 1 }, justify = 0 } }
+function G.ShopNameColors(spans, say)
+    local C, out, seen = G.SHOP_COLORS, {}, {}
+    for blockPath, r in pairs(C.rows) do
+        local block = Find(blockPath)
+        if not (block and Alive(block)) or G.QUEST_COLORS.text(block) ~= r.label or not spans[r.label] then
+            out[#out + 1] = G.ColourRestore(C, blockPath, r)
+        end
+    end
+    local ok, all = pcall(FindAllOf, G.SHOP.entry)
+    for _, w in ipairs(ok and all or {}) do
+        local name = ""
+        pcall(function() name = w:GetFullName() end)
+        if Alive(w) and Shown(w) and name:find("WBP_SHOP", 1, true) then
+            local block
+            pcall(function() block = w[G.SHOP.block] end)
+            if block and Alive(block) then G.ColourBlock(C, block, "property", spans, say, out, seen) end
+        end
+    end
+    return out, #seen
+end
 
 -- Round 137 (the user): Sanctissimus Shrine's four steles (uids 101 to 104, rows C06_619_01_A to D)
 -- set flags 617 to 620 when read, and Dad Bomb's, the Test Rider's, Yakhanati's and the Arch

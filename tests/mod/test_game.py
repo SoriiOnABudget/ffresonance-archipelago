@@ -2188,6 +2188,31 @@ L.execute("steleFlags = {}; prevGet, prevSet = G.GetFlag, G.SetFlag; "
 assert L.eval("G.ReadSteles()") == 3 and L.eval("steleFlags[617] and steleFlags[620]") is True
 assert L.eval("G.ReadSteles()") == 0
 L.execute("G.GetFlag, G.SetFlag = prevGet, prevSet")
+# Round 138: shopsanity. A slot not bought gets a limit of 1; one bought, the game's own plus one
+# (999 for none); entries that are no location are left alone
+X_POTION, HI_POTION, BROADSWORD = 14, 2, 10101
+L.execute(f'''
+G.SHOP_SLOTS = {{ ["shop:25:{X_POTION}"] = {{ key = "shop:25:{X_POTION}", max = 5 }},
+                  ["shop:25:{HI_POTION}"] = {{ key = "shop:25:{HI_POTION}", max = -1 }},
+                  ["shop:2001:{BROADSWORD}"] = {{ key = "shop:2001:{BROADSWORD}", max = -1 }} }}
+shopRows = {{ {{ ShopID = 25, ItemList = {{ {{ ItemId = {X_POTION}, MaxOrderNum = 5 }}, {{ ItemId = {HI_POTION}, MaxOrderNum = -1 }},
+                                             {{ ItemId = 99, MaxOrderNum = -1 }} }} }},
+             {{ ShopID = 2001, ItemList = {{ {{ ItemId = {BROADSWORD}, MaxOrderNum = -1 }} }} }} }}
+fakePaths[G.SHOP.list] = {{ IsValid = function() return true end,
+  ForEachRow = function(_, fn) for _, r in ipairs(shopRows) do fn(nil, r) end end }}''')
+limit = lambda row, i: L.eval(f"shopRows[{row}].ItemList[{i}].MaxOrderNum")
+assert L.eval(f'G.ShopListPatch({{ ["shop:25:{HI_POTION}"] = true }})') == 3
+assert (limit(1, 1), limit(1, 2), limit(1, 3), limit(2, 1)) == (1, 999, -1, 1)
+assert L.eval("G.ShopListPatch({})") == 1 and limit(1, 2) == 1, "the Hi-Potion's back to 1"
+assert L.eval("G.ShopDoneMax(5)") == 6 and L.eval("G.ShopDoneMax(-1)") == 999
+# The save's records, and a limit written back to one
+L.execute(f'''prevShopSD = G.SaveData
+shopSD = {{ shop = {{ {{ ShopID = 25, ItemId = {X_POTION}, MaxOrderNum = 1, CurrentBuyNum = 1 }} }} }}
+G.SaveData = function() return shopSD end''')
+assert L.eval("G.ShopRecords()[1].bought") == 1 and L.eval("G.ShopRecords()[1].index") == 1
+L.execute("G.SetShopRecordMax(1, 6)")
+assert L.eval("shopSD.shop[1].MaxOrderNum") == 6
+L.execute("G.SaveData = prevShopSD")
 L.execute(r'''
 local function trigger(event)
   local a = { m_EventList = { { Condition = "{item:20021}==0", EventId = FName(event) } }, m_GimmickCondition = 0, collision = true }

@@ -28,6 +28,7 @@
 --     cfg keyitems <0|1>                          the key items are in the pool: the game's own copies are taken out
 --     cfg partymembers <0|1>                      the party members are shuffled (for the welcome window)
 --     cfg visions <0|1>                           the Visions are shuffled (for the welcome window)
+--     cfg shops <0|1>                             every open shop slot is a location (round 138)
 --     cfg finalboss <have> <need> ...             the tower lock: characters, visions, Crystal Fragments
 --     cfg goal <kind> <shards> <shards needed>    the goal (final_boss | tablet_shards), for the Archipelago page
 --     cfg checks <done> <total>                   the slot's locations checked, for the Archipelago page
@@ -53,7 +54,7 @@ local B = {}
 -- Round 74: the mod's version changes once per release, so its build (an FNV-1a hash of its
 -- scripts) tells test installs apart. Carriage returns are skipped: a CRLF and an LF copy match.
 -- tests/mod/test_main.py checks it against a Python copy of the same hash.
-B.SCRIPTS = { "main.lua", "game.lua", "bridge.lua", "field_items.lua", "quests.lua", "gifts.lua", "cards.lua" }
+B.SCRIPTS = { "main.lua", "game.lua", "bridge.lua", "field_items.lua", "quests.lua", "gifts.lua", "cards.lua", "shops.lua" }
 
 function B.build(dir)
     if B.buildId then return B.buildId end

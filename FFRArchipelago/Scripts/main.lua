@@ -32,6 +32,7 @@
 --   ffrap_apmenu split on|off  the page's two tabs, Settings and Seed (on), or one (off)
 --   ffrap_apmenu seedrows command|heading  the Seed tab's lines as rows the cursor can take (the default) or headings
 --   ffrap_welcome              round 130: the welcome window, now (it opens by itself after a new start)
+--   ffrap_shop [on|off|trace]  round 138: the shop list's Archipelago names (on); trace logs each step of the next
 --   ffrap_cards [on|off]      round 128: the save cards' records, or their Archipelago line on or off
 --   ffrap_apmenu live on|off  round 126 test: a flip of Custom scaling builds the Settings list again at once
 --   ffrap_logo                   place the Archipelago logo on the mod's title line manually
@@ -537,7 +538,7 @@ local function newSession(key)
     seedCfg.party, seedCfg.finalboss, seedCfg.chocobo, seedCfg.airship, seedCfg.continent, seedCfg.radar = nil, nil, nil, nil, nil, nil
     seedCfg.quests, seedCfg.quest2, seedCfg.goal, seedCfg.checks, seedCfg.hidequests = nil, nil, nil, nil, nil
     seedCfg.forge, seedCfg.keyitems, seedCfg.server, seedCfg.player = nil, nil, nil, nil
-    seedCfg.partymembers, seedCfg.visions, seedCfg.arena, seedCfg.arms = nil, nil, nil, nil
+    seedCfg.partymembers, seedCfg.visions, seedCfg.arena, seedCfg.arms, seedCfg.shops = nil, nil, nil, nil, nil
     seedCfg.espers, seedCfg.ships = nil, nil
     game.blankRadarParts, game.blankAdamantite = false, false
     if save.apObj ~= nil and save.apObj == save.obj and save.autoDone then save.reskip = true end
@@ -591,7 +592,7 @@ local function readInbox(initial)
             seedCfg.hidequests = f[3] == "1"
         elseif f[1] == "cfg" and f[2] == "forge" then
             seedCfg.forge = f[3] == "1"
-        elseif f[1] == "cfg" and (f[2] == "arena" or f[2] == "arms" or f[2] == "espers" or f[2] == "ships") then
+        elseif f[1] == "cfg" and (f[2] == "arena" or f[2] == "arms" or f[2] == "espers" or f[2] == "ships" or f[2] == "shops") then
             seedCfg[f[2]] = tonumber(f[3]) or 0
         elseif f[1] == "cfg" and f[2] == "keyitems" then
             seedCfg.keyitems = f[3] == "1"
@@ -1304,6 +1305,8 @@ local function scanLoot()
         newVisit(mapId)
         -- The Colosseum's tables may load only when needed: patched again on each visit.
         if mapId == game.ARENA.map and sessionSave() then state.arenaPatch() end
+        -- The shop list may load again: its limits are written again on each map.
+        if (seedCfg.shops or 0) >= 1 and sessionSave() then pcall(state.shopPatch) end
         if mapId == game.SANCTISSIMUS.map and sessionSave() then
             local okSteles, set = pcall(game.ReadSteles)
             log("sanctissimus: " .. tostring(set) .. " steles marked read" .. (okSteles and "" or " (failed)"))
@@ -1625,6 +1628,59 @@ end
 -- Round 131 (the user): the seed's own settings, not what every seed has (scaling, continents):
 -- the goal and what it needs, what is shuffled, and which optional checks are on.
 state.WELCOME_DELAY_TICKS = 2
+-- Shopsanity (round 138): the shop list's limits, from the save's records (game.ShopListPatch).
+state.shopPatch = function()
+    local done = {}
+    for _, r in ipairs(game.ShopRecords()) do
+        local slot = game.SHOP_SLOTS[game.ShopKey(r.shop, r.item)]
+        if slot and r.bought >= 1 then done[slot.key] = true end
+    end
+    local ok, written = pcall(game.ShopListPatch, done)
+    log("shops: " .. tostring(written) .. " slots' limits written" .. (ok and "" or " (failed)"))
+end
+-- Each pass with the seed's shops on: a slot's record bought with its limit still 1 is a new
+-- purchase (the check, the item taken back, the limit raised); one bought before is sent again
+-- (report keeps it once); one not bought whose record has another limit (made before this build)
+-- gets 1.
+state.shopTick = function()
+    local bought = false
+    for _, r in ipairs(game.ShopRecords()) do
+        local slot = game.SHOP_SLOTS[game.ShopKey(r.shop, r.item)]
+        if slot and r.bought >= 1 and r.max == 1 then
+            bought = true
+            game.SetShopRecordMax(r.index, game.ShopDoneMax(slot.max))
+            local code, detail = game.TakeItem(r.item, 1)
+            log("shops: " .. slot.key .. " bought; " .. slot.name .. " taken back: " .. code .. ", " .. detail)
+            if report("check", slot.key) then log("check " .. slot.key) end
+            local s = state.scouts[slot.key]
+            if s then notify("Bought " .. (s.own and s.item or (s.player .. "'s " .. s.item)), { text = s.item, flags = s.flags }) end
+        elseif slot and r.bought >= 1 then
+            if report("check", slot.key) then log("check " .. slot.key) end
+        elseif slot and r.max ~= 1 then
+            game.SetShopRecordMax(r.index, 1)
+        end
+    end
+    if bought then state.shopPatch() end
+    local shop = game.SHOP_COLORS.on and game.ShopOnScreen()
+    if not shop then return end
+    local done, spans = {}, {}
+    for _, r in ipairs(game.ShopRecords()) do
+        if r.shop == shop and r.bought >= 1 then done[game.ShopKey(r.shop, r.item)] = true end
+    end
+    for key, slot in pairs(game.SHOP_SLOTS) do
+        local s = slot.shop == shop and not done[key] and state.scouts[key]
+        if s then spans[slot.name] = { text = s.item, flags = s.flags, show = s.item } end
+    end
+    local C = game.SHOP_COLORS
+    local lines = game.ShopNameColors(spans, C.trace)
+    for _, line in ipairs(lines) do
+        if line:find("^not coloured") or not state.shopWorked then log("shop names: " .. line) end
+        if line:find("^coloured") then
+            state.shopWorked = true
+            C.trace = nil
+        end
+    end
+end
 -- Round 137: the Arena battles' first-time rewards give the stand-in (their ranks, or the hammer).
 state.arenaPatch = function()
     local ranks, espers = seedCfg.arena or 0, (seedCfg.espers or 0) >= 1
@@ -1666,7 +1722,8 @@ state.welcomeText = function()
     local ranks = seedCfg.arena or 0
     if ranks >= 1 then on[#on + 1] = ranks == 1 and "the Arena (rank 1)" or ("the Arena (ranks 1 to " .. ranks .. ")")
     else off[#off + 1] = "the Arena" end
-    for _, k in ipairs({ { "arms", "the Chamber of Arms" }, { "espers", "espers" }, { "ships", "merchant ships" } }) do
+    for _, k in ipairs({ { "arms", "the Chamber of Arms" }, { "espers", "espers" }, { "ships", "merchant ships" },
+                         { "shops", "shops" } }) do
         local list = (seedCfg[k[1]] or 0) >= 1 and on or off
         list[#list + 1] = k[2]
     end
@@ -2221,6 +2278,12 @@ local function tick()
                 if seedCfg.quests and game.QUEST_COLORS.on then
                     local okColors, err = pcall(state.questColorsTick)
                     if not okColors then log("quest colours: failed: " .. tostring(err)) end
+                end
+                state.mark("patches: shops")
+                if (seedCfg.shops or 0) >= 1 and sessionSave() then
+                    if newSave then pcall(state.shopPatch) end
+                    local okShops, err = pcall(state.shopTick)
+                    if not okShops then log("shops: failed: " .. tostring(err)) end
                 end
                 state.mark("patches: new save, behemoth")
                 if newSave then
@@ -4102,6 +4165,12 @@ bossTest.tick = function()
     log("boss test: WIN seen for battle group " .. tostring(bossTest.group))
     notify("Boss test: win seen")
 end
+command("ffrap_shop", function(p)
+    local C, arg = game.SHOP_COLORS, tostring(p[1] or ""):lower()
+    if arg == "on" or arg == "off" then C.on = arg == "on" end
+    if arg == "trace" then C.trace, state.shopWorked = log, false end
+    notify("Shop names " .. (C.on and "on" or "off") .. (C.trace and ", the next one traced" or ""))
+end)
 command("ffrap_bossfight", function(p)
     local first = tostring(p[1] or ""):lower()
     if first == "watch" then

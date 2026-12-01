@@ -2196,3 +2196,10 @@ The door is not judged by place, so the lift's height is not it. The fight's con
 - The save keeps shop purchases: `CPP_MuchaGameSaveData.shop`, a list of `SaveData_ShopItem` (`ItemId`, `ShopID`, `MaxOrderNum`, `CurrentBuyNum`). Round 135's survey had missed it.
 - `include_shops` (off by default) makes every slot of a shop open at story 8000 a location (534), holding its own item. The mod side waits for the probe (idea 31).
 
+**Round 138 probe (the user, 2026-12-01, the airship's item shop):** `save.shop` held five records, one per item with a limit (X-Potion, Mist X-Potion, Phoenix Pinion, Fuma Shuriken, Chef's Knife: shop 25), with `MaxOrderNum` from the table. Buying an X-Potion moved its `CurrentBuyNum` from 0 to 1; the Hi-Potion, with no limit, made no record. `ffrap_layout Hi-Potion`: a list entry is `WBP_ActionEntryBase_C`, its name the CommonTextBlock `Text_Name` in a ScaleBox. `ffrap_find Shop`: the screen is `WBP_SHOP_TradeWindow_C`, with `VM_Shop_TradeWindow` (`ShopID`).
+
+**Round 138 part two (mod build 96dd23a6, apworld build 3b506ba8, world 0.33.1):** shopsanity, mod side.
+- `shops.lua` (generated) lists the 534 slots. With `cfg shops`, `DT_ShopList` gives each slot a limit of 1 (`G.ShopListPatch`, after a load and on each map), so the shop makes a record for it. A record bought with its limit still 1 is a purchase: the check, the item taken back out of the bag (`G.TakeItem`: the inventory library with a negative count, else the save's row), and the record's and the table's limit raised to the game's own plus one (999 for none). A raised limit with one bought marks the slot handled for later loads; the slot sells its own item again.
+- The shop list's names: in `WBP_SHOP` entries, a `Text_Name` showing a slot's item not bought yet becomes a row with the Archipelago item's name in its colour (`G.ShopNameColors`, through `G.ColourBlock`, which the Quests screen's rewards now share). `ffrap_shop on|off|trace`.
+- The welcome window lists shops.
+

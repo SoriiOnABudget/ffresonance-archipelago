@@ -98,7 +98,7 @@ Decided with the user (2026-11-30, after the survey):
 
 #### Stage C: Shopsanity and hints bought with gil
 
-1. Probe how a purchase can be seen and how a shop slot can be rewritten (`shops.tsv`). Round 135's survey: the town shops keep no record of a purchase (idea 31), so this is a probe. Round 138 found the save's `shop` list (`SaveData_ShopItem`), which likely keeps one; the probe checks it. The world side is built (`include_shops`, 534 slots, idea 31); the mod side waits for the probe.
+1. Probe how a purchase can be seen and how a shop slot can be rewritten (`shops.tsv`). Round 135's survey: the town shops keep no record of a purchase (idea 31), so this is a probe. Round 138 found the save's `shop` list (`SaveData_ShopItem`), which likely keeps one; the probe checks it. The world side is built (`include_shops`, 534 slots, idea 31). Round 138's probe confirmed the record, and part two built the mod side (to test).
 2. The merchant ships on the ocean first (`GimEv_MerchantShip_01` to `_05`), which need the Airship (31). Round 135's survey: each is a one-time purchase with its own flag (945 to 949), so they can be built as the NPC gifts are, with no probe. **Built in round 136** (`include_merchant_ships`, off by default; to test): ships 1 to 4. Ship 5 sells a radar part and is left out. Then the town shops.
 3. Hints bought with gil (25, item 5). Gil has little use now, and this gives it one.
 
