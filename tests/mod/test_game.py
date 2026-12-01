@@ -2211,6 +2211,20 @@ assert entry(2, 1) == (KNIFE_OF_POISON, 1, 0.4), "the same stand-in in another s
 assert L.eval(f'G.ShopListPatch({{ ["shop:25:{X_POTION}"] = true }})') == 2, "found by its stand-in too"
 assert entry(1, 1) == (X_POTION, 5, 1.0) and entry(1, 2) == (HEALING_SPRING, 1, 0.16)
 assert L.eval(f'G.ShopListPatch({{ ["shop:25:{X_POTION}"] = true }})') == 0, "nothing twice"
+# Part six: a slot bought while the shop is open has its entry emptied (-1, as the table's padding),
+# and is found again by its place when the slots are written after the shop closes
+L.execute(f'G.ShopRemoveSlot({{ key = "shop:25:{HI_POTION}", shop = 25, standin = {HEALING_SPRING} }})')
+assert entry(1, 2)[0] == -1
+assert L.eval(f'G.ShopListPatch({{ ["shop:25:{X_POTION}"] = true, ["shop:25:{HI_POTION}"] = true }})') == 1
+assert entry(1, 2) == (HI_POTION, -1, 1.0) and L.eval('G.SHOP.removed["25:2"]') is None
+# The price colours for a discount and a premium go white; a shortage stays red
+L.execute('''
+local function kv(k, c) return { get = function() return k end }, { get = function() return c end } end
+priceMap = { [0] = { R = 1, G = 1, B = 1 }, [1] = { R = 0, G = 0.85, B = 1 }, [2] = { R = 1, G = 0.95, B = 0.1 }, [3] = { R = 1, G = 0, B = 0 } }
+fakePaths[G.SHOP.priceColors] = { IsValid = function() return true end, ColorMap = { ForEach = function(_, fn)
+  for k = 0, 3 do fn(kv(k, priceMap[k])) end end } }''')
+assert L.eval("G.ShopPriceColors()") == 2 and L.eval("G.ShopPriceColors()") == 0
+assert L.eval("priceMap[1].G") == 1 and L.eval("priceMap[2].B") == 1 and L.eval("priceMap[3].G") == 0, "red stays"
 # The save's records, and a limit written back to one
 L.execute(f'''prevShopSD = G.SaveData
 shopSD = {{ shop = {{ {{ ShopID = 25, ItemId = {X_POTION}, MaxOrderNum = 1, CurrentBuyNum = 1 }} }} }}
@@ -2245,8 +2259,8 @@ fakePaths["shopIconPath"] = shopIcon
 G.SHOP_COLORS.rows["blockPath"] = { row = "nowhere", label = "Potion", visibility = 0, icon = "shopIconPath", iconVisibility = 0 }
 G.ColourRestore(G.SHOP_COLORS, "blockPath", G.SHOP_COLORS.rows["blockPath"])''')
 assert L.eval("shopIcon.vis") == 0 and L.eval('G.SHOP_COLORS.rows["blockPath"]') is None, "the icon is back"
-# Part five: rows found by their item; a bought slot's row is hidden, a slot's Held count blanked, and
-# a hidden row used again for another item shown again
+# Part five: rows found by their item; a slot's Held count blanked. Part six hides no row (a gamepad
+# still stopped on it): a bought slot's entry is emptied in the table instead
 L.execute('''
 G.SHOP_BY_STANDIN = { ["shop:25:9"] = { key = "shop:25:1" }, ["shop:25:19"] = { key = "shop:25:4" } }
 local function row(id)
@@ -2263,11 +2277,9 @@ prevFindAllShop = FindAllOf
 FindAllOf = function(c) if c == G.SHOP.row then return shopRowList end; return prevFindAllShop(c) end
 prevPathOfShop, prevShownShop = G.PathOf, Shown
 G.PathOf = function(o) return "row_" .. tostring(o) end''')
-L.execute('G.ShopRowsTick(25, { ["shop:25:1"] = true })')
-assert L.eval("shopRowList[1].vis") == 1, "the bought slot's row is hidden"
-assert L.eval("shopRowList[2].InventryNum_1.text") == "-" and L.eval("shopRowList[3].InventryNum_1.text") == "3"
-L.execute("shopRowList[1].id = 2; G.ShopRowsTick(25, { ['shop:25:1'] = true })")
-assert L.eval("shopRowList[1].vis") == 0, "used again for another item: shown"
+L.execute('G.ShopRowsTick(25)')
+assert L.eval("shopRowList[1].vis") == 0, "no row is hidden"
+assert [L.eval(f"shopRowList[{i}].InventryNum_1.text") for i in (1, 2, 3)] == ["-", "-", "3"]
 # The hover box goes see-through on a stand-in's description, and comes back after
 L.execute('''
 tipText = "Deals damage" .. string.char(10) .. "and inflicts Poison."

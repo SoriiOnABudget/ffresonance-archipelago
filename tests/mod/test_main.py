@@ -277,7 +277,10 @@ function G.SetShopRecordMax(index, max) G.shopMax[index] = max; G.shopRecords[in
 function G.TakeItem(id, n) G.taken[#G.taken + 1] = id; return "ok", "held 1 -> 0" end
 function G.ShopListPatch(done) G.shopPatches = G.shopPatches + 1; return 1 end
 function G.ShopOnScreen() return G.shopOnScreen end
-function G.ShopRowsTick(shop, sold) G.rowsTicks = (G.rowsTicks or 0) + 1 end
+function G.ShopRowsTick(shop) G.rowsTicks = (G.rowsTicks or 0) + 1 end
+function G.ShopRemoveSlot(slot) G.removedSlots = (G.removedSlots or 0) + 1; return true end
+function G.ShopPriceColors() return 0 end
+function G.ShopNameColors(spans) G.shopSpans = spans; return {} end
 function G.ShopTooltipTick(descs) end
 function G.ReadSteles() G.stelesRead = (G.stelesRead or 0) + 1; return 4 end
 function G.ArenaRank(battle) return battle // 5 + 1 end
@@ -3773,11 +3776,13 @@ G.SHOP_SLOTS[s.key] = s
 G.SHOP_BY_STANDIN["shop:25:{SMOKE_BOMB}"] = s
 G.shopRecords = {{ {{ shop = 25, item = {SMOKE_BOMB}, max = 1, bought = 1, index = 1 }} }}
 G.shopMax, G.taken, G.shopPatches, G.shopOnScreen = {{}}, {{}}, 0, 25""")
+inbox(b64_scout(f"shop:25:{ANTIDOTE}", "Hookshot", "Alice", 1, 0))
 tick(2)
 assert f"check\tshop:25:{ANTIDOTE}\n" in read("ap_out.txt")
 assert list(L.eval("G.taken").values()) == [SMOKE_BOMB] and L.eval("G.shopMax[1]") is None and L.eval("G.shopPatches") == 0
 L.execute("fastFn()")
-assert (L.eval("G.rowsTicks") or 0) >= 1, "the fast tick hides the bought row"
+assert (L.eval("G.rowsTicks") or 0) >= 1 and L.eval("G.removedSlots") == 1, "its entry emptied, once"
+assert L.eval("G.shopSpans['Smoke Bomb'].color.R") == 0.45, "the fast tick greys the bought slot's name"
 L.execute("G.shopOnScreen = nil")
 tick(2)
 assert L.eval("G.shopMax[1]") == 2 and L.eval("G.shopPatches") >= 1, "closed: handled and written"

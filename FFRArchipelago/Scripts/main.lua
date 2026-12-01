@@ -1642,10 +1642,24 @@ end
 state.shopFast = function()
     local shop = state.shopOpen
     if not shop then return end
-    pcall(game.ShopRowsTick, shop, state.shopSold or {})
+    pcall(game.ShopRowsTick, shop)
     pcall(game.ShopTooltipTick, state.shopDescs or {})
+    pcall(game.ShopDialogNames, state.shopNames or {})
+    if not game.SHOP_COLORS.on then return end
+    local C = game.SHOP_COLORS
+    local lines = game.ShopNameColors(state.shopSpans or {}, C.trace)
+    for _, line in ipairs(lines) do
+        if line:find("^not coloured") or not state.shopWorked then log("shop names: " .. line) end
+        if line:find("^coloured") then
+            state.shopWorked = true
+            C.trace = nil
+        end
+    end
 end
+state.SOLD_GREY = { R = 0.45, G = 0.45, B = 0.45 }   -- a slot bought this visit (part six)
 state.shopPatch = function()
+    local okColors, colors = pcall(game.ShopPriceColors)
+    if okColors and colors > 0 then log("shops: " .. colors .. " price colours made white") end
     local ok, written = pcall(game.ShopListPatch, state.shopDone())
     log("shops: " .. tostring(written) .. " slots written" .. (ok and "" or " (failed)"))
 end
@@ -1667,6 +1681,7 @@ state.shopTick = function()
             sold[slot.key] = true
             if not state.shopTaken[slot.key] then
                 state.shopTaken[slot.key] = true
+                if shop then pcall(game.ShopRemoveSlot, slot) end
                 local code, detail = game.TakeItem(r.item, 1)
                 log("shops: " .. slot.key .. " bought; " .. slot.standinName .. " taken back: " .. code .. ", " .. detail)
                 if report("check", slot.key) then log("check " .. slot.key) end
@@ -1686,28 +1701,21 @@ state.shopTick = function()
     end
     state.shopSold = sold
     if write then state.shopPatch() end
-    if not (shop and game.SHOP_COLORS.on) then return end
-    state.mark("patches: shops, names")
+    if not shop then return end
+    -- The names, the purchase dialog and the hover box are the fast tick's (part six: on the slow
+    -- tick the game's own names showed for up to half a second after each purchase).
     local done, spans, names, descs = state.shopDone(), {}, {}, {}
     for key, slot in pairs(game.SHOP_SLOTS) do
-        local s = slot.shop == shop and not done[key] and state.scouts[key]
-        if s then
-            spans[slot.standinName] = { text = s.item, flags = s.flags, show = s.item }
+        local s = slot.shop == shop and state.scouts[key]
+        if s and (not done[key] or sold[key]) then
+            -- A slot bought this visit stays as the game's "Sold Out" line until the list is
+            -- built again: its name greyed.
+            spans[slot.standinName] = { text = s.item, flags = s.flags, show = s.item, color = sold[key] and state.SOLD_GREY or nil }
             names[slot.standinName] = s.item
             descs[(slot.standinDesc:gsub("%s", ""))] = true
         end
     end
-    state.shopDescs = descs
-    pcall(game.ShopDialogNames, names)
-    local C = game.SHOP_COLORS
-    local lines = game.ShopNameColors(spans, C.trace)
-    for _, line in ipairs(lines) do
-        if line:find("^not coloured") or not state.shopWorked then log("shop names: " .. line) end
-        if line:find("^coloured") then
-            state.shopWorked = true
-            C.trace = nil
-        end
-    end
+    state.shopSpans, state.shopNames, state.shopDescs = spans, names, descs
 end
 -- Round 137: the Arena battles' first-time rewards give the stand-in (their ranks, or the hammer).
 state.arenaPatch = function()

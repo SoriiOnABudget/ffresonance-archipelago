@@ -1635,10 +1635,14 @@ local function StyleLine(tb, look)
     -- Round 137: a quest's reward pop-up on a black screen had no key guide on screen, and its
     -- names drew in the engine's default font. The key guide's font is SystemText.
     if not fontObject then
-        pcall(function()
+        -- Looked up once a session (part six): a blocking load for each line was likely what
+        -- made the shop's names take up to 862 ms.
+        if G.systemFontPath == nil then
             local system = G.LoadObject(G.SYSTEM_FONT)
-            if system and system:IsValid() then fontObject, typeface = system, FName("Default") end
-        end)
+            G.systemFontPath = (system and system:IsValid()) and G.PathOf(system) or false
+        end
+        local system = G.systemFontPath and Find(G.systemFontPath)
+        if system then fontObject, typeface = system, FName("Default") end
     end
     local fontName = "none, the default font is kept"
     pcall(function() if fontObject then fontName = fontObject:GetFullName() end end)
@@ -1701,7 +1705,7 @@ function feed.row(text, span, look, tree)
     if not pcall(function() row = StaticConstructObject(cls, tree, FeedName()) end) or not row then return nil end
     local name = {}
     for k, v in pairs(look) do name[k] = v end
-    name.color, name.bold = G.ITEM_COLORS[G.ItemClass(span.flags)], true
+    name.color, name.bold = span.color or G.ITEM_COLORS[G.ItemClass(span.flags)], true
     for _, part in ipairs({ { text:sub(1, from - 1), look }, { span.text, name }, { text:sub(to + 1), look } }) do
         if part[1] ~= "" then
             local tb = feed.text(part[1], part[2], tree)
@@ -3371,7 +3375,7 @@ G.SHOP = { list = "/Game/Datatable/Shop/DT_ShopList.DT_ShopList", HANDLED = 2,
            -- (WBP_ItemEntryBase_C, GetItemId), its Held count InventryNum_1. The hover box is
            -- WBP_Tooltip_C, its text WBP_Tooltip_Action_C's Text_Description (part four's layout).
            row = "WBP_SHOP_ItemData_C", held = "InventryNum_1", NO_HELD = "-",
-           tooltip = "WBP_Tooltip_C", tooltipText = "WBP_Tooltip_Action_C", hiddenRows = {}, tooltipHidden = nil }
+           tooltip = "WBP_Tooltip_C", tooltipText = "WBP_Tooltip_Action_C", removed = {}, tooltipHidden = nil }
 function G.ShopKey(shop, item) return "shop:" .. shop .. ":" .. item end
 -- DT_ShopList: each slot not in `done` (key -> true) sells its stand-in, one at most, at the ratio
 -- that keeps its price; each in `done` its own item, at its own limit and ratio. Returns the
@@ -3385,6 +3389,9 @@ function G.ShopListPatch(done)
             local e = list[i]
             local key = G.ShopKey(shop, Int(e.ItemId))
             local slot = G.SHOP_BY_ITEM[key] or G.SHOP_BY_STANDIN[key]
+            local place = shop .. ":" .. i
+            if not slot and G.SHOP.removed[place] then slot = G.SHOP_SLOTS[G.SHOP.removed[place]] end
+            G.SHOP.removed[place] = nil
             if slot then
                 local item, max, ratio = slot.standin, 1, slot.standinRatio
                 if done[slot.key] then item, max, ratio = slot.item, slot.max, slot.ratio end
@@ -3493,32 +3500,61 @@ function G.ShopNameColors(spans, say)
     return out, #seen
 end
 
--- Part five (the user): while the shop is open, the row of a slot bought there is hidden (the shop
--- writes its slots again only once it closes, as writing them while open jumbled the list), and a
--- slot's row shows no Held count (its stand-in's). `shop` is the shop on screen, `sold` its slots
--- bought (key -> true). Rows hidden for a slot and used again for another item are shown again.
-function G.ShopRowsTick(shop, sold)
+-- Part five hid a bought slot's row, but a gamepad still stopped on it (the user). Part six
+-- empties the slot's entry instead (ItemId -1, as the table's own padding), so the shop leaves it
+-- out the next time it builds its list; until then it shows as the game's "Sold Out" line, its
+-- name greyed. A slot's row shows no Held count (its stand-in's).
+function G.ShopRowsTick(shop)
     local S, ok, all = G.SHOP, pcall(FindAllOf, G.SHOP.row)
-    local now = {}
     for _, row in ipairs(ok and all or {}) do
         if Alive(row) then
             local id
             pcall(function() id = Int(row.PathButton:GetItemId()) end)
-            local slot = id and G.SHOP_BY_STANDIN[G.ShopKey(shop, id)]
-            local path = G.PathOf(row)
-            if slot and sold[slot.key] then
-                pcall(function() if Int(row:GetVisibility()) ~= COLLAPSED then row:SetVisibility(COLLAPSED) end end)
-                now[path] = true
-            elseif slot then
+            if id and G.SHOP_BY_STANDIN[G.ShopKey(shop, id)] then
                 pcall(function()
                     local held = row[S.held]
                     if G.QUEST_COLORS.text(held) ~= S.NO_HELD then held:SetText(FText(S.NO_HELD)) end
                 end)
             end
-            if S.hiddenRows[path] and not now[path] then pcall(function() row:SetVisibility(0) end) end
         end
     end
-    S.hiddenRows = now
+end
+-- Empties a bought slot's entry (its stand-in's) in DT_ShopList while the shop is open; the entry
+-- is found again by its place (`removed`) when the slots are written once the shop is closed.
+function G.ShopRemoveSlot(slot)
+    local dt, removed = G.LoadObject(G.SHOP.list), false
+    if not dt then return false end
+    dt:ForEachRow(function(_, row)
+        if Int(row.ShopID) ~= slot.shop then return end
+        local list = row.ItemList
+        for i = 1, #list do
+            if not removed and Int(list[i].ItemId) == slot.standin then
+                list[i].ItemId = -1
+                G.SHOP.removed[slot.shop .. ":" .. i] = slot.key
+                removed = true
+            end
+        end
+    end)
+    return removed
+end
+-- With the stand-ins' price ratios, every slot's price showed as a discount (cyan) or a premium
+-- (yellow) (the user, part five). DA_ShopCorrectPriceTextData's colours for those two go white;
+-- a price you cannot pay (Shortage, red) stays. ePriceType: None 0, Discount 1, Premium 2.
+G.SHOP.priceColors = "/Game/Datatable/Shop/Item/DA_ShopCorrectPriceTextData.DA_ShopCorrectPriceTextData"
+function G.ShopPriceColors()
+    local da, written = G.LoadObject(G.SHOP.priceColors), 0
+    if not da then return 0 end
+    da.ColorMap:ForEach(function(k, v)
+        local kind = Int(k:get())
+        if kind == 1 or kind == 2 then
+            local c = v:get()
+            if c.R ~= 1 or c.G ~= 1 or c.B ~= 1 then
+                c.R, c.G, c.B = 1, 1, 1
+                written = written + 1
+            end
+        end
+    end)
+    return written
 end
 -- The hover box of a slot's row shows its stand-in's description: the box is made see-through
 -- while its text is one of `descs` (the text without spaces -> true), and shown again after.
