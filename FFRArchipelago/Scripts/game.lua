@@ -2326,14 +2326,14 @@ function G.QUEST_COLORS.line(w, spans, say, out, seen)
         seen[#seen + 1] = "no text block"
         return
     end
-    G.ColourBlock(Q, block, how, spans, say, out, seen)
+    G.ColourBlock(Q, block, how, spans, say, out, seen, w)
 end
 -- Puts a row of our own TextBlocks in place of the game's `block` when its text is a key of
 -- `spans` (label -> { text, flags, show }): the row shows `show` (the shops: the Archipelago
 -- item's name in place of the game's), or else the block's own text, with the span coloured.
 -- C holds the rows made (block path -> row) and the LOOK. A row whose block shows something else
--- now is taken out first.
-function G.ColourBlock(C, block, how, spans, say, out, seen)
+-- now is taken out first. `owner` is the list line that holds the block (see G.DropGoneRows).
+function G.ColourBlock(C, block, how, spans, say, out, seen, owner)
     local Q = C
     local path, text = G.PathOf(block), G.QUEST_COLORS.text(block)
     seen[#seen + 1] = (text and ('"' .. text .. '"' .. (spans[text] and " (scouted)" or "")) or "no text") .. " by " .. how
@@ -2398,24 +2398,49 @@ function G.ColourBlock(C, block, how, spans, say, out, seen)
             pcall(function() icon:SetVisibility(2) end)   -- Hidden: it keeps its space, so the name stays put
         end
         Q.rows[path] = { row = G.PathOf(row), label = text, visibility = vis, content = content, parent = G.PathOf(parent),
-                         icon = icon and G.PathOf(icon), iconVisibility = iconVis }
+                         icon = icon and G.PathOf(icon), iconVisibility = iconVis, owner = owner and G.PathOf(owner) }
         out[#out + 1] = "coloured: " .. text .. " (in a " .. parentName .. (content and ", in its place" or "") .. ")"
     else
         out[#out + 1] = "not coloured: " .. text .. " (in a " .. parentName .. ")"
     end
     G.feedTrace = was
 end
+-- Round 139 (the user's desktop): a tick took 468 and 526 ms after the Quests screen was browsed.
+-- Each row coloured there was looked up again (block, row, parent) once its line was freed, and a
+-- StaticFindObject that finds nothing seems to cost about 7 ms (round 120 saw the same for a class
+-- not loaded). A row whose line (`owner`) is no longer among the live lines went with it, so its
+-- record is dropped with no look-up. `live` is a set of the live lines' paths. Returns how many.
+function G.DropGoneRows(C, live)
+    local gone = 0
+    for blockPath, r in pairs(C.rows) do
+        if r.owner and not live[r.owner] then
+            C.rows[blockPath] = nil
+            gone = gone + 1
+        end
+    end
+    return gone
+end
 function G.QuestRewardColors(spans, say)
     local Q, out, seen = G.QUEST_COLORS, {}, {}
     Q.spans = spans
+    local ok, all = pcall(FindAllOf, Q.LINE)
+    all = ok and all or {}
+    if next(Q.rows) ~= nil then
+        local live = {}
+        for _, w in ipairs(all) do
+            local path = Alive(w) and G.PathOf(w)
+            if path then live[path] = true end
+        end
+        local gone = G.DropGoneRows(Q, live)
+        if gone > 0 then out[#out + 1] = "dropped " .. gone .. " rows whose line is gone" end
+    end
     for blockPath, r in pairs(Q.rows) do
         local block = Find(blockPath)
         if not (block and Alive(block)) or G.QUEST_COLORS.text(block) ~= r.label or not spans[r.label] then
             out[#out + 1] = G.ColourRestore(Q, blockPath, r)
         end
     end
-    local ok, all = pcall(FindAllOf, Q.LINE)
-    for _, w in ipairs(ok and all or {}) do
+    for _, w in ipairs(all) do
         if Alive(w) and Shown(w) then Q.line(w, spans, say, out, seen) end
     end
     local summary = string.format("seen: %d reward lines on screen%s%s", #seen, #seen > 0 and ": " or "", table.concat(seen, ", "))
@@ -3060,11 +3085,15 @@ G.STORY_BOSSES = {
     -- Crystal Tower: Dante on the warp to the second section, and Behemoth (round 137) on the
     -- walkway to the third. Behemoth's walkway runs its row at story 8020, which Dante's step wrote
     -- in the story; with Dante a location nothing writes it, and in leg 2 the walkway let the player
-    -- through with no fight. Behemoth takes Lasswell's old fight and win rows.
+    -- through with no fight. Behemoth takes Lasswell's old fight and win rows. Round 139: the
+    -- walkway's row is in the actor's own m_EventList2 (uid 11), not in mTransitionDataList, so
+    -- round 137's "data" kind never found it (0 transitions, no sprite). Once won, the entry's
+    -- condition fails and the walkway takes the player on to point 30003 as it always did.
     [3280] = {
         { group = 9050, flag = 1257, event = "C08_803_01", kind = "data", sprite = { battle = 161, anim = "idle",
           load = { "/Game/Chara/monster/monster161/monster161_tex.monster161_tex" } } },
-        { group = 9051, flag = 1260, event = "C08_807_01", kind = "data",
+        { group = 9051, flag = 1260, event = "C08_807_01", kind = "list",
+          class = "BP_MapTransitionTrigger_C", field = "m_EventList2",
           fight = "C05_Library_EncountB", win = "Gim_EV_Majipot_Delete_05", sprite = { battle = 422, anim = "idle" } },
     },
 }
@@ -3600,6 +3629,21 @@ G.SHOP_COLORS.MAX_NEW = 3
 function G.ShopNameColors(spans, say)
     local C, out, seen = G.SHOP_COLORS, {}, {}
     local t0, made = os.clock(), 0
+    local ok, all = pcall(FindAllOf, G.SHOP.entry)
+    all = ok and all or {}
+    local names = {}
+    for i, w in ipairs(all) do
+        pcall(function() names[i] = w:GetFullName() end)
+    end
+    if next(C.rows) ~= nil then
+        local live = {}
+        for i, w in ipairs(all) do
+            local path = names[i] and Alive(w) and names[i]:match("^%S+ (.+)$")
+            if path then live[path] = true end
+        end
+        local gone = G.DropGoneRows(C, live)
+        if gone > 0 then out[#out + 1] = "dropped " .. gone .. " rows whose line is gone" end
+    end
     for blockPath, r in pairs(C.rows) do
         local block = Find(blockPath)
         if not (block and Alive(block)) or G.QUEST_COLORS.text(block) ~= r.label or not spans[r.label] then
@@ -3607,16 +3651,14 @@ function G.ShopNameColors(spans, say)
         end
     end
     if next(spans) ~= nil then
-        local ok, all = pcall(FindAllOf, G.SHOP.entry)
-        for _, w in ipairs(ok and all or {}) do
-            local name = ""
-            pcall(function() name = w:GetFullName() end)
+        for i, w in ipairs(all) do
+            local name = names[i] or ""
             if made < C.MAX_NEW and Alive(w) and Shown(w) and name:find("WBP_SHOP", 1, true) then
                 local block
                 pcall(function() block = w[G.SHOP.block] end)
                 if block and Alive(block) then
                     local before = #out
-                    G.ColourBlock(C, block, "property", spans, say, out, seen)
+                    G.ColourBlock(C, block, "property", spans, say, out, seen, w)
                     for i = before + 1, #out do
                         if out[i]:find("^coloured") then made = made + 1 end
                     end
@@ -3813,7 +3855,7 @@ function G.ShopHookRow(row, shop, spans, say)
             pcall(function() entry.bAllowDisplayTooltip = false end)
         end
         if G.SHOP_COLORS.on and block and Alive(block) then
-            G.ColourBlock(G.SHOP_COLORS, block, "hook", spans, say, out, {})
+            G.ColourBlock(G.SHOP_COLORS, block, "hook", spans, say, out, {}, entry)
             local path = G.PathOf(block)
             if path and G.SHOP_COLORS.rows[path] and entry and Alive(entry) then
                 G.SHOP_COLORS.rows[path].entry = G.PathOf(entry)
@@ -4356,6 +4398,42 @@ function G.GiftsPatch(radar, ships)
         written = written + 1
     end)
     return written
+end
+
+-- Round 139 (the user): a merchant ship's offer names the Archipelago item it sells, as "Got me
+-- Rat's Clump of Hair here! Yers for 50,000 gil!". The offer is a row of DT_GimEv_MerchantShip
+-- (each ship's `offer` in G.GIFTS) whose ContentText is written. `lines`: offer row -> text; a row
+-- left out gets the game's line back, as read before the first write (a line read before its
+-- string table loaded is not kept, round 37). Returns the rows written.
+G.SHIP_TEXT = { table = "/Game/Datatable/Event/Text/GimmickEvent/DT_GimEv_MerchantShip.DT_GimEv_MerchantShip", own = {} }
+function G.ShipOfferText(lines)
+    local T = G.SHIP_TEXT
+    local dt = G.LoadObject(T.table)
+    if not dt then return 0 end
+    local written = 0
+    for _, g in ipairs(G.GIFTS) do
+        if g.offer then
+            local row
+            pcall(function() row = dt:FindRow(g.offer) end)
+            local shown
+            pcall(function() shown = row.ContentText:ToString() end)
+            if shown and shown ~= "" and not shown:find("MISSING", 1, true)
+                and shown ~= lines[g.offer] and not T.own[g.offer] then
+                T.own[g.offer] = shown
+            end
+            local want = lines[g.offer] or T.own[g.offer]
+            -- Written only once the game's own line is kept, so it can always be put back.
+            if row and want and T.own[g.offer] and shown ~= want then
+                pcall(function() row.ContentText = FText(want) end)
+                written = written + 1
+            end
+        end
+    end
+    return written
+end
+function G.ShipOfferLine(label, price)
+    local gil = tostring(price):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
+    return "Got me " .. label .. " here! Yers for " .. gil .. " gil!"
 end
 
 -- Round 88 (the user): the Quests screen's Rewards list shows what each quest location holds.
@@ -6910,6 +6988,9 @@ end
 -- Adds spawned boxes to the airship shadow trace ignore list (`m_ShadowDecalSphareTraceActorsToIgnore`),
 -- which makes the airship's red no-landing shadow render over them while blocking landing.
 -- Returns before/after list sizes, non-vanilla entries, and null entry count (nil if not on airship).
+-- Round 139 (the user's desktop): each landing and boarding left about 24 null entries on the
+-- list (135 to 255 in five shinies), and the pass that reads it took up to 73 ms. Null entries
+-- ignore nothing, so they are taken out: the list is emptied and the live entries put back.
 ShadowIgnoreAdd = function(pawn, actors)
     actors = actors or nolandSpawned
     local list = ShadowList(pawn)
@@ -6931,14 +7012,27 @@ ShadowIgnoreAdd = function(pawn, actors)
             end
         end
     end
-    local names, nulls = {}, 0
+    local names, nulls, live = {}, 0, {}
     for i = 1, #list do
-        local name = ObjText(list[i])
+        local entry = list[i]
+        local name = ObjText(entry)
         if name == NULL_OBJECT then
             nulls = nulls + 1
-        elseif ours[name] or not name:find("^BP_MapNonLandingArea_C_") then
-            names[#names + 1] = name
+        else
+            local okGet, inner = pcall(function() return entry:get() end)
+            live[#live + 1] = okGet and inner ~= nil and inner or entry
+            if ours[name] or not name:find("^BP_MapNonLandingArea_C_") then names[#names + 1] = name end
         end
+    end
+    if nulls > 0 then
+        gateStep("noland: take the null entries off the shadow's ignore list")
+        pcall(function()
+            list:Empty()
+            for i, a in ipairs(live) do
+                local _ = list[i]    -- reading one past the end grows a UE4SS TArray
+                list[i] = a
+            end
+        end)
     end
     return before, #list, names, nulls
 end
@@ -7263,7 +7357,7 @@ function G.ContinentSync()
         local before, after, _, nulls = ShadowIgnoreAdd(pose.pawn, all)
         if before then
             continentListed, continentListedLength = key, after
-            line = string.format("%d boxes on the airship's shadow list (%d -> %d, %d null)", #all, before, after, nulls)
+            line = string.format("%d boxes on the airship's shadow list (%d -> %d, %d null taken out)", #all, before, after, nulls)
         end
     end
     return placed, removed, line

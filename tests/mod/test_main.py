@@ -123,7 +123,15 @@ G.GIFTS = { { key = "gift:1400", flag = 1400, row = "FEV_Town_01Gra_05_981_01", 
             { key = "gift:1405", flag = 1405, row = "FEV_Town_08Gro_01_1540_01", map = 2150, x = 4635, y = -4670, radar = true },
             { key = "gift:1401", flag = 1401, row = "FEV_Town_09Pha_01_1232_01", map = 2170, x = 1100, y = 20810 },
             { key = "gift:1413", flag = 1413, row = "FEV_Town_09Pha_01_9012_02", map = 2170, x = 1165, y = 525 },
-            { key = "ship:946", flag = 946, row = "GimEv_MerchantShip_Buy_02", map = 1000, ship = "BP_MapGimmick_MerchantShip_C_3" } }
+            { key = "ship:946", flag = 946, row = "GimEv_MerchantShip_Buy_02", map = 1000, ship = "BP_MapGimmick_MerchantShip_C_3",
+              price = 40000, offer = "GimEv_MerchantShip_005" } }
+function G.ShipOfferLine(label, price) return label .. " for " .. price end
+function G.ShipOfferText(lines)
+  G.shipLines = lines
+  local n = 0
+  for _ in pairs(lines) do n = n + 1 end
+  return n
+end
 function G.GiftsPatch(radar, ships)
   G.giftPatches, G.giftRadar, G.giftShips = (G.giftPatches or 0) + 1, radar, ships
   return 9
@@ -3219,6 +3227,8 @@ inbox("cfg\tships\t1\n", "a")
 tick(3)
 assert len(G.popups) == written + 2 and G.popups[written + 2] == "You found Bob's:\nCloak", list(G.popups.values())
 assert any("chest pop-up for ship:946 before its check (800 away)" in x for x in logs()), logs()
+# Round 139 (the user): the ship's offer names the item, with the player for another player's
+assert L.eval("G.shipLines.GimEv_MerchantShip_005") == "Bob's Cloak for 40000", "the offer's line"
 L.execute("G.wonFlags[946] = true")
 tick(4)
 assert "check\tship:946\n" in read("ap_out.txt") and len(G.popups) == written + 2, "the check writes no second pop-up"
@@ -3806,6 +3816,8 @@ G.shopMax, G.taken, G.shopPatches, G.shopOnScreen = {{}}, {{}}, 0, 25""")
 inbox(b64_scout(f"shop:25:{ANTIDOTE}", "Hookshot", "Alice", 1, 0))
 tick(2)
 assert f"check\tshop:25:{ANTIDOTE}\n" in read("ap_out.txt")
+# Round 139 (the user): no "Bought Alice's Hookshot" line; "Sent Hookshot to Alice" says it
+assert not any(str(t).startswith("Bought") for t in L.eval("G.feed").values()), "no Bought line"
 assert list(L.eval("G.taken").values()) == [SMOKE_BOMB] and L.eval("G.shopMax[1]") is None and L.eval("G.shopPatches") == 0
 L.execute("fastFn()")
 assert (L.eval("G.rowsTicks") or 0) >= 1 and L.eval("G.removedSlots") == 1, "its entry emptied, once"

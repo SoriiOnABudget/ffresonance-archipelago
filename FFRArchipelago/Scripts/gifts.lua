@@ -3,7 +3,8 @@
 -- The NPC gifts that are locations: the check is `flag`; `row` is the talk row the mod gives
 -- the stand-in; `map`, `x`, `y` where the NPC stands; `radar` marks the one that is a
 -- location only with the radar treasures. A merchant ship's sale (`ship`, its actor on the
--- world map, which sails) is a location only with the seed's `cfg ships`.
+-- world map, which sails) is a location only with the seed's `cfg ships`; `offer` is its
+-- offer's text row (DT_GimEv_MerchantShip) and `price` the gil it asks.
 return {
     { key = "gift:1400", flag = 1400, row = "FEV_Town_01Gra_05_981_01", map = 2016, x = 25910, y = -4960 },
     { key = "gift:1401", flag = 1401, row = "FEV_Town_09Pha_01_1232_01", map = 2170, x = 1100, y = 20810 },
@@ -12,8 +13,8 @@ return {
     { key = "gift:1408", flag = 1408, row = "FEV_Town_03Kol_20_1320_01_03", map = 2040, x = -2833, y = 311 },
     { key = "gift:1411", flag = 1411, row = "DT_Town_010Gra_20_Chest_01", map = 2000, x = 715, y = 25235 },
     { key = "gift:1413", flag = 1413, row = "FEV_Town_09Pha_01_9012_02", map = 2170, x = 1165, y = 525 },
-    { key = "ship:945", flag = 945, row = "GimEv_MerchantShip_Buy_01", map = 1000, ship = "BP_MapGimmick_MerchantShip_C_4" },
-    { key = "ship:946", flag = 946, row = "GimEv_MerchantShip_Buy_02", map = 1000, ship = "BP_MapGimmick_MerchantShip_C_3" },
-    { key = "ship:947", flag = 947, row = "GimEv_MerchantShip_Buy_03", map = 1000, ship = "BP_MapGimmick_MerchantShip_C_0" },
-    { key = "ship:948", flag = 948, row = "GimEv_MerchantShip_Buy_04", map = 1000, ship = "BP_MapGimmick_MerchantShip_C_1" },
+    { key = "ship:945", flag = 945, row = "GimEv_MerchantShip_Buy_01", map = 1000, ship = "BP_MapGimmick_MerchantShip_C_4", price = 35000, offer = "GimEv_MerchantShip_004" },
+    { key = "ship:946", flag = 946, row = "GimEv_MerchantShip_Buy_02", map = 1000, ship = "BP_MapGimmick_MerchantShip_C_3", price = 40000, offer = "GimEv_MerchantShip_005" },
+    { key = "ship:947", flag = 947, row = "GimEv_MerchantShip_Buy_03", map = 1000, ship = "BP_MapGimmick_MerchantShip_C_0", price = 45000, offer = "GimEv_MerchantShip_006" },
+    { key = "ship:948", flag = 948, row = "GimEv_MerchantShip_Buy_04", map = 1000, ship = "BP_MapGimmick_MerchantShip_C_1", price = 50000, offer = "GimEv_MerchantShip_007" },
 }

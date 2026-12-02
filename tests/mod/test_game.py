@@ -933,6 +933,24 @@ L.execute('rewardBlock.text = "Phoenix Down"')
 L.execute(f"{hook}({{ get = function() return rewardLine end }})")
 assert L.eval("rewardSlot.content == rewardBlock") is True, "the line written for another reward: the game's back"
 L.execute("G.QUEST_COLORS.instant = false")
+# Round 139 (the user's desktop): ticks of 468 and 526 ms after the Quests screen was browsed. Each
+# row was looked up again once its line was freed, and a look-up that finds nothing costs about
+# 7 ms. A row whose line is gone is dropped with no look-up of its block, row or parent.
+L.execute('rewardBlock.text = "Alice\'s Hookshot"')
+lines = list(L.eval("(G.QuestRewardColors(questSpans))").values())
+assert lines[-1] == "coloured: Alice's Hookshot (in a NamedSlot, in its place)", lines
+assert L.eval("G.QUEST_COLORS.rows[G.PathOf(rewardBlock)].owner == G.PathOf(rewardLine)") is True, "the row knows its line"
+L.execute(r"""
+lookups = 0
+local oldSFO3 = StaticFindObject
+function StaticFindObject(p) if p:find("^fake:") then lookups = lookups + 1 end return oldSFO3(p) end
+local oldFAO10 = FindAllOf
+function FindAllOf(c) if c == "WBP_Quest_Reward_Text_C" then return {} end return oldFAO10(c) end
+""")
+lines = list(L.eval("(G.QuestRewardColors(questSpans))").values())
+assert "dropped 1 rows whose line is gone" in lines, lines
+assert L.eval("lookups") == 0, "no look-up of a freed line's widgets"
+assert L.eval("next(G.QUEST_COLORS.rows)") is None
 
 # the quest-notice banner try
 L.execute(r"""
@@ -1657,7 +1675,9 @@ local items = { { get = function() return { GetFName = function() return fname("
                 { get = function() return { GetFName = function() return fname("BP_MapNonLandingArea_C_3") end } end } }
 fakePawn.m_ShadowDecalSphareTraceActorsToIgnore = setmetatable({}, {
   __len = function() return #items end,
-  __index = function(_, k) if k == #items + 1 then items[k] = { get = function() return { GetFName = function() return fname("grown") end } end } end return items[k] end,
+  __index = function(_, k)
+    if k == "Empty" then return function() for i in pairs(items) do items[i] = nil end end end
+    if k == #items + 1 then items[k] = { get = function() return { GetFName = function() return fname("grown") end } end } end return items[k] end,
   __newindex = function(_, k, v) items[k] = { get = function() return v end } end,
 })
 savedPawnClass = fakePawn.GetClass
@@ -1703,7 +1723,7 @@ assert L.eval("spawnCount") == 0
 placed, removed, line = sync()
 assert len(placed) == 10 and len(removed) == 0, (placed, removed)
 assert L.eval("spawnCount") == BOXES
-assert line.startswith(f"{BOXES} boxes on the airship's shadow list") and line.endswith(", 0 null)"), line
+assert line.startswith(f"{BOXES} boxes on the airship's shadow list") and line.endswith(", 0 null taken out)"), line
 listed = L.eval("#fakePawn.m_ShadowDecalSphareTraceActorsToIgnore")
 assert listed >= BOXES, listed
 placed, removed, line = sync()
@@ -1729,10 +1749,17 @@ local nullObject = { IsValid = function() return false end,
                      GetFName = function() nullNameAsked = true; error("access violation") end }
 local shadow = fakePawn.m_ShadowDecalSphareTraceActorsToIgnore
 shadow[#shadow + 1] = nullObject
+function shadowLeft()
+  local n = 0
+  for i = 1, #shadow do if shadow[i]:get() == nullObject then n = n + 1 end end
+  return n
+end
 """)
 placed, removed, line = sync()
-assert line and line.endswith(", 1 null)"), line
+assert line and line.endswith(", 1 null taken out)"), line
 assert L.eval("nullNameAsked") is False, "a null entry was asked its name"
+# Round 139 (the user's desktop): null entries piled up with each landing and slowed the pass
+assert L.eval("shadowLeft()") == 0, "the null entry is taken off the list"
 placed, removed, line = sync()
 assert line is False, "the same list is not gone over again"
 # Round 42: the load hook places the boxes in the new world at once, with no settling, and the
@@ -2912,6 +2939,33 @@ assert list(L.eval("ordered").values()) == [1001], "17 is open at step 0; 26 is 
 assert L.eval("board[1].State") == 1 and L.eval("board[2].State") == 0 and L.eval("board[3].State") == 3
 assert L.eval("#orderedAgain") == 0, "once"
 print("quest rows: ok")
+
+# Round 139 (the user): a merchant ship's offer names the Archipelago item. The game's own line is
+# kept before the first write and comes back for a save not linked to the seed; a line read
+# before its string table loaded is not kept, and nothing is written until the game's line is.
+MAGICITE_OFFER = "Got me a magicite cryst here! Yers for 50,000 gil!"
+RAT_OFFER = "Got me Rat's Clump of Hair here! Yers for 50,000 gil!"
+L.execute(r"""
+shipText = { rows = { GimEv_MerchantShip_007 = { ContentText = FText("<MISSING STRING TABLE ENTRY>") } } }
+function shipText:IsValid() return true end
+function shipText:FindRow(k) return self.rows[k] end
+local prevShipFind = StaticFindObject
+function StaticFindObject(p)
+  if p == "/Game/Datatable/Event/Text/GimmickEvent/DT_GimEv_MerchantShip.DT_GimEv_MerchantShip" then return shipText end
+  return prevShipFind(p)
+end
+""")
+assert L.eval("G.ShipOfferLine(\"Rat's Clump of Hair\", 50000)") == RAT_OFFER
+assert L.eval("G.ShipOfferLine('Potion', 35000)") == "Got me Potion here! Yers for 35,000 gil!"
+offer = f"{{ GimEv_MerchantShip_007 = \"{RAT_OFFER}\" }}"
+assert L.eval(f"G.ShipOfferText({offer})") == 0, "the string table not loaded: nothing written yet"
+L.execute(f'shipText.rows.GimEv_MerchantShip_007.ContentText = FText("{MAGICITE_OFFER}")')
+assert L.eval(f"G.ShipOfferText({offer})") == 1
+assert L.eval("shipText.rows.GimEv_MerchantShip_007.ContentText:ToString()") == RAT_OFFER
+assert L.eval(f"G.ShipOfferText({offer})") == 0, "already written"
+assert L.eval("G.ShipOfferText({})") == 1, "a save not linked: the game's own"
+assert L.eval("shipText.rows.GimEv_MerchantShip_007.ContentText:ToString()") == MAGICITE_OFFER
+print("ship offers: ok")
 
 # Round 84: the open start skips C02_219_02, which accepts request 17 into the quest log. Verun's
 # rows for the first step accept it instead, ahead of what they already do, once.

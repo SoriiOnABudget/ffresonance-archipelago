@@ -58,7 +58,7 @@
 -- follows the save slots the linked game is saved to. While any other save is loaded, the mod
 -- grants nothing, reports nothing and leaves the chests vanilla.
 
-local VERSION = "0.64.1"
+local VERSION = "0.64.2"
 local PROTOCOL = 2        -- the bridge protocol; the apworld's MOD_PROTOCOL
 
 local MOD_DIR = (debug.getinfo(1, "S").source:gsub("^@", ""):gsub("\\", "/"):match("^(.*/)Scripts/[^/]+$"))
@@ -893,6 +893,28 @@ function state.prizeTick()
     end
     state.prizeSig = sig
 end
+-- Round 139 (the user): each merchant ship's offer names the item its location holds, with the
+-- player's name for another player's. Written again on the prizes' refresh, as the game can load
+-- the table again.
+function state.shipTextTick()
+    local lines, parts = {}, {}
+    if (seedCfg.ships or 0) >= 1 and sessionSave() then
+        for _, g in ipairs(game.GIFTS) do
+            local s = g.offer and state.scouts[g.key]
+            if s then
+                lines[g.offer] = game.ShipOfferLine(s.own and s.item or (s.player .. "'s " .. s.item), g.price)
+                parts[#parts + 1] = lines[g.offer]
+            end
+        end
+    end
+    local sig = table.concat(parts, "|")
+    if sig == state.shipTextSig and state.ticks % state.PRIZE_EVERY ~= 1 then return end
+    local written = game.ShipOfferText(lines)
+    if sig ~= state.shipTextSig and written > 0 then
+        log("ships: " .. written .. " offers " .. (#parts > 0 and "name the location's item" or "back to the game's own"))
+    end
+    state.shipTextSig = #parts > 0 and sig or nil
+end
 -- The Quests screen's Rewards with the item's name in its colour (on since round 96). Quiet but
 -- for its first line coloured and any it could not colour; ffrap_quest colors on logs it all.
 function state.questColorsTick()
@@ -904,7 +926,8 @@ function state.questColorsTick()
     if Q.instant and not Q.hooked and shown > 0 and game.QuestColorHook(log) then log("quest colours: SetText hook registered") end
     for _, line in ipairs(lines) do
         local coloured, failed = line:find("^coloured") ~= nil, line:find("^not coloured") ~= nil
-        if state.questVerbose or failed or (coloured and not state.questWorked) then log("quest colours: " .. line) end
+        local dropped = line:find("^dropped") ~= nil
+        if state.questVerbose or failed or dropped or (coloured and not state.questWorked) then log("quest colours: " .. line) end
         if coloured then
             state.questWorked = true
             Q.trace = nil
@@ -1891,9 +1914,8 @@ state.shopProcessPurchases = function(isOpen)
                 local code, detail = game.TakeItem(r.item, 1)
                 log("shops: " .. slot.key .. " bought; " .. slot.standinName .. " taken back: " .. code .. ", " .. detail)
                 if report("check", slot.key) then log("check " .. slot.key) end
-                local s = state.scouts[slot.key]
-                -- Your own item comes back as "Received ...": one line is enough (the user).
-                if s and not s.own then notify("Bought " .. s.player .. "'s " .. s.item, { text = s.item, flags = s.flags }) end
+                -- No feed line of its own: your own item comes back as "Received ...", and another
+                -- player's as "Sent ... to ..." (round 139, the user: "Bought" twice was clutter).
             end
             if not isOpen then
                 game.SetShopRecordMax(r.index, game.SHOP.HANDLED)
@@ -2531,6 +2553,8 @@ local function tick()
                 end
                 state.mark("patches: prizes")
                 if seedCfg.quests then pcall(state.prizeTick) end
+                state.mark("patches: ship offers")
+                if (seedCfg.ships or 0) >= 1 or state.shipTextSig then pcall(state.shipTextTick) end
                 state.mark("patches: quest colours")
                 if seedCfg.quests and game.QUEST_COLORS.on then
                     local okColors, err = pcall(state.questColorsTick)

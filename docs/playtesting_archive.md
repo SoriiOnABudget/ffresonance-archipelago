@@ -2249,3 +2249,26 @@ The door is not judged by place, so the lift's height is not it. The fight's con
 - The user felt some stutter again on the desktop. This morning's `perf:` lines were in the usual range: the slow tick averaged 5.9 to 7.8 ms with 0 to 4 runs over 25 ms (map changes and the new game), and the fast tick 0.6 to 0.7 ms (max 23 ms, the first shop opened). The fast tick's shop search (`FindAllOf WBP_SHOP_TradeWindow_C`, about 0.3 ms ten times a second) is new in round 138 and too small to feel. No `perf:` lines from the moment it was felt yet.
 
 **v0.33.1 tester build (mod build 01b5f417, apworld build 269df588):** `instant` pop-ups on by default (`ffrap_popup instant off` turns them off). `priority_story_bosses` is in the Locations option group, next to `priority_bosses`, so the Launcher's template keeps it there. The template yaml requires world 0.33.1.
+
+## Round 139 (v0.33.1 tried: mod 0.64.1 build 01b5f417, apworld 0.33.1 build 269df588; built: mod 0.64.2 build 984260ca, apworld 0.33.2 build 4fb5be51)
+
+**Tested (the user, 2026-12-02, an async with another tester, with screenshots and the log):**
+- Builds: passed (`version 0.64.1 (build 01b5f417)`, apworld `269df588`).
+- Shopsanity with other players: passed. Each purchase sent its check and left the list at once.
+- Pop-ups from the first frame: passed. `popup hook: SetDialogTag kept our pop-up` shows all through the log. Ifrit's win (boss:9910) logged `no chest pop-up on screen`, the known case for boss wins with no item pop-up.
+- **Behemoth: failed.** No sprite on the walkway and no fight when walking through it. The log said 0 transitions for map 3280.
+- Victoria's Shrine [?]: the user saw it with the Weapons Factory (3130, 3131). The first visit, at 10:06:12, lasted about 3.6 s, and the mod marked it never seen at 10:06:15 (the round 117 rule needs two passes with the field up). "O General! My General!" then took the player there; the place was grey and could not be fast travelled to until the walk-in at 10:18:25. This is the rule working as built. Relaxing it to one pass is open.
+- The user asked for the merchant ship's offer to name the Archipelago item, with the player's name when it is someone else's, and for no "Bought ..." feed line: "Sent ... to ..." already says it.
+- Other log lines: `shop hook: view ready for shop -1` on the airship (20001), harmless. A stale client line `world version 0.33.1 (build 9efabe96)` before connecting, from the client's last session file.
+
+**Causes (off-line):**
+- **Behemoth.** His event row is in the walkway actor's own `m_EventList2` (uid 11, `BP_MapTransitionTrigger_C_18`, Condition `{progress:0}==8020`, EventId `C08_807_01`, `m_PointID` 30003). The actor has no `mTransitionDataList`, so round 137's kind `data` found nothing. The dump's actor JSON shows it plainly.
+- **Stutter after the Quests screen.** `patches: quest colours` took 79, 99, 177, 468 and 518 ms on ticks after reward lines had been browsed. Each coloured row was looked up again (block, row, parent) after its line was freed, and a `StaticFindObject` that finds nothing seems to cost about 7 ms (round 120 saw the same). The spikes grew about 25 ms per row.
+- **The `locks` step grew** from 18 to 42 to 73 ms over the session. The airship pawn's `m_ShadowDecalSphareTraceActorsToIgnore` gained about 24 null entries at each landing and boarding (135 to 255 over five shinies), and the pass that reads the list went through all of them.
+
+**Built (mod 0.64.2 build 984260ca, apworld 0.33.2 build 4fb5be51):**
+- Behemoth is kind `list` on `BP_MapTransitionTrigger_C`'s `m_EventList2`: while he stands the entry runs his fight (`C05_Library_EncountB`), and after the win the condition holds the fight off for good.
+- Each coloured row keeps the path of its line (`owner`). `G.DropGoneRows` drops a row whose line is not among the live lines (one `FindAllOf`), with no look-up: `quest colours: dropped N rows whose line is gone`. The shop rows use the same.
+- The shadow list's null entries are taken out: the list is emptied and its live entries put back. The log line ends `N null taken out`.
+- Merchant ship offers: `DT_GimEv_MerchantShip`'s rows `GimEv_MerchantShip_004` to `_007` (ships 1 to 4) read "Got me <item> here! Yers for <price> gil!", with "<player>'s <item>" for another player's (`G.ShipOfferText`, `state.shipTextTick`). The game's own line is kept first and put back on a save not linked to the seed. `data/merchant_ships.tsv` has an `offer` column, and `gifts.lua` carries each ship's `price` and `offer`.
+- No "Bought ..." feed line for a shop slot.

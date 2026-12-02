@@ -643,7 +643,8 @@ def write_gifts_lua(gifts: list[dict], ships: list[dict]) -> None:
         f.write("-- The NPC gifts that are locations: the check is `flag`; `row` is the talk row the mod gives\n")
         f.write("-- the stand-in; `map`, `x`, `y` where the NPC stands; `radar` marks the one that is a\n")
         f.write("-- location only with the radar treasures. A merchant ship's sale (`ship`, its actor on the\n")
-        f.write("-- world map, which sails) is a location only with the seed's `cfg ships`.\n")
+        f.write("-- world map, which sails) is a location only with the seed's `cfg ships`; `offer` is its\n")
+        f.write("-- offer's text row (DT_GimEv_MerchantShip) and `price` the gil it asks.\n")
         f.write("return {\n")
         for g in gifts:
             radar = ", radar = true" if g.get("radar_part") else ""
@@ -651,7 +652,7 @@ def write_gifts_lua(gifts: list[dict], ships: list[dict]) -> None:
                     f'x = {g["x"]}, y = {g["y"]}{radar} }},\n')
         for g in ships:
             f.write(f'    {{ key = "{g["key"]}", flag = {g["flag"]}, row = "{g["row"]}", map = {WORLD_MAP}, '
-                    f'ship = "{g["actor"]}" }},\n')
+                    f'ship = "{g["actor"]}", price = {g["price"]}, offer = "{g["offer"]}" }},\n')
         f.write("}\n")
 
 
@@ -879,7 +880,7 @@ def main() -> None:
         ships.append({"key": f"ship:{r['flag']}", "region": "Merchant Ships", "area": OPEN_AREA,
                       "name": f"Merchant Ship {r['ship']} - {items[vanilla]['name']} ({price:,} Gil)",
                       "open_world": True, "id": SHIP_LOCATION_BASE + int(r["flag"]), "vanilla": vanilla,
-                      "flag": int(r["flag"]), "row": r["row"], "actor": r["actor"], "price": price,
+                      "flag": int(r["flag"]), "row": r["row"], "actor": r["actor"], "price": price, "offer": r["offer"],
                       "airship": True})
     arena_battles = []
     for r in read_tsv("arena_battles.tsv"):

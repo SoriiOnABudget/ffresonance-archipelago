@@ -1,5 +1,5 @@
-ship	flag	row	actor	price	item	note
-1	945	GimEv_MerchantShip_Buy_01	BP_MapGimmick_MerchantShip_C_4	35000	20016	Shown from story 6010
-2	946	GimEv_MerchantShip_Buy_02	BP_MapGimmick_MerchantShip_C_3	40000	11598	Shown from story 6100
-3	947	GimEv_MerchantShip_Buy_03	BP_MapGimmick_MerchantShip_C_0	45000	10598	Shown from story 7000
-4	948	GimEv_MerchantShip_Buy_04	BP_MapGimmick_MerchantShip_C_1	50000	25002	Shown from story 7060
+ship	flag	row	actor	price	item	offer	note
+1	945	GimEv_MerchantShip_Buy_01	BP_MapGimmick_MerchantShip_C_4	35000	20016	GimEv_MerchantShip_004	Shown from story 6010
+2	946	GimEv_MerchantShip_Buy_02	BP_MapGimmick_MerchantShip_C_3	40000	11598	GimEv_MerchantShip_005	Shown from story 6100
+3	947	GimEv_MerchantShip_Buy_03	BP_MapGimmick_MerchantShip_C_0	45000	10598	GimEv_MerchantShip_006	Shown from story 7000
+4	948	GimEv_MerchantShip_Buy_04	BP_MapGimmick_MerchantShip_C_1	50000	25002	GimEv_MerchantShip_007	Shown from story 7060

@@ -766,30 +766,30 @@ talkRows.Gim_EV_Majipot_Delete_05 = { EventType = 0, OnFlagList = arr({ 918 }), 
 mockMap = 3250""")
 ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
 assert " | " not in detail and detail.startswith("map 3250 group 9044"), detail
+# Round 139: the walkway's row is the actor's own m_EventList2 (uid 11 in the dump), with no
+# mTransitionDataList entry: round 137 matched the data list and never found it.
 BEHEMOTH_POINT = 30003
 L.execute("""storyActors.BP_MapTransitionTrigger_C[4] = { IsValid = function() return true end,
   HasAnyInternalFlags = function() return false end, HasAnyFlags = function() return false end,
   K2_GetActorLocation = function() return { X = 8100, Y = -297650, Z = 3500 } end,
-  m_IsEventOnly = false, m_MapId = -1, m_PointID = 30003,
-  mTransitionDataList = arr({
-    { FlagCondition = "", isEventOnly = false, mapId = -1, pointId = 30003,
-      eventList2 = arr({ { Condition = "{progress:0}==8020", EventId = nameOf("C08_807_01") } }) } }) }
+  m_IsEventOnly = false, m_MapId = -1, m_PointID = 30003, m_UniqueId = 11, mTransitionDataList = arr({}),
+  m_EventList2 = arr({ { Condition = "{progress:0}==8020", EventId = nameOf("C08_807_01") } }) }
 mockMap = 3280""")
 ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
 behemoth_part = next(p for p in detail.split(" | ") if p.startswith("map 3280 group 9051"))
-assert "1 transitions" in behemoth_part, behemoth_part
-walkway = "storyActors.BP_MapTransitionTrigger_C[4].mTransitionDataList[1]"
-assert lua(walkway + ".FlagCondition") == "!{flag:1260}&!{flag:1441}" and lua(walkway + ".isEventOnly") is True
-assert lua(walkway + ".eventList2[1].EventId:ToString()") == "C05_Library_EncountB", "Lasswell's old fight row"
+assert "1 triggers" in behemoth_part, behemoth_part
+walkway = "storyActors.BP_MapTransitionTrigger_C[4]"
+assert lua(walkway + ".m_EventList2[1].Condition") == "!{flag:1260}&!{flag:1441}"
+assert lua(walkway + ".m_EventList2[1].EventId:ToString()") == "C05_Library_EncountB", "Lasswell's old fight row"
+assert lua(walkway + ".m_PointID") == BEHEMOTH_POINT, "the walkway still goes on"
 assert lua("talkRows.C05_Library_EncountB.encountGroupId") == 9051
 assert lua("talkRows.Gim_EV_Majipot_Delete_05.OnFlagList[1]") == 1260
 L.execute("sd.Progress.eventFlag[1261] = true")
 ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
 behemoth_part = next(p for p in detail.split(" | ") if p.startswith("map 3280 group 9051"))
-assert "won true" in behemoth_part and "1 transitions" in behemoth_part, behemoth_part
-assert lua(walkway + ".FlagCondition") == "" and lua(walkway + ".isEventOnly") is False, "a walkway again"
-assert lua(walkway + ".pointId") == BEHEMOTH_POINT and lua(walkway + ".mapId") == -1, "where it always went"
-assert lua(walkway + ".eventList2[1].Condition") == "!{flag:1260}", "the fight never plays again"
+assert "won true" in behemoth_part and "1 triggers" in behemoth_part, behemoth_part
+assert lua(walkway + ".m_EventList2[1].Condition") == "!{flag:1260}&!{flag:1441}", "flag 1260 on: the fight never plays again"
+assert lua(walkway + ".m_PointID") == BEHEMOTH_POINT and lua(walkway + ".m_IsEventOnly") is False, "a walkway again"
 L.execute("sd.Progress.eventFlag[1261] = false; storyActors.BP_MapTransitionTrigger_C[4] = nil")
 L.execute("mockMap = 1000")   # the world map: no story boss (3060 has Adrastea since round 121)
 ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")

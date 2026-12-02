@@ -337,6 +337,7 @@ Used to check names, levels and places. The game data wins where they differ.
 ## Round 137: Behemoth and Lasswell
 
 - **Behemoth (9051, flag 1260)** is a boss location again. His walkway (transition uid 11, map 3280) runs `C08_807_01` at story 8020, which Dante's step wrote in the story. With Dante a location (round 134) nothing writes it, and in leg 2 the walkway let the player through with no fight. The walkway is kind `data` with Lasswell's old fight and win rows; it has one entry, so after the win that entry is a plain walkway again. Tier B at 39 (round 73), weak to wind or light.
+- **Round 139: Behemoth was not found.** His row is in the walkway actor's own `m_EventList2` (uid 11), not in a `mTransitionDataList` entry, so kind `data` saw nothing: no sprite and no fight. He is kind `list` on `BP_MapTransitionTrigger_C`'s `m_EventList2` now. Check the dump's actor JSON before picking a kind.
 - **Lasswell's duel (9042)** is out: his pawn showed, but the scene moved on before the player reached it (the user).
 
 ## Round 137: the Arena's battles and the Chamber of Arms' weapons
