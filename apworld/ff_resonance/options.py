@@ -387,7 +387,7 @@ option_groups = [
                           StartingCharacter3, StartingCharacter4, StartWithChocobo,
                           StartWithAirship]),
     OptionGroup("Locations", [IncludeRadarTreasures, IncludeSideQuests, HideQuestRewards, IncludeAileensForge, ArenaRanks, IncludeChamberOfArms, IncludeEspers,
-                              IncludeMerchantShips, IncludeShops, PriorityBosses,
+                              IncludeMerchantShips, IncludeShops, PriorityBosses, PriorityStoryBosses,
                               ExcludedRegions]),
     OptionGroup("Items", [ShufflePartyMembers, ShuffleVisions, ShuffleKeyItems, ExtraMagicite, EarlyHealingVision]),
 ]

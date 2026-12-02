@@ -6,7 +6,7 @@ A note for the next agent picking up this work. Read `CLAUDE.md` first: it has t
 
 - Branch `main`, clean after the part ten commit, nothing pushed (the user pushes).
 - Versions: world `0.33.1`, mod `0.64.1`, both already bumped for the v0.34.0 cycle. Do not bump them again until the user releases.
-- Current builds: mod `8358013f`, apworld `9efabe96`. Get them with:
+- Current builds (the v0.33.1 tester build): mod `01b5f417`, apworld `269df588`. Packaged in `dist/release/v0.33.1/`; the user pushes, tags `0.33.1` and makes a pre-release from the tag. Get them with:
 
 ```powershell
 python -c "import sys; sys.path.insert(0,'tools'); import package_release as p; print(p.mod_build(p.MOD))"
@@ -29,6 +29,7 @@ python tools/build_apworld.py
 | `a937860` (round 138 part eight) | Sell tab fix (`IsBuy` check and restoring recycled rows) and opt-in first-frame UI hook probe (`ffrap_shop instant on`). |
 | `2dc9ce5` (round 138 part nine) | Shop `instant` hooks turned on by default; `ClearBuyItemSelect` `list` hook removes bought slots before list rebuild and re-whites `DA_ShopCorrectPriceTextData` after every purchase; opt-in `ffrap_popup instant on` probe for `WBP_DialogBox_C` AP item pop-ups. |
 | Round 138 part ten (mod `8358013f`) | Pop-up `instant` fix for reused dialogs (`G.ChestPopupRetag`: `SetDialogTag` keeps a pop-up `OnUpdateMessage` already wrote); other players' names in shop rows and dialogs ("Rat's Clump of Hair"). |
+| v0.33.1 tester build (mod `01b5f417`, apworld `269df588`) | Pop-up `instant` on by default; `priority_story_bosses` in the Locations option group; the template requires world 0.33.1; release notes in `docs/releases/v0.33.1.md`. |
 
 ## Shopsanity: how it works now
 
@@ -36,18 +37,18 @@ python tools/build_apworld.py
 - **Stand-ins:** each slot sells a consumable its shop does not sell (`FFRArchipelago/Scripts/shops.lua`, generated), at a price ratio that keeps the slot's own price (`tests/tools/test_shop_standins.py` checks every price with float32). This avoids "Equip now?" and stat comparisons.
 - **Detecting a purchase:** the save's `shop` list (`SaveData_ShopItem`: ShopID, ItemId, MaxOrderNum, CurrentBuyNum) records items with a limit. A slot's stand-in has limit 1; bought 1 with limit 1 is a new purchase. The mod sends the check, takes the stand-in back (`G.TakeItem`, `AddInventory` with -1), and empties the slot's table entry (ItemId -1, `G.ShopRemoveSlot`) so the next list build leaves it out. Once the shop closes, the record's limit goes to 2 (`HANDLED`) and the slot sells its own item again (`G.ShopListPatch`).
 - **UI (fast tick, 0.1 s + instant hooks):** names replaced with coloured rows (`G.ShopNameColors` through `G.ColourBlock`, at most 3 new rows a pass); Held column "-"; the hover box made see-through or suppressed via `bAllowDisplayTooltip`; price colours (`DA_ShopCorrectPriceTextData`, Discount and Premium) set white as each shop opens and on each purchase (`ClearBuyItemSelect` `list` hook). Shop `instant` hooks are on by default.
-- `ffrap_shop on|off|trace|instant [on|off]` toggles names, tracing, or the first-frame shop hooks; `ffrap_popup instant [on|off]` toggles the opt-in first-frame AP item pop-up hook probe (`CPP_BFL_Dialog:OpenDialog`, `WBP_DialogBox_C:SetDialogTag`, `OnUpdateMessage`).
+- `ffrap_shop on|off|trace|instant [on|off]` toggles names, tracing, or the first-frame shop hooks; `ffrap_popup instant [on|off]` toggles the first-frame AP item pop-up hooks (on by default since v0.33.1) (`CPP_BFL_Dialog:OpenDialog`, `WBP_DialogBox_C:SetDialogTag`, `OnUpdateMessage`).
 
 ## Open in-game checks
 
-`docs/playtesting.md` holds them. Part nine's shop pass is done and archived. Part ten needs two checks: `ffrap_popup instant on` over several pickups in a row, and other players' names in shops (fit in the purchase dialog). Round 137's checks (Behemoth, battle sprites, Adrastea, the reward font, the logic changes, Arena battles, Chamber of Arms, steles, Victoria's Shrine) and the late boss rules and laptop timings are still open.
+`docs/playtesting.md` holds them. Part ten passed (pop-ups in a row, player names in shops), and `instant` pop-ups are on by default. Open: the testers' pass over shops and pop-ups, round 137's checks (Behemoth, battle sprites, Adrastea, the reward font, the logic changes, Arena battles, Chamber of Arms, steles, Victoria's Shrine), the desktop stutter the user felt (no `perf:` lines from the moment yet), late boss rules and laptop timings.
 
 ## Next steps, in order
 
-1. **Verify part ten in game.** If the pop-ups are right after the first one, set `G.POPUP_COLORS.instant = true` by default and update the `ffrap_popup` test in `tests/mod/test_main.py`. If not, the `popup hook:` lines say which hook wrote and whether `SetDialogTag` kept it. `WBP_DialogBox`'s bytecode: `dotnet run --project tools/dump_game -- assets FFRS/Content/UI/Common/Dialog/WBP_DialogBox` with `DUMP_BYTECODE=1` (the assets command takes the pak path, `FFRS/Content/...`, not `/Game/...`).
-2. **Shop names:** check the purchase dialog's fit with a long "Player's Item" name.
+1. **When the user says v0.33.1 is released:** record it in CLAUDE.md's "Last release" line (a tester pre-release, like v0.32.1) and commit. The next change after it moves world to 0.33.2 and mod to 0.64.2.
+2. **Tester results:** shops and pop-ups across several players; the desktop stutter if `perf:` lines come in. If the long-name rows bother anyone, the ScaleBox could get a minimum scale with the name cut short.
 3. **Only if hooks cannot do it:** a small UE4SS C++ mod for the UI-heavy parts (it can pass `FSlateColor`, which crashes from Lua, e.g. `WBP_Money_C:SetTextColor`). Keep game logic in Lua. The user and the last session agreed **not** to mod the game's pak files: per-seed data must stay runtime patches, and pak modding means a UE 5.6 editor toolchain, more for players to manage, and breakage on game updates.
-4. **Stage C.3 & scratchpad items (`docs/scratchpad.md`):** hints bought with gil (`docs/roadmap.md`, idea 25); YAML option cleanup (move story boss priority beside the other boss priority option, add `"random"` as the default for continent and starting party roster options); jump rope minigame locations behind an opt-in YAML setting (off by default).
+4. **Stage C.3 & scratchpad items (`docs/scratchpad.md`):** hints bought with gil (`docs/roadmap.md`, idea 25); YAML option cleanup (story boss priority now sits beside the other boss priority option; still to do: add `"random"` as the default for continent and starting party roster options); jump rope minigame locations behind an opt-in YAML setting (off by default).
 5. **Decisions waiting on the user:** `final_boss_fragments`' default (still 14; the maximum is now 68, `len(BOSSES)`); Sephiroth's rule; whether the islet ESE of Dragon's Maw is reachable by airship (round 74 said yes, the user now says no; logic follows the user).
 6. **Smaller leftovers:** Bahamut (nothing runs his first step: probe), Dabih (the Bow's pedestal: Chloe's event is no location), Victoria's Shrine greyed while fast travel works (round 117 rule; left open), Stage B.3 hosts.
 

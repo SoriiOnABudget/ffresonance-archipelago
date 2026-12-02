@@ -2122,8 +2122,9 @@ end
 -- own TextBlocks instead (as the feed's), under the message in the dialog's box, styled as the
 -- message's text style (BP_SystemTextStyle: size 18, letter spacing 4, shadow 2, 1 at 0.5).
 -- Round 91's probe worked: on since round 92 (ffrap_popup colors off). `trace` logs each step of the
--- next coloured pop-up (ffrap_popup colors on).
-G.POPUP_COLORS = { on = true, instant = false, hooked = {}, allHooked = false, inHook = false,
+-- next coloured pop-up (ffrap_popup colors on). `instant`: the pop-up is written from the dialog's
+-- own hooks, before its first frame (round 138 part nine; on by default since part ten passed).
+G.POPUP_COLORS = { on = true, instant = true, hooked = {}, allHooked = false, inHook = false,
                    trace = nil, CENTER = 2,
                    LOOK = { size = 18, spacing = 4, shadow = 0.5, offset = { X = 2, Y = 1 }, justify = 1 },
                    -- Round 106 (the user): a quest's two names touched. Space above the second.

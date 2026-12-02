@@ -2241,3 +2241,11 @@ The door is not judged by place, so the lift's height is not it. The fight's con
 - `G.ChestPopupRetag(w)`: in the `SetDialogTag` hook, a dialog that still shows the message we wrote keeps our pop-up. The mod hides its item line again and keeps the coloured rows, with no forced restore. The log line is `popup hook: SetDialogTag kept our pop-up, item line hidden again`. If the tag has no item line (the Blueprint collapsed it), the line says `but the tag has no item line`. Each hook logs its first pop-up with its time (`popup hook: OnUpdateMessage handled in ... ms`).
 - Shops: another player's item reads "Rat's Clump of Hair" in the list, the detail entry and the purchase dialog. Only the item's name is in its colour, as in the pop-up.
 
+
+**Round 138 part ten, tested (the user, 2026-12-02, mod build 8358013f, apworld build 9efabe96):**
+- `ffrap_popup instant on`: passed. Every pop-up in a row was right from the first frame.
+- Shops: other players' names passed. The longest, "Rat's Limited Edition Vintage Superhero Lunch Box Complete with Thermos", shrinks to fit its row: small but readable, and names that long are rare.
+- Round 137's first three checks passed earlier in the cycle: the builds (mod f6cfc8da, apworld f8df934a), the new location names, and the welcome window's new lines.
+- The user felt some stutter again on the desktop. This morning's `perf:` lines were in the usual range: the slow tick averaged 5.9 to 7.8 ms with 0 to 4 runs over 25 ms (map changes and the new game), and the fast tick 0.6 to 0.7 ms (max 23 ms, the first shop opened). The fast tick's shop search (`FindAllOf WBP_SHOP_TradeWindow_C`, about 0.3 ms ten times a second) is new in round 138 and too small to feel. No `perf:` lines from the moment it was felt yet.
+
+**v0.33.1 tester build (mod build 01b5f417, apworld build 269df588):** `instant` pop-ups on by default (`ffrap_popup instant off` turns them off). `priority_story_bosses` is in the Locations option group, next to `priority_bosses`, so the Launcher's template keeps it there. The template yaml requires world 0.33.1.

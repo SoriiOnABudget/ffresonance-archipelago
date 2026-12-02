@@ -1289,7 +1289,8 @@ function state.popupScanAndApply(dialog)
     pcall(popupTick, dialog)
 end
 
--- Round 138 part nine: first-frame AP pop-up hook probe (off by default, ffrap_popup instant on).
+-- Round 138 part nine: first-frame AP pop-up hooks (on by default since part ten passed;
+-- ffrap_popup instant off).
 -- The first pop-up each hook handles is logged with its time.
 state.popupHookWorked = {}
 function state.popupHookLog(name, t0)
@@ -2760,7 +2761,7 @@ end)
 -- Round 91 (the user: item names in their colour in the chest pop-up and the Quests screen).
 -- The pop-up's colours are on by default since round 92; the Quests screen's are a probe, off at
 -- each start. `on` also logs each step of the next coloured line.
---   ffrap_popup colors on|off | instant [on|off]  pop-up name colours (on) and first-frame hooks (off)
+--   ffrap_popup colors on|off | instant [on|off]  pop-up name colours (on) and first-frame hooks (on)
 --   ffrap_quest colors on|off   the Quests screen's Rewards, the same way
 command("ffrap_popup", function(p)
     local P, arg = game.POPUP_COLORS, tostring(p and p[1] or ""):lower()

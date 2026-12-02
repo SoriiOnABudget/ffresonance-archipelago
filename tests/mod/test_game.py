@@ -4019,6 +4019,7 @@ dlgLine = uobj({
 dlgWidget = uobj({ Text_Message = dlgMsg, Overlay_Custom = dlgLine })
 fakePaths["/Engine/Transient.DlgMsg"] = dlgMsg
 fakePaths["/Engine/Transient.DlgLine"] = dlgLine
+assert(G.POPUP_COLORS.instant == true, "first-frame pop-ups are on by default")
 G.POPUP_COLORS.on = true
 G.POPUP_COLORS.hooked, G.POPUP_COLORS.allHooked = {}, false
 popupHooks9 = {}
