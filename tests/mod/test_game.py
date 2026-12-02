@@ -4055,6 +4055,23 @@ assert L.eval('(G.ChestPopup("You found:\\nTent", { text = "Tent", flags = 0 }, 
 L.execute("G.ChestPopupRestore(true)")
 assert L.eval("#dlgBox.kids") == 0 and L.eval("dlgLineVis") == 4
 
+# Round 138 part ten: a reused dialog. OnUpdateMessage writes the pop-up, then SetDialogTag's Blueprint
+# shows Overlay_Custom again; ChestPopupRetag hides it again and keeps our row.
+VISIBLE, COLLAPSED = 0, 1
+L.execute(f'dlgOpen = false; dlgMsgText = "You obtained the following:"; dlgLineVis = {VISIBLE}')
+assert L.eval('(G.ChestPopup("You found Rat\'s:\\nClump of Hair", { text = "Clump of Hair", flags = 1 }, dlgWidget))') is True
+L.execute(f"dlgLineVis = {VISIBLE}")
+kept, detail = L.execute("return G.ChestPopupRetag(dlgWidget)")
+assert kept is True and "hidden again" in detail, detail
+assert L.eval("dlgLineVis") == COLLAPSED and L.eval("#dlgBox.kids") == 1 and L.eval("dlgMsgText") == "You found Rat's:"
+L.execute(f"dlgLineVis = {COLLAPSED}")
+kept, detail = L.execute("return G.ChestPopupRetag(dlgWidget)")
+assert kept is True and "no item line" in detail, "a tag with no custom widget is kept, and said"
+L.execute('dlgMsgText = "You obtained the following:"')
+assert L.eval("(G.ChestPopupRetag(dlgWidget))") is False, "a new message is not ours"
+L.execute("dlgOpen = true; G.ChestPopupRestore(true)")
+assert L.eval("#dlgBox.kids") == 0 and L.eval("(G.ChestPopupRetag(dlgWidget))") is False, "nothing of ours to keep"
+
 # PopupHooks registers open at startup, then setTag and update once WBP_DialogBox_C loads
 L.execute('fakePaths["/Script/mucha.CPP_BFL_Dialog"] = { IsValid = function() return true end }')
 assert list(L.eval("G.PopupHooks({})").values()) == ["open"] and L.eval("G.POPUP_COLORS.allHooked") is False

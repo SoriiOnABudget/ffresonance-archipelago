@@ -181,6 +181,8 @@ These commands run in UE4SS's `ConsoleEnablerMod` console for development and de
 | `ffrap_apmenu mode ap\|game` | Makes the Options tables our page by hand, and logs the main menu's `SetScene` calls (`game`: puts the tables back, stops the logging). Since round 87 the switch is automatic |
 | `ffrap_feed colors on\|off` | Feed lines colour the item's name by its Archipelago class, in bold (on by default since round 91); `on` also shows four test lines, with each step logged |
 | `ffrap_popup colors on\|off` | The chest pop-up's name line as a coloured row of our own under the message (on by default since round 92); `on` logs each step of the next one |
+| `ffrap_popup instant [on\|off]` | Writes the pop-up from hooks on `WBP_DialogBox_C`'s `OnUpdateMessage` and `SetDialogTag`, before the first frame (off by default; round 138 parts nine and ten) |
+| `ffrap_shop on\|off\|trace\|instant [on\|off]` | The shop list's Archipelago names, tracing, and the first-frame shop hooks (`instant` on by default since round 138 part nine) |
 | `ffrap_quest colors on\|off` | The Quests screen's Rewards lines with the scouted item's name coloured (on by default since round 96); `on` also logs every line and the `seen:` lines, `off` takes the rows out |
 | `ffrap_quest instant on\|off` | A hook on the reward line's `SetText` colours each line as the game writes it (on by default since round 97) |
 | `ffrap_apmenu seedrows command\|heading` | The Seed tab's lines as Command rows, which take the cursor so a gamepad scrolls (`command`, the default since round 89), or as headings (`heading`) |

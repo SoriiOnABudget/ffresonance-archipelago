@@ -109,6 +109,10 @@ function G.PartyIds() return {1001} end
 function G.Toast() return false end
 G.POPUP_COLORS = { on = false, instant = false, hooked = {}, allHooked = false, inHook = false }
 function G.PopupDialogReady(w) return w and w.ready == true end
+function G.ChestPopupRetag(w)
+  if w and w.ours then return true, "kept our pop-up, item line hidden again" end
+  return false
+end
 function G.PopupHooks(h)
   G.popupHookHandlers = h
   G.POPUP_COLORS.allHooked = G.popupAllHooked == true
@@ -3806,6 +3810,10 @@ assert list(L.eval("G.taken").values()) == [SMOKE_BOMB] and L.eval("G.shopMax[1]
 L.execute("fastFn()")
 assert (L.eval("G.rowsTicks") or 0) >= 1 and L.eval("G.removedSlots") == 1, "its entry emptied, once"
 assert L.eval("G.shopSpans['Smoke Bomb'].color.R") == 0.45, "the fast tick greys the bought slot's name"
+# Round 138 part ten (the user): another player's item is named with the player, only the item coloured
+assert L.eval("G.shopSpans['Smoke Bomb'].show") == "Alice's Hookshot"
+assert L.eval("G.shopSpans['Smoke Bomb'].text") == "Hookshot"
+assert L.eval("G.dialogNames['Smoke Bomb']") == "Alice's Hookshot", "the purchase dialog names the player too"
 L.execute("G.shopOnScreen = nil")
 tick(2)
 assert L.eval("G.shopMax[1]") == 2 and L.eval("G.shopPatches") >= 1, "closed: handled and written"
@@ -3912,6 +3920,15 @@ assert L.eval("G.popups[#G.popups]") == "You found Carol's:\nOcarina"
 assert L.eval("G.lastPopupDialog.tag") == "hook9" and L.eval("G.forceRestores") == 1
 L.execute("dlg9.ready = false; G.restores = 0; G.popupHookHandlers.update(dlg9)")
 assert L.eval("G.restores") == 1 and L.eval("G.lastPopupForce") is None
+
+# Round 138 part ten: a reused dialog runs OnUpdateMessage (which wrote the pop-up) before SetDialogTag.
+# SetDialogTag on a dialog still showing our pop-up keeps it: no forced restore, nothing written.
+L.execute(CAPTURE)
+L.execute("G.forceRestores = 0; dlg10 = { ready = false, ours = true }; G.popupHookHandlers.setTag(dlg10)")
+assert (L.eval("G.forceRestores") or 0) == 0, "our pop-up is not torn down by its own SetDialogTag"
+assert any("popup hook: SetDialogTag kept our pop-up" in m for m in logged()), logged()
+L.execute("dlg10.ours = false; G.popupHookHandlers.setTag(dlg10)")
+assert L.eval("G.forceRestores") == 1, "a dialog not showing our pop-up is restored as before"
 L.execute('commands["ffrap_popup"]("ffrap_popup", { "instant", "off" })')
 assert L.eval("G.POPUP_COLORS.instant") is False
 print("popup instant hooks: ok")

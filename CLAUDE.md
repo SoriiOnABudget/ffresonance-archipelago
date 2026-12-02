@@ -77,6 +77,7 @@ An Archipelago implementation for Final Fantasy Resonance (UE 5.6, game module `
 
 **Hooks and probes:**
 - **Native functions called from Blueprints can be hooked** with `RegisterHook`, and a pre-hook can change their arguments (the title menu's `ExecuteEntry`). A post hook's return value replaces the function's (round 48).
+- **A hook on a Blueprint function runs after the function's body**, and the game can call a widget's Blueprint functions in a different order when it uses the widget again. `WBP_DialogBox_C` runs `OnUpdateMessage` before `SetDialogTag` on a reused dialog, and `SetDialogTag` shows `Overlay_Custom` again: the pop-up written in the first hook was undone by the second (round 138 part ten). Dump the Blueprint's bytecode before trusting a hook order.
 - **`CPP_MapManager:MapTestStartByLoadSaveData()` is not a reload from memory: it loads the save in slot 0** (round 109). It put the new start into another game twice. The map manager stays up through that load, so the mod never sees the game leave and keeps writing to the loaded data under the old verdict.
 - **Probes:**
   - `ffrap_snapshot` plus `tools/snapdiff.py`: what changed in the save.

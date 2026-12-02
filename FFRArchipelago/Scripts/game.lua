@@ -2239,6 +2239,31 @@ function G.ChestPopupRestore(force)
     popupHidden = nil
 end
 
+-- Round 138 part ten (the user): with `ffrap_popup instant on` the first chest was right, and every later
+-- one showed our "You found Rat's:" over the game's "0" line. The game uses the dialog again, and
+-- then calls OnUpdateMessage before SetDialogTag (a new dialog's item line starts collapsed, so on
+-- the first chest only SetDialogTag found it ready). The OnUpdateMessage hook wrote the pop-up;
+-- then SetDialogTag's Blueprint showed Overlay_Custom again (visible when it has children) and the
+-- hook's forced restore took our row out. In SetDialogTag's post hook: when `w` still shows the
+-- message we wrote, hide its item line again and keep our rows. Returns true and a detail, or false.
+function G.ChestPopupRetag(w)
+    if not popupHidden then return false end
+    local msg, line
+    pcall(function()
+        msg = w.Text_Message
+        line = w.Overlay_Custom
+    end)
+    if not (msg and Alive(msg) and line and Alive(line)) then return false end
+    if G.PathOf(msg) ~= popupHidden.message or PopupText(msg) ~= popupHidden.text then return false end
+    local vis
+    pcall(function() vis = line:GetVisibility() end)
+    -- The Blueprint collapses the line when the dialog has no custom widget: this tag is not an
+    -- item pop-up's, and the log says so.
+    if vis == COLLAPSED then return true, "kept our pop-up, but the tag has no item line" end
+    pcall(function() line:SetVisibility(COLLAPSED) end)
+    return true, "kept our pop-up, item line hidden again"
+end
+
 -- Round 90 (the user): the item's name in its colour in the Quests screen's Rewards. Each line is
 -- WBP_Quest_Reward_Text_C, whose CommonTextBlock_194 has one style. A block showing one of `spans`
 -- (label -> { text, flags }) is replaced by a row of our own TextBlocks: added beside it in a panel

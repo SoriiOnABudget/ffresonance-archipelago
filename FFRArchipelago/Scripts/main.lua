@@ -1290,6 +1290,13 @@ function state.popupScanAndApply(dialog)
 end
 
 -- Round 138 part nine: first-frame AP pop-up hook probe (off by default, ffrap_popup instant on).
+-- The first pop-up each hook handles is logged with its time.
+state.popupHookWorked = {}
+function state.popupHookLog(name, t0)
+    if state.popupHookWorked[name] then return end
+    state.popupHookWorked[name] = true
+    log(string.format("popup hook: %s handled in %.1f ms", name, (os.clock() - t0) * 1000))
+end
 state.popupHookHandlers = {
     open = function(added)
         if not (game.POPUP_COLORS.instant and sessionSave()) then return end
@@ -1301,15 +1308,18 @@ state.popupHookHandlers = {
         P.inHook = true
         state.mark("hook: popup setTag")
         local ok, err = pcall(function()
+            -- Part ten: a reused dialog runs OnUpdateMessage first; its pop-up stays.
+            local kept, detail = game.ChestPopupRetag(w)
+            if kept then
+                log("popup hook: SetDialogTag " .. detail)
+                return
+            end
             game.ChestPopupRestore(true)
             if game.PopupDialogReady(w) then
                 local t0 = os.clock()
                 if P.trace then P.trace("popup hook: SetDialogTag ready") end
                 state.popupScanAndApply(w)
-                if not state.popupHookWorked then
-                    state.popupHookWorked = true
-                    log(string.format("popup hook: SetDialogTag handled in %.1f ms", (os.clock() - t0) * 1000))
-                end
+                state.popupHookLog("SetDialogTag", t0)
             end
         end)
         if not ok then log("popup hook setTag failed: " .. tostring(err)) end
@@ -1324,8 +1334,10 @@ state.popupHookHandlers = {
         local ok, err = pcall(function()
             game.ChestPopupRestore()
             if game.PopupDialogReady(w) then
+                local t0 = os.clock()
                 if P.trace then P.trace("popup hook: OnUpdateMessage ready") end
                 state.popupScanAndApply(w)
+                state.popupHookLog("OnUpdateMessage", t0)
             end
         end)
         if not ok then log("popup hook update failed: " .. tostring(err)) end
@@ -1915,8 +1927,11 @@ state.shopView = function(shop)
         if s and (not done[key] or sold[key]) then
             -- A slot bought this visit stays as the game's "Sold Out" line until the list is
             -- built again: its name greyed.
-            spans[slot.standinName] = { text = s.item, flags = s.flags, show = s.item, color = sold[key] and state.SOLD_GREY or nil }
-            names[slot.standinName] = s.item
+            -- Part ten (the user): another player's item reads "Rat's Clump of Hair", as in the
+            -- pop-up and the feed; the row's ScaleBox shrinks a long name to fit.
+            local label = s.own and s.item or (s.player .. "'s " .. s.item)
+            spans[slot.standinName] = { text = s.item, flags = s.flags, show = label, color = sold[key] and state.SOLD_GREY or nil }
+            names[slot.standinName] = label
             descs[(slot.standinDesc:gsub("%s", ""))] = true
         end
     end
@@ -2757,7 +2772,7 @@ command("ffrap_popup", function(p)
     elseif arg == "instant" then
         P.instant = second ~= "off"
         if P.instant then
-            P.trace, state.popupHookWorked = function(step) log("popup step: " .. step) end, false
+            P.trace, state.popupHookWorked = function(step) log("popup step: " .. step) end, {}
             local added = game.PopupHooks(state.popupHookHandlers)
             if added and #added > 0 then log("popup hooks: registered " .. table.concat(added, ", ")) end
         end
