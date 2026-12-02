@@ -5,8 +5,8 @@ A note for the next agent picking up this work. Read `CLAUDE.md` first: it has t
 ## State
 
 - Branch `main`, clean after the part ten commit, nothing pushed (the user pushes).
-- Versions: world `0.33.1`, mod `0.64.1`, both already bumped for the v0.34.0 cycle. Do not bump them again until the user releases.
-- Current builds (the v0.33.1 tester build): mod `01b5f417`, apworld `269df588`. Packaged in `dist/release/v0.33.1/`; the user pushes, tags `0.33.1` and makes a pre-release from the tag. Get them with:
+- Versions: world `0.33.1`, mod `0.64.1`, released as v0.33.1. The first change after it bumps both patch numbers (world 0.33.2, mod 0.64.2), once.
+- Current builds (the v0.33.1 tester build): mod `01b5f417`, apworld `269df588`. Released 2026-12-02 as the v0.33.1 pre-release (tag `0.33.1` on 434e906). Get them with:
 
 ```powershell
 python -c "import sys; sys.path.insert(0,'tools'); import package_release as p; print(p.mod_build(p.MOD))"
@@ -45,7 +45,7 @@ python tools/build_apworld.py
 
 ## Next steps, in order
 
-1. **When the user says v0.33.1 is released:** record it in CLAUDE.md's "Last release" line (a tester pre-release, like v0.32.1) and commit. The next change after it moves world to 0.33.2 and mod to 0.64.2.
+1. **Bump on the first change:** world 0.33.2 (`archipelago.json`) and mod 0.64.2 (`VERSION` in `main.lua`), then leave them until the next release.
 2. **Tester results:** shops and pop-ups across several players; the desktop stutter if `perf:` lines come in. If the long-name rows bother anyone, the ScaleBox could get a minimum scale with the name cut short.
 3. **Only if hooks cannot do it:** a small UE4SS C++ mod for the UI-heavy parts (it can pass `FSlateColor`, which crashes from Lua, e.g. `WBP_Money_C:SetTextColor`). Keep game logic in Lua. The user and the last session agreed **not** to mod the game's pak files: per-seed data must stay runtime patches, and pak modding means a UE 5.6 editor toolchain, more for players to manage, and breakage on game updates.
 4. **Stage C.3 & scratchpad items (`docs/scratchpad.md`):** hints bought with gil (`docs/roadmap.md`, idea 25); YAML option cleanup (story boss priority now sits beside the other boss priority option; still to do: add `"random"` as the default for continent and starting party roster options); jump rope minigame locations behind an opt-in YAML setting (off by default).
