@@ -2553,19 +2553,41 @@ end
 -- dungeon"). `on` makes that condition's behaviour travel, with the usual confirm dialog; off puts
 -- the game's back. The other two conditions (an event under way, a place not visited) stay. Run
 -- it every pass: the asset can be loaded again. Returns what changed, or nil.
-G.FAST_TRAVEL = { confirm = "UI.Dialog.Box.Map.FastTravel", refuse = "UI.Dialog.Box.Map.FastTravel.CanNot.MapType" }
+-- Round 140 (the user): the game takes the first condition that holds. The map type's came first,
+-- so from a dungeon it said travel before the not-visited one was asked: the unobtained airship
+-- (and Grandport in round 117) could be reached from a dungeon but not from the world map. With
+-- `on`, the map type's condition goes last; off puts it back first.
+G.FAST_TRAVEL = { confirm = "UI.Dialog.Box.Map.FastTravel", refuse = "UI.Dialog.Box.Map.FastTravel.CanNot.MapType",
+                  checks = { "bCheckMapType", "bCanMapType", "bCheckProgressEvent", "bIsProgressEvent",
+                             "bCheckLockedMap", "bIsLockedMap" } }
 function G.DungeonFastTravel(on)
+    local T = G.FAST_TRAVEL
     local da = Live("CPP_DA_WldMapParameter")
     if not da then return nil end
     local changed
     pcall(function()
         local list = da.FastTravelProperty.ConditionBehaviorList
+        local rules, mapType = {}, nil
         for i = 1, #list do
             local entry = list[i]
-            if entry.Condition.bCheckMapType and entry.Behavior.bCanTravel ~= on then
-                entry.Behavior.bCanTravel = on
-                entry.Behavior.DialogTag.TagName = FName(on and G.FAST_TRAVEL.confirm or G.FAST_TRAVEL.refuse)
-                changed = on and "allowed from dungeons" or "refused from dungeons again (the game's rule)"
+            local rule = { checks = {}, travel = entry.Behavior.bCanTravel,
+                           tag = entry.Behavior.DialogTag.TagName:ToString() }
+            for _, f in ipairs(T.checks) do rule.checks[f] = entry.Condition[f] end
+            if rule.checks.bCheckMapType then mapType = rule else rules[#rules + 1] = rule end
+        end
+        if not mapType then return end
+        mapType.travel, mapType.tag = on, on and T.confirm or T.refuse
+        table.insert(rules, on and #rules + 1 or 1, mapType)
+        for i, rule in ipairs(rules) do
+            local entry = list[i]
+            local same = entry.Behavior.bCanTravel == rule.travel and entry.Behavior.DialogTag.TagName:ToString() == rule.tag
+            for _, f in ipairs(T.checks) do same = same and entry.Condition[f] == rule.checks[f] end
+            if not same then
+                for _, f in ipairs(T.checks) do entry.Condition[f] = rule.checks[f] end
+                entry.Behavior.bCanTravel = rule.travel
+                entry.Behavior.DialogTag.TagName = FName(rule.tag)
+                changed = on and "allowed from dungeons, after the event and not-visited checks"
+                    or "refused from dungeons again (the game's rule)"
             end
         end
     end)
@@ -4144,17 +4166,24 @@ function G.PlacesOf(m)
     if G.CONTINENT_OF[m] then return { m } end
     return {}
 end
-function G.UnvisitLocked(walked)
+-- Round 140 (the user): `shut` lists more maps to mark the same way, all of them left alone while
+-- the player is on any of them: the airship's (G.AIRSHIP_MAPS) until the Airship item comes.
+function G.UnvisitLocked(walked, shut)
     local sd = G.SaveData()
     if not sd then return {} end
     local locked, cleared = {}, {}
     for _, c in ipairs(G.CONTINENTS) do
-        local shut = G.GetFlag(c.flag) == false
+        local closed = G.GetFlag(c.flag) == false
         for _, m in ipairs(G.CONTINENT_MAPS[c.name] or {}) do
-            if shut or (walked and not walked[m]) then locked[m] = true end
+            if closed or (walked and not walked[m]) then locked[m] = true end
         end
     end
     local now = G.CurrentMap()
+    local aboard = false
+    for _, m in ipairs(shut or {}) do aboard = aboard or m == now end
+    if not aboard then
+        for _, m in ipairs(shut or {}) do locked[m] = true end
+    end
     if now then
         locked[now] = nil
         for _, m in ipairs(G.PlacesOf(now)) do locked[m] = nil end

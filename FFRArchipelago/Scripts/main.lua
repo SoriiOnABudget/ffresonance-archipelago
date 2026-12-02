@@ -4022,7 +4022,10 @@ seedExtrasTick = function()
             end
         end
         state.walkMap = now
-        local ok, cleared = pcall(game.UnvisitLocked, state.walked)
+        -- Round 140 (the user): a fast travel from a dungeon reached the airship before its item,
+        -- and the visit kept it on the Map screen after.
+        local shipShut = seedCfg.airship == false and game.GetFlag(game.AIRSHIP_FLAG) ~= true
+        local ok, cleared = pcall(game.UnvisitLocked, state.walked, shipShut and game.AIRSHIP_MAPS or nil)
         if ok and #cleared > 0 then
             log("fast travel: maps " .. table.concat(cleared, ", ") .. " not walked in or on locked continents, marked never seen")
         end

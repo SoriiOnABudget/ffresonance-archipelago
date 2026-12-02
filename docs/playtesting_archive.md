@@ -2272,3 +2272,23 @@ The door is not judged by place, so the lift's height is not it. The fight's con
 - The shadow list's null entries are taken out: the list is emptied and its live entries put back. The log line ends `N null taken out`.
 - Merchant ship offers: `DT_GimEv_MerchantShip`'s rows `GimEv_MerchantShip_004` to `_007` (ships 1 to 4) read "Got me <item> here! Yers for <price> gil!", with "<player>'s <item>" for another player's (`G.ShipOfferText`, `state.shipTextTick`). The game's own line is kept first and put back on a save not linked to the seed. `data/merchant_ships.tsv` has an `offer` column, and `gifts.lua` carries each ship's `price` and `offer`.
 - No "Bought ..." feed line for a shop slot.
+
+## Round 140 (mod 0.64.2 build 984260ca tried, apworld 0.33.2 build 4fb5be51; built: mod 0.64.2 build 7be83273)
+
+**Tested (the user, 2026-12-02, a new seed on foot on Mysidia, airship as an item):**
+- Builds: passed (`version 0.64.2 (build 984260ca)`, `client: world version 0.33.2 (build 4fb5be51)`).
+- No "Bought" lines: passed. Six shop slots bought in shops 17 and 18 logged `check shop:...` and `Sent ...` only.
+- Quest screen stutter: passed. `quest colours: dropped 6 rows whose line is gone` (then 5, then 11) on leaving the screen, and no tick over 55 ms but the save loads (99 to 119 ms, the table patches of a new save).
+- Merchant ship offers: the log has `ships: 4 offers name the location's item`; the user has not talked to a ship yet. The refresh costs about 12 ms once a minute (`patches: ship offers`).
+- Airship landings: not tested (no airship yet). One line: `23 boxes on the airship's shadow list (137 -> 137, 0 null taken out)`.
+- Timings: the slow tick averaged 4.9 to 8.5 ms, the fast tick 0.7 to 1.1 ms. The world map's arrival tick took 40 to 55 ms (`locks` and `loot`, about 25 ms each), as before.
+- **The unobtained airship could be reached by fast travel from a dungeon** but not from the world map (the user). Once on board the helm flew it; a map change took it away, but the Map screen kept it as a fast travel place.
+- The user asked what the walk-in rule's "two passes" are (round 139's Weapons Factory).
+
+**Cause (off-line, `DA_WldMapParameter`):** `FastTravelProperty.ConditionBehaviorList` has three conditions: the map type (in a dungeon), an event under way, and a place not visited (`bCheckLockedMap`). The game takes the first that holds. Round 84 made the map type's condition travel, and it was first, so from a dungeon it answered before the not-visited one was asked. Round 117's fast travel to Grandport, marked not visited, came from Waterfall Way (3100), a dungeon: the same cause, not a mark the Map screen ignores. The airship's maps (20001, 20002) are on no continent, so nothing marked them not visited again after the visit.
+
+**Built (mod build 7be83273):**
+- With dungeon fast travel on, the map type's condition is moved to the end of the list (`G.DungeonFastTravel`); off puts it first again. From a dungeon, a place not visited and an event under way still refuse.
+- Until the Airship item, the airship's maps are marked unknown and not visited each pass, as a locked continent's are, unless the player is on board (`G.UnvisitLocked(walked, shut)`).
+
+**The walk-in rule, for the record:** the mod's slow loop runs every 0.5 s, and the visit step runs on every other pass, so once a second. A place counts once two of those passes in a row find the player on that map with the field up (`G.OnField`: the field HUD showing, so no map fade, scene, menu or battle). That is one to two seconds of play after the fade-in.

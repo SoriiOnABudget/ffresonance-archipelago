@@ -2407,12 +2407,16 @@ L.execute("G.map = 1000; function G.CurrentMap() return G.map end")
 L.execute("G.pawn = 'BP_MapUnit_Player_Field_C'")
 L.execute("function G.PlayerPose() return { class = G.pawn, x = 500, y = 600, z = 7, yaw = 0, fx = 1, fy = 0 } end")
 L.execute("G.airshipFlag = false; local old = G.GetFlag; G.GetFlag = function(i) if i == G.AIRSHIP_FLAG then return G.airshipFlag end return old and old(i) end")
+L.execute("G.shutSeen = -1; function G.UnvisitLocked(walked, shut) G.shutSeen = shut and #shut or 0; return {} end")
 G.chests = L.table()
 G.story = 8000
 tick(12)
 assert len(G.parks) == 0, "no airship yet"
+# Round 140 (the user): until its item, a visit to the airship's maps is taken back
+assert G.shutSeen == 2, G.shutSeen
 G.airshipFlag = True
 tick(12)
+assert G.shutSeen == 0, "the item came: the airship's maps are left alone"
 # Round 72: it waits at the seed's start even when it comes on the world map: one parked where
 # the player stood, inside Gronoa, could not take off
 assert list(G.parks.values()) == ["12470 14980 65"], list(G.parks.values())

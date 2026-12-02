@@ -2464,6 +2464,21 @@ assert len(L.eval(f"G.PlacesOf({BATTLEFIELD})")) == 0
 cleared = sorted(L.eval(f"G.UnvisitLocked({{ [{OLDERION_TOWN}] = true }})").values())
 assert cleared == [CASTLE, OBLIVION_PALACE], cleared
 assert L.eval(f"visited108({CAPITAL})") is True and L.eval(f"visited108({CAPITAL_LATE})") is True
+# Round 140 (the user): before the Airship item, a visit to the airship (a fast travel from a
+# dungeon) is taken back once the player is off it, as a locked continent's maps are.
+AIRSHIP, DECK = 20001, 20002
+L.execute(f"""
+local function seen() return {{ bIsKnown = true, bIsVisited = true, bIsCleared = false }} end
+sd108.Map.perMapSaveDataMap = map({{ {{ {AIRSHIP}, seen() }}, {{ {DECK}, seen() }}, {{ {OLDERION_TOWN}, seen() }} }})
+saveMaps = sd108.Map.perMapSaveDataMap
+here108 = {AIRSHIP}
+""")
+assert len(L.eval(f"G.UnvisitLocked({{ [{OLDERION_TOWN}] = true }}, G.AIRSHIP_MAPS)")) == 0, "on board (the deck answers 20001 too)"
+L.execute(f"here108 = {OLDERION_TOWN}")
+assert len(L.eval(f"G.UnvisitLocked({{ [{OLDERION_TOWN}] = true }})")) == 0, "with the airship's item: left alone"
+cleared = sorted(L.eval(f"G.UnvisitLocked({{ [{OLDERION_TOWN}] = true }}, G.AIRSHIP_MAPS)").values())
+assert cleared == [AIRSHIP, DECK], cleared
+assert L.eval(f"visited108({AIRSHIP})") is False and L.eval(f"known117({DECK})") is False
 L.execute("G.GetFlag, G.CurrentMap = prevGetFlag108, prevCurrentMap108; mgr.m_pGameSaveData = nil")
 assert L.eval("G.MapMarks(2070)") == "no save"
 assert len(L.eval("G.UnvisitLocked()")) == 0, "no save: nothing"
@@ -3482,13 +3497,28 @@ print("options page probe: ok")
 
 # Round 84 (the user): fast travel from a dungeon. The condition that checks the map type travels
 # with the usual confirm dialog; the event and not-visited conditions stay; off puts it back.
+# Round 140: the game takes the first condition that holds, so the map type's goes last: from a
+# dungeon a place not visited (the unobtained airship) still refuses.
 L.execute("""
-local function cond(mapType, tag)
-  return { Condition = { bCheckMapType = mapType }, Behavior = { bCanTravel = false, DialogTag = { TagName = FName(tag) } } }
+local function cond(kind, tag)
+  local c = { bCheckMapType = false, bCanMapType = false, bCheckProgressEvent = false, bIsProgressEvent = false,
+              bCheckLockedMap = false, bIsLockedMap = false }
+  if kind == 'map' then c.bCheckMapType = true end
+  if kind == 'event' then c.bCheckProgressEvent, c.bIsProgressEvent = true, true end
+  if kind == 'lock' then c.bCheckLockedMap, c.bIsLockedMap = true, true end
+  return { Condition = c, Behavior = { bCanTravel = false, DialogTag = { TagName = FName(tag) } } }
 end
 wldParam = { FastTravelProperty = { ConditionBehaviorList = {
-  cond(true, 'UI.Dialog.Box.Map.FastTravel.CanNot.MapType'), cond(false, 'UI.Dialog.Box.Map.FastTravel.CanNot.Event'),
-  cond(false, 'UI.Dialog.Box.Map.FastTravel.CanNot.LockMap') } } }
+  cond('map', 'UI.Dialog.Box.Map.FastTravel.CanNot.MapType'), cond('event', 'UI.Dialog.Box.Map.FastTravel.CanNot.Event'),
+  cond('lock', 'UI.Dialog.Box.Map.FastTravel.CanNot.LockMap') } } }
+-- The game's own choice: the first condition that holds for where the player is and where they go.
+function travelVerdict(inDungeon, visited)
+  for _, e in ipairs(wldParam.FastTravelProperty.ConditionBehaviorList) do
+    local c = e.Condition
+    if (c.bCheckMapType and inDungeon) or (c.bCheckLockedMap and not visited) then return e.Behavior.bCanTravel end
+  end
+  return true
+end
 wldParam.IsValid = function() return true end
 wldParam.HasAnyInternalFlags = function() return false end
 wldParam.HasAnyFlags = function() return false end
@@ -3499,13 +3529,21 @@ function travelRule(i)
   return tostring(b.bCanTravel) .. ' ' .. b.DialogTag.TagName:ToString()
 end
 """)
-assert lua("G.DungeonFastTravel(true)") == "allowed from dungeons"
-assert lua("travelRule(1)") == "true UI.Dialog.Box.Map.FastTravel"
-assert lua("travelRule(2)") == "false UI.Dialog.Box.Map.FastTravel.CanNot.Event", "an event under way still refuses"
-assert lua("travelRule(3)") == "false UI.Dialog.Box.Map.FastTravel.CanNot.LockMap", "a place not visited still refuses"
+assert lua("travelVerdict(true, true)") is False, "the game's own rule: never from a dungeon"
+assert lua("G.DungeonFastTravel(true)") == "allowed from dungeons, after the event and not-visited checks"
+assert lua("travelRule(1)") == "false UI.Dialog.Box.Map.FastTravel.CanNot.Event", "an event under way still refuses"
+assert lua("travelRule(2)") == "false UI.Dialog.Box.Map.FastTravel.CanNot.LockMap"
+assert lua("wldParam.FastTravelProperty.ConditionBehaviorList[2].Condition.bCheckLockedMap") is True
+assert lua("travelRule(3)") == "true UI.Dialog.Box.Map.FastTravel"
+assert lua("wldParam.FastTravelProperty.ConditionBehaviorList[3].Condition.bCheckMapType") is True
+assert lua("travelVerdict(true, true)") is True, "from a dungeon to a visited place"
+assert lua("travelVerdict(true, false)") is False, "from a dungeon to a place not visited (the airship)"
+assert lua("travelVerdict(false, false)") is False, "from the world map to a place not visited"
 assert lua("G.DungeonFastTravel(true)") is None, "nothing to write the second time"
 assert lua("G.DungeonFastTravel(false)").startswith("refused from dungeons again")
 assert lua("travelRule(1)") == "false UI.Dialog.Box.Map.FastTravel.CanNot.MapType"
+assert lua("wldParam.FastTravelProperty.ConditionBehaviorList[1].Condition.bCheckMapType") is True
+assert lua("travelRule(3)") == "false UI.Dialog.Box.Map.FastTravel.CanNot.LockMap"
 print("dungeon fast travel: ok")
 
 # Round 84 (the user): the Airship item marks the airship's maps visited, for fast travel.

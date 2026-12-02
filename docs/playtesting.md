@@ -2,17 +2,16 @@
 
 Only open items that still need to be tested in game live here. Once tested, record the results in [docs/playtesting_archive.md](playtesting_archive.md) and remove completed items from this file. Automated suite tests are documented in [tests/README.md](../tests/README.md).
 
-Current builds: mod `0.64.2` (`984260ca`), world `0.33.2` (`4fb5be51`), built in round 139 on the way to v0.34.0. Round 137's checks below were made on mod `f6cfc8da`, world `f8df934a`; they hold on the new builds.
+Current builds: mod `0.64.2` (`7be83273`), world `0.33.2` (`4fb5be51`), built in round 140 on the way to v0.34.0. Round 140 changed only the mod: copy `Scripts`, no new seed needed. Round 137's checks below were made on mod `f6cfc8da`, world `f8df934a`; they hold on the new builds.
 
 Install: copy `FFRArchipelago/Scripts` and the apworld (`dist/ff_resonance.apworld` into Archipelago's `custom_worlds`), then generate a new seed with radar treasures on. Close the Launcher and every client window first. Send the `[FFRAP]` lines of `UE4SS.log`. If the game crashes, send `Mods/FFRArchipelago/ap_trace.txt`, the crash folder, and the log before starting the game again.
 
-## Open from round 139
+## Open from rounds 139 and 140
 
-- [ ] **Builds.** The log shows `version 0.64.2 (build 984260ca)`, and the client shows apworld build `4fb5be51`. Generate a new seed with the new apworld.
+- [ ] **Build.** The log shows `version 0.64.2 (build 7be83273)`.
+- [ ] **Fast travel to the airship before its item (round 140).** In round 140 a fast travel from a dungeon reached the unobtained airship, and the visit kept it on the Map screen. **From a dungeon, is the airship (and any place you have not walked in) refused now, with the "not visited" message? Is it greyed again on the Map screen once you are off it?** The log has `fast travel: maps 20001, 20002 ... marked never seen` once. Fast travel from a dungeon to a place you have walked in should still work.
 - [ ] **Behemoth, again.** In round 139 he was not on the walkway and walking through started no fight: the mod looked for his event in the wrong list. **Does a sprite of Behemoth stand on the walkway from the Crystal Tower's second section to its third, and does walking onto it start the fight? After the win, does the walkway take you on, and do the check and fragment go out?** The log line is `story boss: map 3280 group 9051 ... 1 triggers`.
 - [ ] **Merchant ship offers.** With `include_merchant_ships` on, talk to a ship before buying. **Does the Trader's line name the Archipelago item** ("Got me Rat's Clump of Hair here! Yers for 40,000 gil!"), with the player's name when the item is someone else's? The log says `ships: N offers name the location's item`. On a save not linked to a seed, the ships should say their own lines again.
-- [ ] **No "Bought" lines.** Buying a shop slot or a ship's item shows only `Received ...` (your own item) or `Sent ... to ...` (another player's) in the feed.
-- [ ] **Quest screen stutter.** In round 139 a tick took up to 526 ms after browsing the Quests screen. **Browse several quests' rewards, leave the screen, then walk around: any hitch?** The log should say `quest colours: dropped N rows whose line is gone` once you leave.
 - [ ] **Airship landings.** Land and board the airship several times. The log's shadow list line should end in `N null taken out` with the list staying near its size, and `locks` times should not grow (they reached 73 ms in round 139).
 - [ ] **Battle sprites.** Every boss on the map now uses its battle sprite, as Byblos and Siren did. **Does each look right and stand on the floor?** Byblos is moved 350 towards the camera, out of the shelves. Sprites now come within 8,000 (it was 3,000): **does Ignis show before you reach him?** A boss with no sprite at all logs `sprite: ...` with why.
 - [ ] **Adrastea's walk.** The zone's own walk target is cleared too now (`m_MoveTargetPoint`). **Does the fight start where you stand?**
