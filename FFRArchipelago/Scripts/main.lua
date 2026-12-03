@@ -1159,7 +1159,28 @@ local function scanBosses()
     -- Round 137 (the user): each Arena battle's first-time reward, by its clear in the save.
     local ranks = seedCfg.arena or 0
     if ranks < 1 then return end
-    for _, battle in ipairs(game.ArenaWins()) do
+    -- Round 141 (the user): a plain win in Kolobos Ruins marked Fledgling Battle 1 won, and its
+    -- check went out. The game counts any win as the clear of an Arena battle the save still holds
+    -- as under way (most likely one lost on another machine). A clear counts only in the
+    -- Colosseum. One that shows up anywhere else is undone, so the battle can still be won there.
+    local wins, inArena = game.ArenaWins(), game.CurrentMap() == game.ARENA.map
+    local known = state.arenaKnown
+    if known and known.save == save.obj and not inArena then
+        local stray = {}
+        for _, battle in ipairs(wins) do
+            if not known.won[battle] then stray[#stray + 1] = battle end
+        end
+        if #stray > 0 then
+            local set, under = game.ArenaUnclear(stray)
+            log(string.format("arena: battles %s marked won outside the Colosseum (map %s); %d set back to unlocked; under way: %s",
+                table.concat(stray, ", "), tostring(game.CurrentMap()), set, under))
+            wins = game.ArenaWins()
+        end
+    end
+    state.arenaKnown = { save = save.obj, won = {} }
+    for _, battle in ipairs(wins) do state.arenaKnown.won[battle] = true end
+    if not inArena then return end
+    for _, battle in ipairs(wins) do
         local key = "arena:" .. battle
         if game.ArenaRank(battle) <= ranks and report("check", key) then
             log("check " .. key)

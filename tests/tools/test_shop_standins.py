@@ -44,3 +44,9 @@ for m in slots:
 for shop, ids in standins.items():
     assert len(ids) == len(set(ids)), f"shop {shop} repeats a stand-in"
 print(f"shop stand-ins: {len(slots)} slots in {len(standins)} shops ok")
+# Round 141 (a tester): a slot's shop is one an NPC opens at the open start. Olderion's 8003 list
+# opens from no NPC (its counter opens 4018 and 6011), and the Slums' shops go when Zoldaad is freed.
+OLDERION_UNUSED, SLUMS_ITEMS, SLUMS_WEAPONS, OLDERION_ARMOR = 8003, 14, 2020, 4018
+assert not {OLDERION_UNUSED, SLUMS_ITEMS, SLUMS_WEAPONS} & set(standins), sorted(standins)
+assert OLDERION_ARMOR in standins
+print("shop slots only in open shops: ok")

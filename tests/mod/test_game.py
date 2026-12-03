@@ -2206,6 +2206,14 @@ prevArenaSD = G.SaveData
 G.SaveData = function() return { colosseumProgress = { RankBattle = { ForEach = function(_, fn)
   fn(nil, entry(4, 3)); fn(nil, entry(0, 3)); fn(nil, entry(1, 1)) end } } } end''')
 assert list(L.eval("G.ArenaWins()").values()) == [0, 4], "won ones only, in order"
+# Round 141: a clear can be set back to unlocked (2)
+L.execute('''arenaEntries = { { ID = 4, Status = 3 }, { ID = 0, Status = 3 }, { ID = 1, Status = 1 } }
+G.SaveData = function() return { colosseum = { ID = 0, BtlName = "None", battleGroupId = 9700 },
+  colosseumProgress = { RankBattle = { ForEach = function(_, fn)
+  for _, e in ipairs(arenaEntries) do fn(nil, { get = function() return e end }) end end } } } end''')
+assert L.eval("(G.ArenaUnclear({ 0, 1 }))") == 1, "only a won battle is set back"
+assert L.eval("arenaEntries[2].Status") == 2 and L.eval("arenaEntries[1].Status") == 3
+assert list(L.eval("G.ArenaWins()").values()) == [4]
 assert L.eval("G.ArenaRank(4)") == 1 and L.eval("G.ArenaRank(5)") == 2 and L.eval("G.ArenaRank(19)") == 4
 L.execute("G.SaveData = prevArenaSD")
 # Round 137: the steles' flags (617 to 620) are set once; the second time none was off

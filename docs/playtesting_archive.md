@@ -2292,3 +2292,27 @@ The door is not judged by place, so the lift's height is not it. The fight's con
 - Until the Airship item, the airship's maps are marked unknown and not visited each pass, as a locked continent's are, unless the player is on board (`G.UnvisitLocked(walked, shut)`).
 
 **The walk-in rule, for the record:** the mod's slow loop runs every 0.5 s, and the visit step runs on every other pass, so once a second. A place counts once two of those passes in a row find the player on that map with the field up (`G.OnField`: the field HUD showing, so no map fade, scene, menu or battle). That is one to two seconds of play after the fade-in.
+
+## Round 141 (mod 0.64.2 build 984260ca tried, apworld 0.33.2 build 4fb5be51; built: mod 0.64.2 build 38cdba47, apworld build 5f42cd3b)
+
+**Tested (the user, 2026-12-03, a seed carried over from the laptop, party level 8 to 11):**
+- Fast travel to the airship before its item (round 140): passed (the user). The desktop's log shows build 984260ca, so the pass came from another session.
+- Airship landings: passed (from the log). The shadow list lines read `(133 -> 133, 0 null taken out)`, `(0 -> 19, ...)` and `(147 -> 133, 14 null taken out)`: the list stays near 133. `locks` took 21 to 36 ms, against 73 ms in round 139.
+- Battle sprites: every boss seen so far looks right (the user, in progress).
+- Logic: the airship cannot land on the islet ESE of Dragon's Maw (the user). Its rule (both Dragon's Maw bosses) stays.
+- Stutter on the desktop, and the laptop's timings: passed (the user: nothing felt).
+- **Behemoth starts now, but cannot be beaten:** with no Alluvion and Lux support, every hit did 1 damage (the user).
+- **A plain win in Kolobos Ruins sent "Colosseum: Fledgling Battle 1"** (`check arena:0` at 07:42:41, then `battle: won (save's win count 14)` in map 3040). The user asked if it was the same formation.
+- **Shops (a tester):** some shop names are swapped or confused. In Olderion most of the "Armor and Accessory Shop" is really the weapon shop, and no location there is named "Weapon Shop". The Slums' item, armor and weapon shops are gone once Zoldaad is freed.
+
+**Causes (off-line):**
+- Behemoth: round 134's boss rows set every story boss's `battleEventId` to -1, so no story scene runs in the fight. Behemoth's script (8080, `DT_BtlEventDataBundle` row C08_808_01) is what plays the Sworn Six's support hits (talk rows C08_808_*), whose breaks let the party hurt him. Those rows write no flag, story, item or map.
+- Arena: group 9700 (Fledgling Battle 1: Wyvern, Magma Tortoise, Coeurl) shares no units with any Kolobos encounter, so it was not the formation. The game marked the battle won itself (`colosseumProgress.RankBattle`, Status 3). The save keeps the Arena battle under way in `colosseum` (`SaveData_Colosseum`: ID, BtlName, battleGroupId), and the most likely story is a Fledgling Battle 1 lost or left on the laptop at level 8 (it is a level 27 fight): the game then took the next win anywhere as its clear. Not seen in game.
+- Shops: a town's NPC opens a shop by its `ShopEntry.ShopID`. An ID over 10000 is a counter of up to four lists (`DT_VariousShopsList`): Olderion's NPCs open 2008 (weapons), 10015 (armor 4018 and accessories 6011) and 10 (items). The 8000s "armor and accessory" lists (8002 to 8013, but the Colosseum's 8001 and Zoldaad's 8012 from before its clear) are opened by no NPC; 8003 repeats 4018 and 6011. The seed had 100 slots no one could buy: those lists, the Slums' (14, 2020, 4008: `m_VisiblFlagCondition` `{progress:0}<4250`), the Village of Kol's item shop (5) and the Mitra stall (6002).
+
+**Built (mod build 38cdba47, apworld build 5f42cd3b):**
+- Behemoth's group keeps its battle script (`battleEvent = 8080` in `G.STORY_BOSSES`; `BossTestWriteGroup`). His win row is still the mod's, and `G.BehemothPatch` keeps the support hits at 1 damage.
+- An Arena clear counts only in the Colosseum (map 2016). A clear that shows up anywhere else, against the last pass, is set back to unlocked (`G.ArenaUnclear`), and the log names the save's battle under way.
+- `tools/gen_from_dump.py` writes `data/game/shop_npcs.tsv` (each NPC's shop, counters opened into their lists, with its visible condition). A shop slot is a location only if an NPC opens its shop at the open start (`open_shops` in `tools/gen_apworld_data.py`); boss logic counts gear only from those shops too. Shopsanity has 434 slots (was 534). Immune Poison lost Kolobos's shop and Resist Wind the airship's for one item each, sold only in the dropped lists.
+
+**Other log lines, not looked at yet:** on a reload of slot 2, Crystal Tower chests logged "save says open, chest says closed; not sent" and then "chest pop-up for chest:3280:1: no chest pop-up on screen" (as in round 140 at 3190).

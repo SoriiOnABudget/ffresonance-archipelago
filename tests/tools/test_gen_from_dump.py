@@ -28,6 +28,7 @@ IPOOH_GROUP = 2010
 # row starts, and a Sandworm (Boss) in a random battle, which is no event fight.
 THUG, GUARDIAN, SANDWORM = 300, 406, 431
 GUARDIAN_GROUP = 9904
+ARMOR_COUNTER, ARMOR_LIST, ACCESSORY_LIST = 10015, 4018, 6011   # Olderion's armour and accessory counter
 
 
 def ftext(en, ja="名前"):
@@ -121,6 +122,10 @@ def make_dump(root):
     write(root, f"{T}/Shop/DT_ShopList.json", {"Rows": {
         "tools": {"ShopID": 0, "ItemList": [{"ItemId": 1, "Condition": "", "MaxOrderNum": -1, "PriceRatio": 1.0}]},
     }})
+    # Round 141: a counter above 10000 opens several lists
+    write(root, f"{T}/Shop/DT_VariousShopsList.json", {"Rows": {
+        "armour": {"ID": ARMOR_COUNTER, "ToolShopID": -1, "WeaponShopID": -1, "ArmorShopID": ARMOR_LIST,
+                   "AccessoryShopID": ACCESSORY_LIST}}})
     write(root, f"{T}/Map/Gimmick/TreasureBox/CDT_MapGimmickTreasureBox.json",
           {"Properties": {"ParentTables": [ref("DT_Dng_01Gra_40"), None, ref("DT_Town_01Gra_02")]}})
     write(root, f"{T}/Map/Gimmick/TreasureBox/DT_Dng_01Gra_40.json", {"Rows": {
@@ -188,7 +193,11 @@ def make_dump(root):
     zile = {"Type": "BP_MapUnit_NPC_C", "Properties": {
         "m_UniqueId": 13, "m_VisiblFlagCondition": "{progress:28}<=30",
         "m_EventSettings": {"EventList": [{"Condition": c, "EventList": [{"EventId": e, "Weight": 1}]} for c, e in npc_steps]}}}
-    write(root, "maps/" + town, [{"Type": "BP_MapGimmick_TreasureBox_C", "Properties": {"m_Id": 0, "m_UniqueId": 4}}, zile])
+    armourer = {"Type": "BP_MapUnit_NPC_C", "Name": "BP_MapUnit_NPC_C_19", "Properties": {"ShopEntry": {"ShopID": ARMOR_COUNTER}}}
+    slum_grocer = {"Type": "BP_MapUnit_NPC_C", "Name": "BP_MapUnit_NPC_C_5",
+                   "Properties": {"ShopEntry": {"ShopID": 14}, "m_VisiblFlagCondition": "{progress:0}<4250"}}
+    write(root, "maps/" + town, [{"Type": "BP_MapGimmick_TreasureBox_C", "Properties": {"m_Id": 0, "m_UniqueId": 4}}, zile,
+                                 armourer, slum_grocer])
     write(root, "maps/" + house, [{"Type": "BP_MapGimmick_TreasureBox_C", "Properties": {"m_Id": 3, "m_UniqueId": 23}}])
     write(root, "maps/" + level, [
         {"Type": "BP_MapGimmick_TreasureBox_C", "Properties": {"m_Id": 0, "m_UniqueId": 4}, "RootLocation": {"X": 1.4, "Y": 2, "Z": 3}},
@@ -265,6 +274,10 @@ def main():
         maps = {r["key"]: r["id"] for r in tsv(game / "maps.tsv")}
         assert maps == {"Wld": "1000", "01Gra_40": "3000", "01Gra_41": "3001", "01Gra_02": "2011"}, maps
         assert tsv(game / "shops.tsv")[0]["item"] == "1"
+        npcs = [(r["actor"], r["entry"], r["shop"], r["visible"]) for r in tsv(game / "shop_npcs.tsv")]
+        assert npcs == [("BP_MapUnit_NPC_C_19", str(ARMOR_COUNTER), str(ARMOR_LIST), ""),
+                        ("BP_MapUnit_NPC_C_19", str(ARMOR_COUNTER), str(ACCESSORY_LIST), ""),
+                        ("BP_MapUnit_NPC_C_5", "14", "14", "{progress:0}<4250")], npcs
         # Round 56: Oblivion Palace's chests, in chest order, with the shards each needs in all
         shard_rows = tsv(game / "shard_chests.tsv")
         assert [(r["map"], r["chest"], r["shards"]) for r in shard_rows] == [("2031", "0", "3"), ("2031", "1", "6")], shard_rows

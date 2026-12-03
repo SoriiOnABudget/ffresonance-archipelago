@@ -315,6 +315,14 @@ function G.ShopHookFocus(w) G.hookFocusCalls = (G.hookFocusCalls or 0) + 1; retu
 function G.ReadSteles() G.stelesRead = (G.stelesRead or 0) + 1; return 4 end
 function G.ArenaRank(battle) return battle // 5 + 1 end
 function G.ArenaWins() return G.arenaWins end
+function G.ArenaUnclear(battles)
+  G.unclearCalls = (G.unclearCalls or 0) + 1
+  local undo, kept = {}, {}
+  for _, b in ipairs(battles) do undo[b] = true end
+  for _, b in ipairs(G.arenaWins) do if not undo[b] then kept[#kept + 1] = b end end
+  G.arenaWins = kept
+  return #battles, "ID 0, BtlName None, battleGroupId 9700"
+end
 function G.ArenaFirstWinPatch(ranks, espers) G.arenaPatches = (G.arenaPatches or 0) + 1; return ranks * 5 end
 function G.ArmsRewardsPatch(cfg) G.armsPatches = (G.armsPatches or 0) + 1; return 7 end
 function G.ChatState() return "56 rows" end
@@ -3767,11 +3775,24 @@ print("fast travel after a walk in: ok")
 # (battle N is in rank N // 5 + 1), from the battles the save says are won
 inbox("cfg\tbosses\t1\ncfg\tarena\t2\n")
 tick(1)
-L.execute("G.arenaWins = { 2, 7, 12 }")
+# Round 141 (the user): a plain win in Kolobos Ruins marked Fledgling Battle 1 won. Outside the
+# Colosseum a new clear is undone and sends nothing.
+COLOSSEUM, KOLOBOS_RUINS, FLEDGLING_1 = 2016, 3040, 0
+L.execute(f"G.map = {KOLOBOS_RUINS}")
+tick(2)
+L.execute(f"G.arenaWins = {{ {FLEDGLING_1} }}")
+tick(2)
+assert f"arena:{FLEDGLING_1}" not in read("ap_out.txt"), "a clear outside the Colosseum is no check"
+assert G.unclearCalls == 1 and len(G.arenaWins) == 0, "and it is set back to unlocked"
+L.execute(f"G.map = {COLOSSEUM}; G.arenaWins = {{ 2, 7, 12 }}")
 tick(2)
 out = read("ap_out.txt")
 assert "check\tarena:2\n" in out and "check\tarena:7\n" in out, out
 assert "arena:12" not in out, "rank 3 is not in the seed"
+# Clears won in the Colosseum stay once the player walks out
+L.execute(f"G.map = {KOLOBOS_RUINS}")
+tick(4)
+assert G.unclearCalls == 1 and len(G.arenaWins) == 3
 print("arena battles: ok")
 
 # Round 137 (the user): arriving in Sanctissimus Shrine marks its four steles read

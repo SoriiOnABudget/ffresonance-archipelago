@@ -340,13 +340,16 @@ bossRows = { StrEne_C01_Orge_Destroy = { ObtainItemList = arr({ { ID = 25000, Nu
   StrEne_CompleteTrophyGet = { ObtainItemList = arr({ { ID = 1 } }), ProgressList = arr({ { ID = 0, Value = 1 } }) } }
 bossGroups = { [9004] = { ID = 9004, battleEventId = 10, battleFinishEventId = nameOf("C01_008_02"),
   battleFinishLoseEventId = nameOf("Lose"), battleFinishEscapeEventId = nameOf("Esc"),
-  isResultSkipOnWin = true, isResultSkipOnLose = true } }
+  isResultSkipOnWin = true, isResultSkipOnLose = true },
+  [9051] = { ID = 9051, battleEventId = 8080, battleFinishEventId = nameOf("C08_811_01"),
+  battleFinishLoseEventId = nameOf("None"), battleFinishEscapeEventId = nameOf("None"),
+  isResultSkipOnWin = false, isResultSkipOnLose = false } }
 libs["/Game/Datatable/Encount/DT_BattleGroup.DT_BattleGroup"] = {
   GetFullName = function() return "bg1" end, IsValid = function() return true end,
   HasAnyInternalFlags = function() return false end, HasAnyFlags = function() return false end,
   ForEachRow = function(_, fn) for k, r in pairs(bossGroups) do fn(nameOf(tostring(k)), r) end end }
 shopRows = bossRows""")
-assert lua("G.BossesPatch()") == 6
+assert lua("G.BossesPatch()") == 7
 # Round 97: a finish row with no reward gets the stand-in, so its boss's pop-up comes up
 assert (lua("#bossRows.Dng_08Gro_43_BattleEnd_01.ObtainItemList"), lua("bossRows.Dng_08Gro_43_BattleEnd_01.ObtainItemList[1].ID")) == (1, POTION)
 assert lua("#bossRows.StrEne_C01_Orge_Destroy.ObtainItemList") == 1 and lua("#bossRows.StrEne_C01_Orge_Destroy.OnFlagList") == 2
@@ -357,6 +360,11 @@ assert lua("bossRows.C01_008_02.EventType") == 1 and lua("#bossRows.C01_008_02.P
 assert lua("bossRows.C01_008_02.ContinuousEventList[1].EventId:ToString()") == "SubEv_C02_SymbolEnemy_Encount"
 assert lua("bossGroups[9004].battleEventId") == -1 and lua("bossGroups[9004].battleFinishEventId:ToString()") == "Gim_EV_Majipot_Delete_02"
 assert lua("bossGroups[9004].isResultSkipOnWin") is False
+# Round 141: Behemoth's battle script plays the support hits that break his defence; without it
+# every hit did 1 damage. His win row is still the mod's.
+BEHEMOTH_SCRIPT = 8080
+assert lua("bossGroups[9051].battleEventId") == BEHEMOTH_SCRIPT
+assert lua("bossGroups[9051].battleFinishEventId:ToString()") == "Gim_EV_Majipot_Delete_05"
 assert lua("#bossRows.StrEne_CompleteTrophyGet.ObtainItemList") == 1 and lua("#bossRows.StrEne_CompleteTrophyGet.ProgressList") == 1
 L.execute('libs["/Game/Datatable/Encount/DT_BattleGroup.DT_BattleGroup"] = nil')
 _bosses = [r.split("\t") for r in (paths.REPO / "data/bosses.tsv").read_text(encoding="utf8").splitlines()[1:]]

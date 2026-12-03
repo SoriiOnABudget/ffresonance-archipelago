@@ -3116,13 +3116,18 @@ G.STORY_BOSSES = {
           load = { "/Game/Chara/monster/monster161/monster161_tex.monster161_tex" } } },
         { group = 9051, flag = 1260, event = "C08_807_01", kind = "list",
           class = "BP_MapTransitionTrigger_C", field = "m_EventList2",
-          fight = "C05_Library_EncountB", win = "Gim_EV_Majipot_Delete_05", sprite = { battle = 422, anim = "idle" } },
+          fight = "C05_Library_EncountB", win = "Gim_EV_Majipot_Delete_05", sprite = { battle = 422, anim = "idle" },
+          -- Round 141 (the user): with the battle script gone every hit did 1 damage. Script 8080
+          -- plays the Sworn Six's support hits (C08_808_*), whose breaks let the party hurt him;
+          -- its rows write no flag, story or map. G.BehemothPatch keeps those hits at 1 damage.
+          battleEvent = 8080 },
     },
 }
 -- Round 134: a map's entry is one boss or a list of them, as several bosses can share a map, each
 -- with its own fight row (`fight`) and win row (`win`). G.STORY_BOSSES_ON is each map's list.
 -- STORY_BOSS_EVENTS sends each story row on to its boss's fight row.
 local STORY_BOSS_EVENTS, STORY_BOSS_GROUPS = {}, {}
+G.STORY_BOSS_BATTLE_EVENTS = {}
 G.STORY_BOSSES_ON, G.STORY_BOSS_FIGHTS = {}, { [STORY_BOSS_FIGHT] = true }
 for map, b in pairs(G.STORY_BOSSES) do
     local list = b.group and { b } or b
@@ -3131,6 +3136,7 @@ for map, b in pairs(G.STORY_BOSSES) do
         STORY_BOSS_EVENTS[one.event] = one.fight or STORY_BOSS_FIGHT
         if one.also then STORY_BOSS_EVENTS[one.also] = one.fight or STORY_BOSS_FIGHT end
         STORY_BOSS_GROUPS[one.group] = one.win or STORY_BOSS_WIN
+        G.STORY_BOSS_BATTLE_EVENTS[one.group] = one.battleEvent
         G.STORY_BOSS_FIGHTS[one.fight or STORY_BOSS_FIGHT] = true
     end
 end
@@ -3181,9 +3187,9 @@ local function EachGroupRow(id, fn)
 end
 
 -- The story's scenes must not run from here: no scene in the battle, none after it, and a loss
--- or an escape runs nothing.
+-- or an escape runs nothing. A boss whose battle script the fight needs keeps it (`battleEvent`).
 local function BossTestWriteGroup(row, win)
-    row.battleEventId = -1
+    row.battleEventId = G.STORY_BOSS_BATTLE_EVENTS[Int(row.ID)] or -1
     row.battleFinishEventId = FName(win)
     row.battleFinishLoseEventId = FName("None")
     row.battleFinishEscapeEventId = FName("None")
@@ -4030,7 +4036,7 @@ G.ARENA = {
                "/Game/Datatable/UI/Colosseum/RankBattle/DT_Colosseum_RankBattle_Intermediate.DT_Colosseum_RankBattle_Intermediate",
                "/Game/Datatable/UI/Colosseum/RankBattle/DT_Colosseum_RankBattle_Advanced.DT_Colosseum_RankBattle_Advanced",
                "/Game/Datatable/UI/Colosseum/RankBattle/DT_Colosseum_RankBattle_Superlative.DT_Colosseum_RankBattle_Superlative" },
-    map = 2016, won = 3, hammer = 10499,
+    map = 2016, won = 3, unlocked = 2, hammer = 10499,
 }
 function G.ArenaRank(battle) return battle // 5 + 1 end
 -- Returns the first-time reward entries written.
@@ -4068,6 +4074,29 @@ function G.ArenaWins()
     end)
     table.sort(won)
     return won
+end
+-- Sets the given Arena battles back to unlocked (not won). Returns how many it set, and the save's
+-- Arena battle under way (`colosseum`) as text, for the log.
+function G.ArenaUnclear(battles)
+    local sd, undo, set = G.SaveData(), {}, 0
+    if not sd then return set, "no save" end
+    for _, battle in ipairs(battles) do undo[battle] = true end
+    pcall(function()
+        sd.colosseumProgress.RankBattle:ForEach(function(_, v)
+            local e = v:get()
+            if undo[Int(e.ID)] and Int(e.Status) == G.ARENA.won then
+                e.Status = G.ARENA.unlocked
+                set = set + 1
+            end
+        end)
+    end)
+    local under = "?"
+    pcall(function()
+        local c = sd.colosseum
+        under = string.format("ID %s, BtlName %s, battleGroupId %s", tostring(Int(c.ID)), ObjText(c.BtlName),
+            tostring(Int(c.battleGroupId)))
+    end)
+    return set, under
 end
 -- How many of the squad leader's triggers were turned off now. Call each tick on the map: a map
 -- load makes the trigger again as the game made it.

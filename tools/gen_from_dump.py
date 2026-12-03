@@ -391,7 +391,10 @@ def location(actor):
 
 def actors(by_key):
     classes = Classes()
-    fields, transitions, gimmicks, boxes, starts = [], [], [], [], []
+    fields, transitions, gimmicks, boxes, starts, shop_npcs = [], [], [], [], [], []
+    # Round 141: an NPC's ShopEntry above 10000 is a counter of several lists (DT_VariousShopsList).
+    counters = {int(r["ID"]): [r[k] for k in ("ToolShopID", "WeaponShopID", "ArmorShopID", "AccessoryShopID") if r[k] >= 0]
+                for r in table_rows("Shop/DT_VariousShopsList").values()}
     for entry in load("maps/index.json"):
         path = entry["path"]
         mid, stem = map_id(path, by_key)
@@ -404,6 +407,10 @@ def actors(by_key):
             entries = []
             event_entries(props, entries)
             visible = props.get("m_VisiblFlagCondition") or condition(props)
+            entry = (props.get("ShopEntry") or {}).get("ShopID")
+            if entry is not None:
+                for shop in counters.get(entry, [entry]):
+                    shop_npcs.append([mid, stem, a.get("Name", ""), entry, shop, visible])
             for cond, event in entries:
                 starts.append({"map": mid, "level": stem, "actor": cls, "uid": uid, "visible": visible,
                                "condition": cond, "event": event, "where": where})
@@ -444,6 +451,8 @@ def actors(by_key):
               sorted(transitions, key=sort))
     write_tsv("gimmicks.tsv", ["map", "level", "uid", "class", "id", "description", "condition", "events"] + xyz,
               sorted(gimmicks, key=sort))
+    write_tsv("shop_npcs.tsv", ["map", "level", "actor", "entry", "shop", "visible"],
+              sorted(shop_npcs, key=lambda r: (str(r[1]), r[2], r[4])))
     return fields, boxes, starts
 
 

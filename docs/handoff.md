@@ -1,12 +1,12 @@
-# Handoff: where things stand (2026-12-02)
+# Handoff: where things stand (2026-12-03)
 
 A note for the next agent picking up this work. Read `CLAUDE.md` first: it has the working rules, the release process and the lessons that each cost a round. This note covers what the last session did, what is open, and what to do next.
 
 ## State
 
-- Branch `main`, clean after the round 140 commit, nothing pushed (the user pushes).
+- Branch `main`, clean after the round 141 commit, nothing pushed (the user pushes).
 - Versions: world `0.33.2`, mod `0.64.2` (bumped in round 139, the first change after the v0.33.1 release). Leave them until the next release; the next public one is world 0.34.0, mod 0.65.0.
-- Current builds: mod `7be83273` (round 140), apworld `4fb5be51` (round 139). The last release is v0.33.1 (mod `01b5f417`, apworld `269df588`, tag `0.33.1` on 434e906). Get them with:
+- Current builds: mod `38cdba47`, apworld `5f42cd3b` (round 141). The last release is v0.33.1 (mod `01b5f417`, apworld `269df588`, tag `0.33.1` on 434e906). Get them with:
 
 ```powershell
 python -c "import sys; sys.path.insert(0,'tools'); import package_release as p; print(p.mod_build(p.MOD))"
@@ -30,12 +30,13 @@ python tools/build_apworld.py
 | `2dc9ce5` (round 138 part nine) | Shop `instant` hooks turned on by default; `ClearBuyItemSelect` `list` hook removes bought slots before list rebuild and re-whites `DA_ShopCorrectPriceTextData` after every purchase; opt-in `ffrap_popup instant on` probe for `WBP_DialogBox_C` AP item pop-ups. |
 | Round 138 part ten (mod `8358013f`) | Pop-up `instant` fix for reused dialogs (`G.ChestPopupRetag`: `SetDialogTag` keeps a pop-up `OnUpdateMessage` already wrote); other players' names in shop rows and dialogs ("Rat's Clump of Hair"). |
 | v0.33.1 tester build (mod `01b5f417`, apworld `269df588`) | Pop-up `instant` on by default; `priority_story_bosses` in the Locations option group; the template requires world 0.33.1; release notes in `docs/releases/v0.33.1.md`. |
+| Round 141 (mod `38cdba47`, apworld `5f42cd3b`) | Behemoth keeps his battle script (the Sworn Six's support hits); Arena clears count only in the Colosseum (a stray one is set back); shop slots only for shops an NPC opens at the open start (`shop_npcs.tsv`, 434 slots). |
 | Round 140 (mod `7be83273`) | Dungeon fast travel's condition moved last (`DA_WldMapParameter` is first-match), so a place not visited still refuses from a dungeon; the airship's maps marked unvisited until its item. |
 | Round 139 (mod `984260ca`, apworld `4fb5be51`) | Behemoth matched on the walkway's own `m_EventList2` (kind `list`); quest and shop colour rows dropped by their line's liveness (`G.DropGoneRows`, the 500 ms ticks); the airship shadow list's null entries taken out (`locks` growth); merchant ship offers name the AP item; no "Bought" feed lines. |
 
 ## Shopsanity: how it works now
 
-- **Locations:** `shop:<shop>:<item>`, every slot of a shop open at story 8000 (`tools/gen_apworld_data.py`: `SHOP_MAPS`, `ITEM_SHOP_MAPS`, `COLOSSEUM_SHOPS`). The Colosseum's slots need Arena rank 1 (and later ranks per proof).
+- **Locations:** `shop:<shop>:<item>`, every slot of a shop an NPC opens at story 8000 (`data/game/shop_npcs.tsv`, `open_shops`), named by its town (`tools/gen_apworld_data.py`: `SHOP_MAPS`, `ITEM_SHOP_MAPS`, `COLOSSEUM_SHOPS`). The Colosseum's slots need Arena rank 1 (and later ranks per proof).
 - **Stand-ins:** each slot sells a consumable its shop does not sell (`FFRArchipelago/Scripts/shops.lua`, generated), at a price ratio that keeps the slot's own price (`tests/tools/test_shop_standins.py` checks every price with float32). This avoids "Equip now?" and stat comparisons.
 - **Detecting a purchase:** the save's `shop` list (`SaveData_ShopItem`: ShopID, ItemId, MaxOrderNum, CurrentBuyNum) records items with a limit. A slot's stand-in has limit 1; bought 1 with limit 1 is a new purchase. The mod sends the check, takes the stand-in back (`G.TakeItem`, `AddInventory` with -1), and empties the slot's table entry (ItemId -1, `G.ShopRemoveSlot`) so the next list build leaves it out. Once the shop closes, the record's limit goes to 2 (`HANDLED`) and the slot sells its own item again (`G.ShopListPatch`).
 - **UI (fast tick, 0.1 s + instant hooks):** names replaced with coloured rows (`G.ShopNameColors` through `G.ColourBlock`, at most 3 new rows a pass); Held column "-"; the hover box made see-through or suppressed via `bAllowDisplayTooltip`; price colours (`DA_ShopCorrectPriceTextData`, Discount and Premium) set white as each shop opens and on each purchase (`ClearBuyItemSelect` `list` hook). Shop `instant` hooks are on by default.
@@ -43,7 +44,7 @@ python tools/build_apworld.py
 
 ## Open in-game checks
 
-`docs/playtesting.md` holds them. Round 139 passed shops and pop-ups with other players; round 140 passed the builds, no Bought lines and the quest screen stutter. Open: airship fast travel before its item (round 140), Behemoth, ship offers, airship landings, round 137's checks (battle sprites, Adrastea, the reward font, the logic changes, Arena battles, Chamber of Arms, steles), late boss rules and laptop timings.
+`docs/playtesting.md` holds them. Round 139 passed shops and pop-ups with other players; round 140 passed the builds, no Bought lines and the quest screen stutter; round 141 passed airship fast travel, airship landings, the Dragon's Maw islet rule and the stutter. Open: Behemoth's fight, Arena clears only in the Colosseum, shop names, ship offers, round 137's checks (battle sprites, Adrastea, the reward font, the logic changes, Arena battles, Chamber of Arms, steles), late boss rules. Not looked at: on a reload, chests logged "save says open, chest says closed; not sent" (3190 in round 140, 3280 in round 141).
 
 ## Next steps, in order
 
@@ -51,7 +52,7 @@ python tools/build_apworld.py
 2. **Tester results:** round 139's checks; the desktop stutter if `perf:` lines come in. The round 117 walked-in rule (two passes, one a second, with the field up) marked the Weapons Factory unseen after a 3.6 s visit; the user asked what it means (round 140) and has not asked to change it. If the long-name rows bother anyone, the ScaleBox could get a minimum scale with the name cut short.
 3. **Only if hooks cannot do it:** a small UE4SS C++ mod for the UI-heavy parts (it can pass `FSlateColor`, which crashes from Lua, e.g. `WBP_Money_C:SetTextColor`). Keep game logic in Lua. The user and the last session agreed **not** to mod the game's pak files: per-seed data must stay runtime patches, and pak modding means a UE 5.6 editor toolchain, more for players to manage, and breakage on game updates.
 4. **Stage C.3 & scratchpad items (`docs/scratchpad.md`):** hints bought with gil (`docs/roadmap.md`, idea 25); YAML option cleanup (story boss priority now sits beside the other boss priority option; still to do: add `"random"` as the default for continent and starting party roster options); jump rope minigame locations behind an opt-in YAML setting (off by default).
-5. **Decisions waiting on the user:** `final_boss_fragments`' default (still 14; the maximum is now 68, `len(BOSSES)`); Sephiroth's rule; whether the islet ESE of Dragon's Maw is reachable by airship (round 74 said yes, the user now says no; logic follows the user).
+5. **Decisions waiting on the user:** `final_boss_fragments`' default (still 14; the maximum is now 68, `len(BOSSES)`); Sephiroth's rule.
 6. **Smaller leftovers:** Bahamut (nothing runs his first step: probe), Dabih (the Bow's pedestal: Chloe's event is no location), Stage B.3 hosts.
 
 ## Gotchas from this session

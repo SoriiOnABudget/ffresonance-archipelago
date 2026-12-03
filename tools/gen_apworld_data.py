@@ -252,22 +252,22 @@ FAR_SIDE = {
 # Thunderclap Shard 22 and the fight itself are this side of it.
 PAST_BOSS_ON_FOOT = {9083: ("Dirnado", {2060, 2061}, {"shiny:3050:22", "boss:9083"})}
 # Round 73: the gear shops open at story 8000, and the town map each is in (data/game/shops.tsv).
-# The game opens a shop from an actor in the town, not from a table, so this goes by the shops'
-# names: a town and the chapter. Left out: the burning Grandshelt's, Zoldaad's from before its
-# chapter is cleared, the airship's of chapters 5 to 7, an unused Grandport one, the Colosseum's
-# (they open with its proofs) and Sanctissimus Shrine's. "ナシャト" is taken to be Felicitas, the
-# only town in Kolobos. AIRSHIP_SHOP is the airship's own, from chapter 8.
+# The town names the shop in its location names. Left out: the burning Grandshelt's, Zoldaad's from
+# before its chapter is cleared, the airship's of chapters 5 to 7, the Colosseum's (they open with
+# its proofs) and Sanctissimus Shrine's. AIRSHIP_SHOP is the airship's own, from chapter 8.
+# Round 141 (a tester): Olderion's "Armor and Accessory Shop" (8003) is a list no NPC opens; its
+# counter opens the armor (4018) and accessory (6011) lists. Every 8000s list but the Colosseum's and
+# Zoldaad's before its clear is unused like that, and the Slums' shops go when Zoldaad is freed. A
+# slot is a location only if an NPC opens its shop at the open start (OPEN_SHOPS, from the maps).
 AIRSHIP_SHOP = 0
 SHOP_MAPS = {
     2001: 2000, 2002: 2010, 2004: 2030, 2005: 2060, 2006: 2050, 2007: 2040, 2008: 2070, 2009: 2090,
     2010: 2110, 2011: 2130, 2012: 2140, 2014: 2170, 2016: 2150, 2017: 2160, 2019: AIRSHIP_SHOP,
-    2020: 2114, 2021: 2120,
-    4001: 2000, 4002: 2010, 4005: 2040, 4006: 2060, 4007: 2050, 4008: 2114, 4009: 2120, 4012: AIRSHIP_SHOP,
+    2021: 2120,
+    4001: 2000, 4002: 2010, 4005: 2040, 4006: 2060, 4007: 2050, 4009: 2120, 4012: AIRSHIP_SHOP,
     4013: 2150, 4014: 2160, 4017: 2030, 4018: 2070, 4019: 2090, 4020: 2110, 4021: 2130, 4022: 2140, 4023: 2170,
-    6001: 2000, 6002: 2000, 6003: 2010, 6005: 2120, 6008: AIRSHIP_SHOP, 6010: 2030, 6011: 2070, 6012: 2090,
+    6001: 2000, 6003: 2010, 6005: 2120, 6008: AIRSHIP_SHOP, 6010: 2030, 6011: 2070, 6012: 2090,
     6013: 2110, 6014: 2130, 6015: 2140, 6016: 2170,
-    8002: 2030, 8003: 2070, 8004: 2090, 8005: 2110, 8008: 2040, 8009: AIRSHIP_SHOP, 8010: 2130, 8011: 2140,
-    8013: 2170,
 }
 AIRSHIP_AREA = "Airship"
 # Shopsanity (v0.34.0 Stage C, the user 2026-12-01): every slot of a shop open at story 8000 is a
@@ -277,8 +277,8 @@ AIRSHIP_AREA = "Airship"
 # chapter is cleared, Sian's from before chapter 6 is cleared, and Felicitas's "街" list (6), as its
 # gear lists are all "町" (8). The Colosseum's shops open with its Proofs of Victory: each slot needs
 # Arena rank 1 cleared, and a slot tested on a later proof that rank too.
-ITEM_SHOP_MAPS = {25: AIRSHIP_SHOP, 1: 2000, 4: 2010, 5: 2020, 7: 2030, 8: 2040, 9: 2060, 10: 2070, 11: 2090,
-                  12: 2100, 13: 2110, 14: 2114, 15: 2120, 17: 2130, 18: 2140, 20: 2150, 21: 2160, 22: 2170,
+ITEM_SHOP_MAPS = {25: AIRSHIP_SHOP, 1: 2000, 4: 2010, 7: 2030, 8: 2040, 9: 2060, 10: 2070, 11: 2090,
+                  12: 2100, 13: 2110, 15: 2120, 17: 2130, 18: 2140, 20: 2150, 21: 2160, 22: 2170,
                   26: 2102, 27: 2050}
 COLOSSEUM_SHOPS = {28: 2016, 2022: 2016, 4015: 2016, 6009: 2016}
 # A Colosseum slot's proof test names the rank's first-clear flag (116 to 119); its rank's last fight.
@@ -314,6 +314,11 @@ def holds_at_open_start(condition: str) -> bool:
         return bool(eval(text, {"__builtins__": {}}))     # the text is the game's own data
     except Exception:
         return True
+
+
+def open_shops() -> set[int]:
+    """The shop lists an NPC opens at the open world start (data/game/shop_npcs.tsv)."""
+    return {int(r["shop"]) for r in read_tsv("game/shop_npcs.tsv") if holds_at_open_start(r["visible"])}
 
 
 def read_continents() -> dict[str, dict]:
@@ -633,7 +638,7 @@ def shop_kind(shop: int) -> str:
     """A shop's kind by its ID's range in DT_ShopList."""
     if shop < 2000:
         return "Item Shop"
-    return {2: "Weapon Shop", 4: "Armor Shop", 6: "Accessory Shop", 8: "Armor and Accessory Shop"}[shop // 1000]
+    return {2: "Weapon Shop", 4: "Armor Shop", 6: "Accessory Shop"}[shop // 1000]
 
 
 def write_gifts_lua(gifts: list[dict], ships: list[dict]) -> None:
@@ -889,12 +894,12 @@ def main() -> None:
                               "area": map_area(COLOSSEUM), "open_world": True, "id": ARENA_BATTLE_BASE + battle,
                               "vanilla": item_for(int(r["first_win"]), 1, -1), "arena": rank,
                               "after_boss": [ARENA_RANK_GROUPS[rank]]})
-    shop_slots, shop_maps = [], {}
+    shop_slots, shop_maps, opened = [], {}, open_shops()
     for r in read_tsv("game/shops.tsv"):
         shop, item = int(r["shop"]), int(r["item"])
         town = SHOP_MAPS.get(shop, ITEM_SHOP_MAPS.get(shop, COLOSSEUM_SHOPS.get(shop)))
         vanilla = item_for(item, 1, -1) if item > 0 else None
-        if town is None or vanilla is None:
+        if town is None or vanilla is None or shop not in opened:
             continue
         key = f"shop:{shop}:{item}"
         place = "Airship" if town == AIRSHIP_SHOP else ascii_name(maps[town]["name"])
@@ -928,7 +933,7 @@ def main() -> None:
     past_a_boss = set(AFTER_BOSS).union(*far_side.values())
     for r in read_tsv("game/shops.tsv"):
         town = SHOP_MAPS.get(int(r["shop"]))
-        if town is not None and town not in past_a_boss and int(r["item"]) > 0:
+        if town is not None and int(r["shop"]) in opened and town not in past_a_boss and int(r["item"]) > 0:
             shop_areas[int(r["item"])].add(AIRSHIP_AREA if town == AIRSHIP_SHOP else map_area(town))
     capabilities: dict[str, dict] = {}
     for r in read_tsv("game/capabilities.tsv"):
