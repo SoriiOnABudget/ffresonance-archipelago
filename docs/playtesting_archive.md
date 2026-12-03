@@ -2317,7 +2317,7 @@ The door is not judged by place, so the lift's height is not it. The fight's con
 
 **Other log lines, not looked at yet:** on a reload of slot 2, Crystal Tower chests logged "save says open, chest says closed; not sent" and then "chest pop-up for chest:3280:1: no chest pop-up on screen" (as in round 140 at 3190).
 
-## Round 142 (mod 0.64.2 build 38cdba47 tried, apworld 0.33.2 build 4fb5be51; built: mod 0.64.2 build f5099ab8)
+## Round 142 (mod 0.64.2 build 38cdba47 tried, apworld 0.33.2 build 4fb5be51; built: mod 0.64.2 build f5099ab8, then f3581f94)
 
 **Tested (the user, 2026-12-03, the round 141 seed):**
 - Merchant ship offers name the Archipelago item: passed (the user). They asked for the name in its colour, as everywhere else.
@@ -2334,4 +2334,5 @@ The door is not judged by place, so the lift's height is not it. The fight's con
 - Ship offers: while the player talks to a ship (off the field, on the world map), the talk window's line is collapsed and a row of our TextBlocks goes after it in `VerticalBox_0`, with the item in its colour (`G.TalkLineColors`, in the fast tick). The font comes from the block's `DefaultTextStyleOverride` (size 22). The game's line comes back when the text changes.
 - Colosseum: on the battle detail (`WBP_Coliseum_Detail_C`), the battle is found by the name it shows (`Name`, matched to the rank tables' `BattleName`), and the reward line showing the stand-in's name ("Potion"; no battle's own reward is one) shows that battle's scouted item, its icon hidden (`G.ArenaRewardColors`, in the fast tick). A switch to another battle puts the game's rows back first.
 - `G.ColourTidy` now does the shared clean-up for the Quests screen, the talk window and the Colosseum.
+- **Arena clears were all set back (the user, later the same day, mod build 38cdba47):** Brawler Battles 3 and 4 were won, but neither showed as won nor sent its check. The log: `arena: battles 7 marked won outside the Colosseum (map 5198); 1 set back to unlocked`. An Arena fight runs on its own map, 5198 (`00Eve_115`, named Colosseum), and the save marks the clear there. Round 141's rule counted only map 2016, so it undid every real clear. Now a clear on the stage stays too (`G.ARENA.stage`), and the check goes out back in the Colosseum (mod build f3581f94). The two battles are unlocked again in the save: win them again. The detail still showed a tick by FIRST-TIME REWARD: the game keeps that apart from the battle's status.
 - `dist/unbuyable_shop_locations_4fb5be51.txt` lists the 100 locations round 141 took out, for the user to release on the old seed: the Village of Kol Item Shop (6), the Slums' Item (11), Weapon (3) and Armor (2) Shops, the Town of Mitra's Lucky Bell stall (1), and the "Armor and Accessory Shop" slots of Grandport Harbor (9), Olderion (5), Amore (9), Zoldaad (7), Felicitas (6), the Airship (15), Mysidia (8), Sunioo (7) and Sian (11).

@@ -1198,10 +1198,12 @@ local function scanBosses()
     -- Round 141 (the user): a plain win in Kolobos Ruins marked Fledgling Battle 1 won, and its
     -- check went out. The game counts any win as the clear of an Arena battle the save still holds
     -- as under way (most likely one lost on another machine). A clear counts only in the
-    -- Colosseum. One that shows up anywhere else is undone, so the battle can still be won there.
-    local wins, inArena = game.ArenaWins(), game.CurrentMap() == game.ARENA.map
+    -- Colosseum or on its stage. One that shows up anywhere else is undone, so the battle can still
+    -- be won there. Round 142: round 141 left out the stage, and undid every real clear.
+    local here = game.CurrentMap()
+    local wins, inArena = game.ArenaWins(), here == game.ARENA.map
     local known = state.arenaKnown
-    if known and known.save == save.obj and not inArena then
+    if known and known.save == save.obj and not inArena and here ~= game.ARENA.stage then
         local stray = {}
         for _, battle in ipairs(wins) do
             if not known.won[battle] then stray[#stray + 1] = battle end

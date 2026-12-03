@@ -6,7 +6,7 @@ A note for the next agent picking up this work. Read `CLAUDE.md` first: it has t
 
 - Branch `main`, clean after the round 141 commit, nothing pushed (the user pushes).
 - Versions: world `0.33.2`, mod `0.64.2` (bumped in round 139, the first change after the v0.33.1 release). Leave them until the next release; the next public one is world 0.34.0, mod 0.65.0.
-- Current builds: mod `f5099ab8`, apworld `5f42cd3b` (round 142). The last release is v0.33.1 (mod `01b5f417`, apworld `269df588`, tag `0.33.1` on 434e906). Get them with:
+- Current builds: mod `f3581f94`, apworld `5f42cd3b` (round 142). The last release is v0.33.1 (mod `01b5f417`, apworld `269df588`, tag `0.33.1` on 434e906). Get them with:
 
 ```powershell
 python -c "import sys; sys.path.insert(0,'tools'); import package_release as p; print(p.mod_build(p.MOD))"
@@ -30,6 +30,7 @@ python tools/build_apworld.py
 | `2dc9ce5` (round 138 part nine) | Shop `instant` hooks turned on by default; `ClearBuyItemSelect` `list` hook removes bought slots before list rebuild and re-whites `DA_ShopCorrectPriceTextData` after every purchase; opt-in `ffrap_popup instant on` probe for `WBP_DialogBox_C` AP item pop-ups. |
 | Round 138 part ten (mod `8358013f`) | Pop-up `instant` fix for reused dialogs (`G.ChestPopupRetag`: `SetDialogTag` keeps a pop-up `OnUpdateMessage` already wrote); other players' names in shop rows and dialogs ("Rat's Clump of Hair"). |
 | v0.33.1 tester build (mod `01b5f417`, apworld `269df588`) | Pop-up `instant` on by default; `priority_story_bosses` in the Locations option group; the template requires world 0.33.1; release notes in `docs/releases/v0.33.1.md`. |
+| Round 142 part two (mod `f3581f94`) | An Arena clear on the battle stage (map 5198) stays: round 141's Colosseum-only rule undid every real clear. |
 | Round 142 (mod `f5099ab8`) | Behemoth's fight row adds the story's guest, Alluvion (1014), whose hits break him, and his win row takes it out; ship offers with the item in its colour (the talk window's line hidden, our row after it); the Colosseum's battle detail shows each battle's Archipelago item as its first-time reward (`G.ArenaRewardColors`); `dist/unbuyable_shop_locations_4fb5be51.txt` for the old seed. |
 | Round 141 (mod `38cdba47`, apworld `5f42cd3b`) | Behemoth keeps his battle script (the Sworn Six's support hits); Arena clears count only in the Colosseum (a stray one is set back); shop slots only for shops an NPC opens at the open start (`shop_npcs.tsv`, 434 slots). |
 | Round 140 (mod `7be83273`) | Dungeon fast travel's condition moved last (`DA_WldMapParameter` is first-match), so a place not visited still refuses from a dungeon; the airship's maps marked unvisited until its item. |

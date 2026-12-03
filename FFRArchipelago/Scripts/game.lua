@@ -4124,7 +4124,9 @@ G.ARENA = {
                "/Game/Datatable/UI/Colosseum/RankBattle/DT_Colosseum_RankBattle_Intermediate.DT_Colosseum_RankBattle_Intermediate",
                "/Game/Datatable/UI/Colosseum/RankBattle/DT_Colosseum_RankBattle_Advanced.DT_Colosseum_RankBattle_Advanced",
                "/Game/Datatable/UI/Colosseum/RankBattle/DT_Colosseum_RankBattle_Superlative.DT_Colosseum_RankBattle_Superlative" },
-    map = 2016, won = 3, unlocked = 2, hammer = 10499,
+    -- An Arena fight runs on its own map, the stage (5198, 00Eve_115), and the save marks the clear
+    -- there, before the player is back in the Colosseum (round 142).
+    map = 2016, stage = 5198, won = 3, unlocked = 2, hammer = 10499,
 }
 function G.ArenaRank(battle) return battle // 5 + 1 end
 -- Returns the first-time reward entries written.

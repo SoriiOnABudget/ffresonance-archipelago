@@ -289,7 +289,7 @@ G.OPEN_STARTS = { dock = { name = "dock", story = 8000, map = 3280, x = -2704.8,
 G.OPEN_START = G.OPEN_STARTS.dock
 function G.MarkChatsPlayed(sd) G.chatsMarked = (G.chatsMarked or 0) + 1; return G.chatsOk ~= false, "marked" end
 function G.SaveData() return {} end
-G.ARENA, G.arenaWins = { map = 2016 }, {}
+G.ARENA, G.arenaWins = { map = 2016, stage = 5198 }, {}
 G.SANCTISSIMUS = { map = 3250 }
 G.SHOP_SLOTS, G.SHOP_BY_STANDIN, G.shopRecords, G.shopMax, G.taken, G.shopPatches = {}, {}, {}, {}, {}, 0
 G.SHOP_COLORS = { on = true, instant = false, hooked = {}, allHooked = false, rows = {} }
@@ -3790,7 +3790,14 @@ L.execute(f"G.arenaWins = {{ {FLEDGLING_1} }}")
 tick(2)
 assert f"arena:{FLEDGLING_1}" not in read("ap_out.txt"), "a clear outside the Colosseum is no check"
 assert G.unclearCalls == 1 and len(G.arenaWins) == 0, "and it is set back to unlocked"
-L.execute(f"G.map = {COLOSSEUM}; G.arenaWins = {{ 2, 7, 12 }}")
+# Round 142 (the user): an Arena fight runs on the stage map, and the clear shows up there. It
+# stays, and the check goes out back in the Colosseum.
+ARENA_STAGE = 5198
+L.execute(f"G.map = {ARENA_STAGE}; G.arenaWins = {{ 2, 7, 12 }}")
+tick(2)
+assert G.unclearCalls == 1 and len(G.arenaWins) == 3, "a clear on the stage is kept"
+assert "arena:7" not in read("ap_out.txt"), "sent back in the Colosseum"
+L.execute(f"G.map = {COLOSSEUM}")
 tick(2)
 out = read("ap_out.txt")
 assert "check\tarena:2\n" in out and "check\tarena:7\n" in out, out
