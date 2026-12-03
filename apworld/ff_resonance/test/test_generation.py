@@ -43,6 +43,7 @@ ESPER_GROUPS = {int(b["key"].split(":")[1]) for b in BOSSES if b["kind"] == "esp
 BOSSES_ON = [b for b in BOSSES if "weapon" not in b and b["kind"] != "esper"]
 FRAGMENTS_ON = [f for f in FRAGMENTS if "weapon" not in f and f["boss"] not in ESPER_GROUPS]
 TITAN, ODIN, GAIA_HAMMER = 9909, 9913, "Gaia Hammer"
+ESPER_NAMES = ("Siren", "Ramuh", "Titan", "Ifrit", "Shiva", "Odin")
 ELNATH, SHAULA = 9924, 9943   # the Tome's and the Cloak's pedestals
 SHIP_SALES = 4   # ship 5's radar part is left out
 TEGMINE, ANCIENT_HAMMER, SHERATAN = 9929, "Ancient Hammer", 9922   # a radar treasure's weapon, and a chest's
@@ -1619,6 +1620,13 @@ class TestEspers(FFResonanceTestBase):
         self.assertEqual(self.fight(ODIN).parent_region.name, "Gronoa")
         self.assertEqual(self.world.fill_slot_data()["include_espers"], 1)
 
+    def test_the_summons_are_items(self) -> None:
+        """Round 143 (the user): Siren and the five esper fights' summons are in the pool, once each."""
+        names = [i.name for i in self.multiworld.itempool if i.player == self.player]
+        for esper in ESPER_NAMES:
+            self.assertEqual(names.count(esper), 1, esper)
+        self.assertTrue(self.world.fill_slot_data()["esper_items"])
+
 
 class TestEspersOff(FFResonanceTestBase):
     options = {"include_bosses": True}
@@ -1627,6 +1635,9 @@ class TestEspersOff(FFResonanceTestBase):
         names = {loc.name for loc in self.multiworld.get_locations(self.player)}
         self.assertFalse([b["name"] for b in BOSSES if b["kind"] == "esper" and b["name"] in names])
         self.assertNotIn(GAIA_HAMMER, [i.name for i in self.multiworld.itempool if i.player == self.player])
+        pool = {i.name for i in self.multiworld.itempool if i.player == self.player}
+        self.assertFalse(pool & set(ESPER_NAMES), "the summons come from their fights")
+        self.assertFalse(self.world.fill_slot_data()["esper_items"])
 
 
 class TestMerchantShips(FFResonanceTestBase):

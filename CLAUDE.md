@@ -104,7 +104,7 @@ An Archipelago implementation for Final Fantasy Resonance (UE 5.6, game module `
 - More story flags an open start needs: 25 staggering, 28 Fina's summoning, 1160-1199 and 1217-1229 each tutorial's "seen" (round 45).
 - A battle's MRP is `ap` in `DT_BattleGroup`, not a field on the enemy (round 47).
 - A talk row with `encountGroupId` starts that battle group when the game's own chain reaches it, and the group's `battleFinishEventId` runs after a win. The row run after a win must be a Sequence row: a Blueprint row with no Blueprint leaves the screen black (round 49).
-- An esper in the summon menu is an ability on both Finas, added by the event row's `AbilitySettings`; its flag (90 to 98) alone does nothing (round 46).
+- An esper in the summon menu is an ability on both Finas, added by the event row's `AbilitySettings`; its flag (90 to 98) alone does nothing (round 46). Only Siren's row adds the summon command (6) to `commandSkillIdList` (round 143).
 - **The quest log is fed by event rows' `RequestStateSettings`** (Accept 0, Proceed 1, Complete 2, by request id). A quest whose Accept is in a skipped story row never shows, even with its counter set (Verun, round 84). The Accept is also refused unless the request's own `AcceptCondition` (`DT_RequestData`) holds at that moment (round 85).
 - **A talk chain can move the player:** a row's `TransitionLocation.mapId` sends later rows to another map. The Call from Beyond starts on 3121 and its reward row runs on 2100 (round 88); `quest_steps.tsv`'s `at` follows this.
 - **The Quests screen's Rewards are `DT_RequestData`'s `Prize`.** An entry with ID 0 shows its own `Text` (the stat bonus line); the mod writes the scouted item there (round 88).

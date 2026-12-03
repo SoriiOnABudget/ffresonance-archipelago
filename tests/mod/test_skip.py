@@ -191,6 +191,27 @@ fina_skills = lambda u: [v for v in L.eval(f"rawget(unitAt({u}).activeSkillIdLis
 L.execute("unitAt = function(id) for i = 1, #sd.unitParameterList do if sd.unitParameterList[i].UnitId == id then return sd.unitParameterList[i] end end end")
 assert fina_skills(1003) == [403010, 6, 430980], fina_skills(1003)
 assert lua("#unitAt(1006).commandSkillIdList") == 1 and lua("unitAt(1003).commandSkillIdList[1]") == 6
+# Round 143 (the user): with the bosses on, Siren comes from her fight. A Fina who has a summon but
+# not the command gets the command (only Siren's row adds it); Siren comes once her fight's flag is
+# on, unless she is an item.
+SIREN, RAMUH, TITAN, SUMMON, SIREN_WON = 430980, 431010, 431040, 6, 1243
+L.execute(f"unitAt(1003).activeSkillIdList, unitAt(1003).commandSkillIdList = arr({{ 403010, {RAMUH} }}), arr({{}})")
+L.execute("unitAt(1006).activeSkillIdList, unitAt(1006).commandSkillIdList = arr({}), arr({})")
+added = list(L.eval("G.SummonsTick(true)").values())
+assert added == ["the summon command for unit 1003"], added
+assert fina_skills(1003) == [403010, RAMUH, SUMMON] and lua("unitAt(1003).commandSkillIdList[1]") == SUMMON
+assert fina_skills(1006) == [], "no summon, no command"
+L.execute(f"sd.Progress.eventFlag[{SIREN_WON + 1}] = true")
+assert list(L.eval("G.SummonsTick(false)").values()) == [], "Siren is an item"
+assert list(L.eval("G.SummonsTick(true)").values()) == ["Siren"]
+assert fina_skills(1006) == [SUMMON, SIREN] and lua("unitAt(1006).commandSkillIdList[1]") == SUMMON
+assert list(L.eval("G.SummonsTick(true)").values()) == [], "once"
+L.execute(f"sd.Progress.eventFlag[{SIREN_WON + 1}] = nil")
+# An esper item: its summon on both Finas, once
+ok, added = L.execute(f"return G.GrantEsper({TITAN})")
+assert ok is True and added == 2, (ok, added)
+assert fina_skills(1006) == [SUMMON, SIREN, TITAN]
+assert L.execute(f"return G.GrantEsper({TITAN})") == (True, 0)
 assert lua("sd.Progress.eventFlag[22]") is True and lua("sd.Progress.eventFlag[25]") is True, "flag i is element i + 1"
 # Round 44: fast travel (13, 34, 1180) and the Earth Shrine's exit (102)
 assert all(lua(f"sd.Progress.eventFlag[{i + 1}]") is True for i in (13, 34, 1180, 102))
@@ -498,6 +519,16 @@ assert lua(fight) == 9013 and lua("talkRows.Other.encountGroupId") == 5, "only t
 assert lua("chestRows[1].IsTrap") is True and lua("chestRows[1].battleGroupId") == 9013
 assert lua("chestRows[1].battleFinishEventId:ToString()") == "12Arms_01Sword_1stAwake_Victory"
 assert lua("nearChests[1].m_TreasureBoxData.IsTrap") is True and lua("nearChests[1].m_TreasureBoxData.battleGroupId") == 9013, "the live copy too"
+# Round 143 (the user): with the espers as items, an esper fight's win row adds the summon command
+# in place of its summon (Summon620_Ramuh_03 and Summon680_Titan_04_01 as in the dump)
+L.execute("""talkRows.Summon620_Ramuh_03 = { AbilitySettings = { UnitSettings = arr({
+    { UnitId = 1003, AddAbilities = arr({ 6, 431010 }) }, { UnitId = 1006, AddAbilities = arr({ 6, 431010 }) } }) } }
+talkRows.Summon680_Titan_04_01 = { AbilitySettings = { UnitSettings = arr({ { UnitId = 1003, AddAbilities = arr({ 431040 }) } }) } }""")
+assert lua("G.EsperRowsPatch()") == 3
+assert lua("talkRows.Summon620_Ramuh_03.AbilitySettings.UnitSettings[2].AddAbilities[2]") == 6
+assert lua("talkRows.Summon680_Titan_04_01.AbilitySettings.UnitSettings[1].AddAbilities[1]") == 6
+assert lua("G.EsperRowsPatch()") == 0, "nothing twice"
+L.execute("talkRows.Summon620_Ramuh_03, talkRows.Summon680_Titan_04_01 = nil, nil")
 assert lua("chestRows[2].IsTrap") is False and lua("chestRows[3].IsTrap") is False, "an opened chest and one far away stay"
 win = 'talkRows["12Arms_01Sword_1stAwake_Victory"]'
 assert lua(win + ".EventType") == 0, "still a Sequence row, so its scene fades the screen back in"
@@ -1103,5 +1134,9 @@ ok, report = L.execute("return G.NewStartFinish({ arrival = G.OPEN_STARTS.air, p
 assert list(report.values())[-1] == ("ok   inventory (held before->after): 10100 1, 10200 1, 10699 1->0, 11000 2, "
                                      "11301 0, 12000 2, 12029 0"), "the game's own gear is not doubled"
 assert list(report.values())[-2] == "ok   gear: Rain as the row; Lasswell as the row", "nothing twice"
+assert "ok   Siren: summon abilities on both Finas" in list(report.values())
+# Round 143 (the user): with the bosses on, no Siren at the start
+ok, report = L.execute("return G.NewStartFinish({ arrival = G.OPEN_STARTS.air, party = { 1001, 1002 }, siren = false })")
+assert ok is True and not any("Siren" in line for line in report.values()), list(report.values())
 print("new start: ok")
 print("skip: ok")

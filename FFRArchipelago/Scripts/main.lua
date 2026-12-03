@@ -513,6 +513,12 @@ local GRANTS = {
         return code, detail
     end,
     flag = function(it) return game.SetFlag(it.id, it.count ~= 0) end,
+    -- Round 143: an esper's summon, on both Finas.
+    esper = function(it)
+        local ok, added = game.GrantEsper(it.id)
+        if ok == nil then return "waits", "no save loaded" end
+        return ok and "ok" or "fail", added > 0 and "summon on both Finas" or "already held"
+    end,
     gil = function(it) return game.GrantGil(math.max(it.count, 1)) end,
     -- Crystal Fragments are tracked by the client for the Crystal Tower lock and have no in-game grant.
     token = function() return "ok", "counted by the client" end,
@@ -539,7 +545,7 @@ local function newSession(key)
     seedCfg.quests, seedCfg.quest2, seedCfg.goal, seedCfg.checks, seedCfg.hidequests = nil, nil, nil, nil, nil
     seedCfg.forge, seedCfg.keyitems, seedCfg.server, seedCfg.player = nil, nil, nil, nil
     seedCfg.partymembers, seedCfg.visions, seedCfg.arena, seedCfg.arms, seedCfg.shops = nil, nil, nil, nil, nil
-    seedCfg.espers, seedCfg.ships = nil, nil
+    seedCfg.espers, seedCfg.esperitems, seedCfg.ships = nil, nil, nil
     game.blankRadarParts, game.blankAdamantite = false, false
     if save.apObj ~= nil and save.apObj == save.obj and save.autoDone then save.reskip = true end
     save.obj = nil     -- judge the loaded save again for this session
@@ -592,7 +598,7 @@ local function readInbox(initial)
             seedCfg.hidequests = f[3] == "1"
         elseif f[1] == "cfg" and f[2] == "forge" then
             seedCfg.forge = f[3] == "1"
-        elseif f[1] == "cfg" and (f[2] == "arena" or f[2] == "arms" or f[2] == "espers" or f[2] == "ships" or f[2] == "shops") then
+        elseif f[1] == "cfg" and (f[2] == "arena" or f[2] == "arms" or f[2] == "espers" or f[2] == "esperitems" or f[2] == "ships" or f[2] == "shops") then
             seedCfg[f[2]] = tonumber(f[3]) or 0
         elseif f[1] == "cfg" and f[2] == "keyitems" then
             seedCfg.keyitems = f[3] == "1"
@@ -1723,7 +1729,7 @@ function save.finishNewStart()
     local ns = save.newStart
     local put = game.NewStartRestore(save.newStartStep)
     log("newstart: put back " .. tostring(put))
-    local ok, report = game.NewStartFinish({ arrival = ns.arrival, party = ns.party })
+    local ok, report = game.NewStartFinish({ arrival = ns.arrival, party = ns.party, siren = not seedCfg.bosses })
     for _, line in ipairs(report) do log("newstart: " .. line) end
     if not ok then notify("Archipelago: the new start had failures (see UE4SS.log)") end
     save.autoDone = true
@@ -2233,7 +2239,7 @@ local function runSkip(slot, why, force)
     end
     local again = skipped == obj
     local okRun, ok, report = pcall(game.SkipPrologue, { inventory = not again, openStart = openStartOn(), party = seedCfg.party,
-                                                         arrival = seedArrival() })
+                                                         arrival = seedArrival(), siren = not seedCfg.bosses })
     if not okRun then
         notify("Prologue skip raised an error: " .. tostring(ok))
         return false
@@ -2600,6 +2606,10 @@ local function tick()
                 if newSave and (seedCfg.espers or 0) >= 1 then
                     local okHammer, written = pcall(game.RowItemToStandIn, game.GAIA_HAMMER.rows, game.GAIA_HAMMER.item)
                     log("gaia hammer: " .. tostring(written) .. " Arena rows give the stand-in" .. (okHammer and "" or " (failed)"))
+                end
+                if newSave and (seedCfg.esperitems or 0) >= 1 then
+                    local okRows, written = pcall(game.EsperRowsPatch)
+                    log("espers: " .. tostring(written) .. " win rows add no summon" .. (okRows and "" or " (failed)"))
                 end
                 if newSave then state.arenaPatch() end
                 if newSave and (seedCfg.arms or 0) >= 1 then
@@ -4035,6 +4045,12 @@ seedExtrasTick = function()
         if seedSave then okSkills, added = pcall(game.GrantStoryAbilities) end
         -- Round 137 (the user): the log only, not the item feed.
         if okSkills and #added > 0 then log("Learned from the story: " .. table.concat(added, ", ")) end
+        -- Round 143 (the user): Siren from her fight when it is a location and she is no item.
+        local okSummons, summons = false, {}
+        if seedSave then
+            okSummons, summons = pcall(game.SummonsTick, seedCfg.bosses == true and (seedCfg.esperitems or 0) < 1)
+        end
+        if okSummons and #summons > 0 then log("summons: added " .. table.concat(summons, ", ")) end
     end
     state.mark("extras: key items")
     if seedSave and seedCfg.keyitems and game.CurrentMap() == game.THRONE_KEY.map then

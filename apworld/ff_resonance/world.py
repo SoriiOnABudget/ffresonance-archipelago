@@ -149,6 +149,8 @@ class FFResonanceWorld(World):
         return {
             **self.options.as_dict(*SLOT_OPTIONS),
             "goal": self.options.goal.current_key,
+            # Round 143: tells the client that a seed's espers are items (older seeds' are not).
+            "esper_items": bool(self.options.include_espers),
             "mod_protocol": MOD_PROTOCOL,
             "world_build": world_build(),
             "open_world": True,

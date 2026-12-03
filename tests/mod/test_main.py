@@ -2618,7 +2618,9 @@ print("forge: ok")
 VISION_MOOGLE_FLAG, MOOGLE_SCENE_SEEN, ZOLDAAD_CASTLE = 144, 145, 3160
 for keyitems in ("1", "0"):
     # Round 136: the espers' cfg line rides along: with it, the Arena's hammer gives the stand-in
-    inbox(f"seed\tS107{keyitems}:0:1\ncfg\topenworld\t1\ncfg\tkeyitems\t{keyitems}\ncfg\tespers\t{keyitems}\n", "w")
+    # Round 143: and the espers as items, with Titan's item
+    inbox(f"seed\tS107{keyitems}:0:1\ncfg\topenworld\t1\ncfg\tkeyitems\t{keyitems}\ncfg\tespers\t{keyitems}\n"
+          f"cfg\tesperitems\t{keyitems}\nitem\t0\tesper\t431040\t1\tTitan\n", "w")
     L, G = boot5("SD_107_" + keyitems, "0", {})
     L.globals().G = G
     L.execute(SCALE_STUB)
@@ -2629,6 +2631,10 @@ function G.ThroneKeyRowsPatch() G.rowPatches = G.rowPatches + 1; return 4 end
 G.GAIA_HAMMER = { item = 10499, rows = {} }
 function G.RowItemToStandIn(rows, item) G.hammerPatches = (G.hammerPatches or 0) + 1; return 2 end
 function G.ThroneKeyTriggerOff() G.triggerCalls = G.triggerCalls + 1; return 0 end
+G.esperGrants, G.esperRowPatches = {}, 0
+function G.GrantEsper(id) G.esperGrants[#G.esperGrants + 1] = id; return true, 2 end
+function G.EsperRowsPatch() G.esperRowPatches = G.esperRowPatches + 1; return 6 end
+function G.SummonsTick(siren) G.summonsSiren = siren; return {} end
 G.map = 2030""")
     G.chests = L.table()
     G.story = 8000
@@ -2647,6 +2653,10 @@ G.map = 2030""")
     else:
         assert G.rowPatches == 0 and G.triggerCalls == 0, "key items not in the pool: the game's own key stays"
     assert (G.hammerPatches or 0) == (1 if keyitems == "1" else 0), G.hammerPatches
+    TITAN_SUMMON = 431040
+    assert list(G.esperGrants.values()) == [TITAN_SUMMON], "the esper item, once"
+    assert G.esperRowPatches == (1 if keyitems == "1" else 0), G.esperRowPatches
+    assert G.summonsSiren is False, "the bosses are off: Siren was there from the start"
 inbox("seed\tS107v:0:1\ncfg\topenworld\t1\n", "w")
 L, G = boot5("SD_107_v0311", "0", {})
 L.globals().G = G

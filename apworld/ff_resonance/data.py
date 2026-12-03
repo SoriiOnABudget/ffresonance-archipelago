@@ -871,7 +871,13 @@ ITEMS = {1001: {'category': 'consumable', 'count': 1, 'game_id': 1, 'kind': 'ite
  900000500: {'category': 'gil', 'count': 500, 'game_id': 0, 'kind': 'gil', 'name': '500 Gil'},
  900000800: {'category': 'gil', 'count': 800, 'game_id': 0, 'kind': 'gil', 'name': '800 Gil'},
  900001500: {'category': 'gil', 'count': 1500, 'game_id': 0, 'kind': 'gil', 'name': '1500 Gil'},
- 900002500: {'category': 'gil', 'count': 2500, 'game_id': 0, 'kind': 'gil', 'name': '2500 Gil'}}
+ 900002500: {'category': 'gil', 'count': 2500, 'game_id': 0, 'kind': 'gil', 'name': '2500 Gil'},
+ 900430980: {'category': 'esper', 'count': 1, 'game_id': 430980, 'kind': 'esper', 'name': 'Siren'},
+ 900430990: {'category': 'esper', 'count': 1, 'game_id': 430990, 'kind': 'esper', 'name': 'Ifrit'},
+ 900431000: {'category': 'esper', 'count': 1, 'game_id': 431000, 'kind': 'esper', 'name': 'Shiva'},
+ 900431010: {'category': 'esper', 'count': 1, 'game_id': 431010, 'kind': 'esper', 'name': 'Ramuh'},
+ 900431030: {'category': 'esper', 'count': 1, 'game_id': 431030, 'kind': 'esper', 'name': 'Odin'},
+ 900431040: {'category': 'esper', 'count': 1, 'game_id': 431040, 'kind': 'esper', 'name': 'Titan'}}
 
 # Chest locations: key (as the mod reports it), name, region, row, AP id, vanilla AP item
 CHESTS = [{'area': 'Grandshelt',
@@ -12342,6 +12348,9 @@ SHOPS = [{'area': 'Grandshelt',
   'vanilla': 12046001}]
 
 GAIA_HAMMER_ITEM = 10499001
+
+# The espers that are items with include_espers on (round 143)
+ESPER_ITEMS = [900430980, 900430990, 900431000, 900431010, 900431030, 900431040]
 
 # Chests and shinies that keep vanilla key items or valuables: not locations
 KEPT_VANILLA = ['shiny:3001:80']

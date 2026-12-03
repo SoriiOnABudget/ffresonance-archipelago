@@ -6,8 +6,8 @@ from typing import TYPE_CHECKING
 from BaseClasses import Item, ItemClassification, LocationProgressType
 from Options import OptionError
 
-from .data import (ADAMANTITE_ITEM, AIRSHIP_ITEM, BOSSES, CAPABILITIES, CHOCOBO_ITEM, CONTINENT_UNLOCKS, FILLER_VALUE, FORGE,
-                   FRAGMENT_ITEM, GAIA_HAMMER_ITEM, ITEMS, MAGICITE_ITEMS, POOL_ADDITIONS, PROGRESSION, RADAR_ITEM, RADAR_PARTS,
+from .data import (ADAMANTITE_ITEM, AIRSHIP_ITEM, BOSSES, CAPABILITIES, CHOCOBO_ITEM, CONTINENT_UNLOCKS, ESPER_ITEMS,
+                   FILLER_VALUE, FORGE, FRAGMENT_ITEM, GAIA_HAMMER_ITEM, ITEMS, MAGICITE_ITEMS, POOL_ADDITIONS, PROGRESSION, RADAR_ITEM, RADAR_PARTS,
                    UNIT_ITEM_BASE)
 
 if TYPE_CHECKING:
@@ -38,6 +38,8 @@ CLASSIFICATIONS = {
     "fragment": ItemClassification.progression,
     "vehicle": ItemClassification.progression,
     "radar": ItemClassification.progression,
+    # Round 143: no logic reads a summon yet.
+    "esper": ItemClassification.useful,
 }
 
 item_name_groups: dict[str, set[str]] = {
@@ -48,6 +50,7 @@ item_name_groups: dict[str, set[str]] = {
     "Visions": {i["name"] for i in ITEMS.values() if i["category"] == "vision"},
     "Key Items": {i["name"] for i in ITEMS.values() if i["category"] == "key"},
     "Continent Unlocks": {i["name"] for i in ITEMS.values() if i["category"] == "continent"},
+    "Esper Summons": {i["name"] for i in ITEMS.values() if i["category"] == "esper"},
 }
 
 FILLER_NAMES = sorted(item_name_groups["Consumables"])
@@ -123,6 +126,9 @@ def create_all_items(world: FFResonanceWorld) -> None:
     # the pool already.
     held = set(pool_ids)
     extra = [ap_id for ap_id in progression_ids(world) if ap_id not in held] + list(world.extra_items)
+    # Round 143 (the user): with the espers on, Siren and the five esper fights' summons are items.
+    if world.options.include_espers:
+        extra += ESPER_ITEMS
     filler_at = [i for i, ap_id in enumerate(pool_ids) if ITEMS[ap_id]["category"] in FILLER_CATEGORIES]
     if len(extra) > len(filler_at):
         raise OptionError(f"{world.player_name}: {len(extra)} items to add, but only {len(filler_at)} "

@@ -5083,27 +5083,90 @@ function G.MoveZone(a, move, step)
     return string.format("zone %d moved from %.0f, %.0f, %.0f to %.0f, %.0f, %.0f", move.uid, at.X, at.Y, at.Z, now.X, now.Y, now.Z)
 end
 
--- Grant Siren's esper summon ability directly to both Finas (units 1003 and 1006: command ability
--- 6 + ability 430980), since flag 90 alone does not unlock the summon command. Idempotent.
-local SIREN_UNITS, SIREN_ABILITIES, SIREN_COMMANDS = { 1003, 1006 }, { 6, 430980 }, { 6 }
+-- An esper in the summon menu is an ability on both Finas (units 1003 and 1006), with the summon
+-- command (6) as an ability and as a command, as Siren's row C01_037_01 adds them; flag 90 alone
+-- does nothing (round 46). Round 143 (the user): with the espers on, Siren and the five esper
+-- fights' summons are items, and their win rows (`rows`, row -> the summon it adds) add none.
+-- `all`: every esper's summon, Carbuncle, Leviathan and Bahamut too.
+G.ESPER = { units = { 1003, 1006 }, command = 6, siren = 430980, sirenBoss = 3030,
+            rows = { Summon620_Ramuh_03 = 431010, Summon680_Titan_04_01 = 431040, Summon630_Ifrit_04_01 = 430990,
+                     Summon640_Shiva_03_01 = 431000, Summon670_Odin_04 = 431030 },
+            all = { 430980, 430990, 431000, 431010, 431020, 431030, 431040, 431050, 431060 } }
+-- Returns true when it added `value`.
 local function AppendOnce(list, value)
     for i = 1, #list do
-        if Int(list[i]) == value then return end
+        if Int(list[i]) == value then return false end
     end
     local n = #list
     local _ = list[n + 1]    -- reading one past the end grows a UE4SS TArray
     list[n + 1] = value
+    return true
 end
-local function GrantSiren(sd)
-    local ok = true
-    for _, unit in ipairs(SIREN_UNITS) do
+-- Puts an esper's summon on both Finas. Returns ok (nil with no save) and the entries added.
+function G.GrantEsper(ability, sd)
+    sd = sd or G.SaveData()
+    if not sd then return nil, 0 end
+    local ok, added = true, 0
+    for _, unit in ipairs(G.ESPER.units) do
         local entry = UnitEntry(sd, unit)
         ok = ok and entry ~= nil and pcall(function()
-            for _, id in ipairs(SIREN_ABILITIES) do AppendOnce(entry.activeSkillIdList, id) end
-            for _, id in ipairs(SIREN_COMMANDS) do AppendOnce(entry.commandSkillIdList, id) end
+            for _, id in ipairs({ G.ESPER.command, ability }) do
+                if AppendOnce(entry.activeSkillIdList, id) then added = added + 1 end
+            end
+            if AppendOnce(entry.commandSkillIdList, G.ESPER.command) then added = added + 1 end
         end)
     end
-    return ok, "Siren: summon abilities on both Finas"
+    return ok, added
+end
+local function GrantSiren(sd)
+    return (G.GrantEsper(G.ESPER.siren, sd)), "Siren: summon abilities on both Finas"
+end
+-- Round 143: the esper fights' win rows add the summon command in place of their summon. Twice is
+-- as in the game: Ramuh's row adds the command again after Siren's. Returns the entries written.
+function G.EsperRowsPatch()
+    local written, keys = 0, {}
+    for key in pairs(G.ESPER.rows) do keys[#keys + 1] = key end
+    table.sort(keys)
+    EachTalkRow(function(key, row)
+        local units = row.AbilitySettings.UnitSettings
+        for u = 1, #units do
+            local list = units[u].AddAbilities
+            for i = 1, #list do
+                if Int(list[i]) == G.ESPER.rows[key] then
+                    list[i] = G.ESPER.command
+                    written = written + 1
+                end
+            end
+        end
+    end, keys)
+    return written
+end
+-- Round 143 (the user): no Siren at the start when her fight is a location. Returns what was added
+-- now: Siren once her fight is won (with `siren`), and the summon command for a Fina who has a
+-- summon but not the command (only Siren's row adds it, and Ramuh can come first now).
+function G.SummonsTick(siren)
+    local sd, added = G.SaveData(), {}
+    if not sd then return added end
+    if siren and G.GetFlag(G.STORY_BOSSES[G.ESPER.sirenBoss].flag) == true and select(2, G.GrantEsper(G.ESPER.siren, sd)) > 0 then
+        added[#added + 1] = "Siren"
+    end
+    for _, unit in ipairs(G.ESPER.units) do
+        local entry = UnitEntry(sd, unit)
+        pcall(function()
+            local have = {}
+            for i = 1, #entry.activeSkillIdList do have[Int(entry.activeSkillIdList[i])] = true end
+            for _, id in ipairs(G.ESPER.all) do
+                if have[id] then
+                    if AppendOnce(entry.commandSkillIdList, G.ESPER.command) then
+                        AppendOnce(entry.activeSkillIdList, G.ESPER.command)
+                        added[#added + 1] = "the summon command for unit " .. unit
+                    end
+                    return
+                end
+            end
+        end)
+    end
+    return added
 end
 
 -- Round 121 (idea 40): skills a story row gives for good, which the open start skips. Each is added
@@ -5370,7 +5433,8 @@ function G.SkipPrologue(opts)
     if opts and opts.openStart then
         step(G.MarkChatsPlayed(sd))
         step(EnableOpenWorld(sd))
-        step(GrantSiren(sd))
+        -- Round 143 (the user): with the bosses on, Siren comes from her fight (or her item).
+        if opts.siren ~= false then step(GrantSiren(sd)) end
         -- Reset every unit to level 1; units joining later scale to the party's current average level.
         local bad = {}
         for _, id in ipairs(ALL_PARTY_MEMBERS) do
@@ -5846,7 +5910,8 @@ end
 -- and report lines.
 function G.NewStartFinish(opts)
     local party = opts.party or SKIP_PARTY
-    local ok, report = G.SkipPrologue({ inventory = false, openStart = true, party = party, arrival = opts.arrival })
+    local ok, report = G.SkipPrologue({ inventory = false, openStart = true, party = party, arrival = opts.arrival,
+                                        siren = opts.siren })
     local okGear, gear = NewStartEquip(G.SaveData(), party)
     report[#report + 1] = (okGear and "ok   " or "FAIL ") .. gear
     local okBag, bag = NewStartBag(party)

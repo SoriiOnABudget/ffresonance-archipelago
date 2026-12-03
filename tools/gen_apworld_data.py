@@ -180,6 +180,10 @@ GENERIC_PLACE_NAMES = {"Dungeon", "Shipyard", "Slums"}
 # Progression items (world 0.3.0).
 UNIT_ITEM_BASE = 800_000_000       # AP id of a party member: base + unit id
 CONTINENT_ITEM_BASE = 700_000_000  # AP id of a continent's unlock: base + its event flag
+# Round 143 (the user): with the espers on, each esper whose fight is a location is an item. Its
+# game id is the summon ability its win row adds to both Finas (AbilitySettings in the talk tables).
+ESPER_ITEM_BASE = 900_000_000      # AP id of an esper: base + its summon ability
+ESPERS = {430980: "Siren", 431010: "Ramuh", 431040: "Titan", 430990: "Ifrit", 431000: "Shiva", 431030: "Odin"}
 # Maps with no route on the open world start (world 0.4.0, from data/game/transitions.tsv and the
 # talk event table). Their chests held filler only, until play showed most of them open: the
 # Earth Shrine's inner part (3000, round 44), Fina's Psyche (3211, 3212, behind Tellus, round 71)
@@ -798,6 +802,11 @@ def main() -> None:
         items[ap_id] = {"name": units[unit_id]["name"], "kind": "unit", "game_id": unit_id, "count": 1,
                         "category": "party"}
         progression["party"].append(ap_id)
+    esper_items = []
+    for ability, name in ESPERS.items():
+        ap_id = ESPER_ITEM_BASE + ability
+        items[ap_id] = {"name": name, "kind": "esper", "game_id": ability, "count": 1, "category": "esper"}
+        esper_items.append(ap_id)
     # The sanctum crystals (data/crystals.tsv): a location each, with no vanilla item of their own
     # to add, since their visions are already in the pool. The door into the sanctum decides the
     # continent. Round 63: the airship landing points did before, and their ids do not match the
@@ -1270,6 +1279,8 @@ def main() -> None:
         f.write("# Shopsanity: every slot of a shop open at story 8000, keyed by shop and item (Stage C)\n")
         f.write("SHOPS = " + pprint.pformat(shop_slots, width=110, sort_dicts=True) + "\n\n")
         f.write(f"GAIA_HAMMER_ITEM = {GAIA_HAMMER * 1000 + 1}\n\n")
+        f.write("# The espers that are items with include_espers on (round 143)\n")
+        f.write(f"ESPER_ITEMS = {sorted(esper_items)!r}\n\n")
         f.write("# Chests and shinies that keep vanilla key items or valuables: not locations\n")
         f.write("KEPT_VANILLA = " + pprint.pformat(sorted(e["key"] for e in kept_chests + kept_shinies), width=110) + "\n\n")
         f.write("# Chest table rows with no box placed on any map: not locations\n")
