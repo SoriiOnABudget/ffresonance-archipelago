@@ -2084,17 +2084,19 @@ function G.ChestPopup(text, span, dialog)
     if nameLines then
         local P, was = G.POPUP_COLORS, G.feedTrace
         G.feedTrace, P.trace = P.trace, nil
-        local tree, added, failed = nil, {}, false
+        local tree, added, failed, names = nil, {}, false, 0
         pcall(function() tree = msg:GetOuter() end)
         for _, picked in ipairs(nameLines) do
-            local row, slot = feed.row(picked.line, picked.span, P.LOOK, tree), nil
+            local row, slot
+            if picked.span then row = feed.row(picked.line, picked.span, P.LOOK, tree) else row = feed.text(picked.line, P.LOOK, tree) end
             step("pop-up: add the coloured line (AddChildToVerticalBox)")
             if not (row and pcall(function() slot = parent:AddChildToVerticalBox(row) end) and slot) then
                 failed = true
                 break
             end
             pcall(function() slot:SetHorizontalAlignment(P.CENTER) end)
-            if #added > 0 then pcall(function() slot:SetPadding(P.GAP) end) end
+            if #added > 0 and not picked.cont then pcall(function() slot:SetPadding(P.GAP) end) end
+            if not picked.cont then names = names + 1 end
             added[#added + 1] = row
         end
         if failed then
@@ -2104,7 +2106,8 @@ function G.ChestPopup(text, span, dialog)
             how = ", the name plain (the coloured line could not be made)"
         else
             for _, row in ipairs(added) do rowPaths[#rowPaths + 1] = G.PathOf(row) end
-            how = #added > 1 and ", the names in their colours" or ", the name in its colour"
+            how = (names > 1 and ", the names in their colours" or ", the name in its colour")
+                .. (#added > names and (" (" .. #added .. " rows)") or "")
         end
         step("pop-up: done")
         G.feedTrace = was
@@ -2200,7 +2203,7 @@ function G.PopupSplit(text, span)
         end
         if found then
             found.taken = true
-            picked[#picked + 1] = { line = l, span = found }
+            for _, piece in ipairs(G.PopupWrap(l, found)) do picked[#picked + 1] = piece end
         else
             lines[#lines + 1] = l
         end
@@ -2208,6 +2211,36 @@ function G.PopupSplit(text, span)
     for _, s in ipairs(wanted) do s.taken = nil end
     if #picked == 0 then return nil end
     return table.concat(lines, "\n"), picked
+end
+
+-- Round 144 (the user): a long name ran out of the pop-up's frame, as our rows do not wrap. A name's
+-- line longer than WRAP bytes is broken at spaces into rows of its own, each with its part of the
+-- name coloured (`span`), or none for a part with no name in it. Rows after the first are `cont`.
+G.POPUP_COLORS.WRAP = 44
+function G.PopupWrap(line, span)
+    local width = G.POPUP_COLORS.WRAP
+    if #line <= width then return { { line = line, span = span } } end
+    local from, to = line:find(span.text, 1, true)
+    local pieces, start = {}, 1
+    while start <= #line do
+        local stop = math.min(#line, start + width - 1)
+        if stop < #line then
+            local cut = line:sub(start, stop + 1):match("^.*() ")
+            if cut and cut > 1 then
+                stop = start + cut - 2
+            else
+                -- One long word: cut it between UTF-8 characters, not inside one.
+                while stop > start and line:byte(stop + 1) >= 0x80 and line:byte(stop + 1) < 0xC0 do stop = stop - 1 end
+            end
+        end
+        local a, b = math.max(start, from), math.min(stop, to)
+        local part = a <= b and line:sub(a, b):match("^%s*(.-)%s*$") or ""
+        pieces[#pieces + 1] = { line = line:sub(start, stop):match("^(.-)%s*$"), cont = #pieces > 0,
+                                span = part ~= "" and { text = part, flags = span.flags, color = span.color } or nil }
+        start = stop + 1
+        while line:sub(start, start) == " " do start = start + 1 end
+    end
+    return pieces
 end
 
 -- Makes the item line visible again once the pop-up has closed. Call every tick, or force = true

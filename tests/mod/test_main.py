@@ -126,6 +126,7 @@ G.GIFTS = { { key = "gift:1400", flag = 1400, row = "FEV_Town_01Gra_05_981_01", 
             { key = "ship:946", flag = 946, row = "GimEv_MerchantShip_Buy_02", map = 1000, ship = "BP_MapGimmick_MerchantShip_C_3",
               price = 40000, offer = "GimEv_MerchantShip_005" } }
 function G.ShipOfferLine(label, price) return label .. " for " .. price end
+G.SHIP_TEXT = { own = {} }
 G.TALK_COLORS, G.ARENA_COLORS = { rows = {} }, { rows = {} }
 function G.TalkLineColors(spans) G.talkSpans = spans; return {} end
 function G.ArenaRewardColors(spans) G.arenaSpans = spans; return {} end
@@ -3263,6 +3264,13 @@ assert L.eval("G.shipLines.GimEv_MerchantShip_005") == "Bob's Cloak for 40000", 
 # Round 141 (the user): off the field on the world map, the fast tick colours the offer's item
 L.execute("G.talkSpans = nil; fastFn()")
 assert L.eval('G.talkSpans["Bob\'s Cloak for 40000"].text') == "Cloak"
+# Round 144 (the user): ship 2's talk showed the game's own line. That line shows ours too.
+GAME_OFFER = "Got an ancient cloak! Yers for 40,000 gil!"
+L.execute(f'G.SHIP_TEXT.own.GimEv_MerchantShip_005 = "{GAME_OFFER}"')
+tick(1)
+L.execute("G.talkSpans = nil; fastFn()")
+assert L.eval(f'G.talkSpans["{GAME_OFFER}"].show') == "Bob's Cloak for 40000"
+assert L.eval(f'G.talkSpans["{GAME_OFFER}"].text') == "Cloak"
 L.execute("G.wonFlags[946] = true")
 tick(4)
 assert "check\tship:946\n" in read("ap_out.txt") and len(G.popups) == written + 2, "the check writes no second pop-up"

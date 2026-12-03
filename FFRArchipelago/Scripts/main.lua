@@ -913,6 +913,10 @@ function state.shipTextTick()
                 parts[#parts + 1] = lines[g.offer]
                 state.shipSpans = state.shipSpans or {}
                 state.shipSpans[lines[g.offer]] = { text = s.item, flags = s.flags }
+                -- Round 144 (the user): ship 2's talk showed the game's own line, likely from the table
+                -- loaded again as the talk began, before the next write. The game's line shows ours.
+                local own = game.SHIP_TEXT.own[g.offer]
+                if own then state.shipSpans[own] = { show = lines[g.offer], text = s.item, flags = s.flags } end
                 state.shipMap = g.map
             end
         end
@@ -920,8 +924,13 @@ function state.shipTextTick()
     local sig = table.concat(parts, "|")
     if sig == state.shipTextSig and state.ticks % state.PRIZE_EVERY ~= 1 then return end
     local written = game.ShipOfferText(lines)
-    if sig ~= state.shipTextSig and written > 0 then
+    -- `shipTextNamed`: the first write can come ticks after the signature, once the strings load.
+    if written > 0 and (sig ~= state.shipTextSig or not state.shipTextNamed) then
         log("ships: " .. written .. " offers " .. (#parts > 0 and "name the location's item" or "back to the game's own"))
+        state.shipTextNamed = #parts > 0
+    elseif written > 0 and not state.shipTextAgainLogged then
+        state.shipTextAgainLogged = true
+        log("ships: " .. written .. " offers written again: the game had its own lines back (logged once)")
     end
     state.shipTextSig = #parts > 0 and sig or nil
 end
@@ -2616,7 +2625,7 @@ local function tick()
                 end
                 if newSave and (seedCfg.esperitems or 0) >= 1 then
                     local okRows, written = pcall(game.EsperRowsPatch)
-                    log("espers: " .. tostring(written) .. " win rows add no summon" .. (okRows and "" or " (failed)"))
+                    log("espers: " .. tostring(written) .. " summons taken out of their rows (both Finas, each table)" .. (okRows and "" or " (failed)"))
                 end
                 if newSave then state.arenaPatch() end
                 if newSave and (seedCfg.arms or 0) >= 1 then

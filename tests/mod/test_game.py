@@ -766,6 +766,27 @@ assert L.eval(f"(select(1, {SPLIT_TWO}))") == "You found:"
 assert L.eval(f"#(select(2, {SPLIT_TWO}))") == 2
 assert L.eval(f"(select(2, {SPLIT_TWO}))[2].line") == "Alice's Hookshot" and L.eval(f"(select(2, {SPLIT_TWO}))[2].span.text") == "Hookshot"
 assert L.eval('G.PopupSplit("You found:\\nPotion", { text = "Ether", flags = 0 })') is None, "a span not in the text"
+# Round 144 (the user): a long name ran out of the pop-up. It is broken at spaces into rows of
+# at most WRAP bytes, each with its part of the name coloured.
+LONG_NAME = "Help I'm Trapped in This Game and this is the only Way i Know how to Contact you Please get Me Out"
+assert L.eval("G.POPUP_COLORS.WRAP") == 44
+L.execute(f'longSplit = {{ G.PopupSplit("You found Rat\'s:\\n{LONG_NAME}", {{ text = "{LONG_NAME}", flags = 1 }}) }}')
+assert L.eval("longSplit[1]") == "You found Rat's:"
+pieces = [(L.eval(f"longSplit[2][{i}].line"), L.eval(f"longSplit[2][{i}].span.text"), L.eval(f"longSplit[2][{i}].cont"))
+          for i in range(1, L.eval("#longSplit[2]") + 1)]
+assert " ".join(p[0] for p in pieces) == LONG_NAME, pieces
+assert all(len(p[0]) <= 44 and p[0] == p[1] for p in pieces), pieces
+assert [p[2] for p in pieces] == [False] + [True] * (len(pieces) - 1), pieces
+assert pieces[0][0] == "Help I'm Trapped in This Game and this is"
+# Only the name is coloured: a long line's words before it are a row with no span
+L.execute(f'prefixSplit = select(2, G.PopupSplit("You found:\\nAlice\'s Sword of the Endless Northern Winter Storms", {{ text = "Sword of the Endless Northern Winter Storms", flags = 1 }}))')
+assert L.eval("prefixSplit[1].line") == "Alice's Sword of the Endless Northern Winter"
+assert L.eval("prefixSplit[1].span.text") == "Sword of the Endless Northern Winter"
+assert L.eval("prefixSplit[2].line") == "Storms" and L.eval("prefixSplit[2].span.text") == "Storms"
+QUOTES = "\u2019" * 20
+L.execute(f'wordSplit = G.PopupWrap("{QUOTES}", {{ text = "{QUOTES}" }})')
+assert L.eval("#wordSplit") == 2 and L.eval("#wordSplit[1].line") == 42, "one word of 60 bytes: cut between characters"
+assert L.eval("wordSplit[1].line") + L.eval("wordSplit[2].line") == QUOTES
 L.execute("G.POPUP_COLORS.on = false")
 # Round 91 probe: with colours on, the pop-up's name line becomes our own row under the message,
 # centred and styled as the message's text; it goes when the pop-up closes
@@ -809,6 +830,15 @@ assert L.eval("rich:GetParent().kids[3].slot.pad") is None, "no space above the 
 assert L.eval("rich:GetParent().kids[4].slot.pad.Top") == POPUP_NAME_GAP
 L.execute("rich.shown = false; G.ChestPopupRestore()")
 assert L.eval("#rich:GetParent().kids") == 2, "both rows gone with the pop-up"
+# Round 144: a long name in three rows, with no gap between its own rows
+L.execute('rich.text, rich.shown, popupLine.vis = "You obtained the following:", true, 0')
+ok, detail = L.execute(f'return G.ChestPopup("You found Rat\'s:\\n{LONG_NAME}", {{ text = "{LONG_NAME}", flags = 1 }})')
+assert ok is True and detail == "text set, item line hidden, the name in its colour (3 rows)", detail
+assert L.eval("#rich:GetParent().kids") == 5
+assert all(L.eval(f"rich:GetParent().kids[{i}].slot.pad") is None for i in (3, 4, 5)), "one name: no gaps"
+assert L.eval("rich:GetParent().kids[5].kids[1].ColorAndOpacity.SpecifiedColor.R") == PLUM_R
+L.execute("rich.shown = false; G.ChestPopupRestore()")
+assert L.eval("#rich:GetParent().kids") == 2, "all three rows gone with the pop-up"
 # Round 99: a quest's stat bonus and "You can now summon..." came next in the same open dialog,
 # with our names still under them. The rows go when the message changes; the item line stays
 # hidden until the dialog closes.
