@@ -126,6 +126,9 @@ G.GIFTS = { { key = "gift:1400", flag = 1400, row = "FEV_Town_01Gra_05_981_01", 
             { key = "ship:946", flag = 946, row = "GimEv_MerchantShip_Buy_02", map = 1000, ship = "BP_MapGimmick_MerchantShip_C_3",
               price = 40000, offer = "GimEv_MerchantShip_005" } }
 function G.ShipOfferLine(label, price) return label .. " for " .. price end
+G.TALK_COLORS, G.ARENA_COLORS = { rows = {} }, { rows = {} }
+function G.TalkLineColors(spans) G.talkSpans = spans; return {} end
+function G.ArenaRewardColors(spans) G.arenaSpans = spans; return {} end
 function G.ShipOfferText(lines)
   G.shipLines = lines
   local n = 0
@@ -3241,6 +3244,9 @@ assert len(G.popups) == written + 2 and G.popups[written + 2] == "You found Bob'
 assert any("chest pop-up for ship:946 before its check (800 away)" in x for x in logs()), logs()
 # Round 139 (the user): the ship's offer names the item, with the player for another player's
 assert L.eval("G.shipLines.GimEv_MerchantShip_005") == "Bob's Cloak for 40000", "the offer's line"
+# Round 141 (the user): off the field on the world map, the fast tick colours the offer's item
+L.execute("G.talkSpans = nil; fastFn()")
+assert L.eval('G.talkSpans["Bob\'s Cloak for 40000"].text') == "Cloak"
 L.execute("G.wonFlags[946] = true")
 tick(4)
 assert "check\tship:946\n" in read("ap_out.txt") and len(G.popups) == written + 2, "the check writes no second pop-up"
@@ -3789,6 +3795,12 @@ tick(2)
 out = read("ap_out.txt")
 assert "check\tarena:2\n" in out and "check\tarena:7\n" in out, out
 assert "arena:12" not in out, "rank 3 is not in the seed"
+# Round 141 (the user): in the Colosseum, off the field, the detail's first-time rewards are the
+# scouted items, by battle
+inbox(b64_scout("arena:7", "Hookshot", "Alice", 2, 0), "a")
+tick(1)
+L.execute("G.onField = false; function G.OnField() return G.onField end; G.arenaSpans = nil; fastFn()")
+assert L.eval("G.arenaSpans[7].show") == "Alice's Hookshot" and L.eval("G.arenaSpans[7].text") == "Hookshot"
 # Clears won in the Colosseum stay once the player walks out
 L.execute(f"G.map = {KOLOBOS_RUINS}")
 tick(4)

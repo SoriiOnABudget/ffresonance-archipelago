@@ -951,6 +951,73 @@ lines = list(L.eval("(G.QuestRewardColors(questSpans))").values())
 assert "dropped 1 rows whose line is gone" in lines, lines
 assert L.eval("lookups") == 0, "no look-up of a freed line's widgets"
 assert L.eval("next(G.QUEST_COLORS.rows)") is None
+# Round 141 (the user): the Colosseum's battle detail shows the Archipelago item as the first-time
+# reward. Its reward lines are laid out as the Quests screen's; the one showing the stand-in's name
+# (no battle's own reward is a Potion) is the first-time reward of the battle the detail names.
+BRAWLER_3, BRAWLER_4 = 7, 8
+L.execute(r"""
+local function live(t) t.IsValid = function() return true end; t.HasAnyInternalFlags = function() return false end
+  t.HasAnyFlags = function() return false end; t.IsVisible = function() return true end; return t end
+arenaName = "Brawler Battle 3"
+arenaDetail = live({ path = "/Engine/Transient.WBP_Coliseum_Detail_C_1",
+  Name = { GetText = function() return { ToString = function() return arenaName end } end } })
+fakePaths[G.ARENA.tables[1]] = { IsValid = function() return true end, ForEachRow = function(_, fn)
+  fn(nil, { ID = 7, BattleName = { ToString = function() return "Brawler Battle 3" end } })
+  fn(nil, { ID = 8, BattleName = { ToString = function() return "Brawler Battle 4" end } }) end }
+rewardLine.CommonTextBlock_194 = rewardBlock
+rewardBlock.parentWidget, rewardSlot.content, rewardBlock.text = rewardSlot, rewardBlock, "Potion"
+local oldFAO11 = FindAllOf
+function FindAllOf(c)
+  if c == "WBP_Coliseum_Detail_C" then return { arenaDetail } end
+  if c == "WBP_Quest_Reward_Item_C" then return { rewardLine } end
+  return oldFAO11(c)
+end
+arenaSpans = { [7] = { show = "Alice's Hookshot", text = "Hookshot", flags = 2 } }
+""")
+lines = list(L.eval("(G.ArenaRewardColors(arenaSpans))").values())
+assert lines == ["coloured: Potion (in a NamedSlot, in its place)"], lines
+assert [L.eval(f"rewardSlot.content.kids[{i}].text") for i in (1, 2)] == ["Alice's ", "Hookshot"]
+assert L.eval("rewardSlot.content.kids[2].ColorAndOpacity.SpecifiedColor.R") == SLATEBLUE_R
+assert list(L.eval("(G.ArenaRewardColors(arenaSpans))").values()) == [], "once"
+L.execute('arenaName = "Brawler Battle 4"')
+lines = list(L.eval("(G.ArenaRewardColors(arenaSpans))").values())
+assert lines == ["taken out: Potion"] and L.eval("rewardSlot.content == rewardBlock") is True, "a battle with no location: the game's"
+assert L.eval(f"G.ArenaBattleByName('Brawler Battle 4')") == BRAWLER_4
+# Round 141 (the user): a merchant ship's offer with the item in its colour. The talk window's line
+# (m_pTextBlock, a rich text block) is hidden and our row goes after it in its VerticalBox.
+L.execute(r"""
+local function live(t) t.IsValid = function() return true end; t.HasAnyInternalFlags = function() return false end
+  t.HasAnyFlags = function() return false end; t.IsVisible = function() return true end; return t end
+talkBox = live({ kids = {}, cls = "VerticalBox", path = "/Engine/Transient.WBP_TalkWindow_C_1.WidgetTree.VerticalBox_0" })
+function talkBox:AddChild(w) self.kids[#self.kids + 1] = w; return { IsValid = function() return true end } end
+function talkBox:GetClass() return { GetFName = function() return { ToString = function() return "VerticalBox" end } end } end
+function talkBox:GetFullName() return "VerticalBox " .. self.path end
+talkBlock = live({ vis = 0, text = "Got me Alice's Hookshot here! Yers for 40,000 gil!",
+  path = "/Engine/Transient.WBP_TalkWindow_C_1.WidgetTree.m_pTextBlock" })
+function talkBlock:GetText() local me = self return { ToString = function() return me.text end } end
+function talkBlock:GetParent() return talkBox end
+function talkBlock:GetOuter() return hudTree end
+function talkBlock:GetVisibility() return self.vis end
+function talkBlock:SetVisibility(v) self.vis = v end
+function talkBlock:GetFullName() return "CPP_GradualTextBlock " .. self.path end
+talkBox.kids[1] = talkBlock
+talkWindow = live({ m_pTextBlock = talkBlock, path = "/Engine/Transient.WBP_TalkWindow_C_1" })
+function talkWindow:GetFullName() return "WBP_TalkWindow_C " .. self.path end
+local oldFAO12 = FindAllOf
+function FindAllOf(c) if c == "WBP_TalkWindow_C" then return { talkWindow } end return oldFAO12(c) end
+talkSpans = { ["Got me Alice's Hookshot here! Yers for 40,000 gil!"] = { text = "Hookshot", flags = 2 } }
+""")
+lines = list(L.eval("(G.TalkLineColors(talkSpans))").values())
+assert lines == ["coloured: Got me Alice's Hookshot here! Yers for 40,000 gil! (in a VerticalBox)"], lines
+assert L.eval("talkBlock.vis") == 1 and L.eval("#talkBox.kids") == 2, "the game's line hidden, ours after it"
+assert [L.eval(f"talkBox.kids[2].kids[{i}].text") for i in (1, 2, 3)] == ["Got me Alice's ", "Hookshot", " here! Yers for 40,000 gil!"]
+assert L.eval("talkBox.kids[2].kids[2].ColorAndOpacity.SpecifiedColor.R") == SLATEBLUE_R
+TALK_SIZE = 22
+assert L.eval("talkBox.kids[2].kids[1].Font.Size") == TALK_SIZE, "the talk window's size"
+L.execute('talkBlock.text = "Come back anytime!"')
+lines = list(L.eval("(G.TalkLineColors(talkSpans))").values())
+assert lines == ["taken out: Got me Alice's Hookshot here! Yers for 40,000 gil!"], lines
+assert L.eval("talkBlock.vis") == 0, "the next line is the game's"
 
 # the quest-notice banner try
 L.execute(r"""

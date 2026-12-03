@@ -2316,3 +2316,22 @@ The door is not judged by place, so the lift's height is not it. The fight's con
 - `tools/gen_from_dump.py` writes `data/game/shop_npcs.tsv` (each NPC's shop, counters opened into their lists, with its visible condition). A shop slot is a location only if an NPC opens its shop at the open start (`open_shops` in `tools/gen_apworld_data.py`); boss logic counts gear only from those shops too. Shopsanity has 434 slots (was 534). Immune Poison lost Kolobos's shop and Resist Wind the airship's for one item each, sold only in the dropped lists.
 
 **Other log lines, not looked at yet:** on a reload of slot 2, Crystal Tower chests logged "save says open, chest says closed; not sent" and then "chest pop-up for chest:3280:1: no chest pop-up on screen" (as in round 140 at 3190).
+
+## Round 142 (mod 0.64.2 build 38cdba47 tried, apworld 0.33.2 build 4fb5be51; built: mod 0.64.2 build f5099ab8)
+
+**Tested (the user, 2026-12-03, the round 141 seed):**
+- Merchant ship offers name the Archipelago item: passed (the user). They asked for the name in its colour, as everywhere else.
+- **Behemoth:** the fight now starts with its scripted lines, but Alluvion and Lux never attacked, so every hit still did 1 damage (the user).
+- The log showed `shops: 381 slots written` on the old seed, whose 100 slots no NPC sells. The user asked for the list, to release them.
+- The user asked for the Arena battle's Archipelago item in the Colosseum's battle detail, with an `ffrap_layout Potion`: the first-time reward line is a `WBP_Quest_Reward_Item_C` (`CommonTextBlock_194` in `WBP_IconEntryLayoutPanel_76`'s `Slot_33_Content`), as on the Quests screen.
+
+**Causes (off-line):**
+- Behemoth: battle script 8080 only plays talk row C08_808_01 at the start; the "after support" lines come from his AI (`BP_BtlUnitAI_422BehemothK`) as he takes damage. The support hits come from guest unit 1014 (Alluvion, an ally at level 55). The story's fight row C08_807_01 sets `GuestUnitSettings` to `{Type Set, UnitId 1014}`, and its win row C08_811_01 to `{Type Reset}` (`ETalkEventGuestUnitSettingType`: None 0, Set 1, Reset 2). The mod's fight row (C05_Library_EncountB) set no guest.
+- Ship offers: the talk window's line (`WBP_TalkWindow_C`'s `m_pTextBlock`, a `CPP_GradualTextBlock`) is a rich text block whose decorator (`RTBD_TextStyle_C`) has no colour styles, and the game's own text uses only `<text style="italic|bold">`. Colour markup could not be checked off-line.
+
+**Built (mod build f5099ab8; the apworld is unchanged):**
+- Behemoth's fight row puts guest 1014 in the party and his win row takes it out (`guest` in `G.STORY_BOSSES`, `G.GUEST_SETTING`). A pot's win row is put back to no guest with the rest of its row.
+- Ship offers: while the player talks to a ship (off the field, on the world map), the talk window's line is collapsed and a row of our TextBlocks goes after it in `VerticalBox_0`, with the item in its colour (`G.TalkLineColors`, in the fast tick). The font comes from the block's `DefaultTextStyleOverride` (size 22). The game's line comes back when the text changes.
+- Colosseum: on the battle detail (`WBP_Coliseum_Detail_C`), the battle is found by the name it shows (`Name`, matched to the rank tables' `BattleName`), and the reward line showing the stand-in's name ("Potion"; no battle's own reward is one) shows that battle's scouted item, its icon hidden (`G.ArenaRewardColors`, in the fast tick). A switch to another battle puts the game's rows back first.
+- `G.ColourTidy` now does the shared clean-up for the Quests screen, the talk window and the Colosseum.
+- `dist/unbuyable_shop_locations_4fb5be51.txt` lists the 100 locations round 141 took out, for the user to release on the old seed: the Village of Kol Item Shop (6), the Slums' Item (11), Weapon (3) and Armor (2) Shops, the Town of Mitra's Lucky Bell stall (1), and the "Armor and Accessory Shop" slots of Grandport Harbor (9), Olderion (5), Amore (9), Zoldaad (7), Felicitas (6), the Airship (15), Mysidia (8), Sunioo (7) and Sian (11).

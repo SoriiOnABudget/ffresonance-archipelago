@@ -898,12 +898,16 @@ end
 -- the table again.
 function state.shipTextTick()
     local lines, parts = {}, {}
+    state.shipSpans = nil
     if (seedCfg.ships or 0) >= 1 and sessionSave() then
         for _, g in ipairs(game.GIFTS) do
             local s = g.offer and state.scouts[g.key]
             if s then
                 lines[g.offer] = game.ShipOfferLine(s.own and s.item or (s.player .. "'s " .. s.item), g.price)
                 parts[#parts + 1] = lines[g.offer]
+                state.shipSpans = state.shipSpans or {}
+                state.shipSpans[lines[g.offer]] = { text = s.item, flags = s.flags }
+                state.shipMap = g.map
             end
         end
     end
@@ -914,6 +918,38 @@ function state.shipTextTick()
         log("ships: " .. written .. " offers " .. (#parts > 0 and "name the location's item" or "back to the game's own"))
     end
     state.shipTextSig = #parts > 0 and sig or nil
+end
+-- Round 141 (the user): a ship's offer with the item in its colour, while the player talks to a
+-- ship (off the field, on the world map); and the Colosseum's first-time rewards as the Archipelago
+-- items, in the Colosseum. Rows left from either are put back elsewhere. Logs each kind of line once.
+state.colourLogged = {}
+function state.colourLog(what, lines)
+    for _, line in ipairs(lines) do
+        local kind = line:match("^(%S+ ?%S*)") or line
+        if line:find("^not coloured") or not state.colourLogged[what .. kind] then log(what .. ": " .. line) end
+        state.colourLogged[what .. kind] = true
+    end
+end
+function state.talkColoursFast()
+    local talking = state.shipSpans and not game.OnField() and game.CurrentMap() == state.shipMap
+    if talking or next(game.TALK_COLORS.rows) ~= nil then
+        state.mark("fast: ship talk")
+        local ok, lines = pcall(game.TalkLineColors, talking and state.shipSpans or {}, nil)
+        if ok then state.colourLog("ship talk", lines) end
+    end
+    local arena = (seedCfg.arena or 0) >= 1 and game.CurrentMap() == game.ARENA.map and not game.OnField()
+    if arena or next(game.ARENA_COLORS.rows) ~= nil then
+        state.mark("fast: arena rewards")
+        local spans = {}
+        if arena then
+            for battle = 0, 5 * seedCfg.arena - 1 do
+                local s = state.scouts["arena:" .. battle]
+                if s then spans[battle] = { show = s.own and s.item or (s.player .. "'s " .. s.item), text = s.item, flags = s.flags } end
+            end
+        end
+        local ok, lines = pcall(game.ArenaRewardColors, spans, nil)
+        if ok then state.colourLog("arena rewards", lines) end
+    end
 end
 -- The Quests screen's Rewards with the item's name in its colour (on since round 96). Quiet but
 -- for its first line coloured and any it could not colour; ffrap_quest colors on logs it all.
@@ -4915,6 +4951,7 @@ local function fastTick()
         pcall(state.shopFast)
     end
     if not game.InGame() or state.inGameTicks <= SETTLE_TICKS or not sessionSave() then return end
+    state.talkColoursFast()
     if game.POPUP_COLORS.instant and not game.POPUP_COLORS.allHooked then
         local added = game.PopupHooks(state.popupHookHandlers)
         if added and #added > 0 then log("popup hooks: registered " .. table.concat(added, ", ")) end

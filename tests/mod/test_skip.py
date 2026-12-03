@@ -769,8 +769,10 @@ assert lua(guardian_win + ".OnFlagList[1]") == 916, "the Wind Shrine pot's row a
 # the story's. Behemoth takes Lasswell's fight and win rows, on the Crystal Tower's walkway beside
 # Dante's warp. The walkway has one entry; once won, that entry is a plain walkway again.
 L.execute("""
-talkRows.C05_Library_EncountB = { EventType = 0, encountGroupId = 9097, OnFlagList = arr({ 536 }) }
-talkRows.Gim_EV_Majipot_Delete_05 = { EventType = 0, OnFlagList = arr({ 918 }), ObtainItemList = arr({}, { ID = 0, Num = 0 }) }
+talkRows.C05_Library_EncountB = { EventType = 0, encountGroupId = 9097, OnFlagList = arr({ 536 }),
+  GuestUnitSettings = { Type = 0, UnitId = 0 } }
+talkRows.Gim_EV_Majipot_Delete_05 = { EventType = 0, OnFlagList = arr({ 918 }), ObtainItemList = arr({}, { ID = 0, Num = 0 }),
+  GuestUnitSettings = { Type = 0, UnitId = 0 } }
 mockMap = 3250""")
 ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
 assert " | " not in detail and detail.startswith("map 3250 group 9044"), detail
@@ -792,6 +794,12 @@ assert lua(walkway + ".m_EventList2[1].EventId:ToString()") == "C05_Library_Enco
 assert lua(walkway + ".m_PointID") == BEHEMOTH_POINT, "the walkway still goes on"
 assert lua("talkRows.C05_Library_EncountB.encountGroupId") == 9051
 assert lua("talkRows.Gim_EV_Majipot_Delete_05.OnFlagList[1]") == 1260
+# Round 141 (the user): the support hits come from the story's guest, Alluvion, whom the fight row
+# puts in the party (Set 1) and the win row takes out (Reset 2), as C08_807_01 and C08_811_01 do
+ALLUVION_GUEST, GUEST_SET, GUEST_RESET, GUEST_NONE = 1014, 1, 2, 0
+assert lua("talkRows.C05_Library_EncountB.GuestUnitSettings.Type") == GUEST_SET
+assert lua("talkRows.C05_Library_EncountB.GuestUnitSettings.UnitId") == ALLUVION_GUEST
+assert lua("talkRows.Gim_EV_Majipot_Delete_05.GuestUnitSettings.Type") == GUEST_RESET
 L.execute("sd.Progress.eventFlag[1261] = true")
 ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
 behemoth_part = next(p for p in detail.split(" | ") if p.startswith("map 3280 group 9051"))
@@ -802,6 +810,7 @@ L.execute("sd.Progress.eventFlag[1261] = false; storyActors.BP_MapTransitionTrig
 L.execute("mockMap = 1000")   # the world map: no story boss (3060 has Adrastea since round 121)
 ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
 assert ok is None and lua(pot) == 915, "off a story boss map, magic pot win row restores flag 915"
+assert lua("talkRows.Gim_EV_Majipot_Delete_05.GuestUnitSettings.Type") == GUEST_NONE, "the pot's row resets no guest"
 # Round 134, part fifteen: a fight row turns the fought flag on; it is cleared only when on
 L.execute("sd.Progress.eventFlag[1442] = true")
 assert L.execute("return G.ClearStoryBossFought()") is True and lua("sd.Progress.eventFlag[1442]") is False

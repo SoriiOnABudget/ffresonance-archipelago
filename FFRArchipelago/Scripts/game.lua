@@ -1626,7 +1626,10 @@ local function StyleLine(tb, look)
             source = guide and guide.Text_Name
         end
         if source then
-            local f = source.Font
+            local f
+            pcall(function() f = source.Font end)
+            -- Round 141: a rich text block (the talk window's) keeps its font in its default style.
+            if not (f and f.FontObject and f.FontObject:IsValid()) then f = source.DefaultTextStyleOverride.Font end
             if f.FontObject and f.FontObject:IsValid() then
                 fontObject, typeface = f.FontObject, f.TypefaceFontName
             end
@@ -2313,14 +2316,14 @@ function G.ColourRestore(C, blockPath, r)
 end
 -- Colours one reward line `w` if it shows a scouted label, putting back a row it showed before
 -- for another reward. Adds to `out` (lines for the log) and `seen` (what it found). Steps go to `say`.
-function G.QUEST_COLORS.line(w, spans, say, out, seen)
-    local Q = G.QUEST_COLORS
+function G.QUEST_COLORS.line(w, spans, say, out, seen, C)
+    local Q = C or G.QUEST_COLORS
     local block, how
-    pcall(function() block = w[Q.BLOCK] end)
+    pcall(function() block = w[G.QUEST_COLORS.BLOCK] end)
     how = "property"
     if not (block and Alive(block)) then
         block, how = nil, "slot"
-        pcall(function() block = w[Q.PANEL]:GetContentForSlot(FName(Q.SLOT)) end)
+        pcall(function() block = w[G.QUEST_COLORS.PANEL]:GetContentForSlot(FName(G.QUEST_COLORS.SLOT)) end)
     end
     if not (block and Alive(block)) then
         seen[#seen + 1] = "no text block"
@@ -2420,26 +2423,30 @@ function G.DropGoneRows(C, live)
     end
     return gone
 end
+-- Drops the rows of lines no longer among `all` (the live lines), then puts the game's block back
+-- for each row whose block shows another text now or whose label is not in `spans`. Adds to `out`.
+function G.ColourTidy(C, all, spans, out)
+    if next(C.rows) == nil then return end
+    local live = {}
+    for _, w in ipairs(all) do
+        local path = Alive(w) and G.PathOf(w)
+        if path then live[path] = true end
+    end
+    local gone = G.DropGoneRows(C, live)
+    if gone > 0 then out[#out + 1] = "dropped " .. gone .. " rows whose line is gone" end
+    for blockPath, r in pairs(C.rows) do
+        local block = Find(blockPath)
+        if not (block and Alive(block)) or G.QUEST_COLORS.text(block) ~= r.label or not spans[r.label] then
+            out[#out + 1] = G.ColourRestore(C, blockPath, r)
+        end
+    end
+end
 function G.QuestRewardColors(spans, say)
     local Q, out, seen = G.QUEST_COLORS, {}, {}
     Q.spans = spans
     local ok, all = pcall(FindAllOf, Q.LINE)
     all = ok and all or {}
-    if next(Q.rows) ~= nil then
-        local live = {}
-        for _, w in ipairs(all) do
-            local path = Alive(w) and G.PathOf(w)
-            if path then live[path] = true end
-        end
-        local gone = G.DropGoneRows(Q, live)
-        if gone > 0 then out[#out + 1] = "dropped " .. gone .. " rows whose line is gone" end
-    end
-    for blockPath, r in pairs(Q.rows) do
-        local block = Find(blockPath)
-        if not (block and Alive(block)) or G.QUEST_COLORS.text(block) ~= r.label or not spans[r.label] then
-            out[#out + 1] = G.ColourRestore(Q, blockPath, r)
-        end
-    end
+    G.ColourTidy(Q, all, spans, out)
     for _, w in ipairs(all) do
         if Alive(w) and Shown(w) then Q.line(w, spans, say, out, seen) end
     end
@@ -3117,10 +3124,12 @@ G.STORY_BOSSES = {
         { group = 9051, flag = 1260, event = "C08_807_01", kind = "list",
           class = "BP_MapTransitionTrigger_C", field = "m_EventList2",
           fight = "C05_Library_EncountB", win = "Gim_EV_Majipot_Delete_05", sprite = { battle = 422, anim = "idle" },
-          -- Round 141 (the user): with the battle script gone every hit did 1 damage. Script 8080
-          -- plays the Sworn Six's support hits (C08_808_*), whose breaks let the party hurt him;
-          -- its rows write no flag, story or map. G.BehemothPatch keeps those hits at 1 damage.
-          battleEvent = 8080 },
+          -- Round 141 (the user): every hit did 1 damage. Script 8080 plays the fight's lines
+          -- (C08_808_*); its rows write no flag, story or map. The support hits that break him
+          -- come from the guest, Alluvion (unit 1014), whom the story's fight row C08_807_01 puts
+          -- in the party and its win row C08_811_01 takes out: `guest`. With the script alone the
+          -- lines came, but no support hits. G.BehemothPatch keeps those hits at 1 damage.
+          battleEvent = 8080, guest = 1014 },
     },
 }
 -- Round 134: a map's entry is one boss or a list of them, as several bosses can share a map, each
@@ -3148,6 +3157,8 @@ end
 -- Path's zones did: the game seems to judge a door's or a zone's condition as the player arrives,
 -- when that flag was always off. Now it is off on arrival.
 G.STORY_BOSS_FOUGHT_FLAG = 1441
+-- A talk row's GuestUnitSettings.Type (ETalkEventGuestUnitSettingType).
+G.GUEST_SETTING = { none = 0, set = 1, reset = 2 }
 
 function G.ClearStoryBossFought()
     if G.GetFlag(G.STORY_BOSS_FOUGHT_FLAG) ~= true then return false end
@@ -3650,6 +3661,83 @@ function G.SHOP_COLORS.iconOf(scaleBox)
     end
     return nil
 end
+-- Round 141 (the user): a merchant ship's offer names the Archipelago item (round 139); its name
+-- is now in its colour. The talk window's line (WBP_TalkWindow_C's m_pTextBlock, a rich text block
+-- with no colour styles) is collapsed while it shows an offer, and a row of our TextBlocks goes
+-- after it in VerticalBox_0, where it is the last child. `spans`: offer line -> { text, flags }.
+-- Returns the log's lines.
+G.TALK_COLORS = { rows = {}, LINE = "WBP_TalkWindow_C", BLOCK = "m_pTextBlock", fontFromBlock = true,
+                  LOOK = { size = 22, spacing = 0, shadow = 0.5, offset = { X = 2, Y = 1 }, justify = 0 } }
+function G.TalkLineColors(spans, say)
+    local C, out, seen = G.TALK_COLORS, {}, {}
+    local ok, all = pcall(FindAllOf, C.LINE)
+    all = ok and all or {}
+    G.ColourTidy(C, all, spans, out)
+    for _, w in ipairs(all) do
+        local block
+        pcall(function() block = w[C.BLOCK] end)
+        if Alive(w) and Shown(w) and block and Alive(block) then G.ColourBlock(C, block, "property", spans, say, out, seen, w) end
+    end
+    return out
+end
+
+-- Round 141 (the user): the Colosseum's battle detail shows the Archipelago item as the first-time
+-- reward, in place of the stand-in. The detail (WBP_Coliseum_Detail_C) names its battle in `Name`;
+-- its reward lines are WBP_Quest_Reward_Item_C, laid out as the Quests screen's (the user's
+-- ffrap_layout). No battle's own reward is a Potion, so the line showing the stand-in's name is the
+-- first-time reward. `spans`: battle ID -> { show, text, flags }. Returns the log's lines.
+G.ARENA_COLORS = { rows = {}, DETAIL = "WBP_Coliseum_Detail_C", LINE = "WBP_Quest_Reward_Item_C",
+                   STAND_IN = "Potion", fontFromBlock = true, iconOf = G.SHOP_COLORS.iconOf,
+                   LOOK = { size = 18, spacing = 4, shadow = 0.5, offset = { X = 2, Y = 1 }, justify = 0 } }
+-- An Arena battle's ID by the name the detail shows, from the rank tables (read once all names load).
+function G.ArenaBattleByName(name)
+    local A = G.ARENA
+    if not A.byName then
+        local names, n = {}, 0
+        for _, path in ipairs(A.tables) do
+            local dt = G.LoadObject(path)
+            if dt then
+                pcall(function()
+                    dt:ForEachRow(function(_, row)
+                        local text = row.BattleName:ToString()
+                        if text ~= "" and not text:find("MISSING", 1, true) then
+                            names[text] = Int(row.ID)
+                            n = n + 1
+                        end
+                    end)
+                end)
+            end
+        end
+        if n == 0 then return nil end
+        A.byName = names
+    end
+    return A.byName[name]
+end
+function G.ArenaRewardColors(spans, say)
+    local C, out, seen = G.ARENA_COLORS, {}, {}
+    local detail, battle = ShownInstance(C.DETAIL), nil
+    if detail then
+        local name
+        pcall(function() name = detail.Name:GetText():ToString() end)
+        battle = name and G.ArenaBattleByName(name)
+    end
+    local lineSpans = {}
+    if battle and spans[battle] then lineSpans[C.STAND_IN] = spans[battle] end
+    -- The stand-in's line reads the same for every battle: a row made for another battle goes.
+    if battle ~= C.battle then
+        for path, r in pairs(C.rows) do out[#out + 1] = G.ColourRestore(C, path, r) end
+        C.battle = battle
+    end
+    local ok, all = pcall(FindAllOf, C.LINE)
+    all = ok and all or {}
+    G.ColourTidy(C, all, lineSpans, out)
+    if not lineSpans[C.STAND_IN] then return out end
+    for _, w in ipairs(all) do
+        if Alive(w) and Shown(w) then G.QUEST_COLORS.line(w, lineSpans, say, out, seen, C) end
+    end
+    return out
+end
+
 -- Part seven: a line cost about 50 ms to make (a shop of 14 held the game 700 ms), so at most
 -- MAX_NEW are made a pass; the rest come on the next fast ticks. Returns the log's lines, the lines
 -- seen, how many were made and the time taken (ms).
@@ -4554,6 +4642,8 @@ function G.SyncStoryBossTrigger(say)
         local own = POT_FLAGS[key]
         if #row.OnFlagList >= 1 and Int(row.OnFlagList[1]) ~= own then row.OnFlagList[1] = own end
         G.StandIn(row, false)
+        local guest = row.GuestUnitSettings
+        if guest and Int(guest.Type) == G.GUEST_SETTING.reset then guest.Type = G.GUEST_SETTING.none end
     end
     local rowKeys = {}
     for key in pairs(G.STORY_BOSS_FIGHTS) do rowKeys[#rowKeys + 1] = key end
@@ -4581,9 +4671,13 @@ function G.SyncStoryBossTrigger(say)
                 local flags = row.OnFlagList
                 if #flags ~= 1 then flags:Empty(); local _ = flags[1] end
                 flags[1] = G.STORY_BOSS_FOUGHT_FLAG
+                if boss.guest then
+                    row.GuestUnitSettings.Type, row.GuestUnitSettings.UnitId = G.GUEST_SETTING.set, boss.guest
+                end
                 counts[boss].fight = counts[boss].fight + 1
             elseif winOf[key] then
                 for i = 1, #row.OnFlagList do row.OnFlagList[i] = boss.flag end
+                if boss.guest then row.GuestUnitSettings.Type = G.GUEST_SETTING.reset end
                 G.StandIn(row, true)
                 counts[boss].win = counts[boss].win + 1
                 -- Round 120: round 119's win showed no pop-up for the mod to write. This says
