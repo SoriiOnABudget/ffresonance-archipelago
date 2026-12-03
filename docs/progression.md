@@ -77,7 +77,7 @@ A chapter-by-chapter overview of party members, vehicles, access gates, Visions 
   - Firion (Sanctum in forest south of Olderion).
   - Squall (Sanctum on east coast road).
   - Tidus (Sanctum far west, past waterfalls).
-- Espers: Carbuncle. Read stele at rear of Ruby Cave to spawn 3 Ruby Fragments on Olderion overworld (between ponds SE, center-east coast, and west of waterfalls). Return all 3 to stele with no boss fight. **[data]** Ruby Fragment is item 20030.
+- Espers: Carbuncle. Read stele at rear of Ruby Cave to spawn 3 Ruby Fragments on Olderion overworld (between ponds SE, center-east coast, and west of waterfalls). They show one at a time (round 143): each spot's field item needs `{progress:45}` at exactly 10, 20 or 30, and each pick-up moves the counter on. In world-map units the cave door is at (-470, -590), and the fragments come in this order: (-2395, 3510), then (805, 6795), then (1180, -1335). Return all 3 to stele with no boss fight. **[data]** Ruby Fragment is item 20030.
 - Optional: Rukh Cave (Rukh).
 
 ## Chapter 4: Banner Oath
