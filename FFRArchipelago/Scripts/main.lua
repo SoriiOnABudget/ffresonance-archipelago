@@ -1184,6 +1184,13 @@ local function scanBosses()
             end
         end
     end
+    -- Round 143 (the user): with the espers as items, Carbuncle's quest, by the flag its last row
+    -- sets. That row shows no item, so there is no pop-up to write: the feed says what was sent.
+    if (seedCfg.esperitems or 0) >= 1 and sessionSave() then
+        for _, s in ipairs(game.ESPER.locations) do
+            if game.GetFlag(s.flag) == true and report("check", s.key) then log("check " .. s.key) end
+        end
+    end
     if not (seedCfg.bosses and sessionSave()) then return end
     -- Round 97 (the user): every boss also gives a Crystal Fragment, a location of its own sent
     -- with the fight's (and on its own for a fight won before this build).

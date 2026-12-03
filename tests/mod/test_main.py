@@ -2635,6 +2635,7 @@ G.esperGrants, G.esperRowPatches = {}, 0
 function G.GrantEsper(id) G.esperGrants[#G.esperGrants + 1] = id; return true, 2 end
 function G.EsperRowsPatch() G.esperRowPatches = G.esperRowPatches + 1; return 6 end
 function G.SummonsTick(siren) G.summonsSiren = siren; return {} end
+G.ESPER = { locations = { { key = "summon:91", flag = 91 } } }
 G.map = 2030""")
     G.chests = L.table()
     G.story = 8000
@@ -2657,6 +2658,11 @@ G.map = 2030""")
     assert list(G.esperGrants.values()) == [TITAN_SUMMON], "the esper item, once"
     assert G.esperRowPatches == (1 if keyitems == "1" else 0), G.esperRowPatches
     assert G.summonsSiren is False, "the bosses are off: Siren was there from the start"
+    # Carbuncle's quest, by the flag its last row sets, with the espers as items
+    CARBUNCLE_DONE = 91
+    L.execute(f"G.flags107[{CARBUNCLE_DONE}] = true")
+    tick(8)
+    assert ("check\tsummon:91\n" in read("ap_out.txt")) == (keyitems == "1"), read("ap_out.txt")
 inbox("seed\tS107v:0:1\ncfg\topenworld\t1\n", "w")
 L, G = boot5("SD_107_v0311", "0", {})
 L.globals().G = G

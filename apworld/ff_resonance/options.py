@@ -212,8 +212,8 @@ class IncludeEspers(Toggle):
     The esper fights are locations, each with a Crystal Fragment: Ramuh, Titan, Ifrit, Shiva and
     Odin's Shadow. Titan's rock needs the Gaia Hammer, which becomes a key item in the pool. Bahamut
     is left out. The fights are at levels 20 to 45.
-    Siren, Ramuh, Titan, Ifrit, Shiva and Odin become items: a summon comes from its item, not
-    from its fight. Carbuncle, Leviathan and Bahamut still come as in the game.
+    Every esper but Bahamut becomes an item: a summon comes from its item, not from its fight or
+    quest. Carbuncle's quest (the Ruby Fragments) is a location too.
     """
     display_name = "Include Espers"
 

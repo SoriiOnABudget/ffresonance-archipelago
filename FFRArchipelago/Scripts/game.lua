@@ -5087,10 +5087,13 @@ end
 -- command (6) as an ability and as a command, as Siren's row C01_037_01 adds them; flag 90 alone
 -- does nothing (round 46). Round 143 (the user): with the espers on, Siren and the five esper
 -- fights' summons are items, and their win rows (`rows`, row -> the summon it adds) add none.
--- `all`: every esper's summon, Carbuncle, Leviathan and Bahamut too.
+-- Part two: Carbuncle's and Leviathan's too, from their quests' last rows; Carbuncle's quest is a
+-- location by its flag (`locations`), Leviathan's is Nichol's Duty. `all`: Bahamut's too.
 G.ESPER = { units = { 1003, 1006 }, command = 6, siren = 430980, sirenBoss = 3030,
             rows = { Summon620_Ramuh_03 = 431010, Summon680_Titan_04_01 = 431040, Summon630_Ifrit_04_01 = 430990,
-                     Summon640_Shiva_03_01 = 431000, Summon670_Odin_04 = 431030 },
+                     Summon640_Shiva_03_01 = 431000, Summon670_Odin_04 = 431030, Summon660_Carbuncle_05 = 431020,
+                     ChrEv_0050_006_01 = 431060 },
+            locations = { { key = "summon:91", flag = 91 } },
             all = { 430980, 430990, 431000, 431010, 431020, 431030, 431040, 431050, 431060 } }
 -- Returns true when it added `value`.
 local function AppendOnce(list, value)

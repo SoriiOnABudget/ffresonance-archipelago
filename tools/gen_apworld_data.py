@@ -182,8 +182,14 @@ UNIT_ITEM_BASE = 800_000_000       # AP id of a party member: base + unit id
 CONTINENT_ITEM_BASE = 700_000_000  # AP id of a continent's unlock: base + its event flag
 # Round 143 (the user): with the espers on, each esper whose fight is a location is an item. Its
 # game id is the summon ability its win row adds to both Finas (AbilitySettings in the talk tables).
-ESPER_ITEM_BASE = 900_000_000      # AP id of an esper: base + its summon ability
-ESPERS = {430980: "Siren", 431010: "Ramuh", 431040: "Titan", 430990: "Ifrit", 431000: "Shiva", 431030: "Odin"}
+# Part two: Carbuncle and Leviathan too, whose summons come at the end of a quest.
+ESPER_ITEM_BASE = 950_000_000      # AP id of an esper: base + its summon ability
+ESPERS = {430980: "Siren", 431010: "Ramuh", 431040: "Titan", 430990: "Ifrit", 431000: "Shiva", 431030: "Odin",
+          431020: "Carbuncle", 431060: "Leviathan"}
+# Carbuncle's quest (counter 45: the Ruby Cave stele, three Ruby Fragments on Olderion's world map,
+# the stele again) ends in Summon660_Carbuncle_05, which sets flag 91: a location with the espers on.
+# Leviathan's is Nichol's Duty, a side quest location already.
+SUMMON_LOCATION_BASE = 6_300_000_000     # + the summon's flag
 # Maps with no route on the open world start (world 0.4.0, from data/game/transitions.tsv and the
 # talk event table). Their chests held filler only, until play showed most of them open: the
 # Earth Shrine's inner part (3000, round 44), Fina's Psyche (3211, 3212, behind Tellus, round 71)
@@ -1281,6 +1287,10 @@ def main() -> None:
         f.write(f"GAIA_HAMMER_ITEM = {GAIA_HAMMER * 1000 + 1}\n\n")
         f.write("# The espers that are items with include_espers on (round 143)\n")
         f.write(f"ESPER_ITEMS = {sorted(esper_items)!r}\n\n")
+        f.write("# Summon quests that are locations with the espers on, by the flag their last row sets (round 143)\n")
+        summons = [{"key": "summon:91", "name": "Ruby Cave: Carbuncle", "region": "Side Quests", "area": "Olderion",
+                    "open_world": True, "id": SUMMON_LOCATION_BASE + 91, "vanilla": None, "flag": 91}]
+        f.write("SUMMONS = " + pprint.pformat(summons, width=110, sort_dicts=True) + "\n\n")
         f.write("# Chests and shinies that keep vanilla key items or valuables: not locations\n")
         f.write("KEPT_VANILLA = " + pprint.pformat(sorted(e["key"] for e in kept_chests + kept_shinies), width=110) + "\n\n")
         f.write("# Chest table rows with no box placed on any map: not locations\n")

@@ -27,7 +27,7 @@ Every quest-item gift row also moves the quest's counter. The next step tests th
 
 | Item | Quest | Given by | Next step tests |
 |---|---|---|---|
-| Ruby Fragment x3 (20030) | Carbuncle | `Summon660_Carbuncle_02`, `_03`, `_04` (world-map field items) | `{progress:45}` 20, 30, 40 |
+| Ruby Fragment x3 (20030) | Carbuncle (round 143: a location, "Ruby Cave: Carbuncle", with `include_espers`) | `Summon660_Carbuncle_02`, `_03`, `_04` (world-map field items) | `{progress:45}` 20, 30, 40 |
 | Broken Sword Hilt, Blade (20031, 20032) | Iron Splitter (Odin) | `Summon670_Odin_02`, `_03_END` | `{progress:17}` |
 | Viscus Vitae, Rushroom, Pure Water, Convalescence Draught, Super Salubrious Salad Stem (20023 to 20027) | Medicinal Mission | `SubEv_C03_TreatmentGirl_*` | `{progress:41}`, flags 321 to 325 |
 | Portrait of Dario, Dario's Letter (20028, 20029) | Rogue Rebel | `SubEv_C04_Spy_01`, `_04_True` | `{progress:42}` |

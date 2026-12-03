@@ -9,7 +9,7 @@ from worlds import AutoWorld
 from worlds.AutoWorld import call_all
 from test.general import gen_steps
 
-from ..data import ADAMANTITE_ITEM, AIRSHIP_ITEM, FORGE, BOSSES, CHESTS, FILLER_VALUE, FRAGMENTS, GIFTS, CHOCOBO_ITEM, MAGICITE_ITEMS, NO_ROUTE, POOL_ADDITIONS, RADAR, RADAR_ITEM, RADAR_PARTS, RADAR_PART_CHESTS, CONTINENT_UNLOCKS, CRYSTALS, FRAGMENT_ITEM, ITEMS, NO_BOX, SIDE_QUESTS, TABLET_SHINIES, PROGRESSION, SHINIES, SHUFFLE_ID_LIMIT, UNIT_ITEM_BASE, SHIPS, ARENA_BATTLES, SHOPS
+from ..data import ADAMANTITE_ITEM, AIRSHIP_ITEM, FORGE, BOSSES, CHESTS, FILLER_VALUE, FRAGMENTS, GIFTS, CHOCOBO_ITEM, MAGICITE_ITEMS, NO_ROUTE, POOL_ADDITIONS, RADAR, RADAR_ITEM, RADAR_PARTS, RADAR_PART_CHESTS, CONTINENT_UNLOCKS, CRYSTALS, FRAGMENT_ITEM, ITEMS, NO_BOX, SIDE_QUESTS, TABLET_SHINIES, PROGRESSION, SHINIES, SHUFFLE_ID_LIMIT, UNIT_ITEM_BASE, SHIPS, ARENA_BATTLES, SHOPS, SUMMONS
 from .. import boss_logic
 from ..boss_logic import BOSS_NEEDS, BOSS_TIER, ELEMENTS, awakening, has_capability
 from ..data import CAPABILITIES
@@ -43,7 +43,8 @@ ESPER_GROUPS = {int(b["key"].split(":")[1]) for b in BOSSES if b["kind"] == "esp
 BOSSES_ON = [b for b in BOSSES if "weapon" not in b and b["kind"] != "esper"]
 FRAGMENTS_ON = [f for f in FRAGMENTS if "weapon" not in f and f["boss"] not in ESPER_GROUPS]
 TITAN, ODIN, GAIA_HAMMER = 9909, 9913, "Gaia Hammer"
-ESPER_NAMES = ("Siren", "Ramuh", "Titan", "Ifrit", "Shiva", "Odin")
+ESPER_NAMES = ("Siren", "Ramuh", "Titan", "Ifrit", "Shiva", "Odin", "Carbuncle", "Leviathan")
+CARBUNCLE_QUEST = "Ruby Cave: Carbuncle"
 ELNATH, SHAULA = 9924, 9943   # the Tome's and the Cloak's pedestals
 SHIP_SALES = 4   # ship 5's radar part is left out
 TEGMINE, ANCIENT_HAMMER, SHERATAN = 9929, "Ancient Hammer", 9922   # a radar treasure's weapon, and a chest's
@@ -1346,7 +1347,8 @@ class TestData(FFResonanceTestBase):
         self.assertEqual(LOCATION_KEY_TO_ID[f"fragment:{MARAUDER}"], 7_000_000_000 + MARAUDER)
         self.assertEqual(len(LOCATION_KEY_TO_ID), len(CHESTS) + len(SHINIES) + len(CRYSTALS) + len(TABLET_SHINIES)
                          + len(BOSSES) + len(FRAGMENTS) + len(GIFTS) + len(RADAR) + len(RADAR_PART_CHESTS)
-                         + len(SIDE_QUESTS) + len(FORGE) + len(SHIPS) + len(ARENA_BATTLES) + len(SHOPS))
+                         + len(SIDE_QUESTS) + len(FORGE) + len(SHIPS) + len(ARENA_BATTLES) + len(SHOPS) + len(SUMMONS))
+        self.assertEqual(LOCATION_KEY_TO_ID["summon:91"], 6_300_000_000 + 91)
         self.assertEqual(LOCATION_KEY_TO_ID["gift:1400"], 8_000_000_000 + 1400)
         self.assertEqual(LOCATION_KEY_TO_ID["ship:946"], 8_500_000_000 + 946)
         self.assertEqual(LOCATION_KEY_TO_ID["forge:8"], 6_200_000_000 + 8)
@@ -1627,6 +1629,10 @@ class TestEspers(FFResonanceTestBase):
             self.assertEqual(names.count(esper), 1, esper)
         self.assertTrue(self.world.fill_slot_data()["esper_items"])
 
+    def test_carbuncle_quest_is_a_location_in_olderion(self) -> None:
+        location = self.multiworld.get_location(CARBUNCLE_QUEST, self.player)
+        self.assertEqual(location.parent_region.name, "Olderion")
+
 
 class TestEspersOff(FFResonanceTestBase):
     options = {"include_bosses": True}
@@ -1637,6 +1643,7 @@ class TestEspersOff(FFResonanceTestBase):
         self.assertNotIn(GAIA_HAMMER, [i.name for i in self.multiworld.itempool if i.player == self.player])
         pool = {i.name for i in self.multiworld.itempool if i.player == self.player}
         self.assertFalse(pool & set(ESPER_NAMES), "the summons come from their fights")
+        self.assertNotIn(CARBUNCLE_QUEST, {loc.name for loc in self.multiworld.get_locations(self.player)})
         self.assertFalse(self.world.fill_slot_data()["esper_items"])
 
 
