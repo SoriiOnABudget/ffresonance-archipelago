@@ -966,6 +966,21 @@ function state.talkColoursFast()
         if ok then state.colourLog("arena rewards", lines) end
     end
 end
+-- Round 145 (the user): no main quest tracker on the field in the open world, on the seed's save
+-- (game.QuestTrackerHide). Off, the entries it collapsed are given back.
+state.TRACKER_EVERY = 4
+function state.trackerTick()
+    local T = game.QUEST_TRACKER
+    T.on = (seedCfg.openworld and sessionSave()) and true or false
+    if not T.on and next(T.was) == nil then return end
+    local entries, hidden, shown = game.QuestTrackerHide()
+    if hidden > 0 and not state.trackerLogged then
+        state.trackerLogged = true
+        log("quest tracker: hid the main quest (" .. hidden .. " of " .. entries .. " entries; logged once)")
+    end
+    if shown > 0 then log("quest tracker: " .. shown .. " entries shown again") end
+    if entries > 0 and game.QuestTrackerHook(log) then log("quest tracker: SetQuestIdList hook registered") end
+end
 -- The Quests screen's Rewards with the item's name in its colour (on since round 96). Quiet but
 -- for its first line coloured and any it could not colour; ffrap_quest colors on logs it all.
 function state.questColorsTick()
@@ -2688,6 +2703,11 @@ local function tick()
             state.mark("bosses")
             if state.ticks % CHEST_EVERY == 0 then scanBosses() end
             if state.ticks % PRIME_EVERY == 0 then pcall(game.PrimePopup) end
+            state.mark("quest tracker")
+            if state.ticks % state.TRACKER_EVERY == 0 then
+                local okTracker, err = pcall(state.trackerTick)
+                if not okTracker then log("quest tracker: failed: " .. tostring(err)) end
+            end
             if sessionSave() then
                 state.mark("items")
                 applyItems()

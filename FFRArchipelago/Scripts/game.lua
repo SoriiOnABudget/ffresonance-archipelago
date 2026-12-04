@@ -2514,6 +2514,63 @@ function G.QuestColorHook(log)
     return "registered"
 end
 
+-- Round 145 (the user): the open world sits at the story's chapter 8, so the field's main quest
+-- tracker (WBP_PreferredQuest, top left) points nowhere. Its entries whose quest is a main quest
+-- are collapsed; a side quest the player picks still shows. The tracker fills its entries in its
+-- Blueprint SetQuestIdList (SetChildrenCount, then SetQuestId on each), and a hook on a Blueprint
+-- function runs after its body, so the hook hides them as they are filled. The tick checks too.
+G.QUEST_TRACKER = {
+    SET_LIST = "/Game/UI/Quest/PreferredQuest/Widget/WBP_PreferredQuest.WBP_PreferredQuest_C:SetQuestIdList",
+    MAIN = 1,       -- EQuestCategory: None 0, Main 1, Sub 2, Mini 3
+    on = false,
+    hooked = false,
+    was = {},       -- an entry's path: its visibility before it was collapsed
+}
+
+-- Collapses the main quest's entries while `on`, and gives back those it collapsed otherwise or
+-- once they hold another quest (the tracker reuses its entries). Returns entries, hidden, shown.
+function G.QuestTrackerHide()
+    local T, entries, hidden, shown = G.QUEST_TRACKER, 0, 0, 0
+    for _, e in ipairs(FindAllOf("WBP_PreferredQuest_Entry_C") or {}) do
+        if Alive(e) then
+            entries = entries + 1
+            local category, vis
+            pcall(function() category = e.VM_QuestData.QuestData.Category end)
+            pcall(function() vis = e:GetVisibility() end)
+            local path = G.PathOf(e)
+            if T.on and category == T.MAIN then
+                if vis ~= COLLAPSED and pcall(function() e:SetVisibility(COLLAPSED) end) then
+                    T.was[path] = vis
+                    hidden = hidden + 1
+                end
+            elseif path and T.was[path] ~= nil then
+                if vis == COLLAPSED and pcall(function() e:SetVisibility(T.was[path]) end) then shown = shown + 1 end
+                T.was[path] = nil
+            end
+        end
+    end
+    return entries, hidden, shown
+end
+
+-- Registered once the tracker's class is loaded (main.lua asks only after an entry was found).
+function G.QuestTrackerHook(log)
+    local T = G.QUEST_TRACKER
+    if T.hooked then return nil end
+    local ok = pcall(RegisterHook, T.SET_LIST, function()
+        if not T.on then return end
+        local okHide, entries, hidden = pcall(G.QuestTrackerHide)
+        if not okHide then
+            log("quest tracker (hook): failed: " .. tostring(entries))
+        elseif hidden > 0 and not T.hookLogged then
+            T.hookLogged = true
+            log("quest tracker: hid the main quest as the tracker filled (logged once)")
+        end
+    end)
+    if not ok then return nil end
+    T.hooked = true
+    return "registered"
+end
+
 -- Clear cached paths on map load; old map objects are freed and dereferencing stale handles crashes.
 function G.ForgetObjects()
     liveCache = {}

@@ -119,6 +119,16 @@ function G.PopupHooks(h)
   return G.popupHookAdded or {}
 end
 G.QUEST_COLORS = { on = false }
+G.QUEST_TRACKER = { was = {}, on = false, hooked = false }
+function G.QuestTrackerHide()
+  G.trackerOn = G.QUEST_TRACKER.on
+  return G.trackerEntries or 0, G.trackerHidden or 0, 0
+end
+function G.QuestTrackerHook()
+  if G.QUEST_TRACKER.hooked then return nil end
+  G.QUEST_TRACKER.hooked = true
+  return "registered"
+end
 G.GIFTS = { { key = "gift:1400", flag = 1400, row = "FEV_Town_01Gra_05_981_01", map = 2016, x = 25910, y = -4960 },
             { key = "gift:1405", flag = 1405, row = "FEV_Town_08Gro_01_1540_01", map = 2150, x = 4635, y = -4670, radar = true },
             { key = "gift:1401", flag = 1401, row = "FEV_Town_09Pha_01_1232_01", map = 2170, x = 1100, y = 20810 },
@@ -1092,6 +1102,18 @@ inbox("seed\tS77W:0:1\ncfg\topenworld\t1\n", "w")
 tick(10)
 assert G.skipRuns == runs + 1, "the client connected: the skip runs"
 print("skip waits for the client: ok")
+
+# Round 145 (the user): no main quest tracker in the open world, on the seed's save. The hook is
+# registered once an entry is found, and the first hide is logged once.
+assert G.trackerOn is True, "open world, the seed's save: on"
+assert not any("quest tracker" in m for m in L.eval("logged").values()), "no entries yet: quiet, no hook"
+G.trackerEntries, G.trackerHidden = 1, 1
+tick(8)
+tracker = [m.strip() for m in L.eval("logged").values() if "quest tracker" in m]
+assert tracker == ["[FFRAP] quest tracker: hid the main quest (1 of 1 entries; logged once)",
+                   "[FFRAP] quest tracker: SetQuestIdList hook registered"], tracker
+G.trackerEntries, G.trackerHidden = 0, 0
+print("quest tracker: ok")
 
 # Round 109: the new start. With autosave off the game never saved, so the skip above never ran
 # and the seed's save played the prologue. With ffrap_newstart on, the title entry sets up the

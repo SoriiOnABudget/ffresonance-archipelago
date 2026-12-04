@@ -2368,3 +2368,12 @@ The door is not judged by place, so the lift's height is not it. The fight's con
 - **Long names on the pop-up:** a name's line longer than 44 bytes (`G.POPUP_COLORS.WRAP`) is broken at spaces into rows of its own (`G.PopupWrap`), each with its part of the name in colour; a part with no name in it is a plain row. A word longer than the width is cut between UTF-8 characters. Rows of one name have no gap between them.
 - The esper log line says what it counts: `espers: N summons taken out of their rows (both Finas, each table)`.
 - **The quest tracker (found off-line):** the field HUD's `WBP_FieldQuestLayout` holds `WBP_PreferredQuest` (the tracker) and `WBP_QuestNotice`. The layout is shown with flag 32 on and flag 812 off (`EnableFlagIdData`). The tracker's view model has `QuestIdList`, and `CPP_QuestSubsystem` has `MainQuestId` and `PreferredQuestId`. Not built: it needs a probe first (idea 59).
+
+**Played (the user, 2026-12-04, round 143's seed):**
+- **Behemoth's fight passed** (round 142's guest fix): the user beat him on this seed.
+- The quest tracker probe, with "Chapter 8" on screen: `CPP_QuestSubsystem` has `MainQuestId` 1008 and `PreferredQuestId` -1 (no side quest picked). `ffrap_layout Chapter 8` found only the save screen's `Text_ChapterName` (in `WBP_SaveData_Entry_C`), not the tracker.
+
+## Round 145 (built: mod 0.64.2 build 4a08a314, apworld unchanged at 9d557b7d; not played yet)
+
+- **No main quest tracker (idea 59).** Off-line, from the Blueprint's code: `WBP_PreferredQuest`'s `SetQuestIdList` sets its grid's children count to the list's length, then calls `SetQuestId` on each `WBP_PreferredQuest_Entry`. Each entry's `VM_QuestData` (`CPP_VM_QuestData`) holds `QuestId` and `QuestData`, whose `Category` is 1 for a main quest (`EQuestCategory`: None 0, Main 1, Sub 2, Mini 3).
+- On an open world seed's save, the mod collapses each entry whose quest is a main quest (`G.QuestTrackerHide`), every 4 ticks and from a hook on `SetQuestIdList`, which runs after the Blueprint's body. An entry it collapsed is given back with its own visibility when it holds another quest (the tracker reuses its entries) or on another save. A side quest the player picks still shows. Setting `MainQuestId` was not used: the Quests screen and its warp read it too.

@@ -4282,3 +4282,45 @@ assert L.eval('G.POPUP_COLORS.hooked.setTag') is True and L.eval('G.POPUP_COLORS
 
 L.execute("_restore8()")
 print("shop sell tab and hooks: ok")
+
+# Round 145 (the user): the field's quest tracker loses its main quest entry in the open world.
+# The tracker reuses its entries, so one collapsed for the main quest comes back for a side quest.
+MAIN_QUEST, SIDE_QUEST, VISIBLE, SELF_HIT_TEST_INVISIBLE = 1, 2, 0, 4
+L.execute(f"""
+local function entry(category, vis)
+  local e = {{ vis = vis, VM_QuestData = {{ QuestData = {{ Category = category }} }} }}
+  function e:IsValid() return true end
+  function e:HasAnyInternalFlags() return false end
+  function e:HasAnyFlags() return false end
+  function e:GetVisibility() return self.vis end
+  function e:SetVisibility(v) self.vis = v end
+  return e
+end
+trackerEntries = {{ entry({MAIN_QUEST}, {SELF_HIT_TEST_INVISIBLE}), entry({SIDE_QUEST}, {VISIBLE}) }}
+local prevFAO = FindAllOf
+function FindAllOf(c) if c == "WBP_PreferredQuest_Entry_C" then return trackerEntries end return prevFAO(c) end
+trackerHooks = {{}}
+function RegisterHook(p, fn) trackerHooks[p] = fn end
+""")
+T = "G.QUEST_TRACKER"
+assert L.execute(f"return G.QuestTrackerHide()") == (2, 0, 0), "off: nothing hidden"
+L.execute(f"{T}.on = true")
+assert L.execute("return G.QuestTrackerHide()") == (2, 1, 0)
+assert L.eval("trackerEntries[1].vis") == COLLAPSED and L.eval("trackerEntries[2].vis") == VISIBLE, "only the main quest"
+assert L.execute("return G.QuestTrackerHide()") == (2, 0, 0), "already hidden: nothing written"
+L.execute(f"trackerEntries[1].VM_QuestData.QuestData.Category = {SIDE_QUEST}")
+assert L.execute("return G.QuestTrackerHide()") == (2, 0, 1), "reused for a side quest: shown again"
+assert L.eval("trackerEntries[1].vis") == SELF_HIT_TEST_INVISIBLE, "with its own visibility"
+L.execute(f"trackerEntries[1].VM_QuestData.QuestData.Category = {MAIN_QUEST}; G.QuestTrackerHide(); {T}.on = false")
+assert L.execute("return G.QuestTrackerHide()") == (2, 0, 1) and L.eval("trackerEntries[1].vis") == SELF_HIT_TEST_INVISIBLE, "off: given back"
+assert L.eval(f"next({T}.was)") is None
+# The hook hides the main quest as SetQuestIdList fills the entries, only while on
+assert L.eval("G.QuestTrackerHook(function(s) trackerLog = s end)") == "registered"
+assert L.eval("G.QuestTrackerHook(function() end)") is None, "once"
+hook = f'trackerHooks[{T}.SET_LIST]'
+L.execute(f"{hook}()")
+assert L.eval("trackerEntries[1].vis") == SELF_HIT_TEST_INVISIBLE, "off: the hook does nothing"
+L.execute(f"{T}.on = true; {hook}()")
+assert L.eval("trackerEntries[1].vis") == COLLAPSED
+assert L.eval("trackerLog") == "quest tracker: hid the main quest as the tracker filled (logged once)"
+print("quest tracker: ok")
