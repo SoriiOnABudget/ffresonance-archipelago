@@ -8,6 +8,9 @@ from .data import (ADAMANTITE_ITEM, AIRSHIP_AREA, AIRSHIP_ITEM, BOSSES, CHESTS, 
                    GAIA_HAMMER_ITEM, GIFTS, RADAR, RADAR_ITEM, SHIPS, ARENA_BATTLES, SHOPS, SUMMONS,
                    RADAR_PART_CHESTS, CRYSTALS, FINAL_AREA, ITEMS, OPEN_AREA, SHINIES, SIDE_QUESTS, TABLET_SHINIES)
 from .boss_logic import boss_rule
+
+# Each Arena rank's location, by the fight it is keyed to: its rank.
+ARENA_RANK = {int(b["key"].split(":")[1]): b["arena"] for b in BOSSES if b["kind"] == "arena"}
 from .items import FRAGMENT_NAME, GAME, FFResonanceItem, create_item, progression_ids
 
 if TYPE_CHECKING:
@@ -170,6 +173,12 @@ def create_regions_and_locations(world: FFResonanceWorld) -> None:
         if "boss" in loc:
             fights.append(loc["boss"])
         rules += [boss_rule(world, group) for group in fights]
+        # Round 147 (the user): a Colosseum slot opens with a rank's Proof of Victory, and logic
+        # put a needed item behind rank 3 on a seed with only ranks 1 and 2 as locations. A slot
+        # behind a rank past arena_ranks holds only filler.
+        if loc["key"].startswith("shop:") and any(ARENA_RANK.get(group, 0) > world.options.arena_ranks.value
+                                                  for group in loc.get("after_boss", [])):
+            location.progress_type = LocationProgressType.EXCLUDED
         if loc.get("airship") and on_foot:
             rules.append(lambda state: state.has(AIRSHIP, player))
         # On foot, regions past a boss (Dirnado past Liquid Thunder) need that boss's needs or the Airship.

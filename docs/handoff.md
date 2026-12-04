@@ -6,7 +6,7 @@ A note for the next agent picking up this work. Read `CLAUDE.md` first: it has t
 
 - Branch `main`, clean after the round 141 commit, nothing pushed (the user pushes).
 - Versions: world `0.33.2`, mod `0.64.2` (bumped in round 139, the first change after the v0.33.1 release). Leave them until the next release; the next public one is world 0.34.0, mod 0.65.0.
-- Current builds: mod `e76bd4e0`, apworld `9d557b7d` (round 146). The last release is v0.33.1 (mod `01b5f417`, apworld `269df588`, tag `0.33.1` on 434e906). Get them with:
+- Current builds: mod `27b74411`, apworld `e9f9e585` (round 147). The last release is v0.33.1 (mod `01b5f417`, apworld `269df588`, tag `0.33.1` on 434e906). Get them with:
 
 ```powershell
 python -c "import sys; sys.path.insert(0,'tools'); import package_release as p; print(p.mod_build(p.MOD))"
@@ -30,6 +30,7 @@ python tools/build_apworld.py
 | `2dc9ce5` (round 138 part nine) | Shop `instant` hooks turned on by default; `ClearBuyItemSelect` `list` hook removes bought slots before list rebuild and re-whites `DA_ShopCorrectPriceTextData` after every purchase; opt-in `ffrap_popup instant on` probe for `WBP_DialogBox_C` AP item pop-ups. |
 | Round 138 part ten (mod `8358013f`) | Pop-up `instant` fix for reused dialogs (`G.ChestPopupRetag`: `SetDialogTag` keeps a pop-up `OnUpdateMessage` already wrote); other players' names in shop rows and dialogs ("Rat's Clump of Hair"). |
 | v0.33.1 tester build (mod `01b5f417`, apworld `269df588`) | Pop-up `instant` on by default; `priority_story_bosses` in the Locations option group; the template requires world 0.33.1; release notes in `docs/releases/v0.33.1.md`. |
+| Round 147 (mod `27b74411`, apworld `e9f9e585`) | Arena units take the lower of two HP curves (`G.ARENA_CURVE`, the story bosses' fit with no level cap); Colosseum shop slots past `arena_ranks` hold only filler. |
 | Round 146 (mod `e76bd4e0`) | "Conscience Renewed" held back on a seed's save (`G.CharaTrophyHold` sets `DA_TrophyCharaQuestComplete`'s values out of reach; the counters logged); the tracker gives back an entry only for a side quest. Idea 60. |
 | Round 145 (mod `4a08a314`) | No main quest tracker on an open world seed's save: entries whose quest is a main quest are collapsed (`G.QuestTrackerHide`, a hook on `WBP_PreferredQuest`'s `SetQuestIdList`). |
 | Round 144 (mod `e7f00185`) | Ship offers also swap the game's own line in the talk window (`state.shipSpans` keyed by `G.SHIP_TEXT.own`); long names on the pop-up broken into rows (`G.PopupWrap`). The quest tracker is idea 59. |
@@ -50,7 +51,7 @@ python tools/build_apworld.py
 
 ## Open in-game checks
 
-`docs/playtesting.md` holds them. Round 139 passed shops and pop-ups with other players; round 140 passed the builds, no Bought lines and the quest screen stutter; round 141 passed airship fast travel, airship landings, the Dragon's Maw islet rule and the stutter. Round 142 passed ship offers naming the item. Round 143 passed Carbuncle's quest as a location, shop names, the steles, no story line in the feed and the late boss rules. Round 144 passed Behemoth's fight; round 145 passed the hidden quest tracker. Open: no "Conscience Renewed" and the tracker log (round 146), long names on the pop-up and ship 2's offer (round 144), Siren from her fight and the esper items (round 143), ship offer colours, Colosseum first-time rewards, Arena clears only in the Colosseum, round 137's checks (battle sprites, Adrastea, the reward font, the logic changes, Arena battles, Chamber of Arms). Not looked at: on a reload, chests logged "save says open, chest says closed; not sent" (3190 in round 140, 3280 in round 141).
+`docs/playtesting.md` holds them. Round 139 passed shops and pop-ups with other players; round 140 passed the builds, no Bought lines and the quest screen stutter; round 141 passed airship fast travel, airship landings, the Dragon's Maw islet rule and the stutter. Round 142 passed ship offers naming the item. Round 143 passed Carbuncle's quest as a location, shop names, the steles, no story line in the feed and the late boss rules. Round 144 passed Behemoth's fight; round 145 passed the hidden quest tracker. Round 146 passed long names, ship offers, the esper items, the Colosseum's first-time rewards, Arena clears and battles, battle sprites and Adrastea. Open: Arena HP and Colosseum shops past `arena_ranks` (round 147), no "Conscience Renewed" and the tracker log (round 146, never installed), the reward font, Chamber of Arms. Not looked at: on a reload, chests logged "save says open, chest says closed; not sent" (3190 in round 140, 3280 in round 141).
 
 ## Next steps, in order
 

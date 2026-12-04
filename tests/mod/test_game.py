@@ -1371,6 +1371,15 @@ k = L.eval("G.ScaledStats({ Level = 10, MaxHitPoint = 500, Attack = 80, Intellig
 assert k.MaxHitPoint == 250 and k.Attack == 64 and k.Intelligence == 60 and k.Defence == 60, dict(k)
 # above level 70 the curve stops growing
 assert abs(L.eval("G.CurveRatio('MaxHitPoint', 70, 99)") - 1.0) < 1e-9
+# Round 147 (the user): the Arena's curve has no top, so a level 90 unit moved to 46 loses its 44
+# levels of HP, where the boss curve stopped at 70. Its other stats keep the enemy curve and top.
+ARENA_GROWTH, CHAMPION_LEVEL, PARTY_BOSS_LEVEL = 0.07766, 90, 46
+assert abs(L.eval(f"G.CurveRatio('MaxHitPoint', {CHAMPION_LEVEL}, {PARTY_BOSS_LEVEL}, G.ARENA_CURVE)")
+           - math.exp(ARENA_GROWTH * (PARTY_BOSS_LEVEL - CHAMPION_LEVEL))) < 1e-9
+assert L.eval(f"G.CurveRatio('MaxHitPoint', {CHAMPION_LEVEL}, {PARTY_BOSS_LEVEL}, G.ARENA_CURVE)") < \
+    L.eval(f"G.CurveRatio('MaxHitPoint', {CHAMPION_LEVEL}, {PARTY_BOSS_LEVEL}, G.BOSS_CURVE)") / 4
+assert abs(L.eval(f"G.CurveRatio('Attack', {CHAMPION_LEVEL}, {PARTY_BOSS_LEVEL}, G.ARENA_CURVE)")
+           - ratio("Attack", 70, PARTY_BOSS_LEVEL)) < 1e-9
 assert abs(L.eval("G.CurveRatio('Attack', 99, 50)") - ratio("Attack", 70, 50)) < 1e-9
 assert L.eval("G.CurveRatio('MaxMagicPoint', 1, 50)") == 1
 # the band: centred on at% of the party's level

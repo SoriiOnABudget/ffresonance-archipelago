@@ -6690,6 +6690,13 @@ G.CURVE_TOP = 70
 -- 57 had 2,434,404 HP, where the game's level-50 bosses have 130,000 to 250,000. This one gives
 -- her about 320,000.
 G.BOSS_CURVE = { MaxHitPoint = { 0.91163, 0.02766 } }
+-- Round 147 (the user): on normal/normal at level 45, the Arena from rank 3 on was near unbeatable.
+-- Its units are levels 55 to 99, and the boss curve stops at CURVE_TOP (70), so a level 90 unit
+-- moved to 46 lost only what a level 70 one would: 9 times a story boss's HP there, and rank 3's
+-- 1.6 to 2.5 times. Arena units also take HP from this curve, the game's own 67 story bosses up
+-- to level 70 fitted as HP growing 7.8% a level, with no top, and keep the lower of the two.
+-- That is 0.5 to 1.5 times a story boss's HP for ranks 3 and 4.
+G.ARENA_CURVE = { top = 99, MaxHitPoint = { 0, 0.07766 } }
 -- Round 77: Defence grows as the curve's factor to this power, when it grows. Physical skills fell
 -- behind magic late in a run. Scaling down is left as it was.
 G.DEFENCE_GROWTH = 0.75
@@ -6735,10 +6742,12 @@ G.MAX_LEVEL = 99
 -- How much a stat grows from level `from` to level `to` (a factor; 1 when they are equal).
 -- `curves` (optional) replaces ENEMY_CURVE's entries for the stats it has.
 function G.CurveRatio(stat, from, to, curves)
-    local k = (curves and curves[stat]) or G.ENEMY_CURVE[stat]
+    local own = curves and curves[stat]
+    local k = own or G.ENEMY_CURVE[stat]
     if not k then return 1 end
-    from = math.max(1, math.min(from, G.CURVE_TOP))
-    to = math.max(1, math.min(to, G.CURVE_TOP))
+    local top = (own and curves.top) or G.CURVE_TOP
+    from = math.max(1, math.min(from, top))
+    to = math.max(1, math.min(to, top))
     local ratio = (to / from) ^ k[1] * math.exp(k[2] * (to - from))
     if stat == "Defence" and ratio > 1 then ratio = ratio ^ G.DEFENCE_GROWTH end
     return ratio
@@ -7003,8 +7012,12 @@ function G.ScaleEnemies(mode, a, b, withBosses, knobs, bossBand)
                             for k, v in pairs(orig) do base[k] = v end
                             base.Experience = math.floor(BOSS_EXP * G.CurveRatio("Experience", BOSS_EXP_LEVEL, orig.Level) + 0.5)
                         end
-                        want = G.ScaledStats(base, G.ScaledLevel(orig.Level, mode, band.a, band.b), band.knobs,
-                                             isBoss and G.BOSS_CURVE or nil)
+                        local level = G.ScaledLevel(orig.Level, mode, band.a, band.b)
+                        want = G.ScaledStats(base, level, band.knobs, isBoss and G.BOSS_CURVE or nil)
+                        if arenaUnits[id] then
+                            local steep = G.ScaledStats(base, level, band.knobs, G.ARENA_CURVE)
+                            want.MaxHitPoint = math.min(want.MaxHitPoint, steep.MaxHitPoint)
+                        end
                         local lift = band.knobs and band.knobs.mrpLift or 0
                         if lift > 0 then
                             mrpLevel = G.ScaledLevel(orig.Level, mode, band.a + lift, band.b and (band.b + lift))

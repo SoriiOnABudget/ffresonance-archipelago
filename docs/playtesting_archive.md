@@ -2387,3 +2387,16 @@ The door is not judged by place, so the lift's height is not it. The fight's con
 
 - **No "Conscience Renewed" on a seed's save.** Every value in `DA_TrophyCharaQuestComplete` is set to 30000 on a seed's save (`G.CharaTrophyHold`), checked every 4 ticks in case the game loads the asset again, and loaded by the mod if the game has not. The game's values come back on another save. The ten counters are logged once a save, to see why the game gave it.
 - **The tracker** gives back an entry it hid only when the entry holds a side quest (or on another save), not when it is emptied.
+
+**Played (the user, 2026-12-04, mod e7f00185 then 4a08a314, round 143's seed; "a really good playthrough"):** the log is `rounds139-146_2026-12-04.txt`. Round 146's build (e76bd4e0) was never installed, so its two checks (the trophy, the tracker log) stay open.
+- Passed: long names on the pop-up, merchant ship offer colours, the Colosseum's first-time rewards, battle sprites, Adrastea's walk. Shopsanity showed no issues.
+- **Ship offers (round 144) passed:** the Ancient Tome ship showed the game's own line, and the mod swapped in ours (`ship talk: coloured: Got an ancient tome! ...`), after `ships: 4 offers written again: the game had its own lines back`. The game does load its text table again.
+- **Espers as items passed:** Leviathan (item 339), Carbuncle (item 425) and Siren (item 565) came as items (`ok (summon on both Finas)`), and Archwitch Fina's Summon command listed exactly those three. Winning Odin and Shiva gave no summon. Siren came from her item, not at the start.
+- **The Arena:** `check arena:0` to `check arena:9` went out in the Colosseum, with the pop-up written (`chest pop-up for arena:5`), and no clear was seen elsewhere. Arena clears only in the Colosseum and the Arena's battles passed.
+- **Ranks 3 and 4 were near unbeatable** on normal/normal at level 45, "with a great party with good gear and visions". The user lowered the scaling to get through.
+- **Shopsanity and the Arena:** with `arena_ranks: 2`, the seed needed rank 3 cleared for an item in the Colosseum's shop (a slot opened by the Gladiator Proof). "It was ROUGH."
+
+## Round 147 (built: mod 0.64.2 build 27b74411, apworld 0.33.2 build e9f9e585; not played yet)
+
+- **Arena HP.** Off-line, against the game's 67 story bosses up to level 70 (HP grows 7.8% a level): moved to level 46, rank 3's units had 1.6 to 2.5 times a story boss's HP there, and rank 4's 4 to 9 times. The boss curve stops at `CURVE_TOP` (70), so a level 90 unit lost only what a level 70 one would. Their Attack and magic were 0.5 to 1.4 times a story boss's, so only HP changes: Arena units also take HP from `G.ARENA_CURVE` (that fit, no top) and keep the lower of the two. Ranks 3 and 4 come to 0.5 to 1.5 times; ranks 1 and 2 are not raised.
+- **Colosseum shops.** A Colosseum slot whose Proof is past `arena_ranks` holds only filler (excluded). Of its 41 slots, 18 need rank 1, 11 rank 2, and 12 rank 3 (keyed by 9715). No new option.

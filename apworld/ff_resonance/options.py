@@ -234,7 +234,7 @@ class IncludeShops(Toggle):
     on the airship and at the Colosseum. A slot shows the Archipelago item it holds, at the price
     of the item it sold, and its own item goes into the pool. Once bought it sells its own item
     again. Logic does not count gil. The Colosseum's slots need its Arena ranks cleared, as its
-    Proofs of Victory open them.
+    Proofs of Victory open them, and a slot behind a rank past arena_ranks holds only filler.
     """
     display_name = "Include Shops"
 

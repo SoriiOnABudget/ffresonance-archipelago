@@ -1763,6 +1763,19 @@ class TestShops(FFResonanceTestBase):
         self.assertNotIn("past_boss", by_key[f"shop:{DILMAGIA_ITEMS}:{POTION}"])
 
 
+class TestColosseumShopsPastTheRanks(FFResonanceTestBase):
+    """Round 147 (the user): logic put a needed item in a Colosseum slot behind rank 3, with only
+    ranks 1 and 2 as locations. A slot behind a rank past arena_ranks holds only filler."""
+    options = {"include_shops": True, "include_bosses": True, "arena_ranks": 2}
+
+    def test_only_slots_within_the_ranks_hold_progression(self) -> None:
+        def kind(key: str) -> LocationProgressType:
+            name = next(s["name"] for s in SHOPS if s["key"] == key)
+            return self.multiworld.get_location(name, self.player).progress_type
+        self.assertEqual(kind(f"shop:{COLOSSEUM_WEAPONS}:{MURAKUMO}"), LocationProgressType.EXCLUDED)
+        self.assertNotEqual(kind(f"shop:{COLOSSEUM_ITEMS}:{HI_POTION}"), LocationProgressType.EXCLUDED)
+
+
 class TestShopsOff(FFResonanceTestBase):
     def test_no_shop_location(self) -> None:
         names = {loc.name for loc in self.multiworld.get_locations(self.player)}
