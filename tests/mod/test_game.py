@@ -4323,4 +4323,54 @@ assert L.eval("trackerEntries[1].vis") == SELF_HIT_TEST_INVISIBLE, "off: the hoo
 L.execute(f"{T}.on = true; {hook}()")
 assert L.eval("trackerEntries[1].vis") == COLLAPSED
 assert L.eval("trackerLog") == "quest tracker: hid the main quest as the tracker filled (logged once)"
+# Round 146: an entry emptied as the tracker closes (category None) stays hidden, as the main
+# quest comes back to it; one given a side quest shows
+NO_QUEST = 0
+L.execute(f"trackerEntries[1].VM_QuestData.QuestData.Category = {NO_QUEST}")
+assert L.execute("return G.QuestTrackerHide()") == (2, 0, 0) and L.eval("trackerEntries[1].vis") == COLLAPSED
+L.execute(f"trackerEntries[1].VM_QuestData.QuestData.Category = {SIDE_QUEST}")
+assert L.execute("return G.QuestTrackerHide()") == (2, 0, 1) and L.eval("trackerEntries[1].vis") == SELF_HIT_TEST_INVISIBLE
+L.execute(f"{T}.on = false")
 print("quest tracker: ok")
+
+# Round 146 (the user): "Conscience Renewed" came on loading a seed's save. On a seed's save every
+# value the game checks is out of reach; the game's own come back on another save.
+TWIN_TITLEHOLDERS, LAST_RESPITE, CLEARED, OPEN_STEP = 2, 6, 50, 10
+L.execute(f"""
+trophyAsset = {{ QuestCompleteProgressList = {{ {{ ID = {TWIN_TITLEHOLDERS}, Value = {CLEARED} }},
+                                                  {{ ID = {LAST_RESPITE}, Value = {CLEARED} }} }} }}
+function trophyAsset:IsValid() return true end
+function trophyAsset:HasAnyInternalFlags() return false end
+function trophyAsset:HasAnyFlags() return false end
+trophyLoaded, trophyLoads = false, 0
+local prevFAO, prevLoad, prevProgress = FindAllOf, G.LoadObject, G.ProgressValue
+function FindAllOf(c)
+  if c == "CPP_DA_TrophyCompleteMainCharaQuest" then return trophyLoaded and {{ trophyAsset }} or nil end
+  return prevFAO(c)
+end
+function G.LoadObject(path)
+  trophyLoads = trophyLoads + 1
+  if path == G.CHARA_TROPHY.ASSET and trophyCanLoad then trophyLoaded = true return trophyAsset end
+  return nil
+end
+function G.ProgressValue(i) return ({{ [{TWIN_TITLEHOLDERS}] = {OPEN_STEP}, [{LAST_RESPITE}] = {CLEARED} }})[i] end
+function _restoreTrophy() FindAllOf, G.LoadObject, G.ProgressValue = prevFAO, prevLoad, prevProgress end
+""")
+NEVER = L.eval("G.CHARA_TROPHY.NEVER")
+assert NEVER > 10000
+assert L.execute("return G.CharaTrophyHold(true, false)") is None, "not loaded, not asked to load"
+for _ in range(5):
+    L.execute("G.CharaTrophyHold(true, true)")
+assert L.eval("trophyLoads") == L.eval("G.CHARA_TROPHY.MAX_LOADS"), "a failed load is tried 3 times, no more"
+L.execute("G.CHARA_TROPHY.failedLoads, trophyCanLoad = 0, true")
+written, counters = L.execute("return G.CharaTrophyHold(true, true)")
+assert written == 2 and counters == f"{TWIN_TITLEHOLDERS}={OPEN_STEP} {LAST_RESPITE}={CLEARED}", (written, counters)
+assert [L.eval(f"trophyAsset.QuestCompleteProgressList[{i}].Value") for i in (1, 2)] == [NEVER, NEVER]
+assert L.execute("return (G.CharaTrophyHold(true, true))") == 0, "already held: nothing written"
+L.execute(f"trophyAsset.QuestCompleteProgressList[1].Value = {CLEARED}")
+assert L.execute("return (G.CharaTrophyHold(true, true))") == 1, "the asset loaded again: held again"
+assert L.execute("return (G.CharaTrophyHold(false, false))") == 2, "another save: the game's values back"
+assert [L.eval(f"trophyAsset.QuestCompleteProgressList[{i}].Value") for i in (1, 2)] == [CLEARED, CLEARED]
+assert L.eval("next(G.CHARA_TROPHY.values)") is None
+L.execute("_restoreTrophy()")
+print("character quest trophy: ok")

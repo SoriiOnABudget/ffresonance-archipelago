@@ -2528,7 +2528,9 @@ G.QUEST_TRACKER = {
 }
 
 -- Collapses the main quest's entries while `on`, and gives back those it collapsed otherwise or
--- once they hold another quest (the tracker reuses its entries). Returns entries, hidden, shown.
+-- once they hold a side quest (the tracker reuses its entries). Round 145: an entry emptied as the
+-- tracker closed (category None) was given back, then hidden again, dozens of times a session.
+-- Returns entries, hidden, shown.
 function G.QuestTrackerHide()
     local T, entries, hidden, shown = G.QUEST_TRACKER, 0, 0, 0
     for _, e in ipairs(FindAllOf("WBP_PreferredQuest_Entry_C") or {}) do
@@ -2543,13 +2545,61 @@ function G.QuestTrackerHide()
                     T.was[path] = vis
                     hidden = hidden + 1
                 end
-            elseif path and T.was[path] ~= nil then
+            elseif path and T.was[path] ~= nil and not (T.on and (category or 0) < T.MAIN) then
                 if vis == COLLAPSED and pcall(function() e:SetVisibility(T.was[path]) end) then shown = shown + 1 end
                 T.was[path] = nil
             end
         end
     end
     return entries, hidden, shown
+end
+
+-- Round 146 (the user): "Conscience Renewed" (Achievement0010, every character quest cleared)
+-- came on loading a seed's save, with Twin Titleholders still open. The game checks it as a talk
+-- scene ends (CPP_TalkEventSceneData's TrophyCompleteCheckAsset): ten counters, each at a value,
+-- listed in DA_TrophyCharaQuestComplete. (The trophy names are 1-based: Achievement0011 is Kweh!.)
+-- On a seed's save every value is out of reach, so the game never gives it there.
+G.CHARA_TROPHY = {
+    ASSET = "/Game/Quest/Data/DA_TrophyCharaQuestComplete.DA_TrophyCharaQuestComplete",
+    CLASS = "CPP_DA_TrophyCompleteMainCharaQuest",
+    NEVER = 30000,      -- no counter goes past 10000
+    values = {},        -- an entry's index: the game's own value
+    failedLoads = 0,
+    MAX_LOADS = 3,      -- a failed load costs a missed StaticFindObject (about 7 ms)
+}
+
+-- With `on`, sets every value out of reach; without, puts the game's values back. Loads the asset
+-- when `load` and it is not loaded. Returns the values written (nil with no asset) and the counters
+-- it reads, as "id=value" ("1=50 2=10 ...").
+function G.CharaTrophyHold(on, load)
+    local T, da = G.CHARA_TROPHY, nil
+    for _, o in ipairs(FindAllOf(T.CLASS) or {}) do
+        if Alive(o) then
+            da = o
+            break
+        end
+    end
+    if not da and load and T.failedLoads < T.MAX_LOADS then
+        da = G.LoadObject(T.ASSET)
+        if not da then T.failedLoads = T.failedLoads + 1 end
+    end
+    if not da then return nil end
+    local written, counters, list = 0, {}, da.QuestCompleteProgressList
+    for i = 1, #list do
+        local entry = list[i]
+        local id, value = Int(entry.ID), Int(entry.Value)
+        counters[#counters + 1] = id .. "=" .. tostring(G.ProgressValue(id))
+        if on and value ~= T.NEVER then
+            T.values[i] = value
+            entry.Value = T.NEVER
+            written = written + 1
+        elseif not on and value == T.NEVER and T.values[i] then
+            entry.Value = T.values[i]
+            written = written + 1
+        end
+    end
+    if not on then T.values = {} end
+    return written, table.concat(counters, " ")
 end
 
 -- Registered once the tracker's class is loaded (main.lua asks only after an entry was found).

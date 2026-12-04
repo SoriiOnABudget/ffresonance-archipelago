@@ -981,6 +981,27 @@ function state.trackerTick()
     if shown > 0 then log("quest tracker: " .. shown .. " entries shown again") end
     if entries > 0 and game.QuestTrackerHook(log) then log("quest tracker: SetQuestIdList hook registered") end
 end
+-- Round 146 (the user): no "clear every character quest" achievement on the seed's save
+-- (game.CharaTrophyHold); the game's values come back on other saves. The counters are logged once
+-- a save, to see why the game gave it.
+function state.trophyTick()
+    local on = sessionSave()
+    if not on and next(game.CHARA_TROPHY.values) == nil then return end
+    local written, counters = game.CharaTrophyHold(on, on)
+    if written == nil then
+        if on and not state.trophyNoAsset then
+            state.trophyNoAsset = true
+            log("trophy: DA_TrophyCharaQuestComplete not loaded; the character quests' achievement is not held back")
+        end
+        return
+    end
+    if on and state.trophyLogged ~= save.obj then
+        state.trophyLogged = save.obj
+        log("trophy: the character quests' achievement held back on this save (" .. written .. " values; counters " .. counters .. ")")
+    elseif written > 0 then
+        log("trophy: " .. written .. " values " .. (on and "held back again (the asset was loaded again)" or "given back for this save"))
+    end
+end
 -- The Quests screen's Rewards with the item's name in its colour (on since round 96). Quiet but
 -- for its first line coloured and any it could not colour; ffrap_quest colors on logs it all.
 function state.questColorsTick()
@@ -2707,6 +2728,9 @@ local function tick()
             if state.ticks % state.TRACKER_EVERY == 0 then
                 local okTracker, err = pcall(state.trackerTick)
                 if not okTracker then log("quest tracker: failed: " .. tostring(err)) end
+                state.mark("trophy")
+                local okTrophy, errTrophy = pcall(state.trophyTick)
+                if not okTrophy then log("trophy: failed: " .. tostring(errTrophy)) end
             end
             if sessionSave() then
                 state.mark("items")

@@ -1233,3 +1233,18 @@ Awakening a vision fully costs one of each tier, so 26 visions need 78. A defaul
 **Built in round 128 (mod build 9e12a974, apworld build 061daaa7):** the client sends `server` and `player`; `cards.lua` keeps a record per slot in `ap_saves.txt` with the save's timestamp, written by the linked game's saves and loads and taken away by another game's save; each card's `SlotIndex` picks the record, and a gold line "Archipelago: <slot> on <server>" goes under the place name. To test: the look, scrolling, and a slot saved over.
 
 **Round 128 in game:** the records worked, but no card showed a line: `SlotIndex` is on the card's view model (`CPP_VM_SaveData`), not the card. **Round 129 (mod build 85f036b5):** the card's save is read from its view model, and its summary's timestamp picks the record. To test.
+
+## 59. No main quest tracker on the field
+
+**Asked (the user, round 143, 2026-12-03):** take the main quest tracker ("Chapter 8 ...") off the top left of the screen. In the open world the story sits at chapter 8, so it points nowhere useful.
+
+**Found off-line (round 144):**
+- The field HUD's `WBP_FieldQuestLayout` holds `WBP_PreferredQuest` (the tracker) and `WBP_QuestNotice` (the quest notices).
+- The whole layout is shown with flag 32 on and flag 812 off (its `EnableFlagIdData`). Turning flag 32 off would hide the notices too, and flag 32 may gate other things.
+- `CPP_VM_PreferredQuest` has `QuestIdList`. `CPP_QuestSubsystem` has `MainQuestId` and `PreferredQuestId`, so the tracker likely shows the main quest and the one the player picks.
+
+**Probe (round 144, the user):** `MainQuestId` 1008 and `PreferredQuestId` -1 with "Chapter 8" on screen. `ffrap_layout Chapter 8` found only the save screen's chapter text.
+
+**Built in round 145 (mod build 4a08a314, to test):** `SetQuestIdList` fills one `WBP_PreferredQuest_Entry` per quest, and each entry's `VM_QuestData.QuestData.Category` is 1 for a main quest. On an open world seed's save the mod collapses those entries (`G.QuestTrackerHide`), every 4 ticks and from a hook on `SetQuestIdList`. A side quest the player picks still shows, and the entries come back on the player's own saves. `MainQuestId` is left alone, as the Quests screen and its warp read it.
+
+**Passed in round 145 (the user):** the tracker stayed hidden on every map, and a picked side quest showed. Round 146 stopped an emptied entry being given back and hidden again (mod build e76bd4e0).

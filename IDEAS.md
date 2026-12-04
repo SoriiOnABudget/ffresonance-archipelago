@@ -448,15 +448,14 @@ Along the same lines, I would also want an option for players to start with all 
 
 **Built in round 125 (mod build 8a217013), with idea 49:** **AP: Enemy scaling** and **AP: Boss scaling** switches, and **AP: Enemy strength** and **AP: Boss strength**. A kind switched off keeps the game's own stats (`off` in its knobs for `G.ScaleEnemies`). A boss strength never set follows the enemy strength, so a player's old setting holds for both. **Passed in round 125.**
 
-## 59. No main quest tracker on the field
+## 60. No achievements a seed gives for free
 
-**Asked (the user, round 143, 2026-12-03):** take the main quest tracker ("Chapter 8 ...") off the top left of the screen. In the open world the story sits at chapter 8, so it points nowhere useful.
+**Asked (the user, round 145, 2026-12-04):** the Steam achievement "Conscience Renewed" (clear all party member substories) unlocked on loading a seed's save. A player who has not earned it would be let down to have it given.
 
-**Found off-line (round 144):**
-- The field HUD's `WBP_FieldQuestLayout` holds `WBP_PreferredQuest` (the tracker) and `WBP_QuestNotice` (the quest notices).
-- The whole layout is shown with flag 32 on and flag 812 off (its `EnableFlagIdData`). Turning flag 32 off would hide the notices too, and flag 32 may gate other things.
-- `CPP_VM_PreferredQuest` has `QuestIdList`. `CPP_QuestSubsystem` has `MainQuestId` and `PreferredQuestId`, so the tracker likely shows the main quest and the one the player picks.
+**Found off-line (round 146):**
+- The trophy names are 1-based: `ST_TrophyName_011` is `Achievement0010`. Talk rows give some achievements directly (`AchievementData.AchievementId`, such as `Tutorial_Chocobo` for "Kweh!"); `DT_AchievementCondition` lists others' conditions (all party members, all espers, the cave masters).
+- "Conscience Renewed" is checked as a talk scene ends, against `DA_TrophyCharaQuestComplete`: counters 1 to 8, 31 and 33 at 50 or 60. The mod writes none of them, and Twin Titleholders was still open, so the cause is not known.
 
-**Probe (round 144, the user):** `MainQuestId` 1008 and `PreferredQuestId` -1 with "Chapter 8" on screen. `ffrap_layout Chapter 8` found only the save screen's chapter text.
+**Built in round 146 (mod build e76bd4e0, to test):** on a seed's save the asset's values are out of reach (`G.CharaTrophyHold`), and the counters are logged once a save.
 
-**Built in round 145 (mod build 4a08a314, to test):** `SetQuestIdList` fills one `WBP_PreferredQuest_Entry` per quest, and each entry's `VM_QuestData.QuestData.Category` is 1 for a main quest. On an open world seed's save the mod collapses those entries (`G.QuestTrackerHide`), every 4 ticks and from a hook on `SetQuestIdList`. A side quest the player picks still shows, and the entries come back on the player's own saves. `MainQuestId` is left alone, as the Quests screen and its warp read it.
+**To find out:** the logged counters. Whether other achievements come free in a seed: the chapter clears (the story is skipped), "Those Who Defy Fate" (party members as items), the espers as items.

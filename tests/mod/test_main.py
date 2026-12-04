@@ -120,6 +120,13 @@ function G.PopupHooks(h)
 end
 G.QUEST_COLORS = { on = false }
 G.QUEST_TRACKER = { was = {}, on = false, hooked = false }
+G.CHARA_TROPHY = { values = {} }
+function G.CharaTrophyHold(on, load)
+  G.trophyCalls = (G.trophyCalls or 0) + 1
+  if not G.trophyAsset then return nil end
+  if on then G.CHARA_TROPHY.values = { 50 } else G.CHARA_TROPHY.values = {} end
+  return G.trophyWritten or 0, "2=10 6=50"
+end
 function G.QuestTrackerHide()
   G.trackerOn = G.QUEST_TRACKER.on
   return G.trackerEntries or 0, G.trackerHidden or 0, 0
@@ -1114,6 +1121,21 @@ assert tracker == ["[FFRAP] quest tracker: hid the main quest (1 of 1 entries; l
                    "[FFRAP] quest tracker: SetQuestIdList hook registered"], tracker
 G.trackerEntries, G.trackerHidden = 0, 0
 print("quest tracker: ok")
+
+# Round 146 (the user): the character quests' achievement held back on the seed's save, logged
+# once a save with the counters; with no asset, said once
+trophy = lambda: [m.strip() for m in L.eval("logged").values() if m.startswith("[FFRAP] trophy")]
+assert trophy() == ["[FFRAP] trophy: DA_TrophyCharaQuestComplete not loaded; the character quests' achievement is not held back"], trophy()
+G.trophyAsset, G.trophyWritten = True, 10
+tick(4)
+G.trophyWritten = 0
+tick(8)
+assert trophy()[1:] == ["[FFRAP] trophy: the character quests' achievement held back on this save (10 values; counters 2=10 6=50)"], trophy()
+G.trophyWritten = 1
+tick(4)
+assert trophy()[-1] == "[FFRAP] trophy: 1 values held back again (the asset was loaded again)", trophy()
+G.trophyWritten = 0
+print("character quest trophy: ok")
 
 # Round 109: the new start. With autosave off the game never saved, so the skip above never ran
 # and the seed's save played the prologue. With ffrap_newstart on, the title entry sets up the
