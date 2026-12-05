@@ -469,6 +469,7 @@ Along the same lines, I would also want an option for players to start with all 
 **Found off-line (the player's log and minidump):**
 - The crash is `EXCEPTION_ACCESS_VIOLATION reading address 0x10`, in UE4SS's Lua object calls, during a tick.
 - The new start found no player pawn, both at the arrival and two ticks later (`newstart: not on the arrival's map, left there: map 1000, no player pawn`). `save.releaseMove` then called `G.InputState`, whose `pc:K2_GetPawn():GetClass()` reads the class (offset 0x10) of a null object. `pcall` does not catch it. The next line, `move input given back`, never came.
+- The stack, named with v4.0.0's PDB (`tools/crashstack.py`): the mod's tick (`engine_tick_hook`, a delayed action), four nested `pcall`s, then a UObject member function, which reads the null object. This fits `G.InputState`'s `pcall` inside the tick's.
 - Why there was no pawn is not known. A guess: v4's object search (`[HashTables]` in its log) gives `FindAllOf("PlayerController")` a class default object first, which has no pawn, and `Alive` does not exclude default objects.
 
 **Built (tools, 2026-12-05):** `tools/ue4ss_switch.py` keeps both versions beside the game and switches them. `tools/crashstack.py` reads a player's minidump and names the frames only with the PDB of the UE4SS that crashed.
