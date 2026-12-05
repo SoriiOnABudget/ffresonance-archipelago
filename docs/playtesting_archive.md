@@ -2407,3 +2407,12 @@ The user asked for two things with the espers as items: no "You can now summon" 
 
 - **The summon window.** It is not in the talk rows. The scene's sequence director calls `CPP_TalkEventSequenceDirector:OpenDialog` with the tag `UI.Dialog.Box.Event.Summon_<name>` (`DT_DialogBox_Event`, nine rows, Siren to Bahamut), and a later event calls `DialogWait` (Ramuh's `SEQ_Summon620_Ramuh_03`, read with `DUMP_BYTECODE=1`). The mod's `WBP_DialogBox_C:SetDialogTag` hook now gets the tag: a summon tag (not Bahamut's) on a seed with the espers as items makes the dialog see-through, and the next fast tick calls `CPP_BFL_Dialog:CloseDialog(true)` and makes it opaque again. `ffrap_summonpopup off` turns it off.
 - **The page.** The Seed tab's `Summons:` line lists the summons on either Fina (`G.HeldSummons`), with the espers as items only.
+
+## Round 149 (built: mod 0.64.2 build 984879e6, apworld unchanged (e9f9e585); not played yet)
+
+Idea 61, from a player's `UE4SS.log` and minidump (v0.33.1, UE4SS v4.0.0 Git SHA 30afe5ff), read on the laptop with `tools/crashstack.py` and v4's PDB. The new start found no player pawn at the arrival and two ticks later (`newstart: not on the arrival's map, left there: map 1000, no player pawn`). `save.releaseMove` then called `G.InputState`, which read the pawn's class through `pc:K2_GetPawn():GetClass()`. With no pawn, `K2_GetPawn` hands back a null object, and `GetClass` read address 0x10: an access violation, which `pcall` does not catch. `G.Snapshot` had the same chain.
+
+- `G.InputState` and `G.Snapshot` ask `Alive` of the pawn before using it ("no pawn", `live.pawn none`).
+- Why there was no pawn is not known. A guess: v4's object search gives `FindAllOf("PlayerController")` a class default object first, which has no pawn, and `Alive` does not exclude default objects. `PlayerController()` now skips default objects and archetypes (flags 0x30, or a name starting `Default__`) and prefers the controller whose pawn is alive, with the first live one as the fallback (the title screen has no pawn).
+- The new start's no-pawn line names the controller used and how many `FindAllOf` gave (`G.PlayerControllerName`), so the next v4 log shows whether the guess was right.
+- The desktop has v3 (its own build, Git SHA 1ceefac8) and v4 stored with `tools/ue4ss_switch.py`, v3 live. A hotfix for v0.33.1 carrying only this fix is planned on `release/0.33`.
