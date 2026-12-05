@@ -102,3 +102,23 @@ assert "matches no stored version" in refused(lambda: ue4ss_switch.use(win64, "v
 assert "already stored" in refused(lambda: ue4ss_switch.add(win64, "v4", tmp / "v4.zip"))
 assert "one dwmapi.dll" in refused(lambda: ue4ss_switch.add(win64, "mod", release_zip("mod.zip", PLAYER_FILES)))
 print("refusals: ok")
+
+# The desktop's v3 (Git SHA 1ceefac8) is in no release zip: add-live stores a copy of the live one.
+# Its own files are dwmapi.dll and ue4ss/, less the mod lists, logs, and the player's mods; a Mods
+# folder is UE4SS's own when a stored zip has it.
+DESKTOP_DLL = b"UE4SS v3.0.1 Beta 1ceefac8"
+(win64 / "ue4ss/UE4SS.dll").write_bytes(DESKTOP_DLL)
+write_tree(win64, {"ue4ss/Mods/FFRBestiary/Scripts/main.lua": b"player mod", "ue4ss/crash_1.dmp": b"dump"})
+desktop_files = ue4ss_switch.add_live(win64, "desktop")
+assert ue4ss_switch.live_version(win64) == "desktop"
+assert "ue4ss/UE4SS.dll" in desktop_files and "dwmapi.dll" in desktop_files
+assert "ue4ss/Mods/BPModLoaderMod/Scripts/main.lua" in desktop_files and "ue4ss/UE4SS-settings.ini" in desktop_files
+assert not any(f.startswith(("ue4ss/Mods/FFRArchipelago", "ue4ss/Mods/FFRBestiary")) for f in desktop_files), desktop_files
+assert not {"ue4ss/Mods/mods.txt", "ue4ss/UE4SS.log", "ue4ss/crash_1.dmp"} & set(desktop_files), desktop_files
+assert live("ue4ss/UE4SS.dll") == DESKTOP_DLL, "a copy: the live files stay"
+ue4ss_switch.use(win64, "v4")
+assert live("ue4ss/UE4SS.dll") == V4_DLL and live("ue4ss/Mods/FFRBestiary/Scripts/main.lua") == b"player mod"
+ue4ss_switch.use(win64, "desktop")
+assert live("ue4ss/UE4SS.dll") == DESKTOP_DLL and live("ue4ss/UE4SS-settings.ini") == b"GuiConsoleEnabled = 1"
+assert "already stored as desktop" in refused(lambda: ue4ss_switch.add_live(win64, "again"))
+print("store the live install: ok")

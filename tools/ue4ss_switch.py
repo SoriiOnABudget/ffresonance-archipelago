@@ -2,6 +2,7 @@
 
     python tools/ue4ss_switch.py status
     python tools/ue4ss_switch.py add <name> <release zip>
+    python tools/ue4ss_switch.py add-live <name>
     python tools/ue4ss_switch.py use <name>
 
 `add` unpacks a UE4SS release zip (take the zDEV- one: it has UE4SS.pdb, which
@@ -10,6 +11,11 @@ files (the files its zip holds) into its store, and the other version's files ou
 Everything else stays where it is: our mod and other mods, `Mods/mods.txt`, `Mods/mods.json`,
 logs and dumps. A version's files keep your edits, such as UE4SS-settings.ini, while it is
 stored. The live version is the stored one whose UE4SS.dll matches the live UE4SS.dll.
+
+`add-live` stores a copy of the live UE4SS, for a build with no release zip to hand (the desktop's
+v3, Git SHA 1ceefac8, is in no archive zip). Its files are dwmapi.dll and everything in ue4ss/,
+less the mod lists, logs and dumps, and the Mods folders that are not UE4SS's own. UE4SS's own
+mods are the ones a stored release zip has, so add a zip first.
 
 `--game <Win64 folder>` names another install. The game must be closed.
 """
@@ -90,6 +96,35 @@ def add(win64: Path, name: str, zip_path: Path) -> list[str]:
     return meta["files"]
 
 
+def add_live(win64: Path, name: str) -> list[str]:
+    """Copies the live UE4SS's own files into the store and returns them, relative to Win64."""
+    dest = win64 / STORE / name
+    if dest.exists():
+        raise SystemExit(f"{name} is already stored in {dest}")
+    if not (win64 / LIVE_DLL).exists():
+        raise SystemExit("no UE4SS installed")
+    if live_version(win64) is not None:
+        raise SystemExit(f"the live UE4SS is already stored as {live_version(win64)}")
+    own_mods = {f.split("/")[2] for v in versions(win64).values() for f in v["files"] if f.startswith("ue4ss/Mods/")}
+    if not own_mods:
+        raise SystemExit("add a release zip first: its Mods folder says which mods are UE4SS's own")
+    files = ["dwmapi.dll"] if (win64 / "dwmapi.dll").exists() else []
+    for path in sorted((win64 / "ue4ss").rglob("*")):
+        rel = path.relative_to(win64).as_posix()
+        parts = rel.split("/")
+        if not path.is_file() or rel in SHARED or path.suffix.lower() in (".log", ".dmp"):
+            continue
+        if parts[1] == "Mods" and (len(parts) < 4 or parts[2] not in own_mods):
+            continue
+        files.append(rel)
+    for rel in files:
+        (dest / "files" / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(win64 / rel, dest / "files" / rel)
+    meta = {"zip": "the live install", "dll_sha256": sha256(win64 / LIVE_DLL), "files": files}
+    (dest / "version.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
+    return files
+
+
 def move(src: Path, dst: Path, stop: Path):
     """Moves a file, then removes the folders it leaves empty, up to `stop`. UE4SS would take an
     empty folder in Mods for a broken mod."""
@@ -155,6 +190,7 @@ def main(argv: list[str]) -> int:
     add_cmd = sub.add_parser("add")
     add_cmd.add_argument("name")
     add_cmd.add_argument("zip", type=Path)
+    sub.add_parser("add-live").add_argument("name")
     use_cmd = sub.add_parser("use")
     use_cmd.add_argument("name")
     args = parser.parse_args(argv)
@@ -163,6 +199,9 @@ def main(argv: list[str]) -> int:
     if args.command == "add":
         files = add(args.game, args.name, args.zip)
         print(f"stored {args.name}: {len(files)} files")
+    elif args.command == "add-live":
+        files = add_live(args.game, args.name)
+        print(f"stored the live UE4SS as {args.name}: {len(files)} files")
     elif args.command == "use":
         was = use(args.game, args.name)
         print(f"{args.name} is live" + (f" (was {was})" if was != args.name else " already"))
