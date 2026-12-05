@@ -476,6 +476,6 @@ Along the same lines, I would also want an option for players to start with all 
 
 **The desktop (2026-12-05):** its v3 is Git SHA 1ceefac8, a build in no archive zip, with no PDB. `ue4ss_switch.py add-live v3` stores a copy of the live install (UE4SS's own files only). v3 and v4 are stored there, with the archive's 1212-gd4aebbf0 build as `v3-d4aebbf0`; a v4-and-back round trip left all 67 UE4SS and mod files the same. v3 is live.
 
-**Built (round 149, mod build 984879e6, commit e205874):** `G.InputState` and `G.Snapshot` check the pawn with `Alive` first; `PlayerController()` skips default objects and archetypes and prefers the controller with a pawn; the new start's no-pawn line names the controller used (`G.PlayerControllerName`). A hotfix for v0.33.1 with only this fix is planned on `release/0.33`.
+**Built (round 149, mod build 984879e6, commit e205874):** `G.InputState` and `G.Snapshot` check the pawn with `Alive` first; `PlayerController()` skips default objects and archetypes and prefers the controller with a pawn; the new start's no-pawn line names the controller used (`G.PlayerControllerName`). The v0.33.2 hotfix carries only this fix: branch `release/0.33` from 434e906 (fix a078db4, bump bbd3cc6), packaged with mod build e8cdee32 and apworld build 269df588; `main` moved to world 0.33.3, mod 0.64.3 (bfda55a).
 
 **To do:** a round on v4 (new start, then load a save and open a chest), and the same on v3 before each release. The README names the versions we have tested.
