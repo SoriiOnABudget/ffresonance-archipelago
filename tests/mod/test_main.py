@@ -119,6 +119,7 @@ function G.PopupHooks(h)
   return G.popupHookAdded or {}
 end
 G.QUEST_COLORS = { on = false }
+function G.PlayerControllerName() return "BP_PlayerController_C /Game/Map.BP_PlayerController_C_0 (1 found)" end
 G.SUMMON_POPUP = { on = true }
 function G.SummonPopupHide(w, tag)
   if not (w and w.summon) then return nil end
