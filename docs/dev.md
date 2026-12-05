@@ -31,7 +31,8 @@ tools/fake_ap.py           fake Archipelago server for testing the mod alone (wr
 tools/gen_apworld_data.py  data/*.tsv -> apworld/ff_resonance/data.py and Scripts/field_items.lua
 tools/build_apworld.py     apworld/ff_resonance -> dist/ff_resonance.apworld
 tools/snapdiff.py          compares two ffrap_snapshot files
-tools/crashstack.py        resolves UE4SS symbols in crash reports using UE4SS.pdb
+tools/crashstack.py        names the UE4SS frames of a crash folder or a player's UEMinidump.dmp, with the matching UE4SS.pdb
+tools/ue4ss_switch.py      keeps UE4SS versions beside the game and switches between them (status, add, use)
 tools/dump_game/           C# (CUE4Parse): game pak files -> dump/ (JSON; git-ignored)
 tools/gen_from_dump.py     dump/ -> data/game/*.tsv, and --check against data/*.tsv
 data/game/                 tables extracted from the game's pak files

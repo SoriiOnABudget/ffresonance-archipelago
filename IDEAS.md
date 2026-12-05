@@ -461,3 +461,16 @@ Along the same lines, I would also want an option for players to start with all 
 **Built in round 146 (mod build e76bd4e0, to test):** on a seed's save the asset's values are out of reach (`G.CharaTrophyHold`), and the counters are logged once a save.
 
 **To find out:** the logged counters. Whether other achievements come free in a seed: the chapter clears (the story is skipped), "Those Who Defy Fate" (party members as items), the espers as items.
+
+## 61. UE4SS v4.0.0
+
+**Reported (a player, 2026-12-05, v0.33.1):** the game crashes on every Archipelago new game; a vanilla save with `/bind` works. Another player said the same, then deleted the message. The player's log shows UE4SS v4.0.0 (Git SHA 30afe5ff), released on 2026-11-12 and now GitHub's latest release. We test on v3.0.1 Beta d4aebbf0, and the README asks for "v3.0.1 Beta or newer", so new players get v4.
+
+**Found off-line (the player's log and minidump):**
+- The crash is `EXCEPTION_ACCESS_VIOLATION reading address 0x10`, in UE4SS's Lua object calls, during a tick.
+- The new start found no player pawn, both at the arrival and two ticks later (`newstart: not on the arrival's map, left there: map 1000, no player pawn`). `save.releaseMove` then called `G.InputState`, whose `pc:K2_GetPawn():GetClass()` reads the class (offset 0x10) of a null object. `pcall` does not catch it. The next line, `move input given back`, never came.
+- Why there was no pawn is not known. A guess: v4's object search (`[HashTables]` in its log) gives `FindAllOf("PlayerController")` a class default object first, which has no pawn, and `Alive` does not exclude default objects.
+
+**Built (tools, 2026-12-05):** `tools/ue4ss_switch.py` keeps both versions beside the game and switches them. `tools/crashstack.py` reads a player's minidump and names the frames only with the PDB of the UE4SS that crashed.
+
+**To do:** check the pawn in `G.InputState` and `G.Snapshot`; make `PlayerController()` skip default objects and prefer the controller with a pawn. Then a round on v4 (new start, then load a save and open a chest), and the same on v3 before each release. The README names the versions we have tested.

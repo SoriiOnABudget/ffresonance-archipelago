@@ -69,7 +69,8 @@ An Archipelago implementation for Final Fantasy Resonance (UE 5.6, game module `
 
 **Threads:**
 - **Never use `LoopAsync` or `ExecuteAsync`**: their callbacks run Lua on UE4SS's async thread while the game thread runs Lua in the same state. The game crashed at random, in a new place each time. Use `LoopInGameThreadWithDelay` and `ExecuteInGameThreadWithDelay` (round 29).
-- **Crash reports:** `%LOCALAPPDATA%\FFRS\Saved\Crashes\*\CrashContext.runtime-xml` holds the stack as module offsets. `python tools/crashstack.py <folder>` names the UE4SS frames with `UE4SS.pdb`.
+- **Crash reports:** `%LOCALAPPDATA%\FFRS\Saved\Crashes\*\CrashContext.runtime-xml` holds the stack as module offsets, and the folder's `UEMinidump.dmp` holds the same report. `python tools/crashstack.py <folder or .dmp>` names the UE4SS frames with the `UE4SS.pdb` of the UE4SS that crashed. A player on another UE4SS version needs that version's PDB: store it with `tools/ue4ss_switch.py add` from the zDEV- release zip. Another version's PDB gives wrong names (UE4SS v4.0.0, 2026-12-05).
+- **UE4SS versions:** players run v3.0.1 Beta and v4.0.0. `python tools/ue4ss_switch.py use <name>` switches the game between stored versions; `status` names the live one.
 - **A UFunction that returns a null object hands Lua a wrapper, which is true.** A NamedSlot's `AddChild` failed and the code took the result as a slot (round 94). Ask `IsValid()` of a returned object before using it.
 - **`pcall` does not catch an access violation.** A null object from an array crashes the game when asked for its name. Ask `IsValid` first (round 41).
 - **Actors far from the player may not be loaded.** `FindAllOf` finds the tower's trigger only near it, and it comes back as the game made it (round 57). Act on it every tick, not once per map.

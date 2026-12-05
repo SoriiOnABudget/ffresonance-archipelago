@@ -74,6 +74,7 @@ Planned 2026-11-30 with the user. Three stages, with a tester build after each (
 5. ~~The three Mechabo quests as locations.~~ Built in round 133, passed in game.
 6. ~~Names for the 3 Research Center Ruins lab key card shinies (`shiny:3220:32`, `33`, `37`).~~ Done in round 133: they keep their suggested names.
 7. ~~Lid's "We already found Mysidia but I think I can..." line on the airship (the scratchpad).~~ Done in round 105 (a seed's save starts the radar step at 10, `G.RADAR_LID_HEARD`) and passed in round 108; the scratchpad note is older than that.
+8. UE4SS v4.0.0 (61). A player's Archipelago new game crashes on v4 (no player pawn, then a null object's class read in `G.InputState`). Fix the null pawn and the controller search, test the round on v4 and a short check on v3 before each release (`tools/ue4ss_switch.py`).
 
 #### Stage B: the rest of the bosses
 
