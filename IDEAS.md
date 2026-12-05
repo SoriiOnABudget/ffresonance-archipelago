@@ -462,9 +462,11 @@ Along the same lines, I would also want an option for players to start with all 
 
 **To find out:** the logged counters. Whether other achievements come free in a seed: the chapter clears (the story is skipped), "Those Who Defy Fate" (party members as items), the espers as items.
 
-## 61. UE4SS v4.0.0
+## 61. No player pawn on a new start (UE4SS v4.0.0 and the archive's v3 builds)
 
 **Reported (a player, 2026-12-05, v0.33.1):** the game crashes on every Archipelago new game; a vanilla save with `/bind` works. Another player said the same, then deleted the message. The player's log shows UE4SS v4.0.0 (Git SHA 30afe5ff), released on 2026-11-12 and now GitHub's latest release. We test on v3.0.1 Beta d4aebbf0, and the README asks for "v3.0.1 Beta or newer", so new players get v4.
+
+**Reported again (the same player, 2026-12-05):** the archive's v3 builds 1212-gd4aebbf0 and 1221-gaea3ed6e crash the same way. So the crash is not only v4's, and the default-object guess is weaker. The desktop's v3 (1ceefac8) is in no public zip, so no player runs the build we test on. Two causes are left: every public UE4SS build differs from 1ceefac8 here, or something in the player's seed. The user asked for the player's yaml. The user's own new starts without Rain worked on 1ceefac8 (2026-12-02: Lid and Jake, Lasswell and Fina, Fina and Archwitch Fina, Lid and Nichol), so Rain is not needed. Leaders not tried yet: Nichol, Archwitch Fina, Jake and Sakura. The test that tells them apart: on the desktop, `use v3-d4aebbf0` and an Archipelago new game on the user's own seed. If it finds no pawn, the UE4SS build is the cause; if it works, try the player's yaml on 1ceefac8. The hotfix's `Alive` checks stop the crash in both cases; the controller line in its log is still the clue to the cause.
 
 **Found off-line (the player's log and minidump):**
 - The crash is `EXCEPTION_ACCESS_VIOLATION reading address 0x10`, in UE4SS's Lua object calls, during a tick.

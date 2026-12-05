@@ -45,7 +45,7 @@ Download the latest `FFRArchipelago` mod zip and `ff_resonance.apworld` from the
 
 Skip this step if you already have a UE 5.6 build of UE4SS installed (for example, through FFR Modding Tools or another FFRS mod).
 
-1. Download a UE4SS build that supports Unreal Engine 5.6 from [RE-UE4SS releases](https://github.com/UE4SS-RE/RE-UE4SS/releases). The tested version is `v3.0.1 Beta`: take a `zDEV-UE4SS_v3.0.1-...` zip from the "Experimental Release Archive 2" release, not the older non-beta `v3.0.1`. UE4SS `v4.0.0` crashed on an Archipelago new game with v0.33.1; use v3.0.1 Beta until a release says v4 is tested.
+1. Download a UE4SS build that supports Unreal Engine 5.6 from [RE-UE4SS releases](https://github.com/UE4SS-RE/RE-UE4SS/releases). Take a `zDEV-UE4SS_v3.0.1-...` zip from the "Experimental Release Archive 2" release, such as `zDEV-UE4SS_v3.0.1-1212-gd4aebbf0.zip`, not the older non-beta `v3.0.1`. UE4SS `v4.0.0` is not tested yet.
 2. Extract the archive into your game's `Win64` folder:
    `...\FINAL FANTASY RESONANCE\FFRS\Binaries\Win64\`
    When extracted correctly, `dwmapi.dll` and the `ue4ss` folder sit right next to `FFRS-Win64-Shipping.exe`.
