@@ -32,6 +32,7 @@
 --   ffrap_apmenu split on|off  the page's two tabs, Settings and Seed (on), or one (off)
 --   ffrap_apmenu seedrows command|heading  the Seed tab's lines as rows the cursor can take (the default) or headings
 --   ffrap_welcome              round 130: the welcome window, now (it opens by itself after a new start)
+--   ffrap_summonpopup on|off  round 148: close "You can now summon" with the espers as items (on)
 --   ffrap_shop [on|off|trace|instant [on|off]]  round 138: shop names (on); trace next; instant UI hooks (off)
 --   ffrap_cards [on|off]      round 128: the save cards' records, or their Archipelago line on or off
 --   ffrap_apmenu live on|off  round 126 test: a flip of Custom scaling builds the Settings list again at once
@@ -1443,8 +1444,16 @@ state.popupHookHandlers = {
         if not (game.POPUP_COLORS.instant and sessionSave()) then return end
         if added and #added > 0 then log("popup hooks: registered " .. table.concat(added, ", ")) end
     end,
-    setTag = function(w)
+    setTag = function(w, tag)
         local P = game.POPUP_COLORS
+        -- Round 148 (the user): no "You can now summon" with the espers as items.
+        if (seedCfg.esperitems or 0) >= 1 and sessionSave() then
+            local okHide, esper = pcall(game.SummonPopupHide, w, tag)
+            if okHide and esper then
+                state.mark("hook: summon pop-up hidden")
+                return
+            end
+        end
         if not (P.instant and game.InGame() and state.inGameTicks > SETTLE_TICKS and sessionSave()) or P.inHook then return end
         P.inHook = true
         state.mark("hook: popup setTag")
@@ -3224,6 +3233,11 @@ state.apMenuPage = function()
     end
     lines[#lines + 1] = "Items received: " .. state.applied
     for _, line in ipairs(state.palaceLines()) do lines[#lines + 1] = line end
+    -- Round 148 (the user): the summons are items with no key item to show them.
+    local summons = (seedCfg.esperitems or 0) >= 1 and sessionSave() and game.HeldSummons()
+    if summons then
+        lines[#lines + 1] = "Summons: " .. (#summons > 0 and table.concat(summons, ", ") or "none yet")
+    end
     lines[#lines + 1] = ""
     if locksOn() then
         local open, locked = {}, {}
@@ -3270,6 +3284,12 @@ state.apMenuPage = function()
     end
     return lines
 end
+-- Round 148: the game's "You can now summon" pop-ups, closed with the espers as items (on) or shown.
+command("ffrap_summonpopup", function(p)
+    local what = tostring(p and p[1] or ""):lower()
+    if what == "on" or what == "off" then game.SUMMON_POPUP.on = what == "on" end
+    notify("Summon pop-ups closed with the espers as items: " .. (game.SUMMON_POPUP.on and "on" or "off"))
+end)
 -- Round 130: the welcome window now, on the loaded Archipelago save (ffrap_welcome).
 command("ffrap_welcome", function()
     state.welcomeAt = state.ticks
@@ -5028,9 +5048,14 @@ local function fastTick()
         state.mark("fast: shop")
         pcall(state.shopFast)
     end
+    if game.SUMMON_POPUP.pending then
+        state.mark("fast: summon pop-up")
+        local okClose, line = pcall(game.SummonPopupClose, log)
+        log(okClose and line or ("summon pop-up: failed: " .. tostring(line)))
+    end
     if not game.InGame() or state.inGameTicks <= SETTLE_TICKS or not sessionSave() then return end
     state.talkColoursFast()
-    if game.POPUP_COLORS.instant and not game.POPUP_COLORS.allHooked then
+    if (game.POPUP_COLORS.instant or (seedCfg.esperitems or 0) >= 1) and not game.POPUP_COLORS.allHooked then
         local added = game.PopupHooks(state.popupHookHandlers)
         if added and #added > 0 then log("popup hooks: registered " .. table.concat(added, ", ")) end
     end

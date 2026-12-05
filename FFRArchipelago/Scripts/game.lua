@@ -2172,10 +2172,10 @@ function G.PopupHooks(h)
                     if P.handlers and P.handlers.open then P.handlers.open(newly) end
                 end)
             else
-                ok = pcall(RegisterHook, path, function(self)
+                ok = pcall(RegisterHook, path, function(self, tag)
                     local w
                     pcall(function() w = self:get() end)
-                    if P.handlers and P.handlers[name] then P.handlers[name](w) end
+                    if P.handlers and P.handlers[name] then P.handlers[name](w, tag) end
                 end)
             end
             if ok then
@@ -5234,7 +5234,10 @@ G.ESPER = { units = { 1003, 1006 }, command = 6, siren = 430980, sirenBoss = 303
                      Summon640_Shiva_03_01 = 431000, Summon670_Odin_04 = 431030, Summon660_Carbuncle_05 = 431020,
                      ChrEv_0050_006_01 = 431060 },
             locations = { { key = "summon:91", flag = 91 } },
-            all = { 430980, 430990, 431000, 431010, 431020, 431030, 431040, 431050, 431060 } }
+            all = { 430980, 430990, 431000, 431010, 431020, 431030, 431040, 431050, 431060 },
+            names = { [430980] = "Siren", [430990] = "Ifrit", [431000] = "Shiva", [431010] = "Ramuh",
+                      [431020] = "Carbuncle", [431030] = "Odin", [431040] = "Titan", [431050] = "Bahamut",
+                      [431060] = "Leviathan" } }
 -- Returns true when it added `value`.
 local function AppendOnce(list, value)
     for i = 1, #list do
@@ -5310,6 +5313,73 @@ function G.SummonsTick(siren)
         end)
     end
     return added
+end
+
+-- Round 148 (the user): the summons either Fina holds, by name in G.ESPER.all's order, for the
+-- Archipelago page (no key item shows them). Nil with no save.
+function G.HeldSummons()
+    local sd = G.SaveData()
+    if not sd then return nil end
+    local have, names = {}, {}
+    for _, unit in ipairs(G.ESPER.units) do
+        local entry = UnitEntry(sd, unit)
+        pcall(function()
+            for i = 1, #entry.activeSkillIdList do have[Int(entry.activeSkillIdList[i])] = true end
+        end)
+    end
+    for _, id in ipairs(G.ESPER.all) do
+        if have[id] then names[#names + 1] = G.ESPER.names[id] end
+    end
+    return names
+end
+
+-- Round 148 (the user): with the espers as items, an esper's own scene still said "You can now
+-- summon Ramuh!", though the summon now comes as an item. The scene's director opens it by tag
+-- (CPP_TalkEventSequenceDirector:OpenDialog with UI.Dialog.Box.Event.Summon_<name>) and a later
+-- event waits for it to close (DialogWait). The dialog's SetDialogTag hook makes it see-through
+-- (`Hide`), and the next fast tick closes it with CPP_BFL_Dialog:CloseDialog, as OK would
+-- (`Close`). Bahamut is not an item: his stays. ffrap_summonpopup off shows them again.
+G.SUMMON_POPUP = { on = true, PREFIX = "UI.Dialog.Box.Event.Summon_", KEEP = { Bahamut = true }, pending = nil }
+-- The esper a summon pop-up's tag names, or nil for any other tag. `tag` is the hook's parameter.
+function G.SummonPopupName(tag)
+    local name
+    pcall(function() name = tag:get().TagName:ToString() end)
+    local P = G.SUMMON_POPUP
+    local esper = name and name:sub(1, #P.PREFIX) == P.PREFIX and name:sub(#P.PREFIX + 1) or nil
+    if esper and not P.KEEP[esper] then return esper end
+    return nil
+end
+-- In SetDialogTag's post hook: hides a summon pop-up and keeps it for `Close`. Returns its esper.
+function G.SummonPopupHide(w, tag)
+    local P = G.SUMMON_POPUP
+    if not (P.on and w and Alive(w)) then return nil end
+    local isCdo = false
+    pcall(function() isCdo = w:HasAnyFlags(0x10) end)
+    if isCdo then return nil end
+    local esper = G.SummonPopupName(tag)
+    if not esper then return nil end
+    pcall(function() w:SetRenderOpacity(0) end)
+    P.pending = { path = G.PathOf(w), esper = esper }
+    return esper
+end
+-- Closes the hidden pop-up, telling `say` each step before it runs. The dialog is made opaque again
+-- in any case, as the game uses it again (and a pop-up that did not close can still be answered).
+-- Returns a line for the log, or nil with nothing pending.
+function G.SummonPopupClose(say)
+    local P = G.SUMMON_POPUP
+    local pending = P.pending
+    if not pending then return nil end
+    P.pending = nil
+    local lib = Lib("CPP_BFL_Dialog")
+    local ok, err = false, "CPP_BFL_Dialog not found"
+    if lib then
+        say("summon pop-up: CloseDialog(true) for " .. pending.esper)
+        ok, err = pcall(function() lib:CloseDialog(true) end)
+    end
+    local w = pending.path and Find(pending.path)
+    if w and Alive(w) then pcall(function() w:SetRenderOpacity(1) end) end
+    if not ok then return "summon pop-up for " .. pending.esper .. " not closed: " .. tostring(err) end
+    return "summon pop-up for " .. pending.esper .. " closed (a dialog still open: " .. tostring(G.DialogActive()) .. ")"
 end
 
 -- Round 121 (idea 40): skills a story row gives for good, which the open start skips. Each is added

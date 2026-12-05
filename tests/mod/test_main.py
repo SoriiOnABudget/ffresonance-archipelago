@@ -119,6 +119,18 @@ function G.PopupHooks(h)
   return G.popupHookAdded or {}
 end
 G.QUEST_COLORS = { on = false }
+G.SUMMON_POPUP = { on = true }
+function G.SummonPopupHide(w, tag)
+  if not (w and w.summon) then return nil end
+  G.SUMMON_POPUP.pending = w.summon
+  return w.summon
+end
+function G.SummonPopupClose(say)
+  local esper = G.SUMMON_POPUP.pending
+  G.SUMMON_POPUP.pending = nil
+  say("summon pop-up: CloseDialog(true) for " .. esper)
+  return "summon pop-up for " .. esper .. " closed (a dialog still open: false)"
+end
 G.QUEST_TRACKER = { was = {}, on = false, hooked = false }
 G.CHARA_TROPHY = { values = {} }
 function G.CharaTrophyHold(on, load)
@@ -3455,6 +3467,19 @@ inbox("cfg\tairship\t1\n")
 tick(2)
 body = list(L.eval("package.loaded.game.APMENU.paged").values())[1]
 assert body.split("\n")[-2] == "Start: on foot on Lanzelt, next to your airship", body
+# Round 148 (the user): with the espers as items, the summons held, as no key item shows them.
+L.execute("package.loaded.game.heldSummons = {}; function package.loaded.game.HeldSummons() return package.loaded.game.heldSummons end")
+inbox("cfg\tesperitems\t1\n")
+tick(2)
+body = list(L.eval("package.loaded.game.APMENU.paged").values())[1].split("\n")
+assert body[body.index("Oblivion Palace Chests: 4 ready to open") + 1] == "Summons: none yet", body
+L.execute('package.loaded.game.heldSummons = { "Siren", "Ramuh" }')
+tick(2)
+assert "Summons: Siren, Ramuh" in list(L.eval("package.loaded.game.APMENU.paged").values())[1].split("\n")
+inbox("cfg\tesperitems\t0\n")
+tick(2)
+assert not any(l.startswith("Summons:") for l in list(L.eval("package.loaded.game.APMENU.paged").values())[1].split("\n")), \
+    "the game's own summons need no line"
 # Round 122 (roadmap C.1): the scaling line follows the player's settings. Ideas 49 and 56:
 # enemies and bosses each on or off, a strength each, or Custom.
 def scaling_line(*settings):
@@ -4056,4 +4081,21 @@ assert L.eval("G.forceRestores") == 1, "a dialog not showing our pop-up is resto
 L.execute('commands["ffrap_popup"]("ffrap_popup", { "instant", "off" })')
 assert L.eval("G.POPUP_COLORS.instant") is False
 print("popup instant hooks: ok")
+
+# Round 148 (the user): with the espers as items, "You can now summon" is hidden in SetDialogTag and
+# closed on the next fast tick, even with the instant pop-ups off. Without them it is left alone.
+L.execute(CAPTURE)
+inbox("cfg\tesperitems\t1\n")
+tick(1)
+L.execute("G.forceRestores = 0; G.popupHookHandlers.setTag({ summon = 'Ramuh' }, 'tag')")
+assert L.eval("G.SUMMON_POPUP.pending") == "Ramuh" and (L.eval("G.forceRestores") or 0) == 0
+L.execute("fastFn()")
+assert L.eval("G.SUMMON_POPUP.pending") is None
+assert [m.replace("[FFRAP] ", "").strip() for m in logged() if "summon pop-up" in m] == [
+    "summon pop-up: CloseDialog(true) for Ramuh", "summon pop-up for Ramuh closed (a dialog still open: false)"], logged()
+inbox("cfg\tesperitems\t0\n")
+tick(1)
+L.execute("G.popupHookHandlers.setTag({ summon = 'Ramuh' }, 'tag')")
+assert L.eval("G.SUMMON_POPUP.pending") is None, "a summon from the game's own row keeps its pop-up"
+print("summon pop-up: ok")
 

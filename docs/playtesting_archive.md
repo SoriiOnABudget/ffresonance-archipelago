@@ -2400,3 +2400,10 @@ The door is not judged by place, so the lift's height is not it. The fight's con
 
 - **Arena HP.** Off-line, against the game's 67 story bosses up to level 70 (HP grows 7.8% a level): moved to level 46, rank 3's units had 1.6 to 2.5 times a story boss's HP there, and rank 4's 4 to 9 times. The boss curve stops at `CURVE_TOP` (70), so a level 90 unit lost only what a level 70 one would. Their Attack and magic were 0.5 to 1.4 times a story boss's, so only HP changes: Arena units also take HP from `G.ARENA_CURVE` (that fit, no top) and keep the lower of the two. Ranks 3 and 4 come to 0.5 to 1.5 times; ranks 1 and 2 are not raised.
 - **Colosseum shops.** A Colosseum slot whose Proof is past `arena_ranks` holds only filler (excluded). Of its 41 slots, 18 need rank 1, 11 rank 2, and 12 rank 3 (keyed by 9715). No new option.
+
+## Round 148 (built: mod 0.64.2 build 48dd59cc, apworld unchanged (e9f9e585); not played yet)
+
+The user asked for two things with the espers as items: no "You can now summon" window when an esper's scene would teach its summon, and the summons held shown on the Archipelago page, as no key item shows them.
+
+- **The summon window.** It is not in the talk rows. The scene's sequence director calls `CPP_TalkEventSequenceDirector:OpenDialog` with the tag `UI.Dialog.Box.Event.Summon_<name>` (`DT_DialogBox_Event`, nine rows, Siren to Bahamut), and a later event calls `DialogWait` (Ramuh's `SEQ_Summon620_Ramuh_03`, read with `DUMP_BYTECODE=1`). The mod's `WBP_DialogBox_C:SetDialogTag` hook now gets the tag: a summon tag (not Bahamut's) on a seed with the espers as items makes the dialog see-through, and the next fast tick calls `CPP_BFL_Dialog:CloseDialog(true)` and makes it opaque again. `ffrap_summonpopup off` turns it off.
+- **The page.** The Seed tab's `Summons:` line lists the summons on either Fina (`G.HeldSummons`), with the espers as items only.

@@ -212,6 +212,8 @@ ok, added = L.execute(f"return G.GrantEsper({TITAN})")
 assert ok is True and added == 2, (ok, added)
 assert fina_skills(1006) == [SUMMON, SIREN, TITAN]
 assert L.execute(f"return G.GrantEsper({TITAN})") == (True, 0)
+# Round 148 (the user): the Archipelago page lists the summons either Fina holds, in the game's order
+assert list(L.eval("G.HeldSummons()").values()) == ["Siren", "Ramuh", "Titan"]
 assert lua("sd.Progress.eventFlag[22]") is True and lua("sd.Progress.eventFlag[25]") is True, "flag i is element i + 1"
 # Round 44: fast travel (13, 34, 1180) and the Earth Shrine's exit (102)
 assert all(lua(f"sd.Progress.eventFlag[{i + 1}]") is True for i in (13, 34, 1180, 102))

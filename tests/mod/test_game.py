@@ -4279,6 +4279,33 @@ assert L.eval("(G.ChestPopupRetag(dlgWidget))") is False, "a new message is not 
 L.execute("dlgOpen = true; G.ChestPopupRestore(true)")
 assert L.eval("#dlgBox.kids") == 0 and L.eval("(G.ChestPopupRetag(dlgWidget))") is False, "nothing of ours to keep"
 
+# Round 148 (the user): with the espers as items, "You can now summon" is made see-through in its
+# SetDialogTag hook and closed on the next fast tick, then made opaque again for the game's next use.
+# Bahamut's stays (he is not an item), as does every other dialog.
+L.execute("""
+local function hookTag(name) return { get = function() return { TagName = FName(name) } end } end
+summonTag, bahamutTag, otherTag = hookTag("UI.Dialog.Box.Event.Summon_Ramuh"),
+  hookTag("UI.Dialog.Box.Event.Summon_Bahamut"), hookTag("UI.Dialog.Box.Map.FastTravel.Prohibited")
+summonDlg = { opacity = 1, IsValid = function() return true end, HasAnyFlags = function() return false end,
+  HasAnyInternalFlags = function() return false end }
+function summonDlg:SetRenderOpacity(a) self.opacity = a end
+fakePaths[G.PathOf(summonDlg)] = summonDlg
+dialogLib.closed = {}
+function dialogLib:CloseDialog(now) self.closed[#self.closed + 1] = now; self.active = false end
+says = {}
+""")
+assert L.eval("G.SummonPopupHide(summonDlg, bahamutTag)") is None and L.eval("G.SummonPopupHide(summonDlg, otherTag)") is None
+assert L.eval("G.SummonPopupClose(say)") is None and L.eval("#dialogLib.closed") == 0, "nothing hidden, nothing closed"
+assert L.eval("G.SummonPopupHide(summonDlg, summonTag)") == "Ramuh" and L.eval("summonDlg.opacity") == 0
+L.execute("dialogLib.active = true")
+assert L.eval("G.SummonPopupClose(say)") == "summon pop-up for Ramuh closed (a dialog still open: false)"
+assert L.eval("dialogLib.closed[1]") is True and L.eval("summonDlg.opacity") == 1
+assert list(L.eval("says").values()) == ["summon pop-up: CloseDialog(true) for Ramuh"], "told before it runs"
+assert L.eval("G.SummonPopupClose(say)") is None, "once"
+L.execute("G.SUMMON_POPUP.on = false")
+assert L.eval("G.SummonPopupHide(summonDlg, summonTag)") is None, "ffrap_summonpopup off"
+L.execute("G.SUMMON_POPUP.on = true")
+
 # PopupHooks registers open at startup, then setTag and update once WBP_DialogBox_C loads
 L.execute('fakePaths["/Script/mucha.CPP_BFL_Dialog"] = { IsValid = function() return true end }')
 assert list(L.eval("G.PopupHooks({})").values()) == ["open"] and L.eval("G.POPUP_COLORS.allHooked") is False
