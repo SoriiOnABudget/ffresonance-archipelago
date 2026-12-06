@@ -484,4 +484,6 @@ Along the same lines, I would also want an option for players to start with all 
 
 **Built in round 150 (mod build 5080c185):** the start looks again each tick until the 10 s hold runs out (f50493c); the quest tracker takes only a number as a category (81a5e2b). The hotfix carries the first (03385b2, mod build d45066a1).
 
-**To do:** the hotfix on v4 and v3 before it is published; slow-load starts (v4, battery saver) reach the arrival; `failed:` lines on v4 elsewhere. Then the README can name v4 as tested.
+**Passed in round 150 (the laptop, the game held to one CPU core):** the hotfix's own mod (d45066a1) on v4 and on the archive's v3. Both starts found no pawn, waited 3 ticks, and put the player at Grandshelt.
+
+**To do:** publish the v0.33.2 hotfix. Watch for `failed:` lines on v4 elsewhere; then the README can name v4 as tested.

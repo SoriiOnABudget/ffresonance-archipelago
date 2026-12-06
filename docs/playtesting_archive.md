@@ -2440,3 +2440,8 @@ Three Archipelago new starts on the user's own seed: two on the archive's v3 bui
 - All three found the pawn at once (`arrived: ... pawn BP_MapUnit_Player_Field_C at 17214, 20957`), moved the player to Grandshelt, and gave move input back at the arrival. So the new wait never ran: the load was fast this time.
 - A shiny on map 1000 sent its check (Soul Sabre). The quest tracker hid the main quest with no `failed:` line, on v4 too.
 - The installed mod was `main`'s (0.64.3, 5080c185), not the hotfix's (0.64.2, d45066a1): the hotfix's own mod is still to test, and so is the wait on a slow load.
+
+**Round 150, the hotfix on the laptop (2026-12-06, mod 0.64.2 build d45066a1, apworld 0.33.2 build 269df588; the game held to one CPU core).** Two Archipelago new starts: the first on v4 by the order of the switch, the second on the archive's v3 (1212-gd4aebbf0).
+- **Both found no pawn at the arrival, waited, and passed.** Each logged `no player pawn yet`, then `the player pawn came 3 ticks after the first look` (1.5 s), moved the player to Grandshelt, and gave move input back at the arrival. The old start gave up at its first look, so both would have left the player south of the Earth Shrine, and on 0.33.1 crashed.
+- Shinies sent their checks (Magicite Shard on v4; Tent and Smoke Bomb on v3). No `failed:` line.
+- **The hotfix check and the slow-load check passed.** The user felt the wait was short: it lasts only until the pawn comes.
