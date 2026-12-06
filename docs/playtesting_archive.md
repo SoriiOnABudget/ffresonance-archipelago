@@ -2435,3 +2435,8 @@ Three Archipelago new starts on the user's own seed: two on the archive's v3 bui
 - The new start looks again each tick while there is no pawn, up to the hold's time limit (`holdTicks`, 10 s), and logs how many ticks the pawn took (f50493c).
 - The quest tracker counts a category that is not a number as none (81a5e2b).
 - The v0.33.2 hotfix carries the first: cherry-picked onto `release/0.33` (03385b2), tests passed, packaged again with mod build d45066a1, apworld build 269df588. Not pushed or tagged yet.
+
+**Round 150, second laptop run (2026-12-06, mod 0.64.3 build 5080c185 with the hotfix's apworld 0.33.2 build 269df588; the laptop charged, battery saver on).** Three Archipelago new starts, the last on the archive's v3 (1212-gd4aebbf0), the first two on v4 by the order of the switch.
+- All three found the pawn at once (`arrived: ... pawn BP_MapUnit_Player_Field_C at 17214, 20957`), moved the player to Grandshelt, and gave move input back at the arrival. So the new wait never ran: the load was fast this time.
+- A shiny on map 1000 sent its check (Soul Sabre). The quest tracker hid the main quest with no `failed:` line, on v4 too.
+- The installed mod was `main`'s (0.64.3, 5080c185), not the hotfix's (0.64.2, d45066a1): the hotfix's own mod is still to test, and so is the wait on a slow load.
