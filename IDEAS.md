@@ -462,7 +462,7 @@ Along the same lines, I would also want an option for players to start with all 
 
 **To find out:** the logged counters. Whether other achievements come free in a seed: the chapter clears (the story is skipped), "Those Who Defy Fate" (party members as items), the espers as items.
 
-## 61. No player pawn on a new start (UE4SS v4.0.0 and the archive's v3 builds)
+## 61. No player pawn on a new start (a slow load)
 
 **Reported (a player, 2026-12-05, v0.33.1):** the game crashes on every Archipelago new game; a vanilla save with `/bind` works. Another player said the same, then deleted the message. The player's log shows UE4SS v4.0.0 (Git SHA 30afe5ff), released on 2026-11-12 and now GitHub's latest release. We test on v3.0.1 Beta d4aebbf0, and the README asks for "v3.0.1 Beta or newer", so new players get v4.
 
@@ -480,4 +480,8 @@ Along the same lines, I would also want an option for players to start with all 
 
 **Built (round 149, mod build 984879e6, commit e205874):** `G.InputState` and `G.Snapshot` check the pawn with `Alive` first; `PlayerController()` skips default objects and archetypes and prefers the controller with a pawn; the new start's no-pawn line names the controller used (`G.PlayerControllerName`). The v0.33.2 hotfix carries only this fix: branch `release/0.33` from 434e906 (fix a078db4, bump bbd3cc6), packaged with mod build e8cdee32 and apworld build 269df588; `main` moved to world 0.33.3, mod 0.64.3 (bfda55a).
 
-**To do:** a round on v4 (new start, then load a save and open a chest), and the same on v3 before each release. The README names the versions we have tested.
+**Found in round 150 (the laptop, 2026-12-06):** two of three new starts found no pawn, on the archive's v3 (battery saver) and on v4; the third, on v3, found it at once. The controller was the real one, so the default-object guess was wrong. The pawn came seconds late: the start looked once, a second after the arrival, and gave up. On 0.33.1 that crashed, on every UE4SS build. On v4 the quest tracker also read an object where v3 gives a number.
+
+**Built in round 150 (mod build 5080c185):** the start looks again each tick until the 10 s hold runs out (f50493c); the quest tracker takes only a number as a category (81a5e2b). The hotfix carries the first (03385b2, mod build d45066a1).
+
+**To do:** the hotfix on v4 and v3 before it is published; slow-load starts (v4, battery saver) reach the arrival; `failed:` lines on v4 elsewhere. Then the README can name v4 as tested.

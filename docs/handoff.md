@@ -5,7 +5,7 @@ A note for the next agent picking up this work. Read `CLAUDE.md` first: it has t
 ## State
 
 - Branch `main`, clean after the round 141 commit, nothing pushed (the user pushes).
-- Versions: world `0.33.3`, mod `0.64.3`, one past the v0.33.2 hotfix (branch `release/0.33`, bbd3cc6, mod build `e8cdee32`, packaged, not pushed or tagged yet). Leave them until the next release; the next public one is world 0.34.0, mod 0.65.0.
+- Versions: world `0.33.3`, mod `0.64.3`, one past the v0.33.2 hotfix (branch `release/0.33`, 03385b2, mod build `d45066a1`, packaged, not pushed or tagged yet). Leave them until the next release; the next public one is world 0.34.0, mod 0.65.0.
 - Current builds: mod `8e8efb59`, apworld `e9f9e585` (round 149, after the version move). The last release is v0.33.1 (mod `01b5f417`, apworld `269df588`, tag `0.33.1` on 434e906). Get them with:
 
 ```powershell
@@ -30,6 +30,7 @@ python tools/build_apworld.py
 | `2dc9ce5` (round 138 part nine) | Shop `instant` hooks turned on by default; `ClearBuyItemSelect` `list` hook removes bought slots before list rebuild and re-whites `DA_ShopCorrectPriceTextData` after every purchase; opt-in `ffrap_popup instant on` probe for `WBP_DialogBox_C` AP item pop-ups. |
 | Round 138 part ten (mod `8358013f`) | Pop-up `instant` fix for reused dialogs (`G.ChestPopupRetag`: `SetDialogTag` keeps a pop-up `OnUpdateMessage` already wrote); other players' names in shop rows and dialogs ("Rat's Clump of Hair"). |
 | v0.33.1 tester build (mod `01b5f417`, apworld `269df588`) | Pop-up `instant` on by default; `priority_story_bosses` in the Locations option group; the template requires world 0.33.1; release notes in `docs/releases/v0.33.1.md`. |
+| Round 150 (mod `5080c185`) | Idea 61's cause: on a slow load the pawn comes seconds after a new game's arrival. The start looks again each tick up to the 10 s hold (f50493c, also on `release/0.33` as 03385b2); the quest tracker takes only a number as a category, for UE4SS v4 (81a5e2b). |
 | Round 149 (mod `984879e6`) | Idea 61, the UE4SS v4 crash: the pawn is checked with `Alive` before use (`G.InputState`, `G.Snapshot`), `PlayerController()` skips default objects and prefers the one with a pawn, and the new start logs the controller (`G.PlayerControllerName`). Fix commit e205874, for a v0.33.1 hotfix on `release/0.33`. |
 | Round 148 (mod `48dd59cc`) | With the espers as items, the summon window (`UI.Dialog.Box.Event.Summon_*`) is made see-through in the SetDialogTag hook and closed on the next fast tick (`G.SUMMON_POPUP`, `ffrap_summonpopup`); the Seed tab lists the summons held (`G.HeldSummons`). |
 | Round 147 (mod `27b74411`, apworld `e9f9e585`) | Arena units take the lower of two HP curves (`G.ARENA_CURVE`, the story bosses' fit with no level cap); Colosseum shop slots past `arena_ranks` hold only filler. |

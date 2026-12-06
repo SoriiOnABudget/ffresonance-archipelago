@@ -2418,3 +2418,20 @@ Idea 61, from a player's `UE4SS.log` and minidump (v0.33.1, UE4SS v4.0.0 Git SHA
 - The desktop has v3 (its own build, Git SHA 1ceefac8) and v4 stored with `tools/ue4ss_switch.py`, v3 live.
 - **After the hotfix was packaged, the player reported the same crash on the archive's v3 builds** (1212-gd4aebbf0 and 1221-gaea3ed6e). The crash is not only v4's. The desktop's 1ceefac8 is in no public zip. The user asked for the player's yaml. The README no longer says v4 caused it.
 - **The v0.33.2 hotfix:** `release/0.33` from 434e906 (the 0.33.1 tag), the fix cherry-picked (a078db4; one test stub line conflicted), world 0.33.2 and mod 0.64.2 (bbd3cc6). Tests passed; packaged with mod build e8cdee32, apworld build 269df588 (the same files as v0.33.1's). `main` moved to world 0.33.3, mod 0.64.3. Not pushed or tagged yet.
+
+## Round 150 (the laptop, 2026-12-06: mod 0.64.3 build 8e8efb59, apworld e9f9e585; built: mod build 5080c185, hotfix mod build d45066a1)
+
+Three Archipelago new starts on the user's own seed: two on the archive's v3 build 1212-gd4aebbf0 (the build the player crashed on; one with battery saver), then one on UE4SS v4.0.0.
+
+- **No crash in any of them.** Round 149's pawn checks held.
+- **No player pawn in two of three.** At 05:47 (v3) and 05:53 (v4) the start found no pawn at the arrival, nor 3.6 s and 1.2 s later, and left the player south of the Earth Shrine. On v4 the user saw no move to Grandshelt. At 05:52 (v3) the pawn was there at once and the start moved the player to the arrival.
+- **The controller was the real one** (`Wld_PL:PersistentLevel.CPP_MuchaPlayerController_...`, 1 found), so round 149's default-object guess was wrong.
+- **The pawn came late, not never.** In both slow starts a nearby shiny was read a few seconds later, and items came late too (Grandshelt Unlock 6 s and 20 s after the start, against 0 s in the good one).
+- **So the cause is timing.** On a slow load the pawn comes after the start's one look. On v0.33.1 that path read the missing pawn and crashed: the player's crash on every UE4SS build. The desktop's fast loads never showed it.
+- **The chest on map 3001 sent its check on v4.**
+- **v4 elsewhere:** `quest tracker: failed: game.lua:2572: attempt to compare UObject with number`. The tracker entry's category came back as an object on v4.
+
+**Built:**
+- The new start looks again each tick while there is no pawn, up to the hold's time limit (`holdTicks`, 10 s), and logs how many ticks the pawn took (f50493c).
+- The quest tracker counts a category that is not a number as none (81a5e2b).
+- The v0.33.2 hotfix carries the first: cherry-picked onto `release/0.33` (03385b2), tests passed, packaged again with mod build d45066a1, apworld build 269df588. Not pushed or tagged yet.
