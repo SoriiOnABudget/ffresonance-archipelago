@@ -2561,6 +2561,8 @@ function G.QuestTrackerHide()
             entries = entries + 1
             local category, vis
             pcall(function() category = e.VM_QuestData.QuestData.Category end)
+            -- Round 150: UE4SS v4 handed back an object here, where v3 gives a number or raises.
+            if type(category) ~= "number" then category = nil end
             pcall(function() vis = e:GetVisibility() end)
             local path = G.PathOf(e)
             if T.on and category == T.MAIN then

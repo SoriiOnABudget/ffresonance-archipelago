@@ -4411,6 +4411,13 @@ L.execute(f"trackerEntries[1].VM_QuestData.QuestData.Category = {NO_QUEST}")
 assert L.execute("return G.QuestTrackerHide()") == (2, 0, 0) and L.eval("trackerEntries[1].vis") == COLLAPSED
 L.execute(f"trackerEntries[1].VM_QuestData.QuestData.Category = {SIDE_QUEST}")
 assert L.execute("return G.QuestTrackerHide()") == (2, 0, 1) and L.eval("trackerEntries[1].vis") == SELF_HIT_TEST_INVISIBLE
+# Round 150: on UE4SS v4 the category read gave an object ("attempt to compare UObject with
+# number"). It counts as no category: a hidden entry stays hidden, and nothing raises.
+L.execute(f"trackerEntries[1].VM_QuestData.QuestData.Category = {MAIN_QUEST}; G.QuestTrackerHide()")
+L.execute("trackerEntries[1].VM_QuestData.QuestData.Category = { IsValid = function() return false end }")
+assert L.execute("return G.QuestTrackerHide()") == (2, 0, 0) and L.eval("trackerEntries[1].vis") == COLLAPSED
+L.execute(f"trackerEntries[1].VM_QuestData.QuestData.Category = {SIDE_QUEST}")
+assert L.execute("return G.QuestTrackerHide()") == (2, 0, 1)
 L.execute(f"{T}.on = false")
 print("quest tracker: ok")
 
