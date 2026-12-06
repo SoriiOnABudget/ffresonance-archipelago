@@ -2,7 +2,7 @@
 
 Only open items that still need to be tested in game live here. Once tested, record the results in [docs/playtesting_archive.md](playtesting_archive.md) and remove completed items from this file. Automated suite tests are documented in [tests/README.md](../tests/README.md).
 
-Current builds: mod `0.64.3` (`5080c185`), world `0.33.3` (`e9f9e585`), built in round 150 on the way to v0.34.0. The v0.33.2 hotfix (mod `0.64.2` build `d45066a1`, apworld `0.33.2` build `269df588`) is packaged in `dist/release/v0.33.2` from `release/0.33` (03385b2). Rounds 148 to 150 changed only the mod. Round 147 changed the world (Colosseum shop slots past `arena_ranks` hold only filler): copy `Scripts` and the apworld, and generate a new seed for that check. The Arena's HP change works with `Scripts` alone on the round 143 seed (apworld `9d557b7d`).
+Current builds: mod `0.64.3` (`5080c185`), world `0.33.3` (`e9f9e585`), built in round 150 on the way to v0.34.0. The v0.33.2 hotfix (mod `0.64.2` build `d45066a1`, apworld `0.33.2` build `269df588`) was released on 2026-12-06 from `release/0.33` (03385b2). Rounds 148 to 150 changed only the mod. Round 147 changed the world (Colosseum shop slots past `arena_ranks` hold only filler): copy `Scripts` and the apworld, and generate a new seed for that check. The Arena's HP change works with `Scripts` alone on the round 143 seed (apworld `9d557b7d`).
 
 Install: copy `FFRArchipelago/Scripts` and the apworld (`dist/ff_resonance.apworld` into Archipelago's `custom_worlds`), then generate a new seed. Close the Launcher and every client window first. Send the `[FFRAP]` lines of `UE4SS.log`. If the game crashes, send `Mods/FFRArchipelago/ap_trace.txt`, the crash folder, and the log before starting the game again.
 

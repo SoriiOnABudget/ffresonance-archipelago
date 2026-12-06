@@ -5,7 +5,7 @@ A note for the next agent picking up this work. Read `CLAUDE.md` first: it has t
 ## State
 
 - Branch `main`, clean after the round 141 commit, nothing pushed (the user pushes).
-- Versions: world `0.33.3`, mod `0.64.3`, one past the v0.33.2 hotfix (branch `release/0.33`, 03385b2, mod build `d45066a1`, packaged, not pushed or tagged yet). Leave them until the next release; the next public one is world 0.34.0, mod 0.65.0.
+- Versions: world `0.33.3`, mod `0.64.3`, one past the v0.33.2 hotfix (branch `release/0.33`, 03385b2, mod build `d45066a1`, released 2026-12-06, tag `0.33.2`). Leave them until the next release; the next public one is world 0.34.0, mod 0.65.0.
 - Current builds: mod `8e8efb59`, apworld `e9f9e585` (round 149, after the version move). The last release is v0.33.1 (mod `01b5f417`, apworld `269df588`, tag `0.33.1` on 434e906). Get them with:
 
 ```powershell
