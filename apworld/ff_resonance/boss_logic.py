@@ -138,9 +138,8 @@ BOSS_NEEDS: dict[int, Callable[[Callable[[str], bool]], bool]] = {
     9025: lambda has: has("water") or has("aoe_heal"),                                      # Ignis (Weapons Factory)
     # Round 153: halves water; the Orbs of Light with him are weak to fire.
     9021: lambda has: has("lightning") or has("heal"),                                      # Leviathan
-    # Round 154: Evan has no weakness, and Lazarov comes right after him with no rest between.
-    9028: lambda has: has("heal"),                                                          # Evan
-    9029: lambda has: has("heal"),                                                          # Lazarov
+    # Round 156: standalone on the castle balcony, weak to earth.
+    9029: lambda has: has("earth") or has("heal"),                                            # Lazarov
     # Water does nothing to it.
     9061: lambda has: has("lightning"),                                                     # Alluvion
     9027: lambda has: has("water"),                                                         # Emperor of Zoldaad

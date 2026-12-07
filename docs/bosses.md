@@ -257,7 +257,9 @@ So only Ignis has a ready host on his own map. The others need a host chosen wit
 
 **Built in round 152 (mod 0.64.4, world 0.33.4): Ignis 9023, "Weapons Factory: Ignis"** (tier B, level 27, flag 1261, which no game row sets). The host is zone uid 28 (`CPP_MapGimmick_EventTrigger`, at 6442, 13709, 32), in the corridor before the east door; its own row, `C04_421_01` (story 4140), starts his second fight in the story (9024). Kind `list`, with Mt. Reizan's Ignis sprite (413). His group (unit 2010) has no lose event: the fight is meant to be won. The story's fight row `C04_418_02` adds no guest and no fixed party, and sets flag 40, which the shared fight row leaves off. His script (4190) only plays `C04_419_01`'s lines at the start, and the mod runs the fight without it.
 
-**Round 155 (the user):** quest bosses (`include_quest_bosses`, Gilgamesh and character-quest bosses) were axed. All story bosses, cave masters, optional bosses, and espers (including Bahamut) are always included in the multiworld, with `priority_espers` (default on) under Locations and `shuffle_summons` (default on) under Items. `WriteStartupEvent` writes map 5100's `startupEventList[1]` through `CDT_MapData_Prod`'s `TableFamily` for Evan and Lazarov, and `G.ArmsPopupKey` matches `{Item1}` in `12Arms_1stAwake` inside the victory sequence.
+**Round 155 (the user):** quest bosses (`include_quest_bosses`, Gilgamesh and character-quest bosses) were axed. All story bosses, cave masters, optional bosses, and espers (including Bahamut) are always included in the multiworld, with `priority_espers` (default on) under Locations and `shuffle_summons` (default on) under Items. `G.ArmsPopupKey` matches `{Item1}` in `12Arms_1stAwake` inside the victory sequence.
+
+**Round 156 (the user):** `SEQ_CommonEncount` did not launch battle 9028 during map startup on `5100`, and chest testing group `9028` showed Evan is immune to damage outside his scripted duel. Evan (9028) is left out. Lazarov (9029) stands alone on the castle balcony (`5100`, `kind = "spot"` at `1384, 0, 102`, battle sprite `415`) and starts via `CPP_BFL_TalkEvent:PlayEvent("SubEv_C02_SymbolEnemy_Encount", 0)` when the player walks within `250` units. 72 bosses total (32 story).
 
 **Round 135 survey: fights seen by a flag or a counter.** These need no trigger rewrite, as their own chains run at story 8000. Like the Arena (built in round 135), each can be a boss location checked by what its win writes, with logic for its chain's places:
 - The espers: Ramuh (flag 92), Titan (96), Ifrit (94), Shiva (95), Bahamut (98), and Odin's Shadow by counter 17 at 30 (his win sets no flag). Their first steps are the rumour NPCs in the table below.
@@ -321,7 +323,7 @@ Where the base weapons come from:
 
 ### Decided with the user (2026-11-30)
 
-- Lasswell's and Evan's duels are fought by the whole party, through the shared fight row.
+- Lasswell's duel is left out; non-duel story fights go through the shared fight row with the whole party.
 - Every new boss gives a Crystal Fragment as well as its shuffled item, Twelve Arms and the Arena included when their options are on.
 - The Gaia Hammer is a key item in the pool, so Titan needs only the hammer.
 

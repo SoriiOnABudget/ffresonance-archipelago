@@ -226,8 +226,6 @@ AFTER_BOSS_KEYS = {9051: {"chest:3280:2", "chest:3280:5", "chest:3280:6", "chest
                    7042: {"shiny:1000:149"}, 7057: {"shiny:1000:149"},
                    # Nameless Ruins Chest 4 is on the upper floor, up the stairs that Tellus's door is.
                    9031: {"chest:3180:3"},
-                   # Round 154 (the user): Lazarov's fight comes right after Evan's, on the castle balcony.
-                   9028: {"boss:9029"},
                    # Round 77 (a pre-release player): the Nameless Ruins' south half is past both barriers,
                    # the blocking bases at y -11975 (flag 527, Iron Giant) and y -15996 (flag 526, Liquid
                    # Flame). Chest 2 and Shard 14 are at y -27000, and Tellus's door at y -25500. Chest 5,

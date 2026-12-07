@@ -3149,8 +3149,8 @@ G.BOSSES = {
     { group = 9051, flag = 1260 },
     -- Round 152: Ignis in the Weapons Factory; round 154: his second fight, the one he can lose.
     { group = 9025, flag = 1261 },
-    -- Round 153: Leviathan in Lake Dorr, and Lazarov in Zoldaad Castle; round 154: Evan before him.
-    { group = 9021, flag = 1262 }, { group = 9029, flag = 1263 }, { group = 9028, flag = 1264 },
+    -- Round 153: Leviathan in Lake Dorr, and Lazarov in Zoldaad Castle; round 156: Evan dropped.
+    { group = 9021, flag = 1262 }, { group = 9029, flag = 1263 },
     -- Round 135: bosses behind an option, sent when the seed's `cfg <option>` is at least `need`,
     -- and left to their own scaling. A boss whose win sets no flag is won once its counter
     -- (`progress`) reaches `value` (round 136). The Arena's ranks, each by its first clear's flag and keyed
@@ -3289,18 +3289,13 @@ G.STORY_BOSSES = {
     -- Alluvion, Water Shrine
     [3110] = { group = 9061, flag = 1254, event = "C03_326_01", kind = "data", sprite = { battle = 411, anim = "idle" } },
     -- The Emperor of Zoldaad, at the throne room's door (the Throne Room Key in logic)
-    -- Round 154 (the user): the balcony is its own map, 5100 (00Eve_83, door uid 5 from the castle),
-    -- where the story fights Evan, and Lazarov after him. Round 153's zone in the castle was on
-    -- the ground floor. The balcony starts Evan's fight (C04_435_01) as the player arrives, from its
-    -- map data's startupEventList at story 4220. Kind "startup" writes that list (`slot`): Evan
-    -- first, and Lazarov once Evan is won (`after`). Evan's win row is Lazarov's fight row, so the
-    -- two fights run back to back as in the story, and that row also sets Evan's flag. Lazarov's
-    -- entry is there for a player who left between them. Both are in the castle's list too, so
-    -- their rows are in place before the balcony loads. The balcony streams its own stage (30).
-    -- The story fights Evan with Lid alone (OverwriteBattleParty); here the party does.
-    [3160] = {
-        { group = 9027, flag = 1255, event = "C04_432_01", kind = "data", sprite = { battle = 426, anim = "idle" } },
-    },
+    [3160] = { group = 9027, flag = 1255, event = "C04_432_01", kind = "data", sprite = { battle = 426, anim = "idle" } },
+    -- Round 156 (the user): Lazarov stands on the castle balcony (map 5100, 00Eve_83, door uid 5
+    -- behind the Throne Room Key). Evan (9028) is left out; walking up to Lazarov's battle sprite
+    -- starts group 9029 via CPP_BFL_TalkEvent:PlayEvent.
+    [5100] = { group = 9029, flag = 1263, kind = "spot",
+               at = { X = 1384, Y = 0, Z = 102 }, radius = 250,
+               sprite = { battle = 415, anim = "idle" } },
     -- Round 153 (the user): Leviathan in Lake Dorr, by the lake. The town has no zone, so his host
     -- is the interact point uid 1 (at -43266, 1037), whose first row is a line of Rain's
     -- (FEV_Town_05Old_20_Rain); its second, a step of counter 3's quest at 40, stays. Where the
@@ -3341,14 +3336,6 @@ G.STORY_BOSSES = {
 -- Round 134: a map's entry is one boss or a list of them, as several bosses can share a map, each
 -- with its own fight row (`fight`) and win row (`win`). G.STORY_BOSSES_ON is each map's list.
 -- STORY_BOSS_EVENTS sends each story row on to its boss's fight row.
-G.BALCONY_BOSSES = {
-    { group = 9028, flag = 1264, kind = "startup", map = 5100, slot = 1,
-      fight = "C05_Library_EncountA", win = "C05_Library_EncountB" },
-    { group = 9029, flag = 1263, kind = "startup", map = 5100, slot = 1, after = 1264,
-      fight = "C05_Library_EncountB", win = "Gim_EV_Majipot_Delete_05" },
-}
-G.STORY_BOSSES[5100] = G.BALCONY_BOSSES
-for _, boss in ipairs(G.BALCONY_BOSSES) do table.insert(G.STORY_BOSSES[3160], boss) end
 local STORY_BOSS_EVENTS, STORY_BOSS_GROUPS = {}, {}
 G.STORY_BOSS_BATTLE_EVENTS = {}
 G.STORY_BOSSES_ON, G.STORY_BOSS_FIGHTS = {}, { [STORY_BOSS_FIGHT] = true }
@@ -4890,15 +4877,13 @@ function G.SyncStoryBossTrigger(say)
             local boss = fightOf[key] or winOf[key]
             if fightOf[key] then
                 row.encountGroupId = boss.group
-                -- A borrowed Arcane Library row sets its shelf's flag; the fight sets only its own,
-                -- and the boss's before it (`after`), whose win row this is.
-                local flags, want = row.OnFlagList, boss.after and 2 or 1
-                if #flags ~= want then
+                -- A borrowed Arcane Library row sets its shelf's flag; the fight sets only its own.
+                local flags = row.OnFlagList
+                if #flags ~= 1 then
                     flags:Empty()
-                    for i = 1, want do local _ = flags[i] end
+                    local _ = flags[1]
                 end
                 flags[1] = G.STORY_BOSS_FOUGHT_FLAG
-                if boss.after then flags[2] = boss.after end
                 -- Round 154: Lazarov's fight row is Behemoth's, whose guest stayed after the Crystal
                 -- Tower: a row's guest is set only for its boss on this map.
                 local guest = row.GuestUnitSettings
@@ -4948,8 +4933,8 @@ function G.SyncStoryBossTrigger(say)
         step(string.format("story boss: group %d, flag %d (won %s), fight row %s", boss.group, boss.flag, tostring(won), fight))
         local fightRows, winRows, groupRows, standIns = counts[boss].fight, counts[boss].win, counts[boss].group, counts[boss].standIn
         local triggers, transitions, npcs, walks, woken, moved = 0, 0, 0, "", 0, nil
-        -- Where the boss's sprite stands: its trigger, or the zone's new place when moved.
-        local spot = boss.move and boss.move.at or nil
+        -- Where the boss's sprite stands: its fixed spot, its trigger, or the zone's new place when moved.
+        local spot = boss.at or (boss.move and boss.move.at) or nil
         local function seen(a) if not spot then pcall(function() spot = a:K2_GetActorLocation() end) end end
         if boss.kind == "trigger" then
             local ok, all = pcall(FindAllOf, "BP_MapGimmick_EventTrigger_C")
@@ -5079,20 +5064,32 @@ function G.SyncStoryBossTrigger(say)
                 end
             end
         end
-        if boss.kind == "startup" then
-            local active = (not boss.after and not won) or (boss.after ~= nil and G.GetFlag(boss.after) == true)
-            if active then
-                local startCond = (boss.after and ("{flag:" .. boss.after .. "}&") or "") .. fightCond
-                step(string.format("story boss: map %d startupEventList[%d] -> %s / %s", boss.map, boss.slot, startCond, fight))
-                local okStart, written, found, readBack, err = pcall(G.WriteStartupEvent, boss.map, boss.slot, startCond, fight)
-                if not okStart then
-                    walks = "; startup not written: " .. tostring(written)
-                else
-                    walks = string.format("; startup %d of %d rows written (read back: %s)%s",
-                        written, found, tostring(readBack or "none"), err and ("; err: " .. err) or "")
+        if boss.kind == "spot" then
+            if won then
+                G.BOSS_SPRITE.spotArmed[boss.group] = nil
+            elseif spot then
+                local pose = G.PlayerPose()
+                if pose then
+                    local dx, dy = pose.x - spot.X, pose.y - spot.Y
+                    local d2, r = dx * dx + dy * dy, boss.radius or 250
+                    if d2 > (r + 100) * (r + 100) then
+                        G.BOSS_SPRITE.spotArmed[boss.group] = true
+                    elseif d2 <= r * r and G.BOSS_SPRITE.spotArmed[boss.group] ~= false
+                        and G.BOSS_SPRITE.ready and G.GetFlag(G.STORY_BOSS_FOUGHT_FLAG) ~= true then
+                        local lib = Lib("CPP_BFL_TalkEvent")
+                        local playing = false
+                        if lib and lib.IsPlayingEvent then pcall(function() playing = lib:IsPlayingEvent() == true end) end
+                        if not (lib and lib.PlayEvent) then
+                            walks = "; spot: no PlayEvent"
+                        elseif not playing then
+                            G.BOSS_SPRITE.spotArmed[boss.group] = false
+                            step("story boss: spot PlayEvent " .. fight)
+                            local okPlay, err = pcall(function() lib:PlayEvent(FName(fight), 0) end)
+                            walks = okPlay and ("; spot started " .. fight)
+                                or ("; spot PlayEvent failed: " .. tostring(err))
+                        end
+                    end
                 end
-            else
-                walks = boss.after and "; startup waiting" or "; startup done"
             end
         end
         if boss.kind == "list" then
@@ -5202,6 +5199,7 @@ G.BOSS_SPRITE = {
     battleMaterial = "/Game/BP/Map/Unit/Material/CharaPBR/M_Ss_Component_PBRBattle.M_Ss_Component_PBRBattle",
     pkg = "/Game/BP/Map/Gimmick/BP_MapGimmick_DotObject", name = "BP_MapGimmick_DotObject",
     spawned = {},   -- battle group -> the sprite's path (a path, never the object)
+    spotArmed = {}, -- battle group -> false once fired, true after stepping back out
     ready = false,  -- the field has been up a while on this boss map (main.lua)
 }
 
@@ -8479,67 +8477,6 @@ local function MapDataTables()
         end
     end
     return out
-end
-
--- Round 154: a boss started by a map's arrival event (kind "startup", Evan and Lazarov on the
--- castle balcony). Writes entry `slot` of map `mapId`'s startupEventList through CDT_MapData_Prod's
--- TableFamily plus any live MAP_DATA DataTables, and reads back the written entry. Returns written
--- count, matching row count, read-back string, and any error.
-G.MAP_TABLES = { table = "/Game/Datatable/Map/CDT_MapData_Prod.CDT_MapData_Prod", paths = nil }
-function G.WriteStartupEvent(mapId, slot, condition, eventId)
-    local M = G.MAP_TABLES
-    local tables, seen = {}, {}
-    local function addTable(dt)
-        if dt and Alive(dt) then
-            local key = G.PathOf(dt) or tostring(dt)
-            if not seen[key] then
-                seen[key] = true
-                tables[#tables + 1] = dt
-            end
-        end
-    end
-    for _, dt in ipairs(TableFamily(Find(M.table) or G.LoadObject(M.table))) do addTable(dt) end
-    local foundTables = {}
-    for _, path in ipairs(M.paths or {}) do
-        local dt = Find(path)
-        if dt and Alive(dt) then foundTables[#foundTables + 1] = dt end
-    end
-    if #foundTables == 0 or #foundTables ~= #(M.paths or {}) then
-        foundTables, M.paths = MapDataTables(), {}
-        for _, dt in ipairs(foundTables) do M.paths[#M.paths + 1] = G.PathOf(dt) end
-    end
-    for _, dt in ipairs(foundTables) do addTable(dt) end
-    local written, found, readBack, err = 0, 0, {}, nil
-    for _, dt in ipairs(tables) do
-        local ok, e = pcall(function()
-            dt:ForEachRow(function(_, row)
-                if Int(row.ID) ~= mapId then return end
-                found = found + 1
-                local list = row.startupEventList
-                if #list < slot then local _ = list[slot] end
-                local cond, ev = "", nil
-                pcall(function()
-                    local c = list[slot].Condition
-                    cond = type(c) == "string" and c or c:ToString()
-                end)
-                pcall(function() ev = ObjText(list[slot].EventId) end)
-                if cond ~= condition or ev ~= eventId then
-                    list[slot].Condition = condition
-                    list[slot].EventId = FName(eventId)
-                    written = written + 1
-                end
-                local afterCond, afterEv = "?", "?"
-                pcall(function()
-                    local c = list[slot].Condition
-                    afterCond = type(c) == "string" and c or c:ToString()
-                end)
-                pcall(function() afterEv = ObjText(list[slot].EventId) end)
-                readBack[#readBack + 1] = afterCond .. " / " .. afterEv
-            end)
-        end)
-        if not ok and not err then err = tostring(e) end
-    end
-    return written, found, #readBack > 0 and table.concat(readBack, ", ") or nil, err
 end
 
 -- Round 154 (the user): Leviathan's fight in Lake Dorr was black. A battle stage whose

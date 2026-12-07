@@ -842,57 +842,61 @@ assert "won true" in behemoth_part and "1 triggers" in behemoth_part, behemoth_p
 assert lua(walkway + ".m_EventList2[1].Condition") == "!{flag:1260}&!{flag:1441}", "flag 1260 on: the fight never plays again"
 assert lua(walkway + ".m_PointID") == BEHEMOTH_POINT and lua(walkway + ".m_IsEventOnly") is False, "a walkway again"
 L.execute("sd.Progress.eventFlag[1261] = false; storyActors.BP_MapTransitionTrigger_C[4] = nil")
-# Round 154 (the user): the castle balcony is map 5100, whose arrival event (startupEventList) starts
-# Evan's fight, and Lazarov's once Evan is won. Round 155: both use slot 1 on CDT_MapData_Prod's
-# TableFamily (and DT_MapData_06Zol) without growing startupEventList; Evan writes slot 1 while flag
-# 1264 is off, and Lazarov takes over slot 1 once flag 1264 is on.
-EVAN, LAZAROV, EVAN_FLAG, LAZAROV_FLAG = 9028, 9029, 1264, 1263
+# Round 156 (the user): Evan (9028) is dropped; Lazarov (9029) stands alone on the castle balcony
+# (map 5100) with battle sprite 415 at (1384, 0, 102) and starts via CPP_BFL_TalkEvent:PlayEvent
+# when the player walks within 250 units.
+LAZAROV, LAZAROV_FLAG = 9029, 1263
+assert lua("#G.STORY_BOSSES_ON[3160]") == 1 and lua("G.STORY_BOSSES_ON[3160][1].group") == 9027
+assert lua("#G.STORY_BOSSES_ON[5100]") == 1 and lua("G.STORY_BOSSES_ON[5100][1].group") == LAZAROV
+assert lua("G.STORY_BOSSES_ON[5100][1].kind") == "spot" and lua("G.STORY_BOSSES_ON[5100][1].sprite.battle") == 415
 L.execute("""
 local function liveObj(t) t.IsValid = function() return true end
   t.HasAnyInternalFlags = function() return false end; t.HasAnyFlags = function() return false end; return t end
-balconyRow = { ID = 5100, startupEventList = arr({ { Condition = "{progress:0}==4220", EventId = FName("C04_435_01") } }) }
-balconyComp = { ID = 5100, startupEventList = arr({ { Condition = "{progress:0}==4220", EventId = FName("C04_435_01") } }) }
-castleRow = { ID = 3160, startupEventList = arr({}) }
-dtZol = liveObj({
-  GetFullName = function() return "DT_MapData_06Zol" end,
-  GetRowStruct = function() return { GetFName = function() return { ToString = function() return "MAP_DATA" end } end } end,
-  ForEachRow = function(_, fn) fn("06Zol_44", castleRow); fn("00Eve_83", balconyRow) end })
-cdtProd = liveObj({
-  GetFullName = function() return "CDT_MapData_Prod" end,
-  ParentTables = { dtZol },
-  ForEachRow = function(_, fn) fn("00Eve_83", balconyComp) end })
-fakePaths[G.MAP_TABLES.table] = cdtProd
-storyActors.DataTable = { dtZol }
-mockMap = 3160""")
+talkRows.SubEv_C02_SymbolEnemy_Encount.OnFlagList = arr({})
+talkRows.SubEv_C02_SymbolEnemy_Encount.GuestUnitSettings = { Type = 0, UnitId = 0 }
+playEvents, mockPlaying, mockPos = {}, false, { X = -1600, Y = 0, Z = 0 }
+libs["/Script/mucha.Default__CPP_BFL_TalkEvent"] = liveObj({
+  IsPlayingEvent = function() return mockPlaying end,
+  PlayEvent = function(_, id, kind) playEvents[#playEvents + 1] = { id = id:ToString(), kind = kind } end })
+local world = liveObj({})
+local pawn = liveObj({ K2_GetActorLocation = function() return mockPos end, GetWorld = function() return world end })
+storyActors.PlayerController = { liveObj({ K2_GetPawn = function() return pawn end }) }
+G.BOSS_SPRITE.ready = true
+mockMap = 5100""")
 ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
-evan_part = next(p for p in detail.split(" | ") if p.startswith(f"map 3160 group {EVAN}"))
-lazarov_part = next(p for p in detail.split(" | ") if p.startswith(f"map 3160 group {LAZAROV}"))
-assert "startup 2 of 2 rows written" in evan_part and "read back:" in evan_part, detail
-assert "startup waiting" in lazarov_part, detail
-for arr_name in ("balconyRow.startupEventList", "balconyComp.startupEventList"):
-    assert lua("#" + arr_name) == 1
-    assert lua(arr_name + "[1].Condition") == f"!{{flag:{EVAN_FLAG}}}&!{{flag:1441}}"
-    assert lua(arr_name + "[1].EventId:ToString()") == "C05_Library_EncountA"
-assert lua("#castleRow.startupEventList") == 0
-assert lua("talkRows.C05_Library_EncountA.encountGroupId") == EVAN and lua("#talkRows.C05_Library_EncountA.OnFlagList") == 1
-assert lua("talkRows.C05_Library_EncountB.encountGroupId") == LAZAROV and lua("#talkRows.C05_Library_EncountB.OnFlagList") == 2
-assert lua("talkRows.C05_Library_EncountB.OnFlagList[1]") == 1441 and lua("talkRows.C05_Library_EncountB.OnFlagList[2]") == EVAN_FLAG
-assert lua("talkRows.C05_Library_EncountB.GuestUnitSettings.Type") == GUEST_NONE, "no Alluvion with Lazarov"
-assert lua("talkRows.Gim_EV_Majipot_Delete_05.OnFlagList[1]") == LAZAROV_FLAG
+assert ok is True and detail.startswith(f"map 5100 group {LAZAROV}"), detail
+assert lua("talkRows.SubEv_C02_SymbolEnemy_Encount.encountGroupId") == LAZAROV
+assert lua("talkRows.SubEv_C02_SymbolEnemy_Encount.OnFlagList[1]") == 1441
+assert lua(f"{pot}") == LAZAROV_FLAG and lua(f"#{potItems}") == 1 and lua(f"{potItems}[1].ID") == POTION
+assert lua("#playEvents") == 0 and lua("G.BOSS_SPRITE.spotArmed[9029]") is True, "far from sprite: armed only"
+# Walking within 250 units triggers PlayEvent once
+L.execute("mockPos = { X = 1250, Y = 0, Z = 102 }")
 ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
-assert "startup 0 of 2 rows written" in detail, "nothing twice"
-# Once Evan is won (flag 1264 on), Lazarov takes over slot 1
-L.execute("sd.Progress.eventFlag[1265] = true; mockMap = 5100")
-ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
-assert ok is True and detail.startswith(f"map 5100 group {EVAN}")
-evan_part = next(p for p in detail.split(" | ") if p.startswith(f"map 5100 group {EVAN}"))
-lazarov_part = next(p for p in detail.split(" | ") if p.startswith(f"map 5100 group {LAZAROV}"))
-assert "startup done" in evan_part and "startup 2 of 2 rows written" in lazarov_part, detail
-for arr_name in ("balconyRow.startupEventList", "balconyComp.startupEventList"):
-    assert lua("#" + arr_name) == 1
-    assert lua(arr_name + "[1].Condition") == f"{{flag:{EVAN_FLAG}}}&!{{flag:{LAZAROV_FLAG}}}&!{{flag:1441}}"
-    assert lua(arr_name + "[1].EventId:ToString()") == "C05_Library_EncountB"
-L.execute("sd.Progress.eventFlag[1265] = false; storyActors.DataTable = nil; fakePaths[G.MAP_TABLES.table] = nil; G.MAP_TABLES.paths = nil")
+assert "spot started SubEv_C02_SymbolEnemy_Encount" in detail, detail
+assert lua("#playEvents") == 1 and lua("playEvents[1].id") == "SubEv_C02_SymbolEnemy_Encount" and lua("playEvents[1].kind") == 0
+L.execute("G.SyncStoryBossTrigger(say)")
+assert lua("#playEvents") == 1, "does not re-fire while still standing in range"
+# Blocking conditions: already playing event or fought flag 1441 on after stepping back out
+L.execute("mockPos = { X = 900, Y = 0, Z = 102 }")
+L.execute("G.SyncStoryBossTrigger(say)")
+assert lua("G.BOSS_SPRITE.spotArmed[9029]") is True, "stepping outside 350 units re-arms"
+L.execute("mockPos = { X = 1384, Y = 0, Z = 102 }; mockPlaying = true")
+L.execute("G.SyncStoryBossTrigger(say)")
+assert lua("#playEvents") == 1, "waits while another talk event is playing"
+L.execute("mockPlaying = false; sd.Progress.eventFlag[1442] = true")
+L.execute("G.SyncStoryBossTrigger(say)")
+assert lua("#playEvents") == 1, "waits while fought flag 1441 is on"
+L.execute("sd.Progress.eventFlag[1442] = false")
+L.execute("G.SyncStoryBossTrigger(say)")
+assert lua("#playEvents") == 2, "fires again once event finishes and fought flag clears"
+# Won (flag 1263 on): never fires even when armed and in range
+L.execute("mockPos = { X = 900, Y = 0, Z = 102 }; G.SyncStoryBossTrigger(say)")
+L.execute("sd.Progress.eventFlag[1264] = true; mockPos = { X = 1384, Y = 0, Z = 102 }")
+L.execute("G.SyncStoryBossTrigger(say)")
+assert lua("#playEvents") == 2 and lua("G.BOSS_SPRITE.spotArmed[9029]") is None
+L.execute("""sd.Progress.eventFlag[1264] = false; storyActors.PlayerController = nil
+libs["/Script/mucha.Default__CPP_BFL_TalkEvent"] = nil; G.BOSS_SPRITE.ready = false
+G.BOSS_SPRITE.spotArmed = {}""")
 # Round 154 (the user): Leviathan's fight was black, as Lake Dorr's level streams none of its stage
 # (15). On his map the stage loads on demand; on any other it is the game's again.
 LAKE_DORR_STAGE, OTHER_STAGE = 15, 29
