@@ -3172,17 +3172,6 @@ G.BOSSES = {
     { group = 9913, progress = 17, value = 30, option = "espers", need = 1 },
     -- Round 153: Bahamut, whose chain the airship's cabin starts once flags 91 to 97 are on.
     { group = 9914, flag = 98, option = "espers", need = 1 },
-    -- Round 153 (the user): Gilgamesh's three fights and the character-quest bosses, by what their
-    -- wins write. Blood Dragon by his flag, as other rows also move Medicinal Mission to 40.
-    { group = 9139, progress = 54, value = 10, option = "questbosses", need = 1 },
-    { group = 9140, progress = 54, value = 40, option = "questbosses", need = 1 },
-    { group = 9141, progress = 54, value = 80, option = "questbosses", need = 1 },
-    { group = 9901, progress = 2, value = 30, option = "questbosses", need = 1 },
-    { group = 9902, progress = 4, value = 40, option = "questbosses", need = 1 },
-    { group = 9906, progress = 5, value = 40, option = "questbosses", need = 1 },
-    { group = 9095, progress = 36, value = 60, option = "questbosses", need = 1 },
-    { group = 9119, flag = 321, option = "questbosses", need = 1 },
-    { group = 9134, progress = 47, value = 40, option = "questbosses", need = 1 },
 }
 -- Win rows whose own reward is the location's item now: the 15 cave masters' Magicite, and
 -- Sephiroth's vision.
@@ -3355,7 +3344,7 @@ G.STORY_BOSSES = {
 G.BALCONY_BOSSES = {
     { group = 9028, flag = 1264, kind = "startup", map = 5100, slot = 1,
       fight = "C05_Library_EncountA", win = "C05_Library_EncountB" },
-    { group = 9029, flag = 1263, kind = "startup", map = 5100, slot = 2, after = 1264,
+    { group = 9029, flag = 1263, kind = "startup", map = 5100, slot = 1, after = 1264,
       fight = "C05_Library_EncountB", win = "Gim_EV_Majipot_Delete_05" },
 }
 G.STORY_BOSSES[5100] = G.BALCONY_BOSSES
@@ -3745,15 +3734,6 @@ function G.ThroneKeyRowsPatch() return G.RowItemToStandIn(G.THRONE_KEY.rows, G.T
 -- Round 136: with the espers on, the Gaia Hammer is in the pool, and Titan's rock asks for exactly
 -- one ({item:10499}==1). The Arena's rank 2 first clear gives the stand-in in its place.
 G.GAIA_HAMMER = { item = 10499, rows = { Arena_RankRewardGet2_First = true } }
--- Round 153: with the quest bosses on, Gilgamesh's Genji Gloves and Genji Armor are in the pool, and
--- his win rows give the stand-in, which brings the pop-up the mod writes.
-G.GILGAMESH_REWARDS = { { item = 12096, rows = { SubEv_C09_Gilgamesh_08 = true } },
-                        { item = 11396, rows = { SubEv_C09_Gilgamesh_17 = true } } }
-function G.GilgameshRewardsPatch()
-    local written = 0
-    for _, reward in ipairs(G.GILGAMESH_REWARDS) do written = written + G.RowItemToStandIn(reward.rows, reward.item) end
-    return written
-end
 
 -- Shopsanity (round 138, the user): every slot of a shop open at story 8000 is a location
 -- (`shops.lua`, generated). The save keeps a record per shop and item for an item with a limit
@@ -5100,11 +5080,20 @@ function G.SyncStoryBossTrigger(say)
             end
         end
         if boss.kind == "startup" then
-            local startCond = (boss.after and ("{flag:" .. boss.after .. "}&") or "") .. fightCond
-            step(string.format("story boss: map %d startupEventList[%d] -> %s / %s", boss.map, boss.slot, startCond, fight))
-            local okStart, written, found = pcall(G.WriteStartupEvent, boss.map, boss.slot, startCond, fight)
-            walks = okStart and string.format("; startup %d of %d rows written", written, found)
-                or ("; startup not written: " .. tostring(written))
+            local active = (not boss.after and not won) or (boss.after ~= nil and G.GetFlag(boss.after) == true)
+            if active then
+                local startCond = (boss.after and ("{flag:" .. boss.after .. "}&") or "") .. fightCond
+                step(string.format("story boss: map %d startupEventList[%d] -> %s / %s", boss.map, boss.slot, startCond, fight))
+                local okStart, written, found, readBack, err = pcall(G.WriteStartupEvent, boss.map, boss.slot, startCond, fight)
+                if not okStart then
+                    walks = "; startup not written: " .. tostring(written)
+                else
+                    walks = string.format("; startup %d of %d rows written (read back: %s)%s",
+                        written, found, tostring(readBack or "none"), err and ("; err: " .. err) or "")
+                end
+            else
+                walks = boss.after and "; startup waiting" or "; startup done"
+            end
         end
         if boss.kind == "list" then
             local ok, all = pcall(FindAllOf, boss.class)
@@ -5583,6 +5572,7 @@ function G.SummonPopupHide(w, tag, summons, arms)
     local A = G.ARMS_POPUP
     if not esper and arms and DialogTagName(tag) == A.NOTE and A.wroteAt and os.clock() - A.wroteAt < A.NOTE_WAIT then
         esper = "the arms note"
+        A.dialog = nil
     end
     if not esper then
         if P.pending and P.pending.path == path then
@@ -5643,13 +5633,37 @@ end
 -- before its message), and the note after it is closed. `dialog`, `at`: the first awakening's box
 -- and when its tag came; `wroteAt`: when the mod wrote it.
 G.ARMS_POPUP = { AWAKE = "UI.Dialog.Box.Event.12Arms_1stAwake", NOTE = "UI.Dialog.Box.Event.12Arms_Announce",
-                 HOLD = 1, NOTE_WAIT = 120, dialog = nil, at = 0, text = nil, span = nil, key = nil, wroteAt = nil }
+                 HOLD = 1, NOTE_WAIT = 120, dialog = nil, at = 0, text = nil, span = nil, key = nil, wroteAt = nil,
+                 weapons = {
+                     ["Ancient Greatsword"] = "boss:9957", ["Ancient Katana"] = "boss:9932",
+                     ["Ancient Hammer"] = "boss:9929", ["Ancient Tome"] = "boss:9924",
+                     ["Ancient Whip"] = "boss:9945", ["Ancient Firearm"] = "boss:9927",
+                     ["Ancient Rod"] = "boss:9922", ["Ancient Garment"] = "boss:9934",
+                     ["Ancient Cuirass"] = "boss:9954", ["Ancient Cloak"] = "boss:9943",
+                     ["Ancient Accessory"] = "boss:9940",
+                 } }
 -- In SetDialogTag's post hook: true when `tag` is a first awakening's window (kept in G.ARMS_POPUP).
 function G.ArmsPopupTag(w, tag)
     local A = G.ARMS_POPUP
-    if DialogTagName(tag) ~= A.AWAKE then return false end
+    if DialogTagName(tag) ~= A.AWAKE then
+        if A.dialog == G.PathOf(w) then A.dialog = nil end
+        return false
+    end
     A.dialog, A.at, A.text, A.span, A.key = G.PathOf(w), os.clock(), nil, nil, nil
     return true
+end
+-- Boss key from an awakening dialog's {Item1} weapon name, or nil when not ready yet.
+function G.ArmsPopupKey(w)
+    if not (w and Alive(w)) then return nil end
+    local msg
+    pcall(function() msg = w.Text_Message end)
+    if not (msg and Alive(msg)) then return nil end
+    local text = PopupText(msg)
+    if not text then return nil end
+    for weapon, key in pairs(G.ARMS_POPUP.weapons) do
+        if text:find(weapon, 1, true) then return key end
+    end
+    return nil
 end
 -- True while `w` is the first awakening's box whose tag just came (both hooks of one opening).
 function G.ArmsPopupFor(w)
@@ -8468,44 +8482,64 @@ local function MapDataTables()
 end
 
 -- Round 154: a boss started by a map's arrival event (kind "startup", Evan and Lazarov on the
--- castle balcony). Writes entry `slot` of map `mapId`'s startupEventList, adding it when the list is
--- shorter. The tables are found once (FindAllOf of every DataTable) and kept by path. Returns how
--- many rows changed and how many rows of that map there are.
-G.MAP_TABLES = { paths = nil }
+-- castle balcony). Writes entry `slot` of map `mapId`'s startupEventList through CDT_MapData_Prod's
+-- TableFamily plus any live MAP_DATA DataTables, and reads back the written entry. Returns written
+-- count, matching row count, read-back string, and any error.
+G.MAP_TABLES = { table = "/Game/Datatable/Map/CDT_MapData_Prod.CDT_MapData_Prod", paths = nil }
 function G.WriteStartupEvent(mapId, slot, condition, eventId)
     local M = G.MAP_TABLES
-    local tables = {}
+    local tables, seen = {}, {}
+    local function addTable(dt)
+        if dt and Alive(dt) then
+            local key = G.PathOf(dt) or tostring(dt)
+            if not seen[key] then
+                seen[key] = true
+                tables[#tables + 1] = dt
+            end
+        end
+    end
+    for _, dt in ipairs(TableFamily(Find(M.table) or G.LoadObject(M.table))) do addTable(dt) end
+    local foundTables = {}
     for _, path in ipairs(M.paths or {}) do
         local dt = Find(path)
-        if dt and Alive(dt) then tables[#tables + 1] = dt end
+        if dt and Alive(dt) then foundTables[#foundTables + 1] = dt end
     end
-    if #tables == 0 or #tables ~= #(M.paths or {}) then
-        tables, M.paths = MapDataTables(), {}
-        for _, dt in ipairs(tables) do M.paths[#M.paths + 1] = G.PathOf(dt) end
+    if #foundTables == 0 or #foundTables ~= #(M.paths or {}) then
+        foundTables, M.paths = MapDataTables(), {}
+        for _, dt in ipairs(foundTables) do M.paths[#M.paths + 1] = G.PathOf(dt) end
     end
-    local written, found = 0, 0
+    for _, dt in ipairs(foundTables) do addTable(dt) end
+    local written, found, readBack, err = 0, 0, {}, nil
     for _, dt in ipairs(tables) do
-        pcall(function()
+        local ok, e = pcall(function()
             dt:ForEachRow(function(_, row)
                 if Int(row.ID) ~= mapId then return end
                 found = found + 1
                 local list = row.startupEventList
-                local entry = list[slot]
+                if #list < slot then local _ = list[slot] end
                 local cond, ev = "", nil
                 pcall(function()
-                    local c = entry.Condition
+                    local c = list[slot].Condition
                     cond = type(c) == "string" and c or c:ToString()
                 end)
-                pcall(function() ev = ObjText(entry.EventId) end)
+                pcall(function() ev = ObjText(list[slot].EventId) end)
                 if cond ~= condition or ev ~= eventId then
-                    entry.Condition = condition
-                    entry.EventId = FName(eventId)
+                    list[slot].Condition = condition
+                    list[slot].EventId = FName(eventId)
                     written = written + 1
                 end
+                local afterCond, afterEv = "?", "?"
+                pcall(function()
+                    local c = list[slot].Condition
+                    afterCond = type(c) == "string" and c or c:ToString()
+                end)
+                pcall(function() afterEv = ObjText(list[slot].EventId) end)
+                readBack[#readBack + 1] = afterCond .. " / " .. afterEv
             end)
         end)
+        if not ok and not err then err = tostring(e) end
     end
-    return written, found
+    return written, found, #readBack > 0 and table.concat(readBack, ", ") or nil, err
 end
 
 -- Round 154 (the user): Leviathan's fight in Lake Dorr was black. A battle stage whose

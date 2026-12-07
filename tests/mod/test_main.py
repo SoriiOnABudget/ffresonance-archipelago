@@ -123,11 +123,15 @@ function G.PlayerControllerName() return "BP_PlayerController_C /Game/Map.BP_Pla
 G.SUMMON_POPUP = { on = true }
 G.ARMS_POPUP = {}
 function G.ArmsPopupTag(w, tag)
-  if not (w and w.awake) then return false end
-  G.ARMS_POPUP = { dialog = w }
+  if not (w and w.awake) then
+    if G.ARMS_POPUP.dialog == w then G.ARMS_POPUP.dialog = nil end
+    return false
+  end
+  G.ARMS_POPUP = { dialog = w, text = nil, span = nil, key = nil, wroteAt = nil }
   return true
 end
 function G.ArmsPopupFor(w) return G.ARMS_POPUP.dialog ~= nil and G.ARMS_POPUP.dialog == w end
+function G.ArmsPopupKey(w) return w and w.armsKey or nil end
 function G.SummonPopupHide(w, tag)
   if not (w and w.summon) then return nil end
   G.SUMMON_POPUP.pending = w.summon
@@ -1233,7 +1237,7 @@ assert any("move input given back (at the arrival)" in m for m in logged())
 # user): the seed's own settings. Here no goal, slot name or shuffles are sent, and no optional checks.
 welcomes = lambda: list(G.welcomes.values())
 assert welcomes() == ["Welcome to Archipelago!\n\n"
-                      "Optional checks: none. Off: radar treasures, Aileen's forge, side quests, the Arena, the Chamber of Arms, espers, quest bosses, merchant ships, shops.\n\n"
+                      "Optional checks: none. Off: radar treasures, Aileen's forge, side quests, the Arena, the Chamber of Arms, merchant ships, shops.\n\n"
                       "You can check your settings and progress in the Archipelago menu."], welcomes()
 assert any("welcome: shown" in m for m in logged())
 assert not any("welcome: closed" in m for m in logged()), "the row keeps our text while the window is open"
@@ -1242,26 +1246,27 @@ tick(1)
 assert any("welcome: closed; the borrowed row's message emptied" in m for m in logged())
 # ffrap_welcome shows it again; a dialog already open makes it wait. With the slot name and goal.
 inbox("player\tJones\ncfg\tgoal\ttablet_shards\t3\t20\ncfg\tpartymembers\t1\ncfg\tvisions\t0\n"
-      "cfg\tkeyitems\t1\ncfg\tradar\t1\ncfg\tquests\t1\n")
+      "cfg\tkeyitems\t1\ncfg\tesperitems\t1\ncfg\tradar\t1\ncfg\tquests\t1\n")
 G.welcomeBusy = 1
 L.execute('commands["ffrap_welcome"]("ffrap_welcome", {})')
 tick(1)
 assert len(welcomes()) == 1, "another dialog was open: it waits"
 tick(3)
 assert welcomes()[-1] == ("Welcome to Archipelago, Jones!\n\nGoal: receive 20 Tablet Shards.\n\n"
-                          "Shuffled: party members, key items.\n\nIn their usual places: Visions.\n\n"
-                          "Optional checks: radar treasures, side quests. Off: Aileen's forge, the Arena, the Chamber of Arms, espers, quest bosses, merchant ships, shops.\n\n"
+                          "Shuffled: party members, key items, summons.\n\nIn their usual places: Visions.\n\n"
+                          "Optional checks: radar treasures, side quests. Off: Aileen's forge, the Arena, the Chamber of Arms, merchant ships, shops.\n\n"
                           "You can check your settings and progress in the Archipelago menu."), welcomes()
 # The last battle's goal names what the tower's top needs (a need of 0 is left out)
 G.welcomeOpen = False
-inbox("cfg\tgoal\tfinal_boss\t0\t0\ncfg\tfinalboss\t2\t6\t1\t12\t0\t0\ncfg\tforge\t1\ncfg\tarena\t2\ncfg\tespers\t1\n")
+inbox("cfg\tgoal\tfinal_boss\t0\t0\ncfg\tfinalboss\t2\t6\t1\t12\t0\t0\ncfg\tforge\t1\ncfg\tarena\t2\ncfg\tespers\t1\ncfg\tesperitems\t0\n")
 L.execute('commands["ffrap_welcome"]("ffrap_welcome", {})')
 tick(2)
 assert welcomes()[-1].startswith("Welcome to Archipelago, Jones!\n\nGoal: win the last battle at the top of the Crystal Tower.\n\n"
                                  "The tower's top needs 6 party members and 12 Visions.\n\n"), welcomes()[-1]
+assert ("Shuffled: party members, key items.\n\nIn their usual places: Visions, summons.\n\n") in welcomes()[-1], welcomes()[-1]
 # Round 137: the options of rounds 135 and 136 are listed too
-assert ("Optional checks: radar treasures, Aileen's forge, side quests, the Arena (ranks 1 to 2), espers. "
-        "Off: the Chamber of Arms, quest bosses, merchant ships, shops.\n\n") in welcomes()[-1], welcomes()[-1]
+assert ("Optional checks: radar treasures, Aileen's forge, side quests, the Arena (ranks 1 to 2). "
+        "Off: the Chamber of Arms, merchant ships, shops.\n\n") in welcomes()[-1], welcomes()[-1]
 G.welcomeOpen = False
 # Round 109: far from the arrival (where the world map puts a new game): moved. Found below the
 # arrival after it (its island not loaded yet): moved again, but only once more.
@@ -4158,4 +4163,37 @@ tick(1)
 L.execute("G.popupHookHandlers.setTag({ summon = 'Ramuh' }, 'tag')")
 assert L.eval("G.SUMMON_POPUP.pending") is None, "a summon from the game's own row keeps its pop-up"
 print("summon pop-up: ok")
+
+# Round 155: Chamber of Arms awakening window opens inside the sequence before flag 902 is set.
+# Both hook orders (SetDialogTag first, or OnUpdateMessage first) write the scouted item and keep
+# scanBosses from queueing a second pop-up when the flag turns on later; an unscouted pedestal stays vanilla.
+import base64
+arms_scout = base64.b64encode(b"boss:9932\tMasamune\tAlice\t1\t0").decode("ascii")
+L.execute(CAPTURE)
+L.execute("G.BOSSES = { { group = 9932, flag = 902, option = 'arms', need = 1 } }")
+inbox(f"cfg\tbosses\t1\ncfg\tarms\t1\nscout\t{arms_scout}\n")
+tick(1)
+# (a) SetDialogTag runs before Text_Message has text, then OnUpdateMessage brings Text_Message
+L.execute("armsFlags = {}; function G.GetFlag(i) return armsFlags[i] == true end")
+L.execute("G.popups = {}; armsDlg = { awake = true }; G.popupHookHandlers.setTag(armsDlg, 'awake')")
+assert L.eval("G.ARMS_POPUP.wroteAt") is None and L.eval("#G.popups") == 0, "waits for Text_Message"
+L.execute("armsDlg.armsKey = 'boss:9932'; G.popupHookHandlers.update(armsDlg)")
+assert list(L.eval("G.popups").values()) == ["You found Alice's:\nMasamune"], list(L.eval("G.popups").values())
+assert L.eval("G.ARMS_POPUP.wroteAt") is not None
+assert any("arms pop-up for boss:9932:" in m for m in logged()), logged()
+# When flag 902 turns on after the sequence, scanBosses checks boss:9932 without queueing another popup
+L.execute("G.popups = {}; armsFlags[902] = true")
+tick(1)
+assert L.eval("#G.popups") == 0, "already shown inside the sequence"
+assert "check\tboss:9932\n" in read("ap_out.txt")
+# (b) Unscouted pedestal leaves vanilla popups alone
+L.execute("G.popups = {}; armsDlg2 = { awake = true, armsKey = 'boss:9957' }")
+L.execute("G.popupHookHandlers.setTag(armsDlg2, 'awake'); G.popupHookHandlers.update(armsDlg2)")
+assert L.eval("G.ARMS_POPUP.wroteAt") is None and L.eval("#G.popups") == 0, "not a location in this seed"
+# (c) SetDialogTag when Text_Message is already populated (reused dialog / OnUpdateMessage first)
+L.execute("G.popups = {}; armsDlg3 = { awake = true, armsKey = 'boss:9932' }")
+L.execute("G.popupHookHandlers.setTag(armsDlg3, 'awake')")
+assert list(L.eval("G.popups").values()) == ["You found Alice's:\nMasamune"]
+assert L.eval("G.ARMS_POPUP.wroteAt") is not None
+print("arms pop-up: ok")
 

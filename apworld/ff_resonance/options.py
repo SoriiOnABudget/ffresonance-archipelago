@@ -54,9 +54,9 @@ class FinalBossVisions(Range):
 class FinalBossFragments(Range):
     """
     With the final_boss goal: how many Crystal Fragments you need before the way to the top of the
-    Crystal Tower opens. Every boss gives one when you beat it, story bosses, cave masters and the
-    optional bosses alike, and each Arena rank, Chamber of Arms fight, esper and quest boss the
-    options turn on. A number above the fragments the seed has is lowered to that.
+    Crystal Tower opens. Every story boss, cave master, optional boss and esper gives one when you
+    beat it, and each Arena rank and Chamber of Arms fight turned on by options. A number above
+    the fragments the seed has is lowered to that.
     """
     display_name = "Final Boss Fragments"
     range_start = 0
@@ -155,7 +155,7 @@ class IncludeCrystals(DefaultOnToggle):
 
 class IncludeBosses(DefaultOnToggle):
     """
-    Boss fights are locations. Every boss, story boss, cave master or optional boss, holds a
+    Boss fights are locations. Every story boss, cave master, optional boss and esper holds a
     shuffled item, and gives a Crystal Fragment too.
     """
     display_name = "Include Bosses"
@@ -205,28 +205,6 @@ class IncludeChamberOfArms(Toggle):
     1 and 2). The fights are at level 50.
     """
     display_name = "Include Chamber of Arms"
-
-
-class IncludeEspers(Toggle):
-    """
-    The esper fights are locations, each with a Crystal Fragment: Ramuh, Titan, Ifrit, Shiva,
-    Odin's Shadow and Bahamut. Titan's rock needs the Gaia Hammer, which becomes a key item in the
-    pool. Bahamut comes to the airship after the fights and quests of the seven others (all but
-    Siren). The fights are at levels 20 to 50.
-    Every esper becomes an item: a summon comes from its item, not from its fight or quest.
-    Carbuncle's quest (the Ruby Fragments) is a location too.
-    """
-    display_name = "Include Espers"
-
-
-class IncludeQuestBosses(Toggle):
-    """
-    Gilgamesh's three fights and the bosses of the character quests are locations, each with a
-    Crystal Fragment: Adamandelion, Typhon, Sahagin, the Phantom Train, Blood Dragon and Ashasaur.
-    Each needs its quest's earlier steps. Gilgamesh's Genji Gloves and Genji Armor go into the
-    pool. The fights are at levels 11 to 48.
-    """
-    display_name = "Include Quest Bosses"
 
 
 class IncludeMerchantShips(Toggle):
@@ -285,6 +263,15 @@ class PriorityStoryBosses(Toggle):
     display_name = "Priority Story Bosses"
 
 
+class PriorityEspers(DefaultOnToggle):
+    """
+    The six esper fights (Ramuh, Titan, Ifrit, Shiva, Odin's Shadow and Bahamut) are priority
+    locations: the generator puts items that someone needs on them first, so they are worth the
+    fight.
+    """
+    display_name = "Priority Espers"
+
+
 class ExcludedRegions(OptionSet):
     """
     Regions where you only find your own filler items, never anything another player needs. Use
@@ -317,6 +304,15 @@ class ShuffleKeyItems(DefaultOnToggle):
     chests need them.
     """
     display_name = "Shuffle Key Items"
+
+
+class ShuffleSummons(DefaultOnToggle):
+    """
+    The nine esper summons (Siren, Ramuh, Titan, Ifrit, Shiva, Odin, Carbuncle, Leviathan and
+    Bahamut) are items in the pool, and Carbuncle's quest (the Ruby Fragments) is a location. With
+    this off, each summon comes from its esper fight or quest as in the game.
+    """
+    display_name = "Shuffle Summons"
 
 
 class StartWithChocobo(DefaultOnToggle):
@@ -381,16 +377,16 @@ class FFResonanceOptions(PerGameCommonOptions):
     include_aileens_forge: IncludeAileensForge
     arena_ranks: ArenaRanks
     include_chamber_of_arms: IncludeChamberOfArms
-    include_espers: IncludeEspers
-    include_quest_bosses: IncludeQuestBosses
     include_merchant_ships: IncludeMerchantShips
     shopsanity: Shopsanity
     priority_bosses: PriorityBosses
     priority_story_bosses: PriorityStoryBosses
+    priority_espers: PriorityEspers
     excluded_regions: ExcludedRegions
     shuffle_party_members: ShufflePartyMembers
     shuffle_visions: ShuffleVisions
     shuffle_key_items: ShuffleKeyItems
+    shuffle_summons: ShuffleSummons
     extra_magicite: ExtraMagicite
     early_healing_vision: EarlyHealingVision
 
@@ -400,10 +396,9 @@ option_groups = [
     OptionGroup("Start", [StartingContinent, StartingRoster, StartingCharacter1, StartingCharacter2,
                           StartingCharacter3, StartingCharacter4, StartWithChocobo,
                           StartWithAirship]),
-    OptionGroup("Locations", [IncludeRadarTreasures, IncludeSideQuests, HideQuestRewards, IncludeAileensForge, ArenaRanks, IncludeChamberOfArms, IncludeEspers,
-                              IncludeQuestBosses,
-                              IncludeMerchantShips, PriorityBosses, PriorityStoryBosses,
+    OptionGroup("Locations", [IncludeRadarTreasures, IncludeSideQuests, HideQuestRewards, IncludeAileensForge, ArenaRanks, IncludeChamberOfArms,
+                              IncludeMerchantShips, PriorityBosses, PriorityStoryBosses, PriorityEspers,
                               ExcludedRegions]),
     OptionGroup("Sanities", [Shopsanity]),
-    OptionGroup("Items", [ShufflePartyMembers, ShuffleVisions, ShuffleKeyItems, ExtraMagicite, EarlyHealingVision]),
+    OptionGroup("Items", [ShufflePartyMembers, ShuffleVisions, ShuffleKeyItems, ShuffleSummons, ExtraMagicite, EarlyHealingVision]),
 ]

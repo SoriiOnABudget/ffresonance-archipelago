@@ -97,7 +97,7 @@ def progression_ids(world: FFResonanceWorld) -> list[int]:
     if not world.options.start_with_airship:
         chosen.append(AIRSHIP_ITEM)
     # Round 136 (the user): Titan's rock needs the Gaia Hammer, which only the Arena gives in the game.
-    if world.options.include_espers:
+    if world.options.include_bosses:
         chosen.append(GAIA_HAMMER_ITEM)
     # Three Progressive Radars replace individual radar parts when radar treasures are included.
     if world.options.include_radar_treasures:
@@ -126,8 +126,8 @@ def create_all_items(world: FFResonanceWorld) -> None:
     # the pool already.
     held = set(pool_ids)
     extra = [ap_id for ap_id in progression_ids(world) if ap_id not in held] + list(world.extra_items)
-    # Round 143 (the user): with the espers on, Siren and the five esper fights' summons are items.
-    if world.options.include_espers:
+    # Round 143 (the user): with shuffle_summons on, all nine summons are items.
+    if world.options.shuffle_summons:
         extra += ESPER_ITEMS
     filler_at = [i for i, ap_id in enumerate(pool_ids) if ITEMS[ap_id]["category"] in FILLER_CATEGORIES]
     if len(extra) > len(filler_at):

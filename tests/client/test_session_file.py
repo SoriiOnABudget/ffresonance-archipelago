@@ -61,6 +61,17 @@ async def main():
         "round 128: the save cards name the server (no wss://) and the slot"
     items = [line.split("\t")[1] for line in lines if line.startswith("item\t")]
     assert items == ["0", "1"], "every item again, from index 0: " + str(items)
+
+    # Round 155: espers and shuffle_summons map to cfg espers / cfg esperitems, and no questbosses
+    for shuffle_summons in (1, 0):
+        os.remove(in_path)
+        ctx.slot_data = {"open_world": True, "starting_party": [1004, 1005], "espers": True, "shuffle_summons": shuffle_summons}
+        ctx.start_session()
+        ctx.write_config(ctx.slot_data)
+        new_lines = open(in_path, encoding="utf-8").read().splitlines()
+        assert "cfg\tespers\t1" in new_lines, new_lines
+        assert f"cfg\tesperitems\t{shuffle_summons}" in new_lines, new_lines
+        assert not any(l.startswith("cfg\tquestbosses\t") for l in new_lines), new_lines
     print("ok  ap_in.txt written again after a delete")
 
 

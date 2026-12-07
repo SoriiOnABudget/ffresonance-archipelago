@@ -546,7 +546,7 @@ local function newSession(key)
     seedCfg.quests, seedCfg.quest2, seedCfg.goal, seedCfg.checks, seedCfg.hidequests = nil, nil, nil, nil, nil
     seedCfg.forge, seedCfg.keyitems, seedCfg.server, seedCfg.player = nil, nil, nil, nil
     seedCfg.partymembers, seedCfg.visions, seedCfg.arena, seedCfg.arms, seedCfg.shops = nil, nil, nil, nil, nil
-    seedCfg.espers, seedCfg.esperitems, seedCfg.ships, seedCfg.questbosses = nil, nil, nil, nil
+    seedCfg.espers, seedCfg.esperitems, seedCfg.ships = nil, nil, nil
     game.blankRadarParts, game.blankAdamantite = false, false
     if save.apObj ~= nil and save.apObj == save.obj and save.autoDone then save.reskip = true end
     save.obj = nil     -- judge the loaded save again for this session
@@ -599,8 +599,7 @@ local function readInbox(initial)
             seedCfg.hidequests = f[3] == "1"
         elseif f[1] == "cfg" and f[2] == "forge" then
             seedCfg.forge = f[3] == "1"
-        elseif f[1] == "cfg" and (f[2] == "arena" or f[2] == "arms" or f[2] == "espers" or f[2] == "esperitems" or f[2] == "ships" or f[2] == "shops"
-            or f[2] == "questbosses") then
+        elseif f[1] == "cfg" and (f[2] == "arena" or f[2] == "arms" or f[2] == "espers" or f[2] == "esperitems" or f[2] == "ships" or f[2] == "shops") then
             seedCfg[f[2]] = tonumber(f[3]) or 0
         elseif f[1] == "cfg" and f[2] == "keyitems" then
             seedCfg.keyitems = f[3] == "1"
@@ -1125,6 +1124,7 @@ end
 -- Round 136: a merchant ship's sale too, by the ship's live place; SHIP_TALK is a guess, and the
 -- log line gives the distance.
 state.giftPopups = {}
+state.armsPopups = {}
 state.GIFT_TALK, state.SHIP_TALK = 500, 3000
 function state.giftOn(g)
     return (seedCfg.radar or not g.radar) and (not g.ship or (seedCfg.ships or 0) >= 1)
@@ -1256,7 +1256,7 @@ local function scanBosses()
         if won and report("check", key) then
             log("check " .. key)
             local s = state.scouts[key]
-            if s then popup = { text = popupText(s), span = { text = s.item, flags = s.flags }, key = key, tries = BOSS_POPUP_TRIES } end
+            if s and state.armsPopups[key] ~= save.obj then popup = { text = popupText(s), span = { text = s.item, flags = s.flags }, key = key, tries = BOSS_POPUP_TRIES } end
         end
         if won and report("check", "fragment:" .. b.group) then log("check fragment:" .. b.group) end
     end
@@ -1291,7 +1291,7 @@ local function scanBosses()
         if game.ArenaRank(battle) <= ranks and report("check", key) then
             log("check " .. key)
             local s = state.scouts[key]
-            if s then popup = { text = popupText(s), span = { text = s.item, flags = s.flags }, key = key, tries = BOSS_POPUP_TRIES } end
+            if s and state.armsPopups[key] ~= save.obj then popup = { text = popupText(s), span = { text = s.item, flags = s.flags }, key = key, tries = BOSS_POPUP_TRIES } end
         end
     end
 end
@@ -1440,15 +1440,24 @@ function state.popupScanAndApply(dialog)
 end
 
 -- Round 154 (the user): a Chamber of Arms win's "regained its strength" window shows the check's
--- item. From both dialog hooks while `w` is that window (G.ARMS_POPUP): the check is taken from the
--- boss scan here, and written again when the game's message comes after the tag.
+-- item. From both dialog hooks while `w` is that window (G.ARMS_POPUP): identify the pedestal from
+-- {Item1} in Text_Message (dialogs open inside the sequence before the flag is set), with a fallback
+-- to `scanBosses` if the flag already turned on.
 function state.armsPopup(w)
     local A = game.ARMS_POPUP
     if not A.text then
-        pcall(scanBosses)
-        if not (popup and popup.key:sub(1, 5) == "boss:") then return end
-        A.text, A.span, A.key = popup.text, popup.span, popup.key
-        popup = nil
+        local key = game.ArmsPopupKey and game.ArmsPopupKey(w)
+        if key then
+            local s = state.scouts[key]
+            if not s then return end
+            A.text, A.span, A.key = popupText(s), { text = s.item, flags = s.flags }, key
+            state.armsPopups[key] = save.obj
+        else
+            pcall(scanBosses)
+            if not (popup and popup.key:sub(1, 5) == "boss:") then return end
+            A.text, A.span, A.key = popup.text, popup.span, popup.key
+            popup = nil
+        end
     end
     game.ChestPopupRestore(true)
     local ok, detail = game.ChestPopup(A.text, A.span, w, true)
@@ -2169,6 +2178,10 @@ state.welcomeText = function()
         if seedCfg[k[1]] == true then shuffled[#shuffled + 1] = k[2]
         elseif seedCfg[k[1]] == false then vanilla[#vanilla + 1] = k[2] end
     end
+    if seedCfg.esperitems ~= nil then
+        local list = seedCfg.esperitems >= 1 and shuffled or vanilla
+        list[#list + 1] = "summons"
+    end
     if #shuffled > 0 then lines[#lines + 1] = "Shuffled: " .. table.concat(shuffled, ", ") .. "." end
     if #vanilla > 0 then lines[#lines + 1] = "In their usual places: " .. table.concat(vanilla, ", ") .. "." end
     local on, off = {}, {}
@@ -2180,8 +2193,7 @@ state.welcomeText = function()
     local ranks = seedCfg.arena or 0
     if ranks >= 1 then on[#on + 1] = ranks == 1 and "the Arena (rank 1)" or ("the Arena (ranks 1 to " .. ranks .. ")")
     else off[#off + 1] = "the Arena" end
-    for _, k in ipairs({ { "arms", "the Chamber of Arms" }, { "espers", "espers" }, { "questbosses", "quest bosses" },
-                         { "ships", "merchant ships" }, { "shops", "shops" } }) do
+    for _, k in ipairs({ { "arms", "the Chamber of Arms" }, { "ships", "merchant ships" }, { "shops", "shops" } }) do
         local list = (seedCfg[k[1]] or 0) >= 1 and on or off
         list[#list + 1] = k[2]
     end
@@ -2726,10 +2738,6 @@ local function tick()
                     log("espers: " .. tostring(written) .. " summons taken out of their rows (both Finas, each table)" .. (okRows and "" or " (failed)"))
                 end
                 if newSave then state.arenaPatch() end
-                if newSave and (seedCfg.questbosses or 0) >= 1 then
-                    local okGil, written = pcall(game.GilgameshRewardsPatch)
-                    log("quest bosses: " .. tostring(written) .. " Gilgamesh rewards give the stand-in" .. (okGil and "" or " (failed)"))
-                end
                 if newSave and (seedCfg.arms or 0) >= 1 then
                     local okArms, written = pcall(game.ArmsRewardsPatch, seedCfg)
                     log("arms: " .. tostring(written) .. " awakened weapons give the stand-in" .. (okArms and "" or " (failed)"))

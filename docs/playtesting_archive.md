@@ -2531,3 +2531,20 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 - **Fast travel:** the rule takes places off the map on a locked continent only when the locks are on. Each cleared map is logged once a session.
 - **The trophy line:** logged the first time and then once every 100 times, with the count.
 - 82 bosses now (33 story); a seed with only `include_bosses` has 52 fragments.
+
+## Round 155 (the user's round 154 test results on mod 0.64.4 build e66d34aa, apworld 0.33.4 build e4dda53d; built: mod 0.64.4 build 47458dfe, apworld 0.33.4 build 01412b3c)
+
+**Results from round 154:**
+- Passed: builds (`e66d34aa` / `e4dda53d`), no "You can now summon" window on esper wins, Leviathan in Lake Dorr (lake stage loaded on demand), Ignis's second fight (`9025`), Adrastea (top floor zone left alone), fast travel with `ffrap_lock off`, `shopsanity` and `final_boss_fragments` options, Colosseum shops past `arena_ranks`.
+- **Chamber of Arms windows:** the Potion was blanked, but both vanilla popups still showed. Why: bytecode of `SEQ_12Arms_02Blade_1stAwake_Victory` shows both `UI.Dialog.Box.Event.12Arms_1stAwake` and `UI.Dialog.Box.Event.12Arms_Announce` open inside the victory sequence before the talk row finishes and sets `OnFlagList` (flags 901-912), so `scanBosses()` found no completed flag yet.
+- **Evan and Lazarov on the balcony:** walking out onto the balcony (map 5100) did nothing. Why: `WriteStartupEvent` relied on `MapDataTables()` (`FindAllOf("DataTable")`) instead of `CDT_MapData_Prod`'s `TableFamily`, and Lazarov wrote `slot = 2` on a 1-element `startupEventList`.
+- **User direction:** axe the 9 quest bosses (`include_quest_bosses`). Make all story bosses, cave masters, optional bosses, and espers always included in the multiworld (no `include_espers` or `include_quest_bosses` options), keep per-set priority toggles (`priority_bosses`, `priority_story_bosses`, and new `priority_espers`), and add `shuffle_summons` (`DefaultOnToggle`) to choose between summons as multiworld items vs. vanilla rewards from beating espers or finishing quests.
+
+**Built (round 155):**
+- **Always-on bosses and espers, priority toggles, `shuffle_summons`, and quest bosses removed:**
+  - Removed the 9 quest bosses from `data/bosses.tsv`, `tools/gen_apworld_data.py`, `boss_logic.py`, `game.lua`, and `main.lua` (73 boss rows left: 15 cave, 4 optional, 33 story, 6 esper, 4 arena, 11 arms).
+  - Removed `include_espers` and `include_quest_bosses` options. All 6 espers (and the Gaia Hammer in the pool) are now always included alongside story bosses, cave masters, and optional bosses; `final_boss_fragments` caps at 73.
+  - Added `priority_espers` (`DefaultOnToggle`, under Locations) beside `priority_bosses` and `priority_story_bosses`, and `shuffle_summons` (`DefaultOnToggle`, under Items) controlling whether the 9 summons are multiworld items (with Carbuncle's quest as a location) or vanilla.
+  - Client `write_config` sends `cfg espers 1` for new seeds and maps `shuffle_summons` to `cfg esperitems` (with fallback for legacy seeds). The welcome window reports `summons` under `Shuffled:` or `In their usual places:`.
+- **Chamber of Arms popups (`12Arms_1stAwake`, `12Arms_Announce`):** `G.ArmsPopupKey` now matches `{Item1}` in `Text_Message` to the pedestal's boss key so `state.armsPopup` writes the scouted item inside the victory sequence before the flag turns on (and keeps `scanBosses` from queueing a duplicate popup afterward). `G.ArmsPopupTag` and `G.SummonPopupHide` clear `A.dialog` when moving on to the note or another tag.
+- **Evan and Lazarov on the balcony (map 5100):** `G.WriteStartupEvent` now patches `CDT_MapData_Prod`'s `TableFamily` plus any live `MAP_DATA` tables and reads back the written `Condition` and `EventId`. Both bosses share `slot = 1` without growing `startupEventList`: Evan writes `slot = 1` until flag `1264` is set, and Lazarov takes over `slot = 1` once flag `1264` is on.

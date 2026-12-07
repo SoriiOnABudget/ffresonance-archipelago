@@ -36,16 +36,11 @@ ARENA_RANKS = 4   # round 135: one location per rank, behind arena_ranks
 # whose weapons the merchant ships sell.
 ARMS_FIGHTS = 11   # round 137: Alpherg and Sadalsuud, from the Arena's battles
 ESPERS = 6        # round 136: Ramuh, Titan, Ifrit, Shiva, Odin's Shadow; round 153: Bahamut
-QUEST_BOSSES = 9  # round 153: Gilgamesh's three fights and six character-quest bosses
-GENJI_REWARDS = 2  # round 153: Gilgamesh's Genji Gloves and Genji Armor
-FRAGMENT_BOSSES = (CAVE_MASTERS + STORY_BOSSES + OPTIONAL_BOSSES + ARENA_RANKS + ARMS_FIGHTS
-                   + ESPERS + QUEST_BOSSES)   # round 97: every boss gives one
+FRAGMENT_BOSSES = CAVE_MASTERS + STORY_BOSSES + OPTIONAL_BOSSES + ARENA_RANKS + ARMS_FIGHTS + ESPERS
 ESPER_GROUPS = {int(b["key"].split(":")[1]) for b in BOSSES if b["kind"] == "esper"}
-QUEST_GROUPS = {int(b["key"].split(":")[1]) for b in BOSSES if b["kind"] == "quest"}
-# The bosses TestBosses turns on: all but the Chamber of Arms, the espers and the quest bosses
-# (their own tests).
-BOSSES_ON = [b for b in BOSSES if "weapon" not in b and b["kind"] not in ("esper", "quest")]
-FRAGMENTS_ON = [f for f in FRAGMENTS if "weapon" not in f and f["boss"] not in ESPER_GROUPS | QUEST_GROUPS]
+# The bosses TestBosses turns on: all but the Chamber of Arms (their own test).
+BOSSES_ON = [b for b in BOSSES if "weapon" not in b]
+FRAGMENTS_ON = [f for f in FRAGMENTS if "weapon" not in f]
 TITAN, ODIN, GAIA_HAMMER = 9909, 9913, "Gaia Hammer"
 ESPER_NAMES = ("Siren", "Ramuh", "Titan", "Ifrit", "Shiva", "Odin", "Carbuncle", "Leviathan", "Bahamut")
 CARBUNCLE_QUEST = "Ruby Cave: Carbuncle"
@@ -797,7 +792,7 @@ class TestCrystals(FFResonanceTestBase):
 
 class TestBosses(FFResonanceTestBase):
     options = {"include_bosses": True, "final_boss_characters": 2, "final_boss_visions": 0, "final_boss_fragments": 3,
-               "arena_ranks": ARENA_RANKS}
+               "arena_ranks": ARENA_RANKS, "shuffle_summons": False, "priority_espers": False}
 
     def boss_location(self, group):
         name = next(b["name"] for b in BOSSES_ON if b["key"] == f"boss:{group}")
@@ -856,7 +851,7 @@ class TestBosses(FFResonanceTestBase):
 
     def test_cave_masters_and_optional_bosses_are_priority_but_not_sephiroth(self) -> None:
         for boss in BOSSES_ON:
-            plain = boss["kind"] in ("story", "arena") or boss["key"] == SEPHIROTH
+            plain = boss["kind"] in ("story", "arena", "esper") or boss["key"] == SEPHIROTH
             wanted = LocationProgressType.DEFAULT if plain else LocationProgressType.PRIORITY
             self.assertEqual(self.multiworld.get_location(boss["name"], self.player).progress_type, wanted, boss["name"])
         for fragment in FRAGMENTS_ON:
@@ -1009,7 +1004,7 @@ class TestSideQuestsByDefault(FFResonanceTestBase, real_defaults=True):
 
 
 class TestBossesNotPriority(FFResonanceTestBase):
-    options = {"include_bosses": True, "priority_bosses": False}
+    options = {"include_bosses": True, "priority_bosses": False, "priority_espers": False}
 
     def test_no_boss_is_priority(self) -> None:
         priority = [loc.name for loc in self.multiworld.get_locations(self.player)
@@ -1080,12 +1075,34 @@ class TestGiftsWithRadar(FFResonanceTestBase):
 
 
 class TestPriorityStoryBosses(FFResonanceTestBase):
-    options = {"include_bosses": True, "priority_bosses": False, "priority_story_bosses": True}
+    options = {"include_bosses": True, "priority_bosses": False, "priority_story_bosses": True,
+               "priority_espers": False}
 
     def test_only_story_bosses_are_priority(self) -> None:
         priority = {loc.name for loc in self.multiworld.get_locations(self.player)
                     if loc.progress_type == LocationProgressType.PRIORITY}
         self.assertEqual(priority, {b["name"] for b in BOSSES if b["kind"] == "story"})
+
+
+class TestPriorityEspers(FFResonanceTestBase):
+    options = {"include_bosses": True, "priority_bosses": False, "priority_story_bosses": False,
+               "priority_espers": True}
+
+    def test_only_espers_are_priority(self) -> None:
+        priority = {loc.name for loc in self.multiworld.get_locations(self.player)
+                    if loc.progress_type == LocationProgressType.PRIORITY}
+        self.assertEqual(priority, {b["name"] for b in BOSSES if b["kind"] == "esper"})
+
+
+class TestDefaultAllPriorities(FFResonanceTestBase, real_defaults=True):
+    options = {"priority_bosses": True, "priority_story_bosses": True, "priority_espers": True}
+
+    def test_all_three_priority_sets_mark_expected_bosses(self) -> None:
+        priority = {loc.name for loc in self.multiworld.get_locations(self.player)
+                    if loc.progress_type == LocationProgressType.PRIORITY}
+        expected = {b["name"] for b in BOSSES if b["kind"] in ("cave", "optional", "story", "esper")
+                    and b["key"] != SEPHIROTH}
+        self.assertEqual(priority, expected)
 
 
 class TestPriorityBossInExcludedRegion(FFResonanceTestBase, real_defaults=True):
@@ -1342,11 +1359,11 @@ class TestData(FFResonanceTestBase):
 
     def test_bosses(self) -> None:
         # Round 137: a Chamber of Arms fight holds its awakened weapon, as a cave master its Magicite
-        self.assertEqual(sum(1 for b in BOSSES if b["vanilla"] is not None), CAVE_MASTERS + ARMS_FIGHTS + GENJI_REWARDS)
+        self.assertEqual(sum(1 for b in BOSSES if b["vanilla"] is not None), CAVE_MASTERS + ARMS_FIGHTS)
         kinds = [b["kind"] for b in BOSSES]
         self.assertEqual((kinds.count("cave"), kinds.count("story"), kinds.count("optional"), kinds.count("arena"),
-                          kinds.count("arms"), kinds.count("esper"), kinds.count("quest")),
-                         (CAVE_MASTERS, STORY_BOSSES, OPTIONAL_BOSSES, ARENA_RANKS, ARMS_FIGHTS, ESPERS, QUEST_BOSSES))
+                          kinds.count("arms"), kinds.count("esper")),
+                         (CAVE_MASTERS, STORY_BOSSES, OPTIONAL_BOSSES, ARENA_RANKS, ARMS_FIGHTS, ESPERS))
         self.assertEqual(len(FRAGMENTS), FRAGMENT_BOSSES)
         areas = {b["key"]: b["area"] for b in BOSSES}
         self.assertEqual((areas[f"boss:{MARAUDER}"], areas[f"boss:{LIQUID_THUNDER}"]), ("Lanzelt", "Dirnado"))
@@ -1592,7 +1609,7 @@ class TestArena(FFResonanceTestBase):
 
     def test_the_fragments_needed_are_no_more_than_the_seed_has(self) -> None:
         self.assertEqual(self.world.final_boss_fragments,
-                         FRAGMENT_BOSSES - ARENA_RANKS - ARMS_FIGHTS - ESPERS - QUEST_BOSSES + 2)
+                         FRAGMENT_BOSSES - ARENA_RANKS - ARMS_FIGHTS + 2)
 
 
 class TestChamberOfArms(FFResonanceTestBase):
@@ -1636,8 +1653,9 @@ class TestChamberOfArmsOff(FFResonanceTestBase):
 
 
 class TestEspers(FFResonanceTestBase):
-    """Round 136: the espers are boss locations, and Titan's rock needs the Gaia Hammer, a key item."""
-    options = {"include_bosses": True, "include_espers": True}
+    """Espers are always included when bosses are on; Titan's rock needs the Gaia Hammer, and
+    shuffle_summons puts all nine esper summons in the pool with Carbuncle's quest as a location."""
+    options = {"include_bosses": True, "shuffle_summons": True}
 
     def fight(self, group):
         name = next(b["name"] for b in BOSSES if b["key"] == f"boss:{group}")
@@ -1662,10 +1680,12 @@ class TestEspers(FFResonanceTestBase):
             self.assertIn(name, names)
             self.assertIn(f"{name} - Crystal Fragment", names)
         self.assertEqual(self.fight(ODIN).parent_region.name, "Gronoa")
-        self.assertEqual(self.world.fill_slot_data()["include_espers"], 1)
+        slot = self.world.fill_slot_data()
+        self.assertTrue(slot["espers"])
+        self.assertEqual(slot["shuffle_summons"], 1)
 
     def test_the_summons_are_items(self) -> None:
-        """Round 143 (the user): Siren and the five esper fights' summons are in the pool, once each."""
+        """Round 143 (the user): all nine summons are in the pool, once each."""
         names = [i.name for i in self.multiworld.itempool if i.player == self.player]
         for esper in ESPER_NAMES:
             self.assertEqual(names.count(esper), 1, esper)
@@ -1679,7 +1699,7 @@ class TestEspers(FFResonanceTestBase):
 class TestBahamut(FFResonanceTestBase):
     """Round 153: Bahamut's chain starts once flags 91 to 97 are on, so his fight needs the other
     esper fights, the Gaia Hammer for Titan, Carbuncle's and Leviathan's quests, and the Airship."""
-    options = {"include_bosses": True, "include_espers": True, "start_with_airship": False}
+    options = {"include_bosses": True, "start_with_airship": False}
 
     def test_bahamut_needs_titan_and_the_airship(self) -> None:
         bahamut = self.multiworld.get_location("Airship: Bahamut", self.player)
@@ -1691,57 +1711,27 @@ class TestBahamut(FFResonanceTestBase):
         self.assertFalse(bahamut.can_reach(self.multiworld.state))
 
 
-class TestQuestBosses(FFResonanceTestBase):
-    """Round 153 (the user): Gilgamesh's three fights and the character-quest bosses."""
-    options = {"include_bosses": True, "include_quest_bosses": True, "start_with_airship": False}
+class TestShuffleSummonsOff(FFResonanceTestBase):
+    """With shuffle_summons off, espers are still boss locations with the Gaia Hammer in the pool,
+    while summons come vanilla from their fights and quests."""
+    options = {"include_bosses": True, "shuffle_summons": False}
 
-    def fight(self, group):
-        name = next(b["name"] for b in BOSSES if b["key"] == f"boss:{group}")
-        return self.multiworld.get_location(name, self.player)
-
-    def test_every_quest_boss_is_a_location_with_a_fragment(self) -> None:
+    def test_espers_stay_locations_and_summons_stay_vanilla(self) -> None:
         names = {loc.name for loc in self.multiworld.get_locations(self.player)}
-        for group in QUEST_GROUPS:
-            name = self.fight(group).name
+        for group in ESPER_GROUPS:
+            name = next(b["name"] for b in BOSSES if b["key"] == f"boss:{group}")
+            self.assertIn(name, names)
             self.assertIn(f"{name} - Crystal Fragment", names)
-        self.assertEqual(self.world.fill_slot_data()["include_quest_bosses"], 1)
-
-    def test_the_genji_rewards_are_in_the_pool(self) -> None:
-        pool = [i.name for i in self.multiworld.itempool if i.player == self.player]
-        self.assertEqual((pool.count("Genji Gloves"), pool.count("Genji Armor")), (1, 1))
-
-    def test_gilgamesh_on_the_deck_needs_his_quest_steps(self) -> None:
-        """The deck needs the Airship, and his earlier steps Lanzelt, Olderion and Zoldaad."""
-        deck = self.fight(9140)
-        self.collect_all_but(["Zoldaad Unlock"])
-        self.assertFalse(deck.can_reach(self.multiworld.state))
-        self.collect_by_name(["Zoldaad Unlock"])
-        self.assertTrue(deck.can_reach(self.multiworld.state))
-        self.remove_by_name(["Airship"])
-        self.assertFalse(deck.can_reach(self.multiworld.state))
-
-
-class TestQuestBossesOff(FFResonanceTestBase):
-    options = {"include_bosses": True}
-
-    def test_no_quest_boss_and_no_genji(self) -> None:
-        names = {loc.name for loc in self.multiworld.get_locations(self.player)}
-        self.assertFalse([b["name"] for b in BOSSES if b["kind"] == "quest" and b["name"] in names])
-        pool = [i.name for i in self.multiworld.itempool if i.player == self.player]
-        self.assertNotIn("Genji Armor", pool)
-
-
-class TestEspersOff(FFResonanceTestBase):
-    options = {"include_bosses": True}
-
-    def test_no_esper_and_no_hammer(self) -> None:
-        names = {loc.name for loc in self.multiworld.get_locations(self.player)}
-        self.assertFalse([b["name"] for b in BOSSES if b["kind"] == "esper" and b["name"] in names])
-        self.assertNotIn(GAIA_HAMMER, [i.name for i in self.multiworld.itempool if i.player == self.player])
+        hammers = [i for i in self.multiworld.itempool if i.player == self.player and i.name == GAIA_HAMMER]
+        self.assertEqual(len(hammers), 1)
+        self.assertTrue(hammers[0].advancement)
         pool = {i.name for i in self.multiworld.itempool if i.player == self.player}
-        self.assertFalse(pool & set(ESPER_NAMES), "the summons come from their fights")
-        self.assertNotIn(CARBUNCLE_QUEST, {loc.name for loc in self.multiworld.get_locations(self.player)})
-        self.assertFalse(self.world.fill_slot_data()["esper_items"])
+        self.assertFalse(pool & set(ESPER_NAMES), "the summons come from their fights and quests")
+        self.assertNotIn(CARBUNCLE_QUEST, names)
+        slot = self.world.fill_slot_data()
+        self.assertTrue(slot["espers"])
+        self.assertEqual(slot["shuffle_summons"], 0)
+        self.assertFalse(slot["esper_items"])
 
 
 class TestMerchantShips(FFResonanceTestBase):
@@ -1813,7 +1803,7 @@ class TestRound137Places(unittest.TestCase):
 class TestArenaBattles(FFResonanceTestBase):
     """Round 137 (the user): each Arena battle's first-time reward is a location, for the ranks up to
     arena_ranks, and the Chamber of Arms' fights hold their awakened weapons."""
-    options = {"include_bosses": True, "arena_ranks": 1, "include_chamber_of_arms": True, "include_espers": True,
+    options = {"include_bosses": True, "arena_ranks": 1, "include_chamber_of_arms": True,
                "final_boss_fragments": 3}
 
     def test_rank_one_battles_are_locations(self) -> None:

@@ -18,10 +18,9 @@ ALL_PARTY_MEMBERS = [1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008]
 # The options the logic reads, sent in slot data so a tracker can build the same world again.
 SLOT_OPTIONS = ("tablet_shards_required", "include_shinies", "include_crystals", "include_tablet_shards",
                 "include_bosses", "start_with_chocobo", "start_with_airship", "shuffle_party_members",
-                "shuffle_visions", "shuffle_key_items", "include_radar_treasures", "include_side_quests",
-                "hide_quest_rewards", "include_aileens_forge", "arena_ranks",
-                "include_chamber_of_arms", "include_espers", "include_merchant_ships", "shopsanity",
-                "include_quest_bosses")
+                "shuffle_visions", "shuffle_key_items", "shuffle_summons", "include_radar_treasures",
+                "include_side_quests", "hide_quest_rewards", "include_aileens_forge", "arena_ranks",
+                "include_chamber_of_arms", "include_merchant_ships", "shopsanity")
 
 
 class FFResonanceSettings(settings.Group):
@@ -150,8 +149,9 @@ class FFResonanceWorld(World):
         return {
             **self.options.as_dict(*SLOT_OPTIONS),
             "goal": self.options.goal.current_key,
+            "espers": bool(self.options.include_bosses),
             # Round 143: tells the client that a seed's espers are items (older seeds' are not).
-            "esper_items": bool(self.options.include_espers),
+            "esper_items": bool(self.options.shuffle_summons),
             "mod_protocol": MOD_PROTOCOL,
             "world_build": world_build(),
             "open_world": True,

@@ -67,19 +67,17 @@ class FFResonanceLocation(Location):
 
 
 def chosen_bosses(world: FFResonanceWorld) -> list[dict]:
-    """The boss locations the options turn on: the Arena's ranks up to arena_ranks, the Chamber of
-    Arms' fights whose base weapon a chosen location holds (round 135), the espers (round 136),
-    and Gilgamesh and the character-quest bosses (round 153)."""
+    """The boss locations the options turn on: all story, cave master, optional and esper fights,
+    the Arena's ranks up to arena_ranks, and the Chamber of Arms' fights whose base weapon a chosen
+    location holds (round 135)."""
     ranks = world.options.arena_ranks.value
     weapons = {loc["vanilla"] for loc in CHESTS} | {b["vanilla"] for b in ARENA_BATTLES if b["arena"] <= ranks}
     if world.options.include_radar_treasures:
         weapons |= {loc["vanilla"] for loc in RADAR}
     if world.options.include_merchant_ships:
         weapons |= {loc["vanilla"] for loc in SHIPS}
-    arms, espers = world.options.include_chamber_of_arms, world.options.include_espers
-    quests = world.options.include_quest_bosses
-    return [b for b in BOSSES if b.get("arena", 0) <= ranks and (b["kind"] != "esper" or espers)
-            and (b["kind"] != "quest" or quests)
+    arms = world.options.include_chamber_of_arms
+    return [b for b in BOSSES if b.get("arena", 0) <= ranks
             and ("weapon" not in b or (arms and b["weapon"] in weapons))]
 
 
@@ -140,8 +138,8 @@ def create_regions_and_locations(world: FFResonanceWorld) -> None:
         chosen += [b for b in ARENA_BATTLES if b["arena"] <= world.options.arena_ranks.value]
     if world.options.shopsanity:
         chosen += SHOPS
-    # Round 143 (the user): with the espers as items, Carbuncle's quest is a location.
-    if world.options.include_espers:
+    # Round 143 (the user): with summons shuffled, Carbuncle's quest is a location.
+    if world.options.shuffle_summons:
         chosen += SUMMONS
     excluded = world.options.excluded_regions.value
     in_pool = set(progression_ids(world))
@@ -223,7 +221,8 @@ def create_regions_and_locations(world: FFResonanceWorld) -> None:
             location.access_rule = lambda state, rules=rules: all(rule(state) for rule in rules)
         kind = loc.get("kind")
         priority = ((world.options.priority_bosses and kind in ("cave", "optional") and loc["key"] != SEPHIROTH)
-                    or (world.options.priority_story_bosses and kind == "story"))
+                    or (world.options.priority_story_bosses and kind == "story")
+                    or (world.options.priority_espers and kind == "esper"))
         if priority and location.progress_type == LocationProgressType.DEFAULT:
             location.progress_type = LocationProgressType.PRIORITY
         region.locations.append(location)
@@ -235,10 +234,10 @@ def create_regions_and_locations(world: FFResonanceWorld) -> None:
         # A key item's own spot keeps it when key items are not shuffled (round 97).
         elif loc.get("key_item") and not world.options.shuffle_key_items:
             location.place_locked_item(create_item(world, ITEMS[loc["vanilla"]]["name"]))
-        # A location that holds its own item adds nothing to the pool. With the espers on, the Gaia
-        # Hammer is in the pool already (progression_ids): Fledgling Battle 5's copy is left out, as
-        # Titan's rock asks for exactly one (round 137).
-        hammer_twice = loc["vanilla"] == GAIA_HAMMER_ITEM and world.options.include_espers
+        # A location that holds its own item adds nothing to the pool. With Titan in the seed, the
+        # Gaia Hammer is in the pool already (progression_ids): Fledgling Battle 5's copy is left
+        # out, as Titan's rock asks for exactly one (round 137).
+        hammer_twice = loc["vanilla"] == GAIA_HAMMER_ITEM and world.options.include_bosses
         if loc["vanilla"] is not None and location.item is None and not hammer_twice:
             world.vanilla_items.append(loc["vanilla"])
         # A gift's second item goes into the pool in place of a filler.

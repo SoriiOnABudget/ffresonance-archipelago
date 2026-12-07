@@ -184,19 +184,6 @@ BOSS_NEEDS: dict[int, Callable[[Callable[[str], bool]], bool]] = {
     9913: lambda has: has("lightning"),                                                     # Odin's Shadow
     # Round 153: no weakness; Megaflare hits the whole party.
     9914: lambda has: has("aoe_heal") and has("revive"),                                    # Bahamut
-    # Round 153: Gilgamesh, with no weakness in any of his three fights, and the character-quest bosses.
-    9140: lambda has: True,                                                                 # Gilgamesh (Deck)
-    9141: lambda has: True,                                                                 # Gilgamesh (World Map)
-    9901: lambda has: has("ice"),                                                           # Adamandelion
-    # Halves wind.
-    9902: lambda has: has("ice"),                                                           # Typhon
-    # Absorbs water.
-    9906: lambda has: has("lightning"),                                                     # Sahagin
-    9095: lambda has: has("ice") or has("light"),                                           # Phantom Train
-    # Halves ice.
-    9119: lambda has: has("fire"),                                                          # Blood Dragon
-    # Halves earth.
-    9134: lambda has: has("fire") or has("light"),                                          # Ashasaur
 }
 
 

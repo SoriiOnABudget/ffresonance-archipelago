@@ -2329,12 +2329,6 @@ assert L.eval("G.RowItemToStandIn(G.GAIA_HAMMER.rows, G.GAIA_HAMMER.item)") == 2
 for table in ("cdtTalk", "gimTalk"):
     ids = [L.eval(f"{table}.rows.Arena_RankRewardGet2_First.ObtainItemList[{i}].ID") for i in (1, 2, 3)]
     assert ids == [PROOF, STAND_IN, GIL], (table, ids)
-# Round 153: with the quest bosses on, Gilgamesh's Genji Gloves and Genji Armor rows give the stand-in
-assert L.eval("G.GilgameshRewardsPatch()") == 4, "two rows, both tables"
-for table in ("cdtTalk", "gimTalk"):
-    for row in ("SubEv_C09_Gilgamesh_08", "SubEv_C09_Gilgamesh_17"):
-        assert L.eval(f"{table}.rows.{row}.ObtainItemList[1].ID") == STAND_IN, (table, row)
-assert L.eval("G.GilgameshRewardsPatch()") == 0, "nothing to write the second time"
 # Round 137: a Chamber of Arms win row gives the stand-in for its awakened weapon, but only where the
 # fight is a location: the Hammer's needs the radar treasures, the Cuirass's Arena rank 2
 RAGNAROK, CUIRASS_AWAKENED, HAMMER_AWAKENED = 10199, 11399, 10498
@@ -4403,9 +4397,17 @@ assert L.eval("G.SUMMON_POPUP.pending") is None
 assert L.eval("G.ArmsPopupTag(summonDlg, otherTag)") is False and L.eval("G.ArmsPopupFor(summonDlg)") is False
 assert L.eval("G.ArmsPopupTag(summonDlg, awakeTag)") is True and L.eval("G.ArmsPopupFor(summonDlg)") is True
 assert L.eval("G.SummonPopupHide(summonDlg, noteTag, false, true)") is None, "the mod wrote no awakening window"
+# Round 155: ArmsPopupKey matches {Item1} in Text_Message to the boss location key; non-awake tag or arms note clears A.dialog
+L.execute('summonDlg.Text_Message = { IsValid = function() return true end, HasAnyFlags = function() return false end, HasAnyInternalFlags = function() return false end, GetText = function() return { ToString = function() return "The Ancient Katana has regained its strength, transforming it into Potion!" end } end }')
+assert L.eval("G.ArmsPopupKey(summonDlg)") == "boss:9932"
+L.execute('summonDlg.Text_Message = { IsValid = function() return true end, HasAnyFlags = function() return false end, HasAnyInternalFlags = function() return false end, GetText = function() return { ToString = function() return "Nothing matching here" end } end }')
+assert L.eval("G.ArmsPopupKey(summonDlg)") is None
 L.execute("G.ARMS_POPUP.wroteAt = os.clock()")
 assert L.eval("G.SummonPopupHide(summonDlg, noteTag, false, false)") is None, "no Chamber of Arms in the seed"
 assert L.eval("G.SummonPopupHide(summonDlg, noteTag, false, true)") == "the arms note"
+assert L.eval("G.ArmsPopupFor(summonDlg)") is False, "arms note cleared A.dialog"
+L.execute("G.ArmsPopupTag(summonDlg, awakeTag)")
+assert L.eval("G.ArmsPopupTag(summonDlg, otherTag)") is False and L.eval("G.ArmsPopupFor(summonDlg)") is False, "other tag cleared A.dialog"
 L.execute("G.SUMMON_POPUP.pending = nil; G.ARMS_POPUP.at = os.clock() - 2")
 assert L.eval("G.ArmsPopupFor(summonDlg)") is False, "its next message is another dialog's"
 L.execute("G.SUMMON_POPUP.on = false")

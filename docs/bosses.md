@@ -159,7 +159,7 @@ A third way is fragments shuffled into the whole pool, with bosses as plain chec
 
 Boss MRP is `ap` in the battle group, which the mod already scales. A large boss MRP makes bosses pay for growth (idea 25).
 
-**Round 97 (the user):** every boss, story, cave master or optional, holds a shuffled item and gives a Crystal Fragment on a location of its own (`fragment:<group>`), checked by the same win. The finish rows that gave nothing get the stand-in Potion, so each win shows its pop-up: the shared story row only on the story boss maps, as it is the game's Majipot row too. Options: `priority_bosses` (cave masters and optional bosses, Sephiroth left out) and `priority_story_bosses`.
+**Round 97 (the user):** every boss, story, cave master or optional, holds a shuffled item and gives a Crystal Fragment on a location of its own (`fragment:<group>`), checked by the same win. The finish rows that gave nothing get the stand-in Potion, so each win shows its pop-up: the shared story row only on the story boss maps, as it is the game's Majipot row too. Options: `priority_bosses` (cave masters and optional bosses, Sephiroth left out), `priority_story_bosses`, and `priority_espers` (round 155).
 
 ## 4a. The story boss survey (round 71, off-line)
 
@@ -257,7 +257,7 @@ So only Ignis has a ready host on his own map. The others need a host chosen wit
 
 **Built in round 152 (mod 0.64.4, world 0.33.4): Ignis 9023, "Weapons Factory: Ignis"** (tier B, level 27, flag 1261, which no game row sets). The host is zone uid 28 (`CPP_MapGimmick_EventTrigger`, at 6442, 13709, 32), in the corridor before the east door; its own row, `C04_421_01` (story 4140), starts his second fight in the story (9024). Kind `list`, with Mt. Reizan's Ignis sprite (413). His group (unit 2010) has no lose event: the fight is meant to be won. The story's fight row `C04_418_02` adds no guest and no fixed party, and sets flag 40, which the shared fight row leaves off. His script (4190) only plays `C04_419_01`'s lines at the start, and the mod runs the fight without it.
 
-**Built in round 153:** Bahamut (with `include_espers`, his summon an item) and `include_quest_bosses`: Gilgamesh's three fights and the six character-quest bosses below, checked by their counters (Blood Dragon by his flag 321). Gilgamesh's Genji Gloves and Genji Armor go into the pool. See playtesting_archive.md, round 153.
+**Round 155 (the user):** quest bosses (`include_quest_bosses`, Gilgamesh and character-quest bosses) were axed. All story bosses, cave masters, optional bosses, and espers (including Bahamut) are always included in the multiworld, with `priority_espers` (default on) under Locations and `shuffle_summons` (default on) under Items. `WriteStartupEvent` writes map 5100's `startupEventList[1]` through `CDT_MapData_Prod`'s `TableFamily` for Evan and Lazarov, and `G.ArmsPopupKey` matches `{Item1}` in `12Arms_1stAwake` inside the victory sequence.
 
 **Round 135 survey: fights seen by a flag or a counter.** These need no trigger rewrite, as their own chains run at story 8000. Like the Arena (built in round 135), each can be a boss location checked by what its win writes, with logic for its chain's places:
 - The espers: Ramuh (flag 92), Titan (96), Ifrit (94), Shiva (95), Bahamut (98), and Odin's Shadow by counter 17 at 30 (his win sets no flag). Their first steps are the rumour NPCs in the table below.
@@ -283,18 +283,14 @@ Each esper's chain runs on its own counter. Every first step holds at story 8000
 
 - **The Gaia Hammer comes only from the Arena's rank 2 first clear** (`Arena_RankRewardGet2_First`). It is in no chest, shiny or shop. So Titan needs the Arena, or the hammer as a key item.
 - An esper's win row also adds its summon to both Finas (`AbilitySettings`). That stays as in the game, unless the espers are items.
-- **Round 143 (the user): Siren comes from her fight**, not the start, with the bosses on; with `include_espers` on, every esper but Bahamut is an item, and the rows that gave a summon (five fights' win rows, Carbuncle's `Summon660_Carbuncle_05`, Nichol's Duty's `ChrEv_0050_006_01`) add the summon command in place of it. Carbuncle's quest is a location, "Ruby Cave: Carbuncle" (flag 91). Ability ids: Siren 430980, Ifrit 430990, Shiva 431000, Ramuh 431010, Carbuncle 431020, Odin 431030, Titan 431040, Bahamut 431050, Leviathan 431060. Only Siren's row adds the summon command (6) as a command.
-- **Built in round 136:** `include_espers` (off by default) makes Ramuh, Titan, Ifrit, Shiva and Odin's Shadow boss locations, each with a Crystal Fragment. The mod checks the first four by their win flags and Odin's Shadow by counter 17 at 30 (`progress` and `value` in `G.BOSSES`). Each chain's first step and fight are on one continent, and the chains run from counter 0, so each needs only its continent and its fight's rule (from the dump's weaknesses: Ramuh earth, Titan wind, Ifrit water, Shiva fire, Odin lightning). The fights keep their own levels. Bahamut is left out.
-- **Titan's rock asks for exactly one hammer** (`{item:10499}==1`). With the espers on, the Gaia Hammer is a key item in the pool, and the Arena's rank 2 row gives the stand-in in its place (`G.GAIA_HAMMER`), so the player cannot hold two. Whether the game counts an equipped hammer is not known: keep it in the bag.
+- **Round 143 (the user): Siren comes from her fight**, not the start, with the bosses on; with `shuffle_summons` on (formerly tied to `include_espers`), every esper summon is an item, and the rows that gave a summon (five fights' win rows, Bahamut's `Summon700_Bahamut_04`, Carbuncle's `Summon660_Carbuncle_05`, Nichol's Duty's `ChrEv_0050_006_01`) add the summon command in place of it. Carbuncle's quest is a location, "Ruby Cave: Carbuncle" (flag 91). Ability ids: Siren 430980, Ifrit 430990, Shiva 431000, Ramuh 431010, Carbuncle 431020, Odin 431030, Titan 431040, Bahamut 431050, Leviathan 431060. Only Siren's row adds the summon command (6) as a command.
+- **Built in round 136, always on from round 155:** Ramuh, Titan, Ifrit, Shiva, Odin's Shadow, and Bahamut (round 153) are boss locations, each with a Crystal Fragment. The mod checks the first five by their win flags and Odin's Shadow by counter 17 at 30 (`progress` and `value` in `G.BOSSES`). Each chain's first step and fight are on one continent, and the chains run from counter 0, so each needs only its continent and its fight's rule (from the dump's weaknesses: Ramuh earth, Titan wind, Ifrit water, Shiva fire, Odin lightning, Bahamut group heal and revive). The fights keep their own levels.
+- **Titan's rock asks for exactly one hammer** (`{item:10499}==1`). The Gaia Hammer is always a key item in the pool, and the Arena's rank 2 row gives the stand-in in its place (`G.GAIA_HAMMER`), so the player cannot hold two. Whether the game counts an equipped hammer is not known: keep it in the bag.
 
-### Tier 2: Gilgamesh and Ultima Weapon
+### Tier 2: Ultima Weapon
 
-- **Gilgamesh**, counter 54, the Battle at the Big Bridge quest: 9139 (level 11, a trap chest in Siren's Tower), 9140 (40, an NPC on the deck, from story 5060; gives Genji Gloves), 9141 (45, an NPC on the world map; gives Genji Armor).
 - **Ultima Weapon** (9921, level 70): its chain starts on the airship and needs **story 8040 or more**. The open start is at 8000, so it never starts. To look at.
-
-### Tier 2: character-quest fights
-
-These are steps of quests that are locations already. The named bosses could also be boss locations with a fragment, checked by the counter value their win writes: Adamandelion (9901, 48, The Twin Titleholders), Typhon (9902, 35, Beyond the Blue, on the airship), Sahagin (9906, 40, Nichol's Duty), Phantom Train True Form (9095, 32, The Call from Beyond), Blood Dragon (9119, 28, Medicinal Mission), Ashasaur (9134, 47, The Admirable Apprentice). The small fights (Poison Flora, Imposter Soldier, Thug, the Magitek Weapons, Black Lizard) stay quest steps.
+- Gilgamesh's three fights and the character-quest fights (Adamandelion, Typhon, Sahagin, Phantom Train True Form, Blood Dragon, Ashasaur) stay quest steps and are not separate boss locations (axed by the user in round 154/155).
 
 ### Chamber of Arms (Twelve Arms)
 
