@@ -4859,6 +4859,7 @@ function G.SyncStoryBossTrigger(say)
     end
     local okStages, stagesSet = pcall(G.BossStages, stages)
     if #bosses == 0 then
+        G.BOSS_SPRITE.synced = nil
         if not bossTestSaved then
             EachTalkRow(function(key, row)
                 if POT_FLAGS[key] then potAgain(key, row) end
@@ -5064,34 +5065,6 @@ function G.SyncStoryBossTrigger(say)
                 end
             end
         end
-        if boss.kind == "spot" then
-            if won then
-                G.BOSS_SPRITE.spotArmed[boss.group] = nil
-            elseif spot then
-                local pose = G.PlayerPose()
-                if pose then
-                    local dx, dy = pose.x - spot.X, pose.y - spot.Y
-                    local d2, r = dx * dx + dy * dy, boss.radius or 250
-                    if d2 > (r + 100) * (r + 100) then
-                        G.BOSS_SPRITE.spotArmed[boss.group] = true
-                    elseif d2 <= r * r and G.BOSS_SPRITE.spotArmed[boss.group] ~= false
-                        and G.BOSS_SPRITE.ready and G.GetFlag(G.STORY_BOSS_FOUGHT_FLAG) ~= true then
-                        local lib = Lib("CPP_BFL_TalkEvent")
-                        local playing = false
-                        if lib and lib.IsPlayingEvent then pcall(function() playing = lib:IsPlayingEvent() == true end) end
-                        if not (lib and lib.PlayEvent) then
-                            walks = "; spot: no PlayEvent"
-                        elseif not playing then
-                            G.BOSS_SPRITE.spotArmed[boss.group] = false
-                            step("story boss: spot PlayEvent " .. fight)
-                            local okPlay, err = pcall(function() lib:PlayEvent(FName(fight), 0) end)
-                            walks = okPlay and ("; spot started " .. fight)
-                                or ("; spot PlayEvent failed: " .. tostring(err))
-                        end
-                    end
-                end
-            end
-        end
         if boss.kind == "list" then
             local ok, all = pcall(FindAllOf, boss.class)
             for _, a in ipairs(ok and all or {}) do
@@ -5157,12 +5130,10 @@ function G.SyncStoryBossTrigger(say)
             detail = detail .. "; stage " .. boss.stage .. " loaded on demand"
                 .. (okStages and stagesSet > 0 and (" (" .. stagesSet .. " rows written)") or "")
         end
-        if boss.sprite then
-            local okSprite, line = pcall(G.BossSpriteTick, boss, won, spot, step)
-            if okSprite and line then detail = detail .. "; " .. line end
-        end
+        if spot then G.BOSS_SPRITE.spots[boss.group] = { X = spot.X, Y = spot.Y, Z = spot.Z } end
         details[#details + 1] = detail
     end
+    G.BOSS_SPRITE.synced = mapId
     return true, table.concat(details, " | ")
 end
 
@@ -5200,7 +5171,12 @@ G.BOSS_SPRITE = {
     pkg = "/Game/BP/Map/Gimmick/BP_MapGimmick_DotObject", name = "BP_MapGimmick_DotObject",
     spawned = {},   -- battle group -> the sprite's path (a path, never the object)
     spotArmed = {}, -- battle group -> false once fired, true after stepping back out
-    ready = false,  -- the field has been up a while on this boss map (main.lua)
+    spots = {},     -- battle group -> where its sprite stands, as the boss sync last found it
+    synced = nil,   -- the map the boss sync last wrote the rows for (nil: no boss there)
+    -- Round 157: the field has been up `readyTicks` fast ticks (0.5 s). It was 2 s of the 1 s tick,
+    -- which with the field's own load put Lazarov's sprite 4.7 s after the map changed.
+    fieldTicks = 0, readyTicks = 5,
+    ready = false,
 }
 
 -- Copies the sprite row of `id` from the `source` table ("map" or "battle") into the gimmick table.
@@ -5262,8 +5238,8 @@ function G.BossSpriteTick(boss, won, spot, step)
         return "sprite removed (won)"
     end
     -- Round 134, part eleven: spawned during a save's load (before the field was up), the sprite
-    -- drew as a white square. It waits until the field has been up about 2 s (`ready`, from
-    -- main.lua's own count: the ready flag is in the save, and a load brings it back on).
+    -- drew as a white square. It waits until the field has been up a while (`ready`, counted by
+    -- G.BossSpritesFast: the ready flag is in the save, and a load brings it back on).
     if live or not spot or not S.ready then return nil end
     local pose = G.PlayerPose()
     if not pose or math.abs(pose.x - spot.X) + math.abs(pose.y - spot.Y) > S.near then return nil end
@@ -5294,17 +5270,77 @@ function G.PlainTransition(data, i)
     return nil
 end
 
--- A boss fight is drawn in the field's own level, and Wave Lopros's sprite stood behind its battle
--- (round 134, part fourteen). main.lua hides the sprites while the field is away and shows them
--- again once it has been back a while.
-function G.ShowBossSprites(on)
+-- A `spot` boss (Lazarov) has no zone: walking within `radius` of his spot plays the fight row.
+-- Stepping back out past radius + 100 arms it again. Returns a line for the log when it fired.
+function G.BossSpotTick(boss, won, spot, step)
     local S = G.BOSS_SPRITE
-    if S.hidden == not on then return end
-    S.hidden = not on
-    for _, path in pairs(S.spawned) do
-        local a = Find(path)
-        if a and Alive(a) then pcall(function() a:SetActorHiddenInGame(not on) end) end
+    if won then
+        S.spotArmed[boss.group] = nil
+        return nil
     end
+    local pose = spot and G.PlayerPose()
+    if not pose then return nil end
+    local dx, dy = pose.x - spot.X, pose.y - spot.Y
+    local d2, r = dx * dx + dy * dy, boss.radius or 250
+    if d2 > (r + 100) * (r + 100) then
+        S.spotArmed[boss.group] = true
+        return nil
+    end
+    if d2 > r * r or S.spotArmed[boss.group] == false or G.GetFlag(G.STORY_BOSS_FOUGHT_FLAG) == true then return nil end
+    local lib = Lib("CPP_BFL_TalkEvent")
+    if not (lib and lib.PlayEvent) then return "spot: no PlayEvent" end
+    local playing = false
+    if lib.IsPlayingEvent then pcall(function() playing = lib:IsPlayingEvent() == true end) end
+    if playing then return nil end
+    local fight = boss.fight or STORY_BOSS_FIGHT
+    S.spotArmed[boss.group] = false
+    step("story boss: spot PlayEvent " .. fight)
+    local okPlay, err = pcall(function() lib:PlayEvent(FName(fight), 0) end)
+    return okPlay and ("spot started " .. fight) or ("spot PlayEvent failed: " .. tostring(err))
+end
+
+-- Round 157: the boss sprites and Lazarov's spot run on main.lua's fast tick (0.1 s). On the 1 s
+-- tick a player could walk through Lazarov before the spot was checked.
+-- A boss fight is drawn in the field's own level, and Wave Lopros's sprite stood behind its battle
+-- (round 134, part fourteen). SetActorHiddenInGame did not hide it: Lazarov's stood behind his
+-- battle too (round 156). So the sprites are destroyed the moment the field goes away (battle,
+-- scene, menu, load) and spawned again once it has been back `readyTicks`. Nothing runs until the
+-- boss sync has written this map's rows (`synced`): the shared fight row names the map's boss.
+-- Returns a line for the log when something changed.
+function G.BossSpritesFast(step)
+    step = step or function() end
+    local S = G.BOSS_SPRITE
+    if not G.OnField() then
+        S.fieldTicks, S.ready = 0, false
+        local gone = 0
+        for group, path in pairs(S.spawned) do
+            local a = Find(path)
+            if a and Alive(a) then
+                pcall(function() a:K2_DestroyActor() end)
+                gone = gone + 1
+            end
+            S.spawned[group] = nil
+        end
+        return gone > 0 and ("story boss: " .. gone .. " sprites taken down while the field is away") or nil
+    end
+    S.fieldTicks = S.fieldTicks + 1
+    S.ready = S.fieldTicks >= S.readyTicks
+    if not S.ready then return nil end
+    local mapId = G.CurrentMap()
+    if not mapId or mapId ~= S.synced then return nil end
+    local lines = {}
+    local function run(tick, boss, won, spot)
+        local ok, line = pcall(tick, boss, won, spot, step)
+        if not ok then line = "failed: " .. tostring(line) end
+        if line then lines[#lines + 1] = string.format("story boss %d: %s", boss.group, line) end
+    end
+    for _, boss in ipairs(G.STORY_BOSSES_ON[mapId] or {}) do
+        local won = G.GetFlag(boss.flag) == true
+        local spot = boss.at or S.spots[boss.group]
+        if boss.sprite then run(G.BossSpriteTick, boss, won, spot) end
+        if boss.kind == "spot" then run(G.BossSpotTick, boss, won, spot) end
+    end
+    return #lines > 0 and table.concat(lines, " | ") or nil
 end
 
 -- Whether the sprite at `path` still stands, and where (ffrap_bosspawn).

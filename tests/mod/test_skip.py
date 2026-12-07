@@ -665,12 +665,11 @@ L.execute("""storyActors.BP_MapTransitionTrigger_C[3] = { IsValid = function() r
       eventList2 = arr({ { Condition = "{progress:0}==3030", EventId = nameOf("C03_307_01") } }) },
     { FlagCondition = "", isEventOnly = false, mapId = 3080, pointId = 7, eventList2 = arr({}) } }) }
 mockMap = 3080""")
-L.execute("""prevSpriteTick = G.BossSpriteTick
-G.BossSpriteTick = function(boss, won, spot) spriteSpot = spot; return "sprite here" end""")
 ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
-L.execute("G.BossSpriteTick = prevSpriteTick")
-# Stage B.2b: the boss's sprite stands at the door the sync found
-assert detail.endswith("; sprite here") and L.eval("spriteSpot.X") == 3150, detail
+# Stage B.2b: the boss's sprite stands at the door the sync found. Round 157: the sync keeps the
+# spot for the fast tick, which spawns the sprite, and says which map's rows it wrote.
+assert lua("G.BOSS_SPRITE.spots[9018].X") == 3150 and lua("G.BOSS_SPRITE.spots[9018].Z") == 900
+assert lua("G.BOSS_SPRITE.synced") == 3080
 lopros = "storyActors.BP_MapTransitionTrigger_C[3].mTransitionDataList"
 assert ok is True and "1 transitions" in detail, detail
 assert lua(lopros + "[1].FlagCondition") == "!{flag:1253}&!{flag:1441}" and lua(lopros + "[1].isEventOnly") is True
@@ -861,41 +860,74 @@ libs["/Script/mucha.Default__CPP_BFL_TalkEvent"] = liveObj({
 local world = liveObj({})
 local pawn = liveObj({ K2_GetActorLocation = function() return mockPos end, GetWorld = function() return world end })
 storyActors.PlayerController = { liveObj({ K2_GetPawn = function() return pawn end }) }
-G.BOSS_SPRITE.ready = true
+prevOnFieldSpot, prevSpriteTickSpot = G.OnField, G.BossSpriteTick
+mockOnField, spriteTicks = true, 0
+G.OnField = function() return mockOnField end
+G.BossSpriteTick = function() spriteTicks = spriteTicks + 1 end
+G.BOSS_SPRITE.fieldTicks, G.BOSS_SPRITE.synced = 0, nil
 mockMap = 5100""")
+FIELD_UP_TICKS = lua("G.BOSS_SPRITE.readyTicks")
+def fast(times=1):
+    line = None
+    for _ in range(times):
+        line = L.execute("return G.BossSpritesFast(say)")
+    return line
+# Round 157: the spot runs on the fast tick (0.1 s), and not before the sync has written this
+# map's rows: the shared fight row names the map's boss.
+L.execute("mockPos = { X = 1384, Y = 0, Z = 102 }")
+fast(FIELD_UP_TICKS)
+assert lua("#playEvents") == 0 and lua("spriteTicks") == 0, "on the spot, but the rows are not this map's yet"
+L.execute("mockPos = { X = -1600, Y = 0, Z = 0 }")
 ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
 assert ok is True and detail.startswith(f"map 5100 group {LAZAROV}"), detail
 assert lua("talkRows.SubEv_C02_SymbolEnemy_Encount.encountGroupId") == LAZAROV
 assert lua("talkRows.SubEv_C02_SymbolEnemy_Encount.OnFlagList[1]") == 1441
 assert lua(f"{pot}") == LAZAROV_FLAG and lua(f"#{potItems}") == 1 and lua(f"{potItems}[1].ID") == POTION
+assert lua("G.BOSS_SPRITE.synced") == 5100
+fast()
 assert lua("#playEvents") == 0 and lua("G.BOSS_SPRITE.spotArmed[9029]") is True, "far from sprite: armed only"
+assert lua("spriteTicks") == 1, "his sprite is kept on the same tick"
 # Walking within 250 units triggers PlayEvent once
 L.execute("mockPos = { X = 1250, Y = 0, Z = 102 }")
-ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
-assert "spot started SubEv_C02_SymbolEnemy_Encount" in detail, detail
+line = fast()
+assert line == f"story boss {LAZAROV}: spot started SubEv_C02_SymbolEnemy_Encount", line
 assert lua("#playEvents") == 1 and lua("playEvents[1].id") == "SubEv_C02_SymbolEnemy_Encount" and lua("playEvents[1].kind") == 0
-L.execute("G.SyncStoryBossTrigger(say)")
+fast()
 assert lua("#playEvents") == 1, "does not re-fire while still standing in range"
 # Blocking conditions: already playing event or fought flag 1441 on after stepping back out
 L.execute("mockPos = { X = 900, Y = 0, Z = 102 }")
-L.execute("G.SyncStoryBossTrigger(say)")
+fast()
 assert lua("G.BOSS_SPRITE.spotArmed[9029]") is True, "stepping outside 350 units re-arms"
 L.execute("mockPos = { X = 1384, Y = 0, Z = 102 }; mockPlaying = true")
-L.execute("G.SyncStoryBossTrigger(say)")
+fast()
 assert lua("#playEvents") == 1, "waits while another talk event is playing"
 L.execute("mockPlaying = false; sd.Progress.eventFlag[1442] = true")
-L.execute("G.SyncStoryBossTrigger(say)")
+fast()
 assert lua("#playEvents") == 1, "waits while fought flag 1441 is on"
 L.execute("sd.Progress.eventFlag[1442] = false")
-L.execute("G.SyncStoryBossTrigger(say)")
+fast()
 assert lua("#playEvents") == 2, "fires again once event finishes and fought flag clears"
+# Off the field (the fight's scene and battle), nothing fires; back on it, the field must be up
+# FIELD_UP_TICKS fast ticks again
+L.execute("mockPos = { X = 900, Y = 0, Z = 102 }")
+fast()
+L.execute("mockOnField = false; mockPos = { X = 1384, Y = 0, Z = 102 }")
+fast()
+L.execute("mockOnField = true")
+fast(FIELD_UP_TICKS - 1)
+assert lua("#playEvents") == 2 and lua("G.BOSS_SPRITE.ready") is False, "the field is not up long enough yet"
+fast()
+assert lua("#playEvents") == 3, "back on the field a while: fires"
 # Won (flag 1263 on): never fires even when armed and in range
-L.execute("mockPos = { X = 900, Y = 0, Z = 102 }; G.SyncStoryBossTrigger(say)")
+L.execute("mockPos = { X = 900, Y = 0, Z = 102 }")
+fast()
 L.execute("sd.Progress.eventFlag[1264] = true; mockPos = { X = 1384, Y = 0, Z = 102 }")
-L.execute("G.SyncStoryBossTrigger(say)")
-assert lua("#playEvents") == 2 and lua("G.BOSS_SPRITE.spotArmed[9029]") is None
+fast()
+assert lua("#playEvents") == 3 and lua("G.BOSS_SPRITE.spotArmed[9029]") is None
 L.execute("""sd.Progress.eventFlag[1264] = false; storyActors.PlayerController = nil
-libs["/Script/mucha.Default__CPP_BFL_TalkEvent"] = nil; G.BOSS_SPRITE.ready = false
+libs["/Script/mucha.Default__CPP_BFL_TalkEvent"] = nil
+G.OnField, G.BossSpriteTick = prevOnFieldSpot, prevSpriteTickSpot
+G.BOSS_SPRITE.ready, G.BOSS_SPRITE.fieldTicks, G.BOSS_SPRITE.synced = false, 0, nil
 G.BOSS_SPRITE.spotArmed = {}""")
 # Round 154 (the user): Leviathan's fight was black, as Lake Dorr's level streams none of its stage
 # (15). On his map the stage loads on demand; on any other it is the game's again.

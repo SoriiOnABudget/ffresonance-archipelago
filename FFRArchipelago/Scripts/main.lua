@@ -4352,16 +4352,16 @@ seedExtrasTick = function()
     end
     state.mark("extras: story boss")
     local onBossMap = false
+    -- The sprites and Lazarov's spot run on the fast tick (game.BossSpritesFast), once this has
+    -- written the map's rows.
     if seedSave and seedCfg.bosses and game.OnField() and game.SyncStoryBossTrigger then
-        game.BOSS_SPRITE.ready = storyBossFieldTicks >= STORY_BOSS_READY_TICKS
-        if game.BOSS_SPRITE.ready then game.ShowBossSprites(true) end
         local ok, detail = game.SyncStoryBossTrigger()
         if ok and detail ~= storyBossLogged then log("story boss: " .. detail) end
         storyBossLogged = ok and detail or nil
         onBossMap = ok == true
     else
         storyBossLogged = nil
-        if not game.OnField() then game.ShowBossSprites(false) end
+        if not (seedSave and seedCfg.bosses) then game.BOSS_SPRITE.synced = nil end
     end
     -- A fight row turns the fought flag on. It goes off once the field has been up for
     -- STORY_BOSS_READY_TICKS on a boss map, so the party coming back from the fight does not set it
@@ -5160,6 +5160,14 @@ local function fastTick()
         end
     end
     if not game.InGame() or state.inGameTicks <= SETTLE_TICKS or not sessionSave() then return end
+    if game.BOSS_SPRITE.synced then
+        state.mark("fast: boss sprites")
+        local okBoss, line = pcall(game.BossSpritesFast)
+        if not okBoss then line = "story boss: sprites failed: " .. tostring(line) end
+        -- A line that holds (a texture that will not load) comes every 0.1 s: logged once.
+        if line and line ~= state.bossSpriteLine then log(line) end
+        state.bossSpriteLine = line
+    end
     state.talkColoursFast()
     if (game.POPUP_COLORS.instant or (seedCfg.esperitems or 0) >= 1 or (seedCfg.arms or 0) >= 1)
         and not game.POPUP_COLORS.allHooked then

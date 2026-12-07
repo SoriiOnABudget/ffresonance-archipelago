@@ -261,6 +261,8 @@ So only Ignis has a ready host on his own map. The others need a host chosen wit
 
 **Round 156 (the user):** `SEQ_CommonEncount` did not launch battle 9028 during map startup on `5100`, and chest testing group `9028` showed Evan is immune to damage outside his scripted duel. Evan (9028) is left out. Lazarov (9029) stands alone on the castle balcony (`5100`, `kind = "spot"` at `1384, 0, 102`, battle sprite `415`) and starts via `CPP_BFL_TalkEvent:PlayEvent("SubEv_C02_SymbolEnemy_Encount", 0)` when the player walks within `250` units. 72 bosses total (32 story).
 
+**Round 157:** the boss sprites and Lazarov's spot run on main.lua's fast tick (0.1 s), from 0.5 s after the field is up, once the boss sync has written the map's rows. `SetActorHiddenInGame` did not hide a sprite behind its battle (Lazarov, Wave Lopros), so the sprites are destroyed while the field is away and spawned again on return.
+
 **Round 135 survey: fights seen by a flag or a counter.** These need no trigger rewrite, as their own chains run at story 8000. Like the Arena (built in round 135), each can be a boss location checked by what its win writes, with logic for its chain's places:
 - The espers: Ramuh (flag 92), Titan (96), Ifrit (94), Shiva (95), Bahamut (98), and Odin's Shadow by counter 17 at 30 (his win sets no flag). Their first steps are the rumour NPCs in the table below.
 - Gilgamesh: counter 54 at 10 (9139, Siren's Tower's trap chest, map 3030), at 40 (9140, an NPC on the deck; gives the Genji Gloves) and at 80 (9141, an NPC on the world map; gives the Genji Armor).

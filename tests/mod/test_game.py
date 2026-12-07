@@ -2916,13 +2916,6 @@ assert L.eval("spriteActors[1].startedWith") == ELFDRIT_MAP_UNIT and L.eval("spr
 assert L.eval("spriteTick(false)") is None and L.eval("spriteCount") == 1, "once"
 L.execute('fakePaths["sprite1"] = nil')   # a map load frees it
 assert L.eval("spriteTick(false)") is not None and L.eval("spriteCount") == 2, "spawned again"
-# Round 134, part fourteen: the battle is drawn in the field's level, so the sprite hides meanwhile
-L.execute("""fakePaths["sprite2"] = spriteActors[2]
-spriteActors[2].SetActorHiddenInGame = function(self, hidden) self.hidden = hidden; self.hides = (self.hides or 0) + 1 end
-G.ShowBossSprites(false); G.ShowBossSprites(false)""")
-assert L.eval("spriteActors[2].hidden") is True and L.eval("spriteActors[2].hides") == 1, "hidden once"
-L.execute("G.ShowBossSprites(true)")
-assert L.eval("spriteActors[2].hidden") is False
 assert L.eval("spriteTick(true)") == "sprite removed (won)" and L.eval("spriteActors[2].destroyed") is True
 assert L.eval("spriteTick(true)") is None and L.eval("spriteCount") == 2, "won: never again"
 L.execute('spriteBoss.sprite.z = -30; spriteBoss.group = 9041')
@@ -2940,6 +2933,17 @@ assert L.eval("spriteTick(false)") == f"sprite: could not load {OUTSIDE_TEXTURE}
 L.execute(f'fakePaths["{OUTSIDE_TEXTURE}"] = {{ IsValid = function() return true end }}')
 assert "sprite map 380" in L.eval("spriteTick(false)") and L.eval("outsideLoads[1]") == OUTSIDE_TEXTURE
 L.execute("G.LoadObject = prevLoadOutside")
+# Round 134, part fourteen: the battle is drawn in the field's level. Round 156: hidden with
+# SetActorHiddenInGame, Lazarov's sprite still stood behind his battle. Round 157: the fast tick
+# destroys every sprite the moment the field goes away, and the next spawn brings them back.
+LIVE_SPRITES = 3   # 9041, 9035 and 9018 above; 9040's went with its win
+L.execute("prevOnFieldSprite = G.OnField; G.OnField = function() return false end; G.BOSS_SPRITE.fieldTicks = 9")
+line = L.eval("G.BossSpritesFast()")
+assert line == f"story boss: {LIVE_SPRITES} sprites taken down while the field is away", line
+assert L.eval("spriteActors[3].destroyed and spriteActors[4].destroyed and spriteActors[5].destroyed") is True
+assert L.eval("next(G.BOSS_SPRITE.spawned)") is None and L.eval("G.BOSS_SPRITE.fieldTicks") == 0
+assert L.eval("G.BossSpritesFast()") is None, "nothing left to take down"
+L.execute("G.OnField = prevOnFieldSprite")
 L.execute("G.PlayerPose, G.PathOf, G.BOSS_SPRITE.ready = prevPoseSprite, prevPathOfSprite, false")
 print("boss sprites: ok")
 

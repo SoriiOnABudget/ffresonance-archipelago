@@ -292,14 +292,17 @@ function G.PalaceSync()
 end
 function G.SyncStoryBossTrigger(say)
   G.storyBossSyncs = (G.storyBossSyncs or 0) + 1
-  if G.map == 3000 then return true, "group 9004: 2 triggers" end
+  if G.map == 3000 then G.BOSS_SPRITE.synced = 3000; return true, "group 9004: 2 triggers" end
+  G.BOSS_SPRITE.synced = nil
   return nil, "no story boss on map " .. tostring(G.map)
 end
 G.STORY_BOSS_FOUGHT_FLAG = 1441
 G.fought = false
 function G.ClearStoryBossFought() if not G.fought then return false end G.fought = false; return true end
-function G.ShowBossSprites(on) G.spritesShown = on end
-G.BOSS_SPRITE = { ready = false }   -- Stage B.2b: main.lua says when the field has been up a while
+-- Round 157: the sprites and Lazarov's spot run on the fast tick once the sync has written a map
+G.BOSS_SPRITE = { synced = nil }
+G.spriteFast, G.spriteLine = 0, nil
+function G.BossSpritesFast() G.spriteFast = G.spriteFast + 1; return G.spriteLine end
 function G.BlankFieldItem(s) G.blanked = (G.blanked or 0) + 1; return true end
 function G.SyncSlotLevel() G.slotSyncs = (G.slotSyncs or 0) + 1; return false end
 function G.SetUnitLevel(id, level) G.leveled = { id = id, level = level }; return true, "level " .. level end
@@ -3408,22 +3411,30 @@ assert G.sealed is False, "open with both fragments"
 G.map = 3000
 tick(12)
 assert any("story boss: group 9004: 2 triggers" in x for x in logs()), logs()
-assert L.eval("G.BOSS_SPRITE.ready") is True, "round 134: boss sprites wait for the field to be up a while"
-assert G.spritesShown is True
+# Round 157: once the sync has written the map's rows, the fast tick runs the sprites, and a line
+# that holds (a texture that will not load) is logged once
+before = G.spriteFast
+G.spriteLine = "story boss 9004: sprite: could not load T"
+L.execute("fastFn(); fastFn(); fastFn()")
+assert G.spriteFast == before + 3, "every fast tick"
+assert len([x for x in logs() if "could not load T" in x]) == 1, "logged once"
+G.spriteLine = None
+L.execute("G.BOSS_SPRITE.synced = nil")
+L.execute("fastFn()")
+assert G.spriteFast == before + 3, "no sync on this map: the sprites wait"
+L.execute("G.BOSS_SPRITE.synced = 3000")
 # Round 62: a fight row turns the fought flag on, and it stays on until the field has been back a
 # while, so coming back from the fight does not start it again before its win row runs. Round 134,
 # part fifteen: it is off on arrival, when the game judges a boss door's condition.
 G.fought = True
 G.onField = False
 tick(2)
-assert G.fought is True and G.spritesShown is False, "a battle: the fought flag stays, the sprites hide"
+assert G.fought is True, "a battle: the fought flag stays"
 G.onField = True
 tick(2)
 assert G.fought is True, "not yet: the field has been back for one check only"
 tick(2)
 assert G.fought is False, G.fought
-tick(2)
-assert G.spritesShown is True, "shown on the next pass"
 assert any("the fought flag 1441 cleared" in x for x in logs()), logs()
 L.execute('commands["ffrap_bossfight"]("ffrap_bossfight", {"trigger"})')
 assert any("boss test: trigger: group 9004: 2 triggers" in x for x in logs()), logs()

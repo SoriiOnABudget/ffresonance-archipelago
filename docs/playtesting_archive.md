@@ -2560,3 +2560,16 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 - Removed Evan (`9028`, flag `1264`) from `data/bosses.tsv`, `data/gates.tsv`, `tools/gen_apworld_data.py`, `apworld/ff_resonance/boss_logic.py`, `apworld/Final Fantasy Resonance.yaml`, and `FFRArchipelago/Scripts/game.lua` (72 bosses total: 32 story; `final_boss_fragments` caps at 72).
 - Replaced `kind = "startup"` (`G.WriteStartupEvent` / `G.MAP_TABLES` / `G.BALCONY_BOSSES`) with `kind = "spot"` for Lazarov (`9029`, flag `1263`) directly on map `5100` in `G.STORY_BOSSES`: spawns battle sprite `415` at `(1384, 0, 102)` via `BP_MapGimmick_DotObject`, and when the player walks within `250` units after the field is ready and while no event or boss win is active, calls `CPP_BFL_TalkEvent:PlayEvent(FName("SubEv_C02_SymbolEnemy_Encount"), 0)`. Stepping outside `350` units re-arms the spot.
 - Updated `BOSS_RULES[9029]` to `earth` or `heal`, behind the Throne Room Key (`20021`), with no `after_boss` dependency.
+
+## Round 157 (the user's round 156 balcony test on mod 0.64.4 build 645e5fee, apworld 0.33.4 build 05c3d94f; built: mod 0.64.4 build 0b44554f, apworld unchanged)
+
+**Results from round 156:**
+- Lazarov passed: his sprite stood on the balcony, walking up to him started 9029 (`spot started SubEv_C02_SymbolEnemy_Encount`), and the win sent `check boss:9029` and `check fragment:9029` and removed the sprite.
+- He did not feel solid. The spot was checked on the 1 s tick, so the player could walk into or through him and wait up to a second for the fight. The other bosses start on the game's own zone overlap.
+- His sprite came about 4.7 s after the map changed (15:55:08.27 to 15:55:12.93): the field's own load, then 2 s of the 1 s tick before `ready`. Leviathan's waited the same way (Lake Dorr's entrance is 4,200 units from his spot, inside `near`).
+- A second Lazarov, the white-coated sprite, stood on the balcony wall behind his battle. Wave Lopros's has done the same since round 134, near the screen's edge. The log shows the field was away through the battle (the fought flag was not cleared until after the win), so `G.ShowBossSprites(false)` ran each second. `SetActorHiddenInGame` does not hide the sprite gimmick.
+
+**Built (round 157):**
+- `G.BossSpritesFast` runs on main.lua's fast tick (0.1 s). It spawns the sprites and checks Lazarov's spot (`G.BossSpotTick`), once the field has been up 5 fast ticks (0.5 s) and the boss sync has written this map's rows (`BOSS_SPRITE.synced`: the shared fight row names the map's boss). The sync keeps each boss's spot in `BOSS_SPRITE.spots`.
+- The moment the field goes away (battle, scene, menu, load), the sprites are destroyed, not hidden, and they spawn again once the field is back 0.5 s. The log says `story boss: N sprites taken down while the field is away`. `G.ShowBossSprites` is gone.
+- A sprite line that holds (a texture that will not load) is logged once, not every 0.1 s.
