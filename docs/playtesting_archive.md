@@ -2445,3 +2445,30 @@ Three Archipelago new starts on the user's own seed: two on the archive's v3 bui
 - **Both found no pawn at the arrival, waited, and passed.** Each logged `no player pawn yet`, then `the player pawn came 3 ticks after the first look` (1.5 s), moved the player to Grandshelt, and gave move input back at the arrival. The old start gave up at its first look, so both would have left the player south of the Earth Shrine, and on 0.33.1 crashed.
 - Shinies sent their checks (Magicite Shard on v4; Tent and Smoke Bomb on v3). No `failed:` line.
 - **The hotfix check and the slow-load check passed.** The user felt the wait was short: it lasts only until the pawn comes.
+
+## Round 151 (off-line, 2026-12-07; built: mod 0.64.4 build 02fc5f42, apworld 0.33.4 build e2cb5f17)
+
+v0.33.3 was released on 2026-12-06 (from eefa8a6). The user, planning the rest of v0.34.0:
+- **Titan with the Gaia Hammer passed** on a 0.33.2 seed (the user).
+- **Hints bought with gil are dropped** (idea 25, item 5): gil already has uses, and shopsanity needs a lot of it.
+- **The jump rope minigame** (idea 62) moves to v0.35.0. Gilgamesh, the character-quest bosses and Bahamut stay in v0.34.0.
+- **Hosts for the bosses with no map actor:** Leviathan as a sprite in Lake Dorr's lake near the shore, Evan on the top of the Mobliz Shipyard, Lazarov on the Zoldaad Castle balcony behind the Throne Room Key ([bosses.md](bosses.md), section 4b).
+
+**Built (world 0.33.4, mod 0.64.4: the first change after the release):**
+- `include_shops` is `shopsanity`, in a new **Sanities** option group (the template too). The slot data key and the client's `cfg shops` line follow it. The docstring says about 430 slots, and the template's text matches the option's again.
+- `final_boss_fragments` defaults to 34 (was 14). A default seed has 48 bosses, so it is not lowered; the test checks both.
+
+**Sephiroth's rule: a proposal, from six strategy guides** (geekyinc, allthings.how, ffresonance.wiki, powerupgaming, showgamer, games.gg). What they agree on: level 45, 250,000 HP, and three phases.
+- Phase 1 counters physical attacks and takes 60% less magic damage, with no weakness.
+- Phase 2 (from 80%) acts three times a turn and rotates four infusions. Each infusion is weak to one element: Fire to Water, Ice to Fire, Lightning to Earth, Wind to Ice. Non-elemental hits are countered with that infusion's -ga spell. Heartless Angel puts the party at 1 HP, and Octaslash is eight hits on one target.
+- Phase 3 (from 50,000 HP) is weak to Light and absorbs Dark. Divine Proclamation counts down from 9 and wipes the party at 0.
+- The guides suggest level 50 to 60. Two of them (showgamer, games.gg) call Lid's Mechamog Scan the key, as it gives him a weakness in every phase. The others do not mention it.
+
+Mechamog Scan is skill 404120. The game gives it in `C02_MechaboLvUp_10`, the reward row of the third Mechabo quest (`quest:27`, which needs Dirnado, Lanzelt, Olderion, Zoldaad, Mysidia, Gronoa and the Airship). Its text: Mechamog Scan "applies a random weakness to one of your enemies".
+
+Proposed rule (tier D stays: five party members, six continents, the Airship):
+- `light`, for phase 3, as now;
+- `aoe_heal` and `revive`, both (tier D's baseline asks for either);
+- and either Mechamog Scan (Lid in the party and the third Mechabo quest reachable), or magic of some element and three of the four phase 2 weaknesses (`water`, `fire`, `earth`, `ice`).
+
+Waiting on the user before it is built.

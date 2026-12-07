@@ -14,7 +14,7 @@ from .. import boss_logic
 from ..boss_logic import BOSS_NEEDS, BOSS_TIER, ELEMENTS, awakening, has_capability
 from ..data import CAPABILITIES
 from ..items import CLASSIFICATIONS, FILLER_CATEGORIES, FRAGMENT_NAME, HEALING_VISIONS, additions, item_name_groups
-from ..locations import GOAL_EVENT, LOCATION_KEY_TO_ID, SEPHIROTH, VICTORY
+from ..locations import GOAL_EVENT, LOCATION_KEY_TO_ID, SEPHIROTH, VICTORY, chosen_bosses
 from ..options import ExcludedRegions, ExtraMagicite, FinalBossFragments, Goal, TabletShardsRequired
 from . import FFResonanceTestBase
 
@@ -1208,10 +1208,12 @@ class TestDefaultOptions(FFResonanceTestBase, real_defaults=True):
         self.assertEqual(Goal.default, Goal.option_final_boss)
         self.assertEqual(TabletShardsRequired.default, 50)
 
-    def test_the_final_boss_needs_14_fragments_by_default(self) -> None:
-        """Round 73 (the user): 14 of the 21 story bosses' Crystal Fragments."""
-        self.assertEqual(FinalBossFragments.default, 14)
-        self.assertEqual(self.world.fill_slot_data()["final_boss_fragments"], 14)
+    def test_the_final_boss_needs_34_fragments_by_default(self) -> None:
+        """Round 151 (the user): 34 Crystal Fragments, which a default seed's bosses all give, so the
+        number is not lowered."""
+        self.assertEqual(FinalBossFragments.default, 34)
+        self.assertGreaterEqual(len(chosen_bosses(self.world)), 34)
+        self.assertEqual(self.world.fill_slot_data()["final_boss_fragments"], 34)
 
     def test_enemy_scaling_is_not_a_yaml_option(self) -> None:
         self.assertFalse([k for k in self.world.fill_slot_data() if k.startswith("enemy_")])
@@ -1736,7 +1738,7 @@ class TestArenaBattles(FFResonanceTestBase):
 class TestShops(FFResonanceTestBase):
     """Stage C (the user, 2026-12-01): every slot of a shop open at story 8000 is a location holding
     its own item, which goes into the pool."""
-    options = {"include_shops": True}
+    options = {"shopsanity": True}
 
     def test_every_slot_is_a_location(self) -> None:
         names = {loc.name for loc in self.multiworld.get_locations(self.player)}
@@ -1766,7 +1768,7 @@ class TestShops(FFResonanceTestBase):
 class TestColosseumShopsPastTheRanks(FFResonanceTestBase):
     """Round 147 (the user): logic put a needed item in a Colosseum slot behind rank 3, with only
     ranks 1 and 2 as locations. A slot behind a rank past arena_ranks holds only filler."""
-    options = {"include_shops": True, "include_bosses": True, "arena_ranks": 2}
+    options = {"shopsanity": True, "include_bosses": True, "arena_ranks": 2}
 
     def test_only_slots_within_the_ranks_hold_progression(self) -> None:
         def kind(key: str) -> LocationProgressType:

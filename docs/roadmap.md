@@ -82,19 +82,19 @@ Done except the UE4SS v4 play-through (item 8).
 
 This closes the "not done yet" known issue ([bosses.md](bosses.md), section 5).
 
-Status at v0.33.3: items 1, 2, 2a, 2b, 4, 7 and 8 are built and passed in game, with three checks open in [playtesting.md](playtesting.md) (Arena ranks 3 and 4's HP, the summon window, the Chamber of Arms' weapons). Not built: items 3, 5 and 6, Bahamut (item 4), and two decisions in item 9.
+Status at v0.33.3: items 1, 2, 2a, 2b, 4, 7 and 8 are built and passed in game, with three checks open in [playtesting.md](playtesting.md) (Arena ranks 3 and 4's HP, the summon window, the Chamber of Arms' weapons). Titan with the Gaia Hammer passed on a 0.33.2 seed (the user, 2026-12-07). Not built: items 3, 5 and 6, and Bahamut (item 4). The user wants all of them in v0.34.0 (2026-12-07): there is no rush to release, and testers want things to do.
 
 1. ~~An off-line survey of every Tier 2 fight and the Tier 3 leftovers.~~ Done in round 133: `data/game/event_fights.tsv` and [bosses.md](bosses.md), section 4b.
 2. Tier 3 with a map actor. **Round 134 built five:** Wave Lopros, Alluvion (9061), the Emperor, Byblos and Dante (all passed in round 134, legs 1 and 2). Behemoth (the Crystal Tower walkway) was added in round 137 and passed in round 144. Out, as they cannot be reached at story 8000: Water Dragon and Ribosome (Old Town), Malboro (Fina's Psyche), Slagworm (map 3170). Umbra's door is off at 8000: later. Left for the shared-map work (item 2a): Guardian, Epimetheus, Lasswell and Alluvion (9047). The survey's list was: Wave Lopros (9018), Water Dragon (9020), Guardian (9904), Epimetheus (9905), the Emperor of Zoldaad (9027), Slagworm (9030), Byblos (9035, its bookshelf must be shown), Malboro (9036, if Fina's Psyche can be reached), Lasswell (9042, 9043), both Alluvions (9061, 9047), the Wandering Lands Umbra (9049, its door must be shown) and Dante (9050). Ribosome (9019) is a small fight; leave it unless the user wants it.
 2a. Bosses that share a map with a boss the mod has already. **Built in round 134:** a map can hold several bosses, each with its own fight and win rows; Guardian (with Adrastea) and Lasswell, at his own pawn (with Gelidus). Left out: Epimetheus (his zone is Adrastea's) and Alluvion 9047 (her fight plays in a town). Guardian passed in round 134, leg 1. Lasswell's duel was taken out in round 137 (the user: the scene moves on before the player reaches him).
 2b. A boss shown on the map for every boss (the user, round 133): only six story bosses have a pawn in their level, and a spawned pawn self-destructs or crashes (idea 16). **Round 134: a pawn the level has can take a boss's sprite** (write `m_MapUnitId`, then a real `ChangeAnimationAsset` change: passed in game). Maps with a hidden pawn to borrow can show their boss that way and start the fight by talking, as Mom Bomb does. Seven boss maps have no pawn (Siren, Lux, Elfdrit, Ignis, the Forest Path's Tellus, Alluvion, Dante). A spawned pawn crashes (round 134), but **a spawned sprite gimmick (`BP_MapGimmick_DotObject`) shows the boss's sprite on any map** (round 134, part eight). A spawned gimmick gets no interaction, so the user chose walk-into-the-boss: **built in round 134, part ten** (every story boss without its own pawn has its sprite on its zone or door). Passed in round 134, leg 2; battle sprites for every boss passed in round 146.
-3. Tier 3 with no map actor: Leviathan, Ignis (9023), Evan, Lazarov and the second Aether. Each needs a door or zone on its scene's map as a host. Round 135's survey: their scenes start on arrival (`startupEventList`); only Ignis has a host on his own map (bosses.md, section 4b). The others need hosts chosen with the user. Still left out: Umbra 9001, Ignis 9024 and 9025, Archwitch Fina, Behemoth and the final fights.
+3. Tier 3 with no map actor: Leviathan, Ignis (9023), Evan, Lazarov and the second Aether. Each needs a door or zone on its scene's map as a host. Round 135's survey: their scenes start on arrival (`startupEventList`); only Ignis has a host on his own map (bosses.md, section 4b). The others need hosts chosen with the user. **Hosts chosen (the user, 2026-12-07):** Leviathan as a sprite in Lake Dorr's lake, near the shore (Lake Dorr has no zone, so this needs a trigger of the mod's own); Evan on the top of the Mobliz Shipyard, the empty map past the last lift; Lazarov on the Zoldaad Castle balcony, behind the Throne Room Key. Ignis 9023 (the Weapons Factory, zone `C04_421_01`) and the second Aether (9045, the airship's deck) are repeat fights of bosses already in the pool: optional. Still left out: Umbra 9001, Ignis 9024 and 9025, Archwitch Fina, Behemoth and the final fights.
 4. Tier 2 espers: Ramuh, Ifrit, Shiva and Odin's Shadow start at 8000. Round 135's survey: each win is seen by a flag (Odin's by counter 17), so they can be built as the Arena was, with no trigger rewrite. Titan needs the Gaia Hammer (a key item in the pool, decided below). Bahamut's first step is run by nothing in the tables: a probe. **Built in round 136** (`include_espers`, off by default; to test): Ramuh, Titan, Ifrit, Shiva and Odin's Shadow, with the Gaia Hammer in the pool. Bahamut waits for the probe. Round 143 made every esper but Bahamut an item with `include_espers` (Siren from her fight; Carbuncle's quest a location), passed in round 146. Round 148 closes the "You can now summon" window: to test.
 5. Gilgamesh's three fights. Ultima Weapon needs story 8040, so it never starts on the open start: to look at.
 6. The character-quest bosses as boss locations (Adamandelion, Typhon, Sahagin, Phantom Train, Ashasaur, Blood Dragon), checked by their quests' counters.
 7. The Chamber of Arms: the 12 first awakenings (level 50), behind their own option, each needing its base weapon in logic. The second awakenings need level 70: left out. **Built in round 135** (`include_chamber_of_arms`, off by default; to test): the seven whose base weapon a location holds. Round 136 added the Tome's and the Cloak's (Elnath, Shaula), which need `include_merchant_ships`. The other three weapons come from no location (an enemy, Chloe's event). The fights passed in round 134, leg 2. Round 137 put the awakened weapons in the pool: to test.
 8. The Arena: one location per rank (first clear flags 116 to 119), behind its own option. **Built in round 135** (`arena_ranks`, 0 to 4, default 0; to test). With the espers on (round 136), rank 2's first clear gives the stand-in in place of the Gaia Hammer, which is in the pool. Round 137 made each battle's first-time reward a location. Ranks and battles passed in round 146; ranks 3 and 4 were near unbeatable, and round 147 lowered their HP: to test.
-9. A tier and, for C and D, a `BOSS_NEEDS` rule for each new boss in [boss_logic.py](../apworld/ff_resonance/boss_logic.py). Settle Sephiroth's rule here: the user wants him out of early logic (the scratchpad). The new bosses have their rules (round 134 onward). Still open, for the user: Sephiroth's rule (now only `light`), and `final_boss_fragments`' default (still 14, of up to 68).
+9. A tier and, for C and D, a `BOSS_NEEDS` rule for each new boss in [boss_logic.py](../apworld/ff_resonance/boss_logic.py). Settle Sephiroth's rule here: the user wants him out of early logic (the scratchpad). The new bosses have their rules (round 134 onward). `final_boss_fragments`' default is 34 (the user, round 151); a default seed has 48 bosses. Still open, for the user: Sephiroth's rule (now only `light`; a proposal from the strategy guides is in round 151 of the archive).
 
 Decided with the user (2026-11-30, after the survey):
 - **The duels** (Lasswell, Evan) go through the shared fight row like the other story bosses: the whole party fights.
@@ -103,14 +103,15 @@ Decided with the user (2026-11-30, after the survey):
 
 #### Stage C: Shopsanity and hints bought with gil
 
-1. Probe how a purchase can be seen and how a shop slot can be rewritten (`shops.tsv`). Round 135's survey: the town shops keep no record of a purchase (idea 31), so this is a probe. Round 138 found the save's `shop` list (`SaveData_ShopItem`), which likely keeps one; the probe checks it. The world side is built (`include_shops`, 534 slots, 434 since round 141, idea 31). Round 138's probe confirmed the record, and part two built the mod side. Passed in rounds 138 to 146, with other players' items too. Round 147 keeps Colosseum slots past `arena_ranks` to filler: to test.
+1. Probe how a purchase can be seen and how a shop slot can be rewritten (`shops.tsv`). Round 135's survey: the town shops keep no record of a purchase (idea 31), so this is a probe. Round 138 found the save's `shop` list (`SaveData_ShopItem`), which likely keeps one; the probe checks it. The world side is built (`include_shops`, now `shopsanity`, 534 slots, 434 since round 141, idea 31). Round 138's probe confirmed the record, and part two built the mod side. Passed in rounds 138 to 146, with other players' items too. Round 147 keeps Colosseum slots past `arena_ranks` to filler: to test.
 2. The merchant ships on the ocean first (`GimEv_MerchantShip_01` to `_05`), which need the Airship (31). Round 135's survey: each is a one-time purchase with its own flag (945 to 949), so they can be built as the NPC gifts are, with no probe. **Built in round 136** (`include_merchant_ships`, off by default; to test): ships 1 to 4. Ship 5 sells a radar part and is left out. Then the town shops. Passed in round 134, leg 2; offers naming the Archipelago item in its colour passed in round 146.
-3. Hints bought with gil (25, item 5). Gil has little use now, and this gives it one. Not built yet.
+3. ~~Hints bought with gil (25, item 5).~~ Dropped (the user, 2026-12-07): gil already has uses, and shopsanity needs a lot of it.
+
+Round 151 renamed `include_shops` to `shopsanity`, in a new **Sanities** option group for this and later sanities.
 
 #### Also for v0.34.0 (the scratchpad)
 
 - YAML: `"random"` as a choice and the default for the starting continent and each starting roster slot. (The story boss priority option already sits beside `priority_bosses`, since v0.33.1.)
-- The jump rope minigame as locations, behind its own option, off by default.
 
 #### Deferred to v0.35.0
 
@@ -118,6 +119,7 @@ Decided 2026-11-30: they need a filler design first, and they would make 0.34.0 
 
 - Librasanity and enemysanity (30), and character abilities as checks (28). Hundreds of locations.
 - Character-quest stat bonuses as items (45). Still unknown what writes them.
+- The jump rope minigame as locations, off by default (62; the user, 2026-12-07).
 
 ### 3. Multiworld features: DeathLink and traps
 
@@ -160,7 +162,6 @@ Small items to pick up when a round has room:
 | In-game state | 11, 22, 38 | showing seed state in the game's UI |
 | Logic | 40, Tier C/D `BOSS_NEEDS`, side quests default on | the capability matrix and default seed pool |
 | Battle start | 20, 41 | the banked-effect hook and queue |
-| Gil | 31, hints (25.5) | a reason to spend gil |
 | Bosses | Tier 2, Tier 3 leftovers, Twelve Arms, Arena | the boss survey, `G.STORY_BOSSES`, tiers and `BOSS_NEEDS` |
 | Big location counts | 28, 30, 45 | lots of filler (v0.35.0) |
 | Enemy data | 7, 8, boss logic | the logic must read the rolled weaknesses |

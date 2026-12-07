@@ -61,7 +61,7 @@ class FinalBossFragments(Range):
     display_name = "Final Boss Fragments"
     range_start = 0
     range_end = FRAGMENT_BOSSES
-    default = 14
+    default = 34
 
 
 class StartingContinent(Choice):
@@ -228,15 +228,15 @@ class IncludeMerchantShips(Toggle):
     display_name = "Include Merchant Ships"
 
 
-class IncludeShops(Toggle):
+class Shopsanity(Toggle):
     """
-    Every slot of the shops you can reach in the open world is a location: about 530, in the towns,
+    Every slot of the shops you can reach in the open world is a location: about 430, in the towns,
     on the airship and at the Colosseum. A slot shows the Archipelago item it holds, at the price
     of the item it sold, and its own item goes into the pool. Once bought it sells its own item
     again. Logic does not count gil. The Colosseum's slots need its Arena ranks cleared, as its
     Proofs of Victory open them, and a slot behind a rank past arena_ranks holds only filler.
     """
-    display_name = "Include Shops"
+    display_name = "Shopsanity"
 
 
 class IncludeAileensForge(Toggle):
@@ -372,7 +372,7 @@ class FFResonanceOptions(PerGameCommonOptions):
     include_chamber_of_arms: IncludeChamberOfArms
     include_espers: IncludeEspers
     include_merchant_ships: IncludeMerchantShips
-    include_shops: IncludeShops
+    shopsanity: Shopsanity
     priority_bosses: PriorityBosses
     priority_story_bosses: PriorityStoryBosses
     excluded_regions: ExcludedRegions
@@ -389,7 +389,8 @@ option_groups = [
                           StartingCharacter3, StartingCharacter4, StartWithChocobo,
                           StartWithAirship]),
     OptionGroup("Locations", [IncludeRadarTreasures, IncludeSideQuests, HideQuestRewards, IncludeAileensForge, ArenaRanks, IncludeChamberOfArms, IncludeEspers,
-                              IncludeMerchantShips, IncludeShops, PriorityBosses, PriorityStoryBosses,
+                              IncludeMerchantShips, PriorityBosses, PriorityStoryBosses,
                               ExcludedRegions]),
+    OptionGroup("Sanities", [Shopsanity]),
     OptionGroup("Items", [ShufflePartyMembers, ShuffleVisions, ShuffleKeyItems, ExtraMagicite, EarlyHealingVision]),
 ]

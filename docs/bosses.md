@@ -127,7 +127,7 @@ Scripted fights need care one by one. The first Umbra and the Ignis and Evan due
 **Decided (round 59 and round 61, the user):**
 - A story boss holds a locked Crystal Fragment and no shuffled item.
 - A cave master holds a shuffled item. Its own Magicite goes into the pool.
-- The tower's last climb needs `final_boss_fragments` fragments, beside `final_boss_characters` and `final_boss_visions`. Round 73 (world 0.27.0): the default is 14 of the 21 (the user).
+- The tower's last climb needs `final_boss_fragments` fragments, beside `final_boss_characters` and `final_boss_visions`. Round 73 (world 0.27.0): the default is 14 of the 21 (the user). Round 151 (world 0.33.4): 34 (the user); a default seed has more than that.
 - Siren and Leviathan both hold Crystal Fragments as story bosses.
 
 **Newly introduced idea:**
@@ -245,6 +245,12 @@ Leviathan (9021, level 23, battle event 3170, win sets flag 40), Ignis (9023, 27
 | 9045 | Aether | 20002 (the airship's deck) and 5193, `C07_701_01` | 7000 | The deck has one door (to the cabin). A host on the airship, such as an NPC, is needed. |
 
 So only Ignis has a ready host on his own map. The others need a host chosen with the user (a door or NPC in Lake Dorr, Zoldaad Castle and the airship). They wait until round 134's door and fought-flag changes pass in game.
+
+**Hosts chosen (the user, 2026-12-07):**
+- Leviathan: a sprite in Lake Dorr's lake, near the shore. Lake Dorr (2080, 2081) has no zone, so the walk-in needs a trigger of the mod's own (a distance check, or a spawned volume): a probe.
+- Evan: the top of the Mobliz Shipyard, the empty map past the last lift (Adrastea's lift).
+- Lazarov: the Zoldaad Castle balcony (3160), behind the Throne Room Key (item 20021). The castle's door uid 5 leads to Evan's event map 5100 today.
+- Ignis 9023 (level 27, the Weapons Factory, 3130) and the second Aether (9045, level 46, the airship's deck at story 7000) are repeat fights of bosses already in the pool (9046 and 9017). Optional: Ignis has a host ready, Aether has none.
 
 **Round 135 survey: fights seen by a flag or a counter.** These need no trigger rewrite, as their own chains run at story 8000. Like the Arena (built in round 135), each can be a boss location checked by what its win writes, with logic for its chain's places:
 - The espers: Ramuh (flag 92), Titan (96), Ifrit (94), Shiva (95), Bahamut (98), and Odin's Shadow by counter 17 at 30 (his win sets no flag). Their first steps are the rumour NPCs in the table below.

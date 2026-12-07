@@ -272,7 +272,7 @@ class FFResonanceContext(BaseContext):
         wanted.append(("cfg", "espers", int(bool(slot_data.get("include_espers")))))
         wanted.append(("cfg", "esperitems", int(bool(slot_data.get("esper_items")))))
         wanted.append(("cfg", "ships", int(bool(slot_data.get("include_merchant_ships")))))
-        wanted.append(("cfg", "shops", int(bool(slot_data.get("include_shops")))))
+        wanted.append(("cfg", "shops", int(bool(slot_data.get("shopsanity")))))
         # Legacy seeds without this option shuffled the key items (the option's default).
         wanted.append(("cfg", "keyitems", int(bool(slot_data.get("shuffle_key_items", True)))))
         # Round 131: for the welcome window. Both options default on, as in legacy seeds.

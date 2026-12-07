@@ -135,7 +135,7 @@ def create_regions_and_locations(world: FFResonanceWorld) -> None:
         chosen += SHIPS
     if world.options.include_bosses:
         chosen += [b for b in ARENA_BATTLES if b["arena"] <= world.options.arena_ranks.value]
-    if world.options.include_shops:
+    if world.options.shopsanity:
         chosen += SHOPS
     # Round 143 (the user): with the espers as items, Carbuncle's quest is a location.
     if world.options.include_espers:
