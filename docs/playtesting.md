@@ -2,7 +2,7 @@
 
 Only open items that still need to be tested in game live here. Once tested, record the results in [docs/playtesting_archive.md](playtesting_archive.md) and remove completed items from this file. Automated suite tests are documented in [tests/README.md](../tests/README.md).
 
-Current builds: mod `0.64.4` (`0b44554f`), world `0.33.4` (`05c3d94f`), round 157, packaged as the v0.33.4 tester pre-release (from 84cf501). The last published release is v0.33.3 (mod `0.64.3` build `5080c185`, apworld `0.33.3` build `e9f9e585`, 2026-12-06, tag `0.33.3`).
+Current builds: mod `0.64.4` (`0b44554f`), world `0.33.4` (`05c3d94f`), round 157. The last release is v0.33.4, these builds (2026-12-07, tag `0.33.4`, from 84cf501).
 
 Install: copy `FFRArchipelago/Scripts` and the apworld (`dist/ff_resonance.apworld` into Archipelago's `custom_worlds`), then generate a new seed with `include_chamber_of_arms` on (story bosses, cave masters, optional bosses, and espers are always included now, with no `include_espers` or `include_quest_bosses` options). Close the Launcher and every client window first. Send the `[FFRAP]` lines of `UE4SS.log`. If the game crashes, send `Mods/FFRArchipelago/ap_trace.txt`, the crash folder, and the log before starting the game again.
 
