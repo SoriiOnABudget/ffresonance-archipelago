@@ -766,9 +766,10 @@ shipyard_win = "talkRows.Gim_EV_Majipot_Delete_01"
 assert ok is True and "1 win (1 with the stand-in)" in detail, detail
 assert lua(pot) == 915 and lua(f"#{potItems}") == 0, "the shipyard pot's own row: its flag, no stand-in"
 assert lua(shipyard_win + ".OnFlagList[1]") == 1252 and lua(f"{shipyard_win}.ObtainItemList[1].ID") == POTION
-for zone in (lift, upper):
-    assert lua(zone + ".m_EventList[1].Condition") == "!{flag:1252}&!{flag:1441}"
-    assert lua(zone + ".m_EventList[1].EventId:ToString()") == "SubEv_C02_SymbolEnemy_Encount"
+assert lua(lift + ".m_EventList[1].Condition") == "!{flag:1252}&!{flag:1441}"
+assert lua(lift + ".m_EventList[1].EventId:ToString()") == "SubEv_C02_SymbolEnemy_Encount"
+# Round 154 (the user): the top floor's zone started the fight away from the sprite; it is the game's again
+assert lua(upper + ".m_EventList[1].Condition") == "x" and lua(upper + ".m_EventList[1].EventId:get():ToString()") == "C02_Moburizu_001_01"
 assert (lua(lift + ".loc.X"), lua(lift + ".loc.Y"), lua(lift + ".loc.Z")) == (-400, 13780, 40)
 assert lua(lift + ".size.X") == 8 and lua(upper + ".loc.Y") == 13085 and lua(upper + ".size") is None
 assert "zone 47 moved from -940, 12019, 0 to -400, 13780, 40" in detail, detail
@@ -843,6 +844,57 @@ assert "won true" in behemoth_part and "1 triggers" in behemoth_part, behemoth_p
 assert lua(walkway + ".m_EventList2[1].Condition") == "!{flag:1260}&!{flag:1441}", "flag 1260 on: the fight never plays again"
 assert lua(walkway + ".m_PointID") == BEHEMOTH_POINT and lua(walkway + ".m_IsEventOnly") is False, "a walkway again"
 L.execute("sd.Progress.eventFlag[1261] = false; storyActors.BP_MapTransitionTrigger_C[4] = nil")
+# Round 154 (the user): the castle balcony is map 5100, whose arrival event (startupEventList) starts
+# Evan's fight, and Lazarov's once Evan is won. Evan's win row is Lazarov's fight row, which also
+# sets Evan's flag; Lazarov's own entry is for a player who left between them. Both are written from
+# the castle (3160) too, so they are in place before the balcony loads. Lazarov's row is Behemoth's,
+# whose guest is not his.
+EVAN, LAZAROV, EVAN_FLAG, LAZAROV_FLAG = 9028, 9029, 1264, 1263
+L.execute("""
+local function liveObj(t) t.IsValid = function() return true end
+  t.HasAnyInternalFlags = function() return false end; t.HasAnyFlags = function() return false end; return t end
+balconyRow = { ID = 5100, startupEventList = arr({ { Condition = "{progress:0}==4220", EventId = FName("C04_435_01") } }, {}) }
+castleRow = { ID = 3160, startupEventList = arr({}) }
+storyActors.DataTable = { liveObj({
+  GetRowStruct = function() return { GetFName = function() return { ToString = function() return "MAP_DATA" end } end } end,
+  ForEachRow = function(_, fn) fn("06Zol_44", castleRow); fn("00Eve_83", balconyRow) end }) }
+mockMap = 3160""")
+ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
+evan_part = next(p for p in detail.split(" | ") if p.startswith(f"map 3160 group {EVAN}"))
+lazarov_part = next(p for p in detail.split(" | ") if p.startswith(f"map 3160 group {LAZAROV}"))
+assert "startup 1 of 1 rows written" in evan_part and "startup 1 of 1 rows written" in lazarov_part, detail
+start = "balconyRow.startupEventList"
+assert lua(start + "[1].Condition") == f"!{{flag:{EVAN_FLAG}}}&!{{flag:1441}}" and lua(start + "[1].EventId:ToString()") == "C05_Library_EncountA"
+assert lua(start + "[2].Condition") == f"{{flag:{EVAN_FLAG}}}&!{{flag:{LAZAROV_FLAG}}}&!{{flag:1441}}"
+assert lua(start + "[2].EventId:ToString()") == "C05_Library_EncountB" and lua("#castleRow.startupEventList") == 0
+assert lua("talkRows.C05_Library_EncountA.encountGroupId") == EVAN and lua("#talkRows.C05_Library_EncountA.OnFlagList") == 1
+assert lua("talkRows.C05_Library_EncountB.encountGroupId") == LAZAROV and lua("#talkRows.C05_Library_EncountB.OnFlagList") == 2
+assert lua("talkRows.C05_Library_EncountB.OnFlagList[1]") == 1441 and lua("talkRows.C05_Library_EncountB.OnFlagList[2]") == EVAN_FLAG
+assert lua("talkRows.C05_Library_EncountB.GuestUnitSettings.Type") == GUEST_NONE, "no Alluvion with Lazarov"
+assert lua("talkRows.Gim_EV_Majipot_Delete_05.OnFlagList[1]") == LAZAROV_FLAG
+ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
+assert detail.count("startup 0 of 1 rows written") == 2, "nothing twice"
+L.execute("mockMap = 5100")
+ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
+assert ok is True and detail.startswith(f"map 5100 group {EVAN}") and lua("talkRows.C05_Library_EncountB.OnFlagList[2]") == EVAN_FLAG
+L.execute("storyActors.DataTable = nil")
+# Round 154 (the user): Leviathan's fight was black, as Lake Dorr's level streams none of its stage
+# (15). On his map the stage loads on demand; on any other it is the game's again.
+LAKE_DORR_STAGE, OTHER_STAGE = 15, 29
+L.execute("""
+stageRows = { { ID = 15, isLoadLevelInstance = false }, { ID = 29, isLoadLevelInstance = false } }
+fakePaths[G.BOSS_STAGE.TABLE] = { IsValid = function() return true end, GetFullName = function() return "stages" end,
+  ForEachRow = function(_, fn) for i, r in ipairs(stageRows) do fn(i, r) end end }
+mockMap = 2080""")
+ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
+assert "stage 15 loaded on demand (1 rows written)" in detail, detail
+assert lua("stageRows[1].isLoadLevelInstance") is True and lua("stageRows[2].isLoadLevelInstance") is False
+ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
+assert detail.endswith("stage 15 loaded on demand") or "stage 15 loaded on demand;" in detail, "written once"
+L.execute("mockMap = 1000")
+L.execute("G.SyncStoryBossTrigger(say)")
+assert lua("stageRows[1].isLoadLevelInstance") is False, "the game's again off Lake Dorr"
+assert lua("G.BossStages({})") == 0, "nothing to put back"
 L.execute("mockMap = 1000")   # the world map: no story boss (3060 has Adrastea since round 121)
 ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
 assert ok is None and lua(pot) == 915, "off a story boss map, magic pot win row restores flag 915"

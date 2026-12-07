@@ -121,6 +121,13 @@ end
 G.QUEST_COLORS = { on = false }
 function G.PlayerControllerName() return "BP_PlayerController_C /Game/Map.BP_PlayerController_C_0 (1 found)" end
 G.SUMMON_POPUP = { on = true }
+G.ARMS_POPUP = {}
+function G.ArmsPopupTag(w, tag)
+  if not (w and w.awake) then return false end
+  G.ARMS_POPUP = { dialog = w }
+  return true
+end
+function G.ArmsPopupFor(w) return G.ARMS_POPUP.dialog ~= nil and G.ARMS_POPUP.dialog == w end
 function G.SummonPopupHide(w, tag)
   if not (w and w.summon) then return nil end
   G.SUMMON_POPUP.pending = w.summon
@@ -1146,7 +1153,11 @@ tick(8)
 assert trophy()[1:] == ["[FFRAP] trophy: the character quests' achievement held back on this save (10 values; counters 2=10 6=50)"], trophy()
 G.trophyWritten = 1
 tick(4)
-assert trophy()[-1] == "[FFRAP] trophy: 1 values held back again (the asset was loaded again)", trophy()
+assert trophy()[-1] == "[FFRAP] trophy: 1 values held back again (the asset was loaded again; 1 times this session)", trophy()
+# Round 154: the game loads it again every few seconds; the line comes once every TROPHY_SAY_EVERY times
+said = len(trophy())
+tick(3)
+assert len(trophy()) == said, "not every time"
 G.trophyWritten = 0
 print("character quest trophy: ok")
 
@@ -2501,13 +2512,21 @@ L.execute("G.map = 1000; function G.CurrentMap() return G.map end")
 L.execute("G.pawn = 'BP_MapUnit_Player_Field_C'")
 L.execute("function G.PlayerPose() return { class = G.pawn, x = 500, y = 600, z = 7, yaw = 0, fx = 1, fy = 0 } end")
 L.execute("G.airshipFlag = false; local old = G.GetFlag; G.GetFlag = function(i) if i == G.AIRSHIP_FLAG then return G.airshipFlag end return old and old(i) end")
-L.execute("G.shutSeen = -1; function G.UnvisitLocked(walked, shut) G.shutSeen = shut and #shut or 0; return {} end")
+L.execute("G.shutSeen = -1; function G.UnvisitLocked(walked, shut, locks) G.shutSeen = shut and #shut or 0; G.locksSeen = locks; return {} end")
 G.chests = L.table()
 G.story = 8000
 tick(12)
 assert len(G.parks) == 0, "no airship yet"
 # Round 140 (the user): until its item, a visit to the airship's maps is taken back
 assert G.shutSeen == 2, G.shutSeen
+# Round 154 (the user): with ffrap_lock off, places on a continent whose flag is off stay on the Map screen
+assert G.locksSeen is True
+L.execute('commands["ffrap_lock"]("ffrap_lock", { "off" })')
+tick(2)
+assert G.locksSeen is False, "the switch reaches the rule"
+L.execute('commands["ffrap_lock"]("ffrap_lock", { "on" })')
+tick(2)
+assert G.locksSeen is True
 G.airshipFlag = True
 tick(12)
 assert G.shutSeen == 0, "the item came: the airship's maps are left alone"
@@ -3290,9 +3309,24 @@ SHERATAN, ROD_AWAKENED = 9922, 907
 L.execute(f"G.wonFlags[{ROD_AWAKENED}] = true")
 tick(4)
 assert f"boss:{SHERATAN}" not in read("ap_out.txt"), "no Chamber of Arms without its cfg line"
-inbox("cfg\tarms\t1\n", "a")
-tick(4)
-assert f"check\tboss:{SHERATAN}\n" in read("ap_out.txt")
+# Round 154 (the user): the awakening's own window shows the check's item, from the dialog's hooks:
+# the check is taken there, and written again when the game's message comes after the tag.
+inbox("cfg\tarms\t1\n" + b64_scout(f"boss:{SHERATAN}", "Longshot", "Carol", 1, 0), "a")
+G.popupReady = False
+tick(1)
+assert f"check\tboss:{SHERATAN}\n" not in read("ap_out.txt"), "the tick reads the cfg line first"
+L.execute(CAPTURE)
+L.execute("fastFn(); G.popupReady = true; awakeDlg = { awake = true }; G.popupHookHandlers.setTag(awakeDlg, 'tag')")
+assert f"check\tboss:{SHERATAN}\n" in read("ap_out.txt"), "sent from the hook"
+assert list(G.popups.values())[-1] == "You found Carol's:\nLongshot" and L.eval("G.lastPopupDialog == awakeDlg")
+L.execute("G.popupHookHandlers.update(awakeDlg)")
+assert list(G.popups.values())[-2:] == ["You found Carol's:\nLongshot"] * 2, "written again after the message"
+assert [m.strip() for m in L.eval("logged").values() if "arms pop-up" in m][-1].endswith(f"arms pop-up for boss:{SHERATAN}: text set, item line hidden")
+written = len(list(G.popups.values()))
+L.execute("G.popupHookHandlers.update({ ready = false })")
+assert len(list(G.popups.values())) == written, "another dialog is not ours"
+tick(3)   # with the tick(1) above, the four ticks the later checks count on
+assert read("ap_out.txt").count(f"check\tboss:{SHERATAN}\n") == 1
 # Round 136: Odin's Shadow sets no flag; his win is counter 17 at 30
 ODIN, ODIN_COUNTER, ODIN_WON = 9913, 17, 30
 L.execute(f"G.progress[{ODIN_COUNTER}] = {ODIN_WON - 10}")

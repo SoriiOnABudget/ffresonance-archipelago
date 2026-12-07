@@ -2495,3 +2495,39 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 - **`ffrap_bossat`:** a boss entry's `host` names its zone; standing at a spot and running the command moves that zone and the boss's sprite there until the game restarts, and logs the spot for `move`. `G.MoveZone` now scales the zone only when `move.size` is given.
 - **`ffrap_hosts`:** the current map's zones, doors, NPCs and lifts with their spots and event rows, and the player's spot, to `hosts_<map>.txt`. For Evan: the shipyard's top (3062, level 04Dir_44) is not in the dump.
 - Evan waits for that probe. 81 bosses now (32 story, 6 espers, 9 quest bosses); `final_boss_fragments` goes up to 81, and a seed with only `include_bosses` has 51 fragments (49 before).
+
+## Round 154 (the user, 2026-12-07: round 153's checks on mod 0.64.4 build 1ae75cbc, apworld e1c65197; built: mod 0.64.4 build e66d34aa, apworld 0.33.4 build e4dda53d)
+
+**Results:**
+- Builds, Sephiroth's rule, UE4SS v4 elsewhere, the summons on the Archipelago page and the reward pop-up's font: passed.
+- Quest tracker log: passed. The log has one "hid the main quest" line per load and no "shown again" lines.
+- Bahamut: the quick test (`ffrap_flag 91` to `97`, then the airship) started his fight, and the win sent the check and the fragment. The "You can now summon Bahamut" window still came.
+- The summon window (Ramuh, Ifrit, Bahamut): still there. The log said `CloseDialog(true)` ran and "a dialog still open: false" each time.
+- The Chamber of Arms: the checks and fragments went out. No weapon came, but a Potion did, and two windows came after the fight: "The {Item1} has regained its strength, transforming it into {Item2}!" with the Potion's name, and "If the ancient armament was equipped before the transformation, it has now been unequipped." The user: blank the Potion, use one window for the reward, and remove the other.
+- Lazarov: not on the balcony. The log shows the balcony is its own map, 5100 (`map 3160 -> 5100`), and `ffrap_bossat` there found no boss. `hosts_3160.txt` shows zone uid 7 on the castle's ground floor (Z 423).
+- Evan: the user corrected round 153. Evan is the fight on the Zoldaad balcony, and Lazarov's comes right after him in the story. The Mobliz Shipyard has no Evan fight.
+- Leviathan: his sprite showed and the fight started, but on a black background. After the win the screen stayed black with no way on.
+- Ignis: the fight worked, but it is his first one, with a flame barrier, which ends by script after two rounds. The user wants his second fight, which can be won.
+- Adrastea: walking over his old spot on the top floor of the Mobliz Shipyard started the fight away from his sprite on the ground floor.
+- Victoria Revivified: after a long stay in Mysidia, a trip to Victoria's Shrine and the black lizards' island left Mysidia greyed out for fast travel.
+- The achievement: the user cannot test it, as their Steam account already has it. Taken off the list.
+
+**Findings:**
+- **The summon window is the scene's own dialog.** It is a `WBP_DialogBox_C` in a `WBP_DialogLayout_C` in `WBP_TalkEventLayout_C` (the layout log). `CPP_BFL_Dialog` closes only the dialog manager's dialogs, so `CloseDialog` closed nothing. The layout is a `CPP_EU_WBP_Activatable` (`OnRequestClose` plays `A_Close`, as on the Archipelago page's screen in round 83). The box's `InputDecide` (from `CPP_BI_WidgetBasicInput`, `EWidgetInputEventType`: Triggered 0, Pressed 1, Released 2) calls the native class's own first.
+- **The Chamber of Arms' windows** are `DT_DialogBox_Event` rows `12Arms_1stAwake` (`{Item1}`, `{Item2}` from the win row's `ObtainItemList`) and `12Arms_Announce`. Neither has "obtained" in it, so the boss check's pop-up found no item pop-up (`chest pop-up for boss:9932: no chest pop-up on screen`).
+- **The balcony is map 5100** (`00Eve_83`, "Zoldaad Castle", reached by the castle's door uid 5 at 31081, 16810, 3574). Its map data's `startupEventList` runs `C04_435_01`, Evan's fight (group 9028, with `OverwriteBattleParty` [1004], Lid alone), at story 4220. Its level, `Event_00Eve_83_PL`, streams its own stage (30, `Btl_06Zol_65`).
+- **Leviathan's black fight:** Lake Dorr (2080) uses battle stage 15 (`Btl_05Old_62`), whose `isLoadLevelInstance` is false: the map's own level must stream it. `Town_05Old_20_PL` streams none of it; only `05Old_23`'s level (map 2081) does. Stage 39, which is true, is loaded by the game on demand.
+- **Ignis's second fight** is group 9025 (row `C04_422_04`, battle script 4230, unit 413: halves Fire, weak to Water). The row adds no guest, party or gear. 9024 is the scripted fight between them.
+- **The greyed-out Mysidia:** `ffrap_lock off` was on, but the fast travel rule still took every place on a continent whose flag is off off the map. The log said `maps 2130 not walked in or on locked continents, marked never seen` as the player left Mysidia, and `2110` every second in the castle (28 lines).
+- **Log spam:** `trophy: 10 values held back again` came 172 times in an hour.
+
+**Built:**
+- **The summon window:** made see-through as before, then from the fast tick, after 0.4 s for its open animation, the box's `InputDecide` with Pressed, then Triggered, then Released (one a tick), and then the layout's `OnRequestClose`, until the layout is closing or gone. Each step is logged before it runs. The box is shown again once it is closing, or after 3 s, so the player can still answer it. A box used again for another tag is shown again at once.
+- **The Chamber of Arms:** the first awakening's window now shows the check's item, written from both dialog hooks (`state.armsPopup`; a new dialog gets its tag before its message). The note after it is closed the same way as the summon window, but only right after a window the mod wrote. The stand-in's count is 0, so no Potion goes into the bag. `ffrap_summonpopup off` brings both windows back.
+- **Evan and Lazarov** (kind `startup`): the balcony's `startupEventList` starts Evan's fight on arrival (`C05_Library_EncountA`), and Lazarov's once Evan is won (`C05_Library_EncountB`). Evan's win row is Lazarov's fight row, so the two fights run back to back as in the story, and that row also sets Evan's flag (1264). Both are in the castle's list too, so their rows are in place before the balcony loads. The whole party fights Evan. Lazarov's fight row was Behemoth's, whose guest (Alluvion) stayed set after the Crystal Tower: a fight row's guest is now set only for its own boss. Round 153's castle zone (uid 7) is the game's again. Logic: Evan behind the Throne Room Key, rule `heal`; Lazarov after Evan (`after_boss`), rule `heal`.
+- **Leviathan:** a boss's `stage` (15) loads on demand while on its map, and is put back on any other map (`G.BossStages`).
+- **Ignis:** group 9025 in place of 9023, everywhere. Its location and fragment IDs change.
+- **Adrastea:** only the ground floor's zone 47 starts the fight.
+- **Fast travel:** the rule takes places off the map on a locked continent only when the locks are on. Each cleared map is logged once a session.
+- **The trophy line:** logged the first time and then once every 100 times, with the count.
+- 82 bosses now (33 story); a seed with only `include_bosses` has 52 fragments.

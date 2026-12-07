@@ -134,11 +134,13 @@ BOSS_NEEDS: dict[int, Callable[[Callable[[str], bool]], bool]] = {
         has("mechamog_scan") or (any_magic(has) and sum(has(e) for e in ("water", "fire", "earth", "ice")) >= 3)),
     # Round 134 (Stage B, docs/bosses.md section 4b), from the dump's weaknesses.
     9018: lambda has: has("heal") or has("ice"),                                            # Wave Lopros
-    # Round 152: absorbs fire, weak to water (unit 2010).
-    9023: lambda has: has("water") or has("aoe_heal"),                                      # Ignis (Weapons Factory)
+    # Round 154: his second fight (unit 413): halves fire, weak to water.
+    9025: lambda has: has("water") or has("aoe_heal"),                                      # Ignis (Weapons Factory)
     # Round 153: halves water; the Orbs of Light with him are weak to fire.
     9021: lambda has: has("lightning") or has("heal"),                                      # Leviathan
-    9029: lambda has: has("earth") or has("heal"),                                          # Lazarov
+    # Round 154: Evan has no weakness, and Lazarov comes right after him with no rest between.
+    9028: lambda has: has("heal"),                                                          # Evan
+    9029: lambda has: has("heal"),                                                          # Lazarov
     # Water does nothing to it.
     9061: lambda has: has("lightning"),                                                     # Alluvion
     9027: lambda has: has("water"),                                                         # Emperor of Zoldaad

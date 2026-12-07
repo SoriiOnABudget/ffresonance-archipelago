@@ -27,7 +27,7 @@ group	flag	map	kind	name	reward	win_row	round	note	area	tier	level
 9004	1240	3000	story	Belmodar		Gim_EV_Majipot_Delete_02	62	Trigger rewritten from story 1040 to !{flag:1240}		A	4
 9012	1241	3040	story	The Hunger		Gim_EV_Majipot_Delete_02	62	Trigger rewritten from story 1190 to !{flag:1241}		A	9
 9014	1242	2050	story	Mom Bomb		Gim_EV_Majipot_Delete_02	62	Trigger rewritten from story 2060 to !{flag:1242}		A	14
-9016	1252	3060	story	Adrastea		Gim_EV_Majipot_Delete_02	121	The zone before the third lift (row C02_Moburizu_001_01, Dng_04Dir_41_01_EV) rewritten to !{flag:1252}; in the story the lift leads to the cart escape and this fight (the user)		A	16
+9016	1252	3060	story	Adrastea		Gim_EV_Majipot_Delete_02	121	The ground floor's zone 47 (row C02_Moburizu_006_01), moved before the third lift and rewritten to !{flag:1252}; in the story the lift leads to the cart escape and this fight (the user). Round 154: the top floor's zone (C02_Moburizu_001_01) is the game's again		A	16
 9088	526	3180	story	Liquid Flame		SubEv_BarrierReleased_BattleEnd_Left	62	Chain sets story 5066 or 5070, which the mod takes out		B	34
 9089	527	3180	story	Iron Giant		SubEv_BarrierReleased_BattleEnd_Right	62	Chain sets story 5066 or 5070, which the mod takes out		B	34
 9060	113	1000	optional	Antlion		C01_ArijigokuWin_02	69	In Lanzelt's sandpit, between Kol and Grandport. The mod makes a win always set flag 113	Lanzelt	A	20
@@ -67,7 +67,7 @@ group	flag	map	kind	name	reward	win_row	round	note	area	tier	level
 9943	911	3290	arms	Shaula	11599	12Arms_11Cloak_1stAwake_Victory	136	First awakening of the Ancient Cloak (11598), which merchant ship 2 sells; its win sets flag 911		D	50
 9957	901	3290	arms	Alpherg	10199	12Arms_01Sword_1stAwake_Victory	137	First awakening of the Ancient Greatsword (10198), the Arena's Fledgling Battle 3 first-time reward; its win sets flag 901 and gives Ragnarok (10199)		D	50
 9954	909	3290	arms	Sadalsuud	11399	12Arms_09HeavyArmor_1stAwake_Victory	137	First awakening of the Ancient Cuirass (11398), the Arena's Brawler Battle 5 first-time reward; its win sets flag 909 and gives its awakened armour (11399)		D	50
-9023	1261	3130	story	Ignis		Gim_EV_Majipot_Delete_02	152	Zone uid 28 (C04_421_01, Ignis's second fight in the story) rewritten to !{flag:1261}; his first fight (unit 2010, absorbs fire, weak to water); the user: the Weapons Factory needs a boss		B	27
+9025	1261	3130	story	Ignis		Gim_EV_Majipot_Delete_02	152	Zone uid 28 (C04_421_01) rewritten to !{flag:1261}; the user: the Weapons Factory needs a boss. Round 154 (the user): his second fight (row C04_422_04, unit 413, halves fire, weak to water), as the first (9023) has a flame barrier and ends by script		B	27
 9914	98	20001	esper	Bahamut		Summon700_Bahamut_04	153	The airship's cabin starts his chain once flags 91 to 97 are on (00Com_01's startupEventList); an NPC on the airship then; the win sets flag 98. No weakness		D	50
 9139		3030	quest	Gilgamesh		SubEv_C09_Gilgamesh_03	153	A trap chest in Siren's Tower; counter 54 at 10. No weakness		A	11
 9140		20002	quest	Gilgamesh	12096	SubEv_C09_Gilgamesh_08	153	An NPC on the airship's deck; counter 54 at 40; gives the Genji Gloves. No weakness		C	40
@@ -79,4 +79,5 @@ group	flag	map	kind	name	reward	win_row	round	note	area	tier	level
 9119	321	1000	quest	Blood Dragon		SubEv_C03_TreatmentGirl_03_02	153	Medicinal Mission; his win sets flag 321 (other rows also move counter 41 to 40). Weak to fire, halves ice		B	28
 9134		10030	quest	Ashasaur		ChrEv_0420_003_02	153	The Admirable Apprentice; counter 47 at 40. Weak to fire and light, halves earth		C	47
 9021	1262	2080	story	Leviathan		Gim_EV_Majipot_Delete_02	153	Lake Dorr's interact point uid 1 (FEV_Town_05Old_20_Rain) rewritten to !{flag:1262}; the user: by the lake, near the shore. Weak to lightning, halves water (the Orbs of Light: weak to fire)		B	23
-9029	1263	3160	story	Lazarov		Gim_EV_Majipot_Delete_03	153	Zone uid 7 (C04_430_01) on the castle's event level, with fight row C05_Library_EncountA; the user: the castle balcony, behind the Throne Room Key. Weak to earth		B	30
+9028	1264	5100	story	Evan		C05_Library_EncountB	154	The castle balcony (map 5100, behind the Throne Room Key): its arrival event (startupEventList, C04_435_01 at story 4220) starts his fight (row C05_Library_EncountA); his win row is Lazarov's fight row, which sets flag 1264 (the user). No weakness		B	30
+9029	1263	5100	story	Lazarov		Gim_EV_Majipot_Delete_05	153	Round 154 (the user): right after Evan on the castle balcony (map 5100), as in the story; fight row C05_Library_EncountB, and the balcony's second arrival entry once Evan is won. Weak to earth		B	30

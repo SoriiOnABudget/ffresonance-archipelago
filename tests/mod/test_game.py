@@ -2341,6 +2341,8 @@ RAGNAROK, CUIRASS_AWAKENED, HAMMER_AWAKENED = 10199, 11399, 10498
 assert L.eval("G.ArmsRewardsPatch({ radar = false, arena = 1 })") == 4, "Blade and Sword, in both tables"
 row = lambda key: L.eval(f'cdtTalk.rows["{key}"].ObtainItemList[1].ID')
 assert row("12Arms_02Blade_1stAwake_Victory") == STAND_IN and row("12Arms_01Sword_1stAwake_Victory") == STAND_IN
+# Round 154 (the user): no Potion in the bag, as the window shows the check's item
+assert L.eval('cdtTalk.rows["12Arms_02Blade_1stAwake_Victory"].ObtainItemList[1].Num') == 0
 assert row("12Arms_04Hammer_1stAwake_Victory") == HAMMER_AWAKENED, "the radar treasures are off"
 assert row("12Arms_09HeavyArmor_1stAwake_Victory") == CUIRASS_AWAKENED, "rank 2 is not in the seed"
 assert L.eval("G.ArmsRewardsPatch({ radar = true, arena = 2 })") == 4, "the other two now"
@@ -2593,14 +2595,20 @@ function visited108(m)
   return out
 end
 """)
-assert sorted(L.eval("G.UnvisitLocked()").values()) == [GRANDPORT, KOL]
+# Round 154 (the user): with ffrap_lock off, Mysidia left the Map screen after a long stay there.
+# Walked places on a continent whose flag is off stay when the locks are off.
+walked_all = f"{{ [{GRANDPORT}] = true, [{KOL}] = true, [{OLDERION_TOWN}] = true, [{BATTLEFIELD}] = true }}"
+assert len(L.eval(f"G.UnvisitLocked({walked_all}, nil, false)")) == 0, "locks off: nothing on a locked continent is cleared"
+assert sorted(L.eval(f"G.UnvisitLocked({walked_all}, nil, true)").values()) == [GRANDPORT, KOL], "locks on: walked or not"
+L.execute(f"saveMaps:ForEach(function(k, v) local m = k:get(); if m == {GRANDPORT} or m == {KOL} then local r = v:get(); r.bIsVisited, r.bIsKnown = true, true end end)")
+assert sorted(L.eval("G.UnvisitLocked(nil, nil, true)").values()) == [GRANDPORT, KOL]
 assert L.eval(f"visited108({GRANDPORT})") is False and L.eval(f"visited108({KOL})") is False
 # Round 117: fast travel still went to Grandport marked not visited; the map is made unknown too.
 L.execute("function known117(m) local out; saveMaps:ForEach(function(k, v) if k:get() == m then out = v:get().bIsKnown end end); return out end")
 assert L.eval(f"known117({GRANDPORT})") is False and L.eval(f"known117({OLDERION_TOWN})") is True
 assert L.eval(f"visited108({OBLIVION_PALACE})") is True, "the player is there"
 assert L.eval(f"visited108({OLDERION_TOWN})") is True and L.eval(f"visited108({BATTLEFIELD})") is True
-assert len(L.eval("G.UnvisitLocked()")) == 0, "nothing more to clear"
+assert len(L.eval("G.UnvisitLocked(nil, nil, true)")) == 0, "nothing more to clear"
 # Round 117: on an open continent, a place not walked in is marked the same way; the walked ones stay
 assert L.eval("G.CONTINENT_OF[2070]") == "olderion" and L.eval("G.CONTINENT_OF[5010]") is None
 assert sorted(L.eval("G.VisitedMaps()").values()) == [OBLIVION_PALACE, OLDERION_TOWN]
@@ -4333,31 +4341,76 @@ L.execute("dlgOpen = true; G.ChestPopupRestore(true)")
 assert L.eval("#dlgBox.kids") == 0 and L.eval("(G.ChestPopupRetag(dlgWidget))") is False, "nothing of ours to keep"
 
 # Round 148 (the user): with the espers as items, "You can now summon" is made see-through in its
-# SetDialogTag hook and closed on the next fast tick, then made opaque again for the game's next use.
-# Round 153: Bahamut's too, as he is an item now; every other dialog stays.
-L.execute("""
-local function hookTag(name) return { get = function() return { TagName = FName(name) } end } end
+# SetDialogTag hook and closed from the fast tick, then made opaque again for the game's next use.
+# Round 153: Bahamut's too, as he is an item now; every other dialog stays. Round 154: the window is
+# the scene's own, so CloseDialog closed nothing. After WAIT, each fast tick presses OK on the box
+# (InputDecide with each event type), then asks its layout to close, until the layout is closing.
+DIALOG_BOX = "Talk.WidgetTree.WBP_DialogLayout_C_7.WidgetTree.WBP_DialogBox"
+DIALOG_LAYOUT = "Talk.WidgetTree.WBP_DialogLayout_C_7"
+L.execute(f"""
+local function hookTag(name) return {{ get = function() return {{ TagName = FName(name) }} end }} end
 summonTag, bahamutTag, otherTag = hookTag("UI.Dialog.Box.Event.Summon_Ramuh"),
   hookTag("UI.Dialog.Box.Event.Summon_Bahamut"), hookTag("UI.Dialog.Box.Map.FastTravel.Prohibited")
-summonDlg = { opacity = 1, IsValid = function() return true end, HasAnyFlags = function() return false end,
-  HasAnyInternalFlags = function() return false end }
+awakeTag, noteTag = hookTag("UI.Dialog.Box.Event.12Arms_1stAwake"), hookTag("UI.Dialog.Box.Event.12Arms_Announce")
+local function widget(path)
+  local w = {{ path = path, opacity = 1, shown = true, IsValid = function() return true end,
+    HasAnyFlags = function() return false end, HasAnyInternalFlags = function() return false end }}
+  function w:IsVisible() return self.shown end
+  fakePaths[path] = w
+  return w
+end
+summonDlg, summonLayout = widget("{DIALOG_BOX}"), widget("{DIALOG_LAYOUT}")
+summonLayout.IsClosingProcess = false
 function summonDlg:SetRenderOpacity(a) self.opacity = a end
-fakePaths[G.PathOf(summonDlg)] = summonDlg
-dialogLib.closed = {}
-function dialogLib:CloseDialog(now) self.closed[#self.closed + 1] = now; self.active = false end
-says = {}
+summonDlg.decides = {{}}
+function summonDlg:InputDecide(kind) self.decides[#self.decides + 1] = kind; if kind == summonDlg.closesOn then summonLayout.IsClosingProcess = true end end
+function summonLayout:OnRequestClose() self.asked = true; self.IsClosingProcess = true end
+prevPathOfSummon = G.PathOf
+G.PathOf = function(o) return o and o.path or prevPathOfSummon(o) end
+G.SUMMON_POPUP.WAIT, G.SUMMON_POPUP.LIMIT = 0, 3
+says = {{}}
 """)
-assert L.eval("G.SummonPopupName(bahamutTag)") == "Bahamut" and L.eval("G.SummonPopupHide(summonDlg, otherTag)") is None
-assert L.eval("G.SummonPopupClose(say)") is None and L.eval("#dialogLib.closed") == 0, "nothing hidden, nothing closed"
-assert L.eval("G.SummonPopupHide(summonDlg, summonTag)") == "Ramuh" and L.eval("summonDlg.opacity") == 0
-L.execute("dialogLib.active = true")
-assert L.eval("G.SummonPopupClose(say)") == "summon pop-up for Ramuh closed (a dialog still open: false)"
-assert L.eval("dialogLib.closed[1]") is True and L.eval("summonDlg.opacity") == 1
-assert list(L.eval("says").values()) == ["summon pop-up: CloseDialog(true) for Ramuh"], "told before it runs"
+assert L.eval("G.SummonPopupName(bahamutTag)") == "Bahamut" and L.eval("G.SummonPopupHide(summonDlg, otherTag, true)") is None
+assert L.eval("G.SummonPopupClose(say)") is None and L.eval("#summonDlg.decides") == 0, "nothing hidden, nothing pressed"
+assert L.eval("G.SummonPopupHide(summonDlg, summonTag, false)") is None, "no summons as items: the game's window"
+assert L.eval("G.SummonPopupHide(summonDlg, summonTag, true)") == "Ramuh" and L.eval("summonDlg.opacity") == 0
+assert L.eval("G.SUMMON_POPUP.pending.layout") == DIALOG_LAYOUT
+TRIGGERED, PRESSED, RELEASED = 0, 1, 2
+L.execute(f"summonDlg.closesOn = {TRIGGERED}")
+assert L.eval("G.SummonPopupClose(say)") is None and L.eval("summonDlg.opacity") == 0, "OK pressed, not closed yet"
+assert L.eval("G.SummonPopupClose(say)") is None and list(L.eval("summonDlg.decides").values()) == [PRESSED, TRIGGERED]
+assert L.eval("G.SummonPopupClose(say)") == "summon pop-up for Ramuh closed after InputDecide(0)"
+assert L.eval("summonDlg.opacity") == 1 and L.eval("G.SUMMON_POPUP.pending") is None
+assert list(L.eval("says").values()) == ["summon pop-up: InputDecide(1) for Ramuh", "summon pop-up: InputDecide(0) for Ramuh"], "told before it runs"
 assert L.eval("G.SummonPopupClose(say)") is None, "once"
+# No event type closes it: the layout is asked, as Back asks a screen
+L.execute("summonDlg.decides, summonDlg.closesOn, summonLayout.IsClosingProcess = {}, nil, false")
+L.execute("G.SummonPopupHide(summonDlg, summonTag, true)")
+for _ in range(4):
+    assert L.eval("G.SummonPopupClose(say)") is None
+assert L.eval("summonLayout.asked") is True and list(L.eval("summonDlg.decides").values()) == [PRESSED, TRIGGERED, RELEASED]
+assert L.eval("G.SummonPopupClose(say)") == "summon pop-up for Ramuh closed after OnRequestClose"
+# Nothing closes it: after LIMIT it is shown again, for the player to answer
+L.execute("summonLayout.asked, summonLayout.IsClosingProcess = nil, false; function summonLayout:OnRequestClose() self.asked = true end")
+L.execute("G.SummonPopupHide(summonDlg, summonTag, true); G.SUMMON_POPUP.pending.at = os.clock() - 4")
+assert L.eval("G.SummonPopupClose(say)") == "summon pop-up for Ramuh not closed after no step: answer it with OK"
+assert L.eval("summonDlg.opacity") == 1
+# The box used again for another tag while hidden is shown again
+L.execute("G.SummonPopupHide(summonDlg, summonTag, true)")
+assert L.eval("G.SummonPopupHide(summonDlg, otherTag, true)") is None and L.eval("summonDlg.opacity") == 1
+assert L.eval("G.SUMMON_POPUP.pending") is None
+# Round 154 (the user): the Chamber of Arms note goes only right after an awakening window the mod wrote
+assert L.eval("G.ArmsPopupTag(summonDlg, otherTag)") is False and L.eval("G.ArmsPopupFor(summonDlg)") is False
+assert L.eval("G.ArmsPopupTag(summonDlg, awakeTag)") is True and L.eval("G.ArmsPopupFor(summonDlg)") is True
+assert L.eval("G.SummonPopupHide(summonDlg, noteTag, false, true)") is None, "the mod wrote no awakening window"
+L.execute("G.ARMS_POPUP.wroteAt = os.clock()")
+assert L.eval("G.SummonPopupHide(summonDlg, noteTag, false, false)") is None, "no Chamber of Arms in the seed"
+assert L.eval("G.SummonPopupHide(summonDlg, noteTag, false, true)") == "the arms note"
+L.execute("G.SUMMON_POPUP.pending = nil; G.ARMS_POPUP.at = os.clock() - 2")
+assert L.eval("G.ArmsPopupFor(summonDlg)") is False, "its next message is another dialog's"
 L.execute("G.SUMMON_POPUP.on = false")
-assert L.eval("G.SummonPopupHide(summonDlg, summonTag)") is None, "ffrap_summonpopup off"
-L.execute("G.SUMMON_POPUP.on = true")
+assert L.eval("G.SummonPopupHide(summonDlg, summonTag, true)") is None, "ffrap_summonpopup off"
+L.execute("G.SUMMON_POPUP.on = true; G.PathOf = prevPathOfSummon")
 
 # PopupHooks registers open at startup, then setTag and update once WBP_DialogBox_C loads
 L.execute('fakePaths["/Script/mucha.CPP_BFL_Dialog"] = { IsValid = function() return true end }')
@@ -4505,21 +4558,21 @@ assert "door 1: map 3061 point 4 []" in lines[2], lines[2]
 print("map hosts: ok")
 
 # Round 153: ffrap_bossat moves a boss's `host` zone to the player, for this session, and logs where.
-ZOLDAAD_CASTLE, LAZAROV, BALCONY = 3160, 9029, (30000, 16700, 3540)
+LAKE_DORR, LEVIATHAN, SHORE = 2080, 9021, (-43000, 1500, 120)
 L.execute(f"""
 local prevPose, prevMap, prevSync = G.PlayerPose, G.CurrentMap, G.SyncStoryBossTrigger
-G.PlayerPose = function() return {{ x = {BALCONY[0]}, y = {BALCONY[1]}, z = {BALCONY[2]} }} end
-G.CurrentMap = function() return {ZOLDAAD_CASTLE} end
+G.PlayerPose = function() return {{ x = {SHORE[0]}, y = {SHORE[1]}, z = {SHORE[2]} }} end
+G.CurrentMap = function() return {LAKE_DORR} end
 G.SyncStoryBossTrigger = function() return true, "synced" end
 bossAt = G.BossAt()
-for _, boss in ipairs(G.STORY_BOSSES_ON[{ZOLDAAD_CASTLE}]) do
-  if boss.group == {LAZAROV} then lazarovMove = boss.move; boss.move = nil end
+for _, boss in ipairs(G.STORY_BOSSES_ON[{LAKE_DORR}]) do
+  if boss.group == {LEVIATHAN} then leviathanMove = boss.move; boss.move = nil end
 end
 G.CurrentMap = function() return 3150 end
 bossAtNone, bossAtWhy = G.BossAt()
 G.PlayerPose, G.CurrentMap, G.SyncStoryBossTrigger = prevPose, prevMap, prevSync
 """)
-assert L.eval("bossAt") == f"group {LAZAROV} zone 7 to 30000, 16700, 3540 | synced", L.eval("bossAt")
-assert L.eval("lazarovMove.uid") == 7 and L.eval("lazarovMove.at.Z") == BALCONY[2] and L.eval("lazarovMove.size") is None
+assert L.eval("bossAt") == f"group {LEVIATHAN} zone 1 to -43000, 1500, 120 | synced", L.eval("bossAt")
+assert L.eval("leviathanMove.uid") == 1 and L.eval("leviathanMove.at.Z") == SHORE[2] and L.eval("leviathanMove.size") is None
 assert L.eval("bossAtNone") is None and L.eval("bossAtWhy") == "no boss with a movable zone on map 3150"
 print("boss at: ok")

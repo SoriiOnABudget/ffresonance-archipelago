@@ -1000,10 +1000,18 @@ function state.trophyTick()
     if on and state.trophyLogged ~= save.obj then
         state.trophyLogged = save.obj
         log("trophy: the character quests' achievement held back on this save (" .. written .. " values; counters " .. counters .. ")")
+    elseif written > 0 and not on then
+        log("trophy: " .. written .. " values given back for this save")
     elseif written > 0 then
-        log("trophy: " .. written .. " values " .. (on and "held back again (the asset was loaded again)" or "given back for this save"))
+        -- Round 154: the game loads the asset again every few seconds, and the line filled the log.
+        -- It is said the first time and then every TROPHY_SAY_EVERY times.
+        state.trophyAgain = (state.trophyAgain or 0) + 1
+        if state.trophyAgain % state.TROPHY_SAY_EVERY == 1 then
+            log("trophy: " .. written .. " values held back again (the asset was loaded again; " .. state.trophyAgain .. " times this session)")
+        end
     end
 end
+state.TROPHY_SAY_EVERY = 100
 -- The Quests screen's Rewards with the item's name in its colour (on since round 96). Quiet but
 -- for its first line coloured and any it could not colour; ffrap_quest colors on logs it all.
 function state.questColorsTick()
@@ -1431,6 +1439,23 @@ function state.popupScanAndApply(dialog)
     pcall(popupTick, dialog)
 end
 
+-- Round 154 (the user): a Chamber of Arms win's "regained its strength" window shows the check's
+-- item. From both dialog hooks while `w` is that window (G.ARMS_POPUP): the check is taken from the
+-- boss scan here, and written again when the game's message comes after the tag.
+function state.armsPopup(w)
+    local A = game.ARMS_POPUP
+    if not A.text then
+        pcall(scanBosses)
+        if not (popup and popup.key:sub(1, 5) == "boss:") then return end
+        A.text, A.span, A.key = popup.text, popup.span, popup.key
+        popup = nil
+    end
+    game.ChestPopupRestore(true)
+    local ok, detail = game.ChestPopup(A.text, A.span, w, true)
+    if ok then A.wroteAt = os.clock() end
+    log("arms pop-up for " .. A.key .. ": " .. tostring(detail))
+end
+
 -- Round 138 part nine: first-frame AP pop-up hooks (on by default since part ten passed;
 -- ffrap_popup instant off).
 -- The first pop-up each hook handles is logged with its time.
@@ -1447,11 +1472,20 @@ state.popupHookHandlers = {
     end,
     setTag = function(w, tag)
         local P = game.POPUP_COLORS
-        -- Round 148 (the user): no "You can now summon" with the espers as items.
-        if (seedCfg.esperitems or 0) >= 1 and sessionSave() then
-            local okHide, esper = pcall(game.SummonPopupHide, w, tag)
+        -- Round 148 (the user): no "You can now summon" with the espers as items. Round 154: no
+        -- Chamber of Arms note after a first awakening, whose own window shows the check's item.
+        local summons, arms = (seedCfg.esperitems or 0) >= 1, (seedCfg.arms or 0) >= 1
+        if (summons or arms) and sessionSave() then
+            local okHide, esper = pcall(game.SummonPopupHide, w, tag, summons, arms)
             if okHide and esper then
                 state.mark("hook: summon pop-up hidden")
+                return
+            end
+            local okTag, awake = pcall(game.ArmsPopupTag, w, tag)
+            if arms and okTag and awake then
+                state.mark("hook: arms pop-up")
+                local okArms, err = pcall(state.armsPopup, w)
+                if not okArms then log("arms pop-up failed: " .. tostring(err)) end
                 return
             end
         end
@@ -1479,6 +1513,11 @@ state.popupHookHandlers = {
     end,
     update = function(w)
         local P = game.POPUP_COLORS
+        if game.ArmsPopupFor(w) and sessionSave() then
+            local okArms, err = pcall(state.armsPopup, w)
+            if not okArms then log("arms pop-up failed: " .. tostring(err)) end
+            return
+        end
         if not (P.instant and game.InGame() and state.inGameTicks > SETTLE_TICKS and sessionSave()) or P.inHook then return end
         P.inHook = true
         state.mark("hook: popup update")
@@ -3303,10 +3342,11 @@ state.apMenuPage = function()
     return lines
 end
 -- Round 148: the game's "You can now summon" pop-ups, closed with the espers as items (on) or shown.
+-- Round 154: the Chamber of Arms' note after a first awakening too.
 command("ffrap_summonpopup", function(p)
     local what = tostring(p and p[1] or ""):lower()
     if what == "on" or what == "off" then game.SUMMON_POPUP.on = what == "on" end
-    notify("Summon pop-ups closed with the espers as items: " .. (game.SUMMON_POPUP.on and "on" or "off"))
+    notify("Summon pop-ups and the arms note closed: " .. (game.SUMMON_POPUP.on and "on" or "off"))
 end)
 -- Round 130: the welcome window now, on the loaded Archipelago save (ffrap_welcome).
 command("ffrap_welcome", function()
@@ -4219,9 +4259,23 @@ seedExtrasTick = function()
         -- Round 140 (the user): a fast travel from a dungeon reached the airship before its item,
         -- and the visit kept it on the Map screen after.
         local shipShut = seedCfg.airship == false and game.GetFlag(game.AIRSHIP_FLAG) ~= true
-        local ok, cleared = pcall(game.UnvisitLocked, state.walked, shipShut and game.AIRSHIP_MAPS or nil)
+        -- Round 154 (the user): with ffrap_lock off, Mysidia was greyed out after a long stay, as its
+        -- continent's flag was still off. Only locks that are on take places off the map. The game
+        -- marks some places visited again every pass (the castle town from Zoldaad Castle), so a
+        -- map is named once a session.
+        local ok, cleared = pcall(game.UnvisitLocked, state.walked, shipShut and game.AIRSHIP_MAPS or nil, locksOn())
         if ok and #cleared > 0 then
-            log("fast travel: maps " .. table.concat(cleared, ", ") .. " not walked in or on locked continents, marked never seen")
+            state.unvisitSaid = state.unvisitSaid or {}
+            local fresh = {}
+            for _, m in ipairs(cleared) do
+                if not state.unvisitSaid[m] then
+                    state.unvisitSaid[m] = true
+                    fresh[#fresh + 1] = m
+                end
+            end
+            if #fresh > 0 then
+                log("fast travel: maps " .. table.concat(fresh, ", ") .. " not walked in or on locked continents, marked never seen")
+            end
         end
     end
     if seedSave and state.moogleSave ~= save.obj then
@@ -5090,11 +5144,17 @@ local function fastTick()
     if game.SUMMON_POPUP.pending then
         state.mark("fast: summon pop-up")
         local okClose, line = pcall(game.SummonPopupClose, log)
-        log(okClose and line or ("summon pop-up: failed: " .. tostring(line)))
+        if not okClose then
+            game.SUMMON_POPUP.pending = nil
+            log("summon pop-up: failed: " .. tostring(line))
+        elseif line then
+            log(line)
+        end
     end
     if not game.InGame() or state.inGameTicks <= SETTLE_TICKS or not sessionSave() then return end
     state.talkColoursFast()
-    if (game.POPUP_COLORS.instant or (seedCfg.esperitems or 0) >= 1) and not game.POPUP_COLORS.allHooked then
+    if (game.POPUP_COLORS.instant or (seedCfg.esperitems or 0) >= 1 or (seedCfg.arms or 0) >= 1)
+        and not game.POPUP_COLORS.allHooked then
         local added = game.PopupHooks(state.popupHookHandlers)
         if added and #added > 0 then log("popup hooks: registered " .. table.concat(added, ", ")) end
     end

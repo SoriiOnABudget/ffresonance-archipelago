@@ -30,7 +30,7 @@ QUEST_LOCATIONS = 31    # the quest log's 33, less two boss quests (round 133: t
 QUEST_SECOND_REWARDS = 17   # round 98: 9 quests give a second item or a vision, 8 give gil
 # Quest items the game never tests (docs/side_quests.md, section 2): out of the pool.
 QUEST_ONLY_ITEMS = (20020, 20023, 20024, 20025, 20026, 20027, 20028, 20029, 20030, 20031, 20032)
-CAVE_MASTERS, STORY_BOSSES, OPTIONAL_BOSSES = 15, 32, 4   # round 71: ten more; round 72: Behemoth out; round 121: Adrastea; round 134: seven more; round 152: Ignis 9023; round 153: Leviathan, Lazarov
+CAVE_MASTERS, STORY_BOSSES, OPTIONAL_BOSSES = 15, 33, 4   # round 71: ten more; round 72: Behemoth out; round 121: Adrastea; round 134: seven more; round 152: Ignis; round 153: Leviathan, Lazarov; round 154: Evan
 ARENA_RANKS = 4   # round 135: one location per rank, behind arena_ranks
 # Round 135: the Chamber of Arms pedestals whose base weapon a location holds; round 136: two more,
 # whose weapons the merchant ships sell.
@@ -1788,6 +1788,13 @@ class TestRound137Places(unittest.TestCase):
 
     def test_ever_blooming_waits_for_byblos(self) -> None:
         self.assertIn(BYBLOS, self.entry("quest:7")["after_boss"])
+
+    def test_lazarov_comes_after_evan_behind_the_throne_room_key(self) -> None:
+        """Round 154 (the user): both on the castle balcony, Lazarov's fight right after Evan's."""
+        evan, lazarov = self.entry("boss:9028"), self.entry("boss:9029")
+        self.assertEqual(lazarov["after_boss"], [9028])
+        self.assertEqual(evan["needs"], lazarov["needs"])
+        self.assertEqual(self.entry("boss:9025")["name"], "Weapons Factory: Ignis")
 
     def test_the_islet_past_dragons_maw_needs_both_its_bosses(self) -> None:
         self.assertLessEqual({INTANGIR, ROGUE_MAGITEK}, set(self.entry(DRAGONS_MAW_NORTH_SHINY)["after_boss"]))

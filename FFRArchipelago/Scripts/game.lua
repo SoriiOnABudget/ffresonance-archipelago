@@ -2079,10 +2079,10 @@ end
 -- its item line. Returns true and a detail, or false and why not. A message with no item line beside
 -- it is another dialog: in round 78 a character quest's stat bonus said "obtained" before the item
 -- pop-up came, took the text, and left the item pop-up as the game made it.
-function G.ChestPopup(text, span, dialog)
+function G.ChestPopup(text, span, dialog, anyMessage)
     local msg, parent, line
     if dialog then
-        local ready, dMsg, dLine = G.PopupDialogReady(dialog)
+        local ready, dMsg, dLine = G.PopupDialogReady(dialog, anyMessage)
         if not ready then return false, "dialog is not an item pop-up" end
         msg, line = dMsg, dLine
         pcall(function() parent = msg:GetParent() end)
@@ -2164,8 +2164,9 @@ G.POPUP_COLORS = { on = true, instant = true, hooked = {}, allHooked = false, in
                        setTag = "/Game/UI/Common/Dialog/WBP_DialogBox.WBP_DialogBox_C:SetDialogTag",
                        update = "/Game/UI/Common/Dialog/WBP_DialogBox.WBP_DialogBox_C:OnUpdateMessage",
                    } }
--- True, msg, line when a WBP_DialogBox_C holds an item pop-up ("obtained" with a visible item line).
-function G.PopupDialogReady(w)
+-- True, msg, line when a WBP_DialogBox_C holds an item pop-up ("obtained" with a visible item line),
+-- or with `anyMessage` any message (the Chamber of Arms' awakening window, round 154).
+function G.PopupDialogReady(w, anyMessage)
     local isCdo = false
     pcall(function() isCdo = w:HasAnyFlags(0x10) end)
     if not (w and Alive(w)) or isCdo then return false end
@@ -2175,6 +2176,7 @@ function G.PopupDialogReady(w)
         line = w.Overlay_Custom
     end)
     if not (msg and Alive(msg) and line and Alive(line)) then return false end
+    if anyMessage then return true, msg, line end
     local text, vis = PopupText(msg), nil
     pcall(function() vis = line:GetVisibility() end)
     if text and text:find(POPUP_MARKER, 1, true) and vis ~= COLLAPSED then return true, msg, line end
@@ -3145,10 +3147,10 @@ G.BOSSES = {
     -- Round 137: Behemoth (flag 1260). Lasswell's duel (9042, flag 1259) is out again: his pawn
     -- stood where the scene moved on to the next room before it was reached (the user).
     { group = 9051, flag = 1260 },
-    -- Round 152: Ignis's first fight, in the Weapons Factory.
-    { group = 9023, flag = 1261 },
-    -- Round 153: Leviathan in Lake Dorr, and Lazarov in Zoldaad Castle.
-    { group = 9021, flag = 1262 }, { group = 9029, flag = 1263 },
+    -- Round 152: Ignis in the Weapons Factory; round 154: his second fight, the one he can lose.
+    { group = 9025, flag = 1261 },
+    -- Round 153: Leviathan in Lake Dorr, and Lazarov in Zoldaad Castle; round 154: Evan before him.
+    { group = 9021, flag = 1262 }, { group = 9029, flag = 1263 }, { group = 9028, flag = 1264 },
     -- Round 135: bosses behind an option, sent when the seed's `cfg <option>` is at least `need`,
     -- and left to their own scaling. A boss whose win sets no flag is won once its counter
     -- (`progress`) reaches `value` (round 136). The Arena's ranks, each by its first clear's flag and keyed
@@ -3236,9 +3238,11 @@ G.STORY_BOSSES = {
     -- Round 134 (Stage B.2a): Guardian too, on the ground floor (zone 50). A second boss on a map
     -- has a fight row and a win row of its own: here an Arcane Library shelf's fight row, whose
     -- shelves show only at story 5090 to 5108, and the Wind Shrine pot's after-win row.
+    -- Round 154 (the user): walking over the top floor's zone started Adrastea's fight there, away
+    -- from his sprite on the ground floor. Only the ground floor's zone 47 starts it now.
     -- Epimetheus (9905) is left out: his zone, 47, is the one moved for Adrastea, whom he leads to.
     [3060] = {
-        { group = 9016, flag = 1252, event = "C02_Moburizu_001_01", also = "C02_Moburizu_006_01", kind = "list",
+        { group = 9016, flag = 1252, event = "C02_Moburizu_006_01", kind = "list",
           class = "BP_MapGimmick_EventTrigger_C", field = "m_EventList", win = "Gim_EV_Majipot_Delete_01",
           move = { uid = 47, at = { X = -400, Y = 13780, Z = 40 }, size = { X = 8, Y = 8, Z = 4 } },
           -- The moved zone's walk still led to the story's spot, back towards the entrance (round 134).
@@ -3276,7 +3280,10 @@ G.STORY_BOSSES = {
     -- starts his second fight in the story. His story fight row (C04_418_02) adds no guest and sets
     -- flag 40, which the shared fight row leaves alone; his script (4190) only plays lines at the
     -- start.
-    [3130] = { group = 9023, flag = 1261, event = "C04_421_01", kind = "list", class = "CPP_MapGimmick_EventTrigger", field = "m_EventList",
+    -- Round 154 (the user): 9023 is the fight with the flame barrier, which ends by script after two
+    -- rounds. His second fight, 9025 (unit 413, halves fire, weak to water; row C04_422_04, which adds
+    -- no guest or party), is the one won by play.
+    [3130] = { group = 9025, flag = 1261, event = "C04_421_01", kind = "list", class = "CPP_MapGimmick_EventTrigger", field = "m_EventList",
                sprite = { battle = 413, anim = "idle" } },
     -- Tellus, Forest Path (3271, at -1215, 40122, a line across the path, 14.1 x 0.44 x 3). The
     -- story fights him in the Wandering Lands (3270) too; that zone is left to the story, so the
@@ -3293,20 +3300,26 @@ G.STORY_BOSSES = {
     -- Alluvion, Water Shrine
     [3110] = { group = 9061, flag = 1254, event = "C03_326_01", kind = "data", sprite = { battle = 411, anim = "idle" } },
     -- The Emperor of Zoldaad, at the throne room's door (the Throne Room Key in logic)
-    -- Round 153 (the user): Lazarov in the castle too, past the Throne Room Key, on zone uid 7 of
-    -- the event level (C04_430_01, story 4200), with fight and win rows of his own, as Guardian
-    -- has. `host` is the zone `ffrap_bossat` moves: where the balcony is, the test round says.
+    -- Round 154 (the user): the balcony is its own map, 5100 (00Eve_83, door uid 5 from the castle),
+    -- where the story fights Evan, and Lazarov after him. Round 153's zone in the castle was on
+    -- the ground floor. The balcony starts Evan's fight (C04_435_01) as the player arrives, from its
+    -- map data's startupEventList at story 4220. Kind "startup" writes that list (`slot`): Evan
+    -- first, and Lazarov once Evan is won (`after`). Evan's win row is Lazarov's fight row, so the
+    -- two fights run back to back as in the story, and that row also sets Evan's flag. Lazarov's
+    -- entry is there for a player who left between them. Both are in the castle's list too, so
+    -- their rows are in place before the balcony loads. The balcony streams its own stage (30).
+    -- The story fights Evan with Lid alone (OverwriteBattleParty); here the party does.
     [3160] = {
         { group = 9027, flag = 1255, event = "C04_432_01", kind = "data", sprite = { battle = 426, anim = "idle" } },
-        { group = 9029, flag = 1263, event = "C04_430_01", kind = "list", class = "BP_MapGimmick_EventTrigger_C",
-          field = "m_EventList", fight = "C05_Library_EncountA", win = "Gim_EV_Majipot_Delete_03", host = 7,
-          nowalk = true, sprite = { battle = 415, anim = "idle" } },
     },
     -- Round 153 (the user): Leviathan in Lake Dorr, by the lake. The town has no zone, so his host
     -- is the interact point uid 1 (at -43266, 1037), whose first row is a line of Rain's
     -- (FEV_Town_05Old_20_Rain); its second, a step of counter 3's quest at 40, stays. Where the
     -- shore is, the test round says (`ffrap_bossat`).
-    [2080] = { group = 9021, flag = 1262, event = "FEV_Town_05Old_20_Rain", kind = "list",
+    -- Round 154 (the user): the fight was black, and stayed black after the win. Lake Dorr's stage
+    -- (15) is one the map's level streams in (isLoadLevelInstance false), and Lake Dorr's level has
+    -- none of it (only 05Old_23's does). `stage`: the game loads it on demand while on this map.
+    [2080] = { group = 9021, flag = 1262, event = "FEV_Town_05Old_20_Rain", kind = "list", stage = 15,
                class = "CPP_MapGimmick_InteractEventTrigger", field = "m_EventList", host = 1,
                sprite = { battle = 459, anim = "idle" } },
     -- Byblos, Arcane Library: the bookshelf shows only at story 5108, so `show` shows it. His
@@ -3339,6 +3352,14 @@ G.STORY_BOSSES = {
 -- Round 134: a map's entry is one boss or a list of them, as several bosses can share a map, each
 -- with its own fight row (`fight`) and win row (`win`). G.STORY_BOSSES_ON is each map's list.
 -- STORY_BOSS_EVENTS sends each story row on to its boss's fight row.
+G.BALCONY_BOSSES = {
+    { group = 9028, flag = 1264, kind = "startup", map = 5100, slot = 1,
+      fight = "C05_Library_EncountA", win = "C05_Library_EncountB" },
+    { group = 9029, flag = 1263, kind = "startup", map = 5100, slot = 2, after = 1264,
+      fight = "C05_Library_EncountB", win = "Gim_EV_Majipot_Delete_05" },
+}
+G.STORY_BOSSES[5100] = G.BALCONY_BOSSES
+for _, boss in ipairs(G.BALCONY_BOSSES) do table.insert(G.STORY_BOSSES[3160], boss) end
 local STORY_BOSS_EVENTS, STORY_BOSS_GROUPS = {}, {}
 G.STORY_BOSS_BATTLE_EVENTS = {}
 G.STORY_BOSSES_ON, G.STORY_BOSS_FIGHTS = {}, { [STORY_BOSS_FIGHT] = true }
@@ -3346,7 +3367,7 @@ for map, b in pairs(G.STORY_BOSSES) do
     local list = b.group and { b } or b
     G.STORY_BOSSES_ON[map] = list
     for _, one in ipairs(list) do
-        STORY_BOSS_EVENTS[one.event] = one.fight or STORY_BOSS_FIGHT
+        if one.event then STORY_BOSS_EVENTS[one.event] = one.fight or STORY_BOSS_FIGHT end
         if one.also then STORY_BOSS_EVENTS[one.also] = one.fight or STORY_BOSS_FIGHT end
         STORY_BOSS_GROUPS[one.group] = one.win or STORY_BOSS_WIN
         G.STORY_BOSS_BATTLE_EVENTS[one.group] = one.battleEvent
@@ -4304,6 +4325,8 @@ G.ARMS_REWARDS = {
     ["12Arms_09HeavyArmor_1stAwake_Victory"] = { item = 11399, needs = { "arena", 2 } },
 }
 -- `cfg` holds the seed's numbers (radar, ships, arena). Returns the entries written.
+-- Round 154 (the user): the stand-in's count is 0, so no Potion goes into the bag; its window shows
+-- the check's item (G.ARMS_POPUP).
 function G.ArmsRewardsPatch(cfg)
     local rows = {}
     for key, r in pairs(G.ARMS_REWARDS) do
@@ -4317,7 +4340,7 @@ function G.ArmsRewardsPatch(cfg)
         local list = row.ObtainItemList
         for i = 1, #list do
             if Int(list[i].ID) == rows[key] then
-                list[i].ID = BOSS_STAND_IN
+                list[i].ID, list[i].Num = BOSS_STAND_IN, 0
                 written = written + 1
             end
         end
@@ -4500,12 +4523,12 @@ function G.PlacesOf(m)
 end
 -- Round 140 (the user): `shut` lists more maps to mark the same way, all of them left alone while
 -- the player is on any of them: the airship's (G.AIRSHIP_MAPS) until the Airship item comes.
-function G.UnvisitLocked(walked, shut)
+function G.UnvisitLocked(walked, shut, locksOn)
     local sd = G.SaveData()
     if not sd then return {} end
     local locked, cleared = {}, {}
     for _, c in ipairs(G.CONTINENTS) do
-        local closed = G.GetFlag(c.flag) == false
+        local closed = locksOn and G.GetFlag(c.flag) == false
         for _, m in ipairs(G.CONTINENT_MAPS[c.name] or {}) do
             if closed or (walked and not walked[m]) then locked[m] = true end
         end
@@ -4863,6 +4886,11 @@ function G.SyncStoryBossTrigger(say)
     local rowKeys = {}
     for key in pairs(G.STORY_BOSS_FIGHTS) do rowKeys[#rowKeys + 1] = key end
     for key in pairs(POT_FLAGS) do rowKeys[#rowKeys + 1] = key end
+    local stages = {}
+    for _, boss in ipairs(bosses) do
+        if boss.stage then stages[boss.stage] = true end
+    end
+    local okStages, stagesSet = pcall(G.BossStages, stages)
     if #bosses == 0 then
         if not bossTestSaved then
             EachTalkRow(function(key, row)
@@ -4882,12 +4910,22 @@ function G.SyncStoryBossTrigger(say)
             local boss = fightOf[key] or winOf[key]
             if fightOf[key] then
                 row.encountGroupId = boss.group
-                -- A borrowed Arcane Library row sets its shelf's flag; the fight sets only its own.
-                local flags = row.OnFlagList
-                if #flags ~= 1 then flags:Empty(); local _ = flags[1] end
+                -- A borrowed Arcane Library row sets its shelf's flag; the fight sets only its own,
+                -- and the boss's before it (`after`), whose win row this is.
+                local flags, want = row.OnFlagList, boss.after and 2 or 1
+                if #flags ~= want then
+                    flags:Empty()
+                    for i = 1, want do local _ = flags[i] end
+                end
                 flags[1] = G.STORY_BOSS_FOUGHT_FLAG
+                if boss.after then flags[2] = boss.after end
+                -- Round 154: Lazarov's fight row is Behemoth's, whose guest stayed after the Crystal
+                -- Tower: a row's guest is set only for its boss on this map.
+                local guest = row.GuestUnitSettings
                 if boss.guest then
-                    row.GuestUnitSettings.Type, row.GuestUnitSettings.UnitId = G.GUEST_SETTING.set, boss.guest
+                    guest.Type, guest.UnitId = G.GUEST_SETTING.set, boss.guest
+                elseif guest and Int(guest.Type) == G.GUEST_SETTING.set then
+                    guest.Type = G.GUEST_SETTING.none
                 end
                 counts[boss].fight = counts[boss].fight + 1
             elseif winOf[key] then
@@ -5061,6 +5099,13 @@ function G.SyncStoryBossTrigger(say)
                 end
             end
         end
+        if boss.kind == "startup" then
+            local startCond = (boss.after and ("{flag:" .. boss.after .. "}&") or "") .. fightCond
+            step(string.format("story boss: map %d startupEventList[%d] -> %s / %s", boss.map, boss.slot, startCond, fight))
+            local okStart, written, found = pcall(G.WriteStartupEvent, boss.map, boss.slot, startCond, fight)
+            walks = okStart and string.format("; startup %d of %d rows written", written, found)
+                or ("; startup not written: " .. tostring(written))
+        end
         if boss.kind == "list" then
             local ok, all = pcall(FindAllOf, boss.class)
             for _, a in ipairs(ok and all or {}) do
@@ -5122,6 +5167,10 @@ function G.SyncStoryBossTrigger(say)
             mapId, boss.group, boss.flag, tostring(won), fightRows, winRows, standIns, groupRows, triggers, transitions, npcs, walks,
             woken > 0 and ("; " .. woken .. " zones turned on") or "")
         if moved then detail = detail .. "; " .. moved end
+        if boss.stage then
+            detail = detail .. "; stage " .. boss.stage .. " loaded on demand"
+                .. (okStages and stagesSet > 0 and (" (" .. stagesSet .. " rows written)") or "")
+        end
         if boss.sprite then
             local okSprite, line = pcall(G.BossSpriteTick, boss, won, spot, step)
             if okSprite and line then detail = detail .. "; " .. line end
@@ -5498,48 +5547,114 @@ end
 -- summon Ramuh!", though the summon now comes as an item. The scene's director opens it by tag
 -- (CPP_TalkEventSequenceDirector:OpenDialog with UI.Dialog.Box.Event.Summon_<name>) and a later
 -- event waits for it to close (DialogWait). The dialog's SetDialogTag hook makes it see-through
--- (`Hide`), and the next fast tick closes it with CPP_BFL_Dialog:CloseDialog, as OK would
--- (`Close`). Round 153: Bahamut's too, as he is an item now. ffrap_summonpopup off shows them again.
-G.SUMMON_POPUP = { on = true, PREFIX = "UI.Dialog.Box.Event.Summon_", pending = nil }
--- The esper a summon pop-up's tag names, or nil for any other tag. `tag` is the hook's parameter.
-function G.SummonPopupName(tag)
+-- (`Hide`), and the fast tick closes it (`Close`). Round 153: Bahamut's too, as he is an item now.
+-- Round 154 (the user): CloseDialog closed nothing, as the window is the scene's own
+-- (WBP_DialogBox_C in a WBP_DialogLayout_C in WBP_TalkEventLayout_C), not the dialog manager's.
+-- `Close` now presses OK on the box itself (InputDecide, each EWidgetInputEventType in `INPUTS`,
+-- one a tick), and then asks its layout to close (OnRequestClose, as Back does on our menu
+-- screen), until the layout is closing or gone. The Chamber of Arms' "If the ancient armament was
+-- equipped" note is closed the same way after a first awakening the mod wrote (G.ARMS_POPUP).
+-- ffrap_summonpopup off shows them all again.
+G.SUMMON_POPUP = { on = true, PREFIX = "UI.Dialog.Box.Event.Summon_", pending = nil,
+                   WAIT = 0.4, LIMIT = 3, INPUTS = { 1, 0, 2 } }
+local function DialogTagName(tag)
     local name
     pcall(function() name = tag:get().TagName:ToString() end)
+    return name
+end
+-- The esper a summon pop-up's tag names, or nil for any other tag. `tag` is the hook's parameter.
+function G.SummonPopupName(tag)
+    local name = DialogTagName(tag)
     local P = G.SUMMON_POPUP
     local esper = name and name:sub(1, #P.PREFIX) == P.PREFIX and name:sub(#P.PREFIX + 1) or nil
     return esper
 end
--- In SetDialogTag's post hook: hides a summon pop-up and keeps it for `Close`. Returns its esper.
-function G.SummonPopupHide(w, tag)
+-- In SetDialogTag's post hook: hides a summon pop-up (with `summons`) or the arms note (with
+-- `arms`, right after a first awakening's window the mod wrote) and keeps it for `Close`. Returns
+-- what it hid. A dialog the game uses again for another tag is made opaque again.
+function G.SummonPopupHide(w, tag, summons, arms)
     local P = G.SUMMON_POPUP
     if not (P.on and w and Alive(w)) then return nil end
     local isCdo = false
     pcall(function() isCdo = w:HasAnyFlags(0x10) end)
     if isCdo then return nil end
-    local esper = G.SummonPopupName(tag)
-    if not esper then return nil end
+    local path = G.PathOf(w)
+    local esper = summons and G.SummonPopupName(tag)
+    local A = G.ARMS_POPUP
+    if not esper and arms and DialogTagName(tag) == A.NOTE and A.wroteAt and os.clock() - A.wroteAt < A.NOTE_WAIT then
+        esper = "the arms note"
+    end
+    if not esper then
+        if P.pending and P.pending.path == path then
+            pcall(function() w:SetRenderOpacity(1) end)
+            P.pending = nil
+        end
+        return nil
+    end
     pcall(function() w:SetRenderOpacity(0) end)
-    P.pending = { path = G.PathOf(w), esper = esper }
+    P.pending = { path = path, layout = path and path:match("^(.+)%.WidgetTree%.[^.:]+$"), esper = esper,
+                  at = os.clock(), step = 0 }
     return esper
 end
--- Closes the hidden pop-up, telling `say` each step before it runs. The dialog is made opaque again
--- in any case, as the game uses it again (and a pop-up that did not close can still be answered).
--- Returns a line for the log, or nil with nothing pending.
+-- One step a fast tick for the hidden pop-up, telling `say` each step before it runs. Waits WAIT
+-- seconds for the open animation, then presses OK once a tick, then asks the layout to close.
+-- The dialog is made opaque again once it is closing, or after LIMIT seconds (when it did not
+-- close, the player can still answer it). Returns a line for the log once it is done, else nil.
 function G.SummonPopupClose(say)
     local P = G.SUMMON_POPUP
     local pending = P.pending
     if not pending then return nil end
-    P.pending = nil
-    local lib = Lib("CPP_BFL_Dialog")
-    local ok, err = false, "CPP_BFL_Dialog not found"
-    if lib then
-        say("summon pop-up: CloseDialog(true) for " .. pending.esper)
-        ok, err = pcall(function() lib:CloseDialog(true) end)
-    end
     local w = pending.path and Find(pending.path)
-    if w and Alive(w) then pcall(function() w:SetRenderOpacity(1) end) end
-    if not ok then return "summon pop-up for " .. pending.esper .. " not closed: " .. tostring(err) end
-    return "summon pop-up for " .. pending.esper .. " closed (a dialog still open: " .. tostring(G.DialogActive()) .. ")"
+    local layout = pending.layout and Find(pending.layout)
+    local function done(how)
+        P.pending = nil
+        if w and Alive(w) then pcall(function() w:SetRenderOpacity(1) end) end
+        return "summon pop-up for " .. pending.esper .. " " .. how
+    end
+    if not (w and Alive(w)) then return done("gone (" .. pending.step .. " steps)") end
+    local age = os.clock() - pending.at
+    if age < P.WAIT then return nil end
+    local closing
+    if layout and Alive(layout) then pcall(function() closing = layout.IsClosingProcess end) end
+    if closing == true or not Shown(w) or (layout and not Shown(layout)) then
+        return done("closed after " .. (pending.how or "no step of ours"))
+    end
+    if age > P.LIMIT then return done("not closed after " .. (pending.how or "no step") .. ": answer it with OK") end
+    pending.step = pending.step + 1
+    local input = P.INPUTS[pending.step]
+    if input then
+        pending.how = "InputDecide(" .. input .. ")"
+        say("summon pop-up: " .. pending.how .. " for " .. pending.esper)
+        local ok, err = pcall(function() w:InputDecide(input) end)
+        if not ok then say("summon pop-up: InputDecide failed: " .. tostring(err)) end
+    elseif pending.step == #P.INPUTS + 1 and layout and Alive(layout) then
+        pending.how = "OnRequestClose"
+        say("summon pop-up: OnRequestClose for " .. pending.esper)
+        local ok, err = pcall(function() layout:OnRequestClose() end)
+        if not ok then say("summon pop-up: OnRequestClose failed: " .. tostring(err)) end
+    end
+    return nil
+end
+
+-- Round 154 (the user): after a Chamber of Arms win two windows came, "The {Item1} has regained
+-- its strength, transforming it into {Item2}!" (12Arms_1stAwake, the stand-in's name) and "If the
+-- ancient armament was equipped..." (12Arms_Announce). The first now shows the check's item, as an
+-- item pop-up would (main.lua's state.armsPopup, from both dialog hooks: a new dialog gets its tag
+-- before its message), and the note after it is closed. `dialog`, `at`: the first awakening's box
+-- and when its tag came; `wroteAt`: when the mod wrote it.
+G.ARMS_POPUP = { AWAKE = "UI.Dialog.Box.Event.12Arms_1stAwake", NOTE = "UI.Dialog.Box.Event.12Arms_Announce",
+                 HOLD = 1, NOTE_WAIT = 120, dialog = nil, at = 0, text = nil, span = nil, key = nil, wroteAt = nil }
+-- In SetDialogTag's post hook: true when `tag` is a first awakening's window (kept in G.ARMS_POPUP).
+function G.ArmsPopupTag(w, tag)
+    local A = G.ARMS_POPUP
+    if DialogTagName(tag) ~= A.AWAKE then return false end
+    A.dialog, A.at, A.text, A.span, A.key = G.PathOf(w), os.clock(), nil, nil, nil
+    return true
+end
+-- True while `w` is the first awakening's box whose tag just came (both hooks of one opening).
+function G.ArmsPopupFor(w)
+    local A = G.ARMS_POPUP
+    return A.dialog ~= nil and A.dialog == G.PathOf(w) and os.clock() - A.at < A.HOLD
 end
 
 -- Round 121 (idea 40): skills a story row gives for good, which the open start skips. Each is added
@@ -8350,6 +8465,75 @@ local function MapDataTables()
         end
     end
     return out
+end
+
+-- Round 154: a boss started by a map's arrival event (kind "startup", Evan and Lazarov on the
+-- castle balcony). Writes entry `slot` of map `mapId`'s startupEventList, adding it when the list is
+-- shorter. The tables are found once (FindAllOf of every DataTable) and kept by path. Returns how
+-- many rows changed and how many rows of that map there are.
+G.MAP_TABLES = { paths = nil }
+function G.WriteStartupEvent(mapId, slot, condition, eventId)
+    local M = G.MAP_TABLES
+    local tables = {}
+    for _, path in ipairs(M.paths or {}) do
+        local dt = Find(path)
+        if dt and Alive(dt) then tables[#tables + 1] = dt end
+    end
+    if #tables == 0 or #tables ~= #(M.paths or {}) then
+        tables, M.paths = MapDataTables(), {}
+        for _, dt in ipairs(tables) do M.paths[#M.paths + 1] = G.PathOf(dt) end
+    end
+    local written, found = 0, 0
+    for _, dt in ipairs(tables) do
+        pcall(function()
+            dt:ForEachRow(function(_, row)
+                if Int(row.ID) ~= mapId then return end
+                found = found + 1
+                local list = row.startupEventList
+                local entry = list[slot]
+                local cond, ev = "", nil
+                pcall(function()
+                    local c = entry.Condition
+                    cond = type(c) == "string" and c or c:ToString()
+                end)
+                pcall(function() ev = ObjText(entry.EventId) end)
+                if cond ~= condition or ev ~= eventId then
+                    entry.Condition = condition
+                    entry.EventId = FName(eventId)
+                    written = written + 1
+                end
+            end)
+        end)
+    end
+    return written, found
+end
+
+-- Round 154 (the user): Leviathan's fight in Lake Dorr was black. A battle stage whose
+-- isLoadLevelInstance is false is streamed in by the map's own level, and Lake Dorr's level has
+-- none of its stage. A boss's `stage` is set to load on demand (true, as stage 39's) while on its
+-- map, and put back on any other map. `want`: stage id -> true. Returns rows changed.
+G.BOSS_STAGE = { TABLE = "/Game/Datatable/Asset/Battle/Stage/CDT_BtlStageAsset_Prod.CDT_BtlStageAsset_Prod",
+                 set = {}, original = {} }
+function G.BossStages(want)
+    local S = G.BOSS_STAGE
+    if next(want) == nil and next(S.set) == nil then return 0 end
+    local changed = 0
+    for _, dt in ipairs(TableFamily(Find(S.TABLE))) do
+        pcall(function()
+            dt:ForEachRow(function(_, row)
+                local id = Int(row.ID)
+                if not (want[id] or S.set[id]) then return end
+                if S.original[id] == nil then S.original[id] = row.isLoadLevelInstance == true end
+                local on = want[id] == true or S.original[id]
+                if row.isLoadLevelInstance ~= on then
+                    row.isLoadLevelInstance = on
+                    changed = changed + 1
+                end
+            end)
+        end)
+    end
+    S.set = want
+    return changed
 end
 
 -- Writes the map tables. Returns how many rows changed and how many tables were found.
