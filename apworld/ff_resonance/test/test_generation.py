@@ -11,7 +11,7 @@ from test.general import gen_steps
 
 from ..data import ADAMANTITE_ITEM, AIRSHIP_ITEM, FORGE, BOSSES, CHESTS, FILLER_VALUE, FRAGMENTS, GIFTS, CHOCOBO_ITEM, MAGICITE_ITEMS, NO_ROUTE, POOL_ADDITIONS, RADAR, RADAR_ITEM, RADAR_PARTS, RADAR_PART_CHESTS, CONTINENT_UNLOCKS, CRYSTALS, FRAGMENT_ITEM, ITEMS, NO_BOX, SIDE_QUESTS, TABLET_SHINIES, PROGRESSION, SHINIES, SHUFFLE_ID_LIMIT, UNIT_ITEM_BASE, SHIPS, ARENA_BATTLES, SHOPS, SUMMONS
 from .. import boss_logic
-from ..boss_logic import BOSS_NEEDS, BOSS_TIER, ELEMENTS, awakening, has_capability
+from ..boss_logic import BOSS_NEEDS, BOSS_TIER, ELEMENTS, MECHAMOG_SCAN, awakening, has_capability
 from ..data import CAPABILITIES
 from ..items import CLASSIFICATIONS, FILLER_CATEGORIES, FRAGMENT_NAME, HEALING_VISIONS, additions, item_name_groups
 from ..locations import GOAL_EVENT, LOCATION_KEY_TO_ID, SEPHIROTH, VICTORY, chosen_bosses
@@ -30,7 +30,7 @@ QUEST_LOCATIONS = 31    # the quest log's 33, less two boss quests (round 133: t
 QUEST_SECOND_REWARDS = 17   # round 98: 9 quests give a second item or a vision, 8 give gil
 # Quest items the game never tests (docs/side_quests.md, section 2): out of the pool.
 QUEST_ONLY_ITEMS = (20020, 20023, 20024, 20025, 20026, 20027, 20028, 20029, 20030, 20031, 20032)
-CAVE_MASTERS, STORY_BOSSES, OPTIONAL_BOSSES = 15, 29, 4   # round 71: ten more; round 72: Behemoth out; round 121: Adrastea; round 134: seven more
+CAVE_MASTERS, STORY_BOSSES, OPTIONAL_BOSSES = 15, 30, 4   # round 71: ten more; round 72: Behemoth out; round 121: Adrastea; round 134: seven more; round 152: Ignis 9023
 ARENA_RANKS = 4   # round 135: one location per rank, behind arena_ranks
 # Round 135: the Chamber of Arms pedestals whose base weapon a location holds; round 136: two more,
 # whose weapons the merchant ships sell.
@@ -957,7 +957,42 @@ class TestBossCapabilities(FFResonanceTestBase):
         late = {group for group, tier in BOSS_TIER.items() if tier in ("C", "D")}
         self.assertEqual(late - set(BOSS_NEEDS), set())
         asked = set(re.findall(r'has\("(\w+)"\)', inspect.getsource(boss_logic)))
-        self.assertEqual({c for c in asked if c not in CAPABILITIES and c not in ELEMENTS}, set())
+        self.assertEqual({c for c in asked if c not in CAPABILITIES and c not in ELEMENTS} - {MECHAMOG_SCAN}, set())
+
+    def test_mechamog_scan_needs_lid_and_the_third_mechabo_quest(self) -> None:
+        """Round 152: the scan comes from Mechabo Unleashed's reward row, which needs these six
+        continents and the Airship (the party starts with it here)."""
+        quest_places = ["Dirnado Unlock", "Gronoa Unlock", "Lanzelt Unlock", "Mysidia Unlock", "Olderion Unlock"]
+        self.collect_by_name(quest_places)
+        self.assertFalse(self.has(MECHAMOG_SCAN, MAX_LEVEL), "no Lid")
+        self.collect_by_name(["Lid"])
+        self.assertFalse(self.has(MECHAMOG_SCAN, MAX_LEVEL), "Zoldaad not open")
+        self.collect_by_name(["Zoldaad Unlock"])
+        self.assertTrue(self.has(MECHAMOG_SCAN, MAX_LEVEL))
+
+
+class TestSephirothRule(unittest.TestCase):
+    """Round 152 (the user, from six strategy guides): light for phase 3, a group heal and a
+    revive, and Lid's Mechamog Scan or three of phase 2's four infusion weaknesses with magic."""
+    rule = staticmethod(BOSS_NEEDS[9138])
+    SUSTAIN = {"light", "light_magic", "aoe_heal", "revive"}
+
+    def passes(self, held: set[str]) -> bool:
+        return self.rule(lambda capability: capability in held or any(
+            capability == element and f"{element}_{kind}" in held for element in ELEMENTS for kind in ("physical", "magic")))
+
+    def test_light_alone_is_not_enough(self) -> None:
+        self.assertFalse(self.passes({"light", "light_magic"}))
+
+    def test_the_scan_stands_in_for_the_weaknesses(self) -> None:
+        self.assertTrue(self.passes(self.SUSTAIN | {MECHAMOG_SCAN}))
+        self.assertFalse(self.passes({"light", "light_magic", "aoe_heal", MECHAMOG_SCAN}), "no revive")
+
+    def test_three_infusion_weaknesses_with_magic(self) -> None:
+        self.assertFalse(self.passes(self.SUSTAIN | {"water_magic", "fire_physical"}), "two of four")
+        self.assertTrue(self.passes(self.SUSTAIN | {"water_magic", "fire_physical", "earth_physical"}))
+        self.assertFalse(self.passes({"light", "light_physical", "aoe_heal", "revive", "water_physical", "fire_physical",
+                                      "earth_physical"}), "no magic for phase 1")
 
 
 class TestSideQuestsByDefault(FFResonanceTestBase, real_defaults=True):

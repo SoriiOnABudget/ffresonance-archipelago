@@ -3145,6 +3145,8 @@ G.BOSSES = {
     -- Round 137: Behemoth (flag 1260). Lasswell's duel (9042, flag 1259) is out again: his pawn
     -- stood where the scene moved on to the next room before it was reached (the user).
     { group = 9051, flag = 1260 },
+    -- Round 152: Ignis's first fight, in the Weapons Factory.
+    { group = 9023, flag = 1261 },
     -- Round 135: bosses behind an option, sent when the seed's `cfg <option>` is at least `need`,
     -- and left to their own scaling. A boss whose win sets no flag is won once its counter
     -- (`progress`) reaches `value` (round 136). The Arena's ranks, each by its first clear's flag and keyed
@@ -3253,6 +3255,13 @@ G.STORY_BOSSES = {
     -- Ignis, Mt. Reizan. His spot is up a slope, and at the old reach of 3000 his sprite came only
     -- as the fight started (round 137).
     [3260] = { group = 9046, flag = 1250, event = "C07_707_01", kind = "list", class = "BP_MapGimmick_EventTrigger_C", field = "m_EventList",
+               sprite = { battle = 413, anim = "idle" } },
+    -- Round 152 (the user: the Weapons Factory needs a boss): Ignis's first fight (9023, unit 2010)
+    -- on zone uid 28, the corridor before the east door, whose own row (C04_421_01, story 4140)
+    -- starts his second fight in the story. His story fight row (C04_418_02) adds no guest and sets
+    -- flag 40, which the shared fight row leaves alone; his script (4190) only plays lines at the
+    -- start.
+    [3130] = { group = 9023, flag = 1261, event = "C04_421_01", kind = "list", class = "CPP_MapGimmick_EventTrigger", field = "m_EventList",
                sprite = { battle = 413, anim = "idle" } },
     -- Tellus, Forest Path (3271, at -1215, 40122, a line across the path, 14.1 x 0.44 x 3). The
     -- story fights him in the Wandering Lands (3270) too; that zone is left to the story, so the

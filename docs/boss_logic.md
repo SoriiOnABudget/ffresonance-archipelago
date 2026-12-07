@@ -125,6 +125,8 @@ Light has no Vision mitigation passive; `Scintillating Ring` in Sian (`Pharm`) i
 
 **Round 121:** the rules in `boss_logic.py` (`BOSS_NEEDS`) for tiers C and D were checked against the dump and differ from the tables below in places: the game's cave master groups are 9079 to 9117, not 9969 to 9992; Sephiroth's last phase (unit 2520) is weak to Light of either kind; Archaeoaevis and Yakhanati also act twice. Adrastea (9016, tier A, weak to Lightning and Water) is a location now. The code is the reference.
 
+**Round 152 (the user):** Sephiroth's rule follows six strategy guides (playtesting_archive.md, round 151): Light for phase 3, a group heal and a revive, and either Lid's Mechamog Scan (`mechamog_scan`: Lid in the party and the third Mechabo quest's places, as the quest's reward row gives the skill) or magic of some element with three of phase 2's four infusion weaknesses (Water, Fire, Earth, Ice). Ignis's first fight (9023, tier B, the Weapons Factory) absorbs Fire and is weak to Water: Water or a group heal.
+
 Stats, weaknesses, resistances, and passive traits come from `DT_BattleGroup.json`, `DT_UnitParameter.json`, and [data/bosses.tsv](../data/bosses.tsv). Each boss inherits its Tier baseline from Section 2 in addition to the boss-specific rule below.
 
 ### Tier A: Early Story Bosses and Low-Level Cave Masters (Lv 4-20)

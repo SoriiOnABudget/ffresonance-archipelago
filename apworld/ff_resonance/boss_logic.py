@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Callable
 
-from .data import AIRSHIP_AREA, AIRSHIP_ITEM, BOSSES, CAPABILITIES, ITEMS, PROGRESSION, UNIT_ITEM_BASE
+from .data import AIRSHIP_AREA, AIRSHIP_ITEM, BOSSES, CAPABILITIES, ITEMS, PROGRESSION, SIDE_QUESTS, UNIT_ITEM_BASE
 
 if TYPE_CHECKING:
     from BaseClasses import CollectionState
@@ -40,6 +40,14 @@ AWAKENING_COPIES = 2
 # Round 134 (Stage B): Byblos too.
 MULTI_ACTION = {9093, 9109, 9038, 9051, 9110, 9111, 9074, 9073, 9076, 9044, 9039, 9040, 9048, 9075, 9072, 9035}
 MULTI_ACTION_MOST = TIER_NEEDS["D"][0]
+
+# Round 152: Lid's Mechamog Scan (skill 404120) gives an enemy a weakness. The game adds it in the
+# reward row of the third Mechabo quest (C02_MechaboLvUp_10, quest:27), not at a level, so it
+# counts once Lid is in the party and that quest's places can be reached, whether or not the
+# quest is a location.
+MECHAMOG_SCAN = "mechamog_scan"
+LID = 1004
+MECHABO_UNLEASHED = next(quest for quest in SIDE_QUESTS if quest["key"] == "quest:27")
 
 # Each tier's baseline: from tier B a healer, from tier C a group heal or a revive.
 TIER_BASELINE: dict[str, Callable[[Callable[[str], bool]], bool]] = {
@@ -116,11 +124,18 @@ BOSS_NEEDS: dict[int, Callable[[Callable[[str], bool]], bool]] = {
     7042: lambda has: has("earth_magic") or has("light_magic") or has("dark_magic"),        # Intangir
     # Three actions a turn when enraged; Dark does nothing.
     7057: lambda has: has("lightning") or has("water"),                                     # Rogue Magitek Weapon
-    # Phase 1 has Magic Defense +60%; phase 3 (unit 2520) acts three times a turn, is weak to light
-    # and absorbs dark. The phases between rotate fire, ice, earth and water weaknesses.
-    9138: lambda has: has("light"),                                                         # Sephiroth
+    # Phase 1 counters physical attacks and has Magic Defense +60%. Phase 2 acts three times a turn
+    # and rotates four infusions, weak to water, fire, earth and ice; a hit of no element is
+    # countered. Heartless Angel puts the party at 1 HP. Phase 3 (unit 2520) is weak to light,
+    # absorbs dark and wipes the party when its countdown ends. Round 152 (the user, from six
+    # strategy guides): light, a group heal and a revive, and Mechamog Scan or three of the four
+    # infusion weaknesses with magic.
+    9138: lambda has: has("light") and has("aoe_heal") and has("revive") and (               # Sephiroth
+        has("mechamog_scan") or (any_magic(has) and sum(has(e) for e in ("water", "fire", "earth", "ice")) >= 3)),
     # Round 134 (Stage B, docs/bosses.md section 4b), from the dump's weaknesses.
     9018: lambda has: has("heal") or has("ice"),                                            # Wave Lopros
+    # Round 152: absorbs fire, weak to water (unit 2010).
+    9023: lambda has: has("water") or has("aoe_heal"),                                      # Ignis (Weapons Factory)
     # Water does nothing to it.
     9061: lambda has: has("lightning"),                                                     # Alluvion
     9027: lambda has: has("water"),                                                         # Emperor of Zoldaad
@@ -185,9 +200,18 @@ def awakening(world: FFResonanceWorld, state: CollectionState) -> int:
     return level
 
 
+def mechamog_scan(world: FFResonanceWorld, state: CollectionState) -> bool:
+    if LID not in party_in_hand(world, state):
+        return False
+    return all(any(has_airship(world, state) if area == AIRSHIP_AREA else state.can_reach_region(area, world.player)
+                   for area in places) for places in MECHABO_UNLEASHED["steps"])
+
+
 def has_capability(world: FFResonanceWorld, state: CollectionState, capability: str, level: int) -> bool:
     """Whether the party can do `capability` in a fight at `level`: a party member who has learned
     it by then, a Vision awake enough, or shop gear someone in the party can wear."""
+    if capability == MECHAMOG_SCAN:
+        return mechamog_scan(world, state)
     if capability in ELEMENTS:
         return any(has_capability(world, state, f"{capability}_{kind}", level) for kind in ("physical", "magic"))
     sources = CAPABILITIES[capability]

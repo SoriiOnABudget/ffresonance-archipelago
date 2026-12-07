@@ -67,3 +67,4 @@ group	flag	map	kind	name	reward	win_row	round	note	area	tier	level
 9943	911	3290	arms	Shaula	11599	12Arms_11Cloak_1stAwake_Victory	136	First awakening of the Ancient Cloak (11598), which merchant ship 2 sells; its win sets flag 911		D	50
 9957	901	3290	arms	Alpherg	10199	12Arms_01Sword_1stAwake_Victory	137	First awakening of the Ancient Greatsword (10198), the Arena's Fledgling Battle 3 first-time reward; its win sets flag 901 and gives Ragnarok (10199)		D	50
 9954	909	3290	arms	Sadalsuud	11399	12Arms_09HeavyArmor_1stAwake_Victory	137	First awakening of the Ancient Cuirass (11398), the Arena's Brawler Battle 5 first-time reward; its win sets flag 909 and gives its awakened armour (11399)		D	50
+9023	1261	3130	story	Ignis		Gim_EV_Majipot_Delete_02	152	Zone uid 28 (C04_421_01, Ignis's second fight in the story) rewritten to !{flag:1261}; his first fight (unit 2010, absorbs fire, weak to water); the user: the Weapons Factory needs a boss		B	27

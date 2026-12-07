@@ -2472,3 +2472,13 @@ Proposed rule (tier D stays: five party members, six continents, the Airship):
 - and either Mechamog Scan (Lid in the party and the third Mechabo quest reachable), or magic of some element and three of the four phase 2 weaknesses (`water`, `fire`, `earth`, `ice`).
 
 Waiting on the user before it is built.
+
+## Round 152 (off-line, 2026-12-07; built: mod 0.64.4 build 7cffe4b2, apworld 0.33.4 build 19200e04)
+
+The user: build Sephiroth's rule as proposed in round 151, add Ignis 9023 (the Weapons Factory needs a boss), and leave the second Aether (9045) out.
+
+**Built:**
+- **Sephiroth's rule:** Light, a group heal and a revive, and either Mechamog Scan or magic of some element with three of Water, Fire, Earth and Ice. `mechamog_scan` is a capability of its own in `boss_logic.py`: Lid in the party and every place of the third Mechabo quest (`quest:27`'s steps: six continents and the Airship), whether or not side quests are locations. Tests: the scan needs Lid and Zoldaad; the rule fails on Light alone, with no revive, with two weaknesses, and with no magic.
+- **Ignis 9023, "Weapons Factory: Ignis"** (tier B, level 27, flag 1261), on zone uid 28 (`C04_421_01`), kind `list`, with sprite 413 ([bosses.md](bosses.md), section 4b). Unit 2010 absorbs Fire and is weak to Water; the rule is Water or a group heal. His group has no lose event. The story's fight row adds no guest and sets flag 40, which the shared row leaves off; his script (4190) only plays lines.
+- 69 bosses now (30 story), so `final_boss_fragments` goes up to 69 and a default seed has 49 fragments.
+- `gen_apworld_data.py` rewrote `gifts.lua` with LF line endings only; no change.

@@ -251,6 +251,9 @@ So only Ignis has a ready host on his own map. The others need a host chosen wit
 - Evan: the top of the Mobliz Shipyard, the empty map past the last lift (Adrastea's lift).
 - Lazarov: the Zoldaad Castle balcony (3160), behind the Throne Room Key (item 20021). The castle's door uid 5 leads to Evan's event map 5100 today.
 - Ignis 9023 (level 27, the Weapons Factory, 3130) and the second Aether (9045, level 46, the airship's deck at story 7000) are repeat fights of bosses already in the pool (9046 and 9017). Optional: Ignis has a host ready, Aether has none.
+- **The user (2026-12-07): Ignis 9023 in, as the Weapons Factory needs a boss; Aether 9045 stays out.**
+
+**Built in round 152 (mod 0.64.4, world 0.33.4): Ignis 9023, "Weapons Factory: Ignis"** (tier B, level 27, flag 1261, which no game row sets). The host is zone uid 28 (`CPP_MapGimmick_EventTrigger`, at 6442, 13709, 32), in the corridor before the east door; its own row, `C04_421_01` (story 4140), starts his second fight in the story (9024). Kind `list`, with Mt. Reizan's Ignis sprite (413). His group (unit 2010) has no lose event: the fight is meant to be won. The story's fight row `C04_418_02` adds no guest and no fixed party, and sets flag 40, which the shared fight row leaves off. His script (4190) only plays `C04_419_01`'s lines at the start, and the mod runs the fight without it.
 
 **Round 135 survey: fights seen by a flag or a counter.** These need no trigger rewrite, as their own chains run at story 8000. Like the Arena (built in round 135), each can be a boss location checked by what its win writes, with logic for its chain's places:
 - The espers: Ramuh (flag 92), Titan (96), Ifrit (94), Shiva (95), Bahamut (98), and Odin's Shadow by counter 17 at 30 (his win sets no flag). Their first steps are the rumour NPCs in the table below.
