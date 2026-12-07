@@ -30,20 +30,24 @@ QUEST_LOCATIONS = 31    # the quest log's 33, less two boss quests (round 133: t
 QUEST_SECOND_REWARDS = 17   # round 98: 9 quests give a second item or a vision, 8 give gil
 # Quest items the game never tests (docs/side_quests.md, section 2): out of the pool.
 QUEST_ONLY_ITEMS = (20020, 20023, 20024, 20025, 20026, 20027, 20028, 20029, 20030, 20031, 20032)
-CAVE_MASTERS, STORY_BOSSES, OPTIONAL_BOSSES = 15, 30, 4   # round 71: ten more; round 72: Behemoth out; round 121: Adrastea; round 134: seven more; round 152: Ignis 9023
+CAVE_MASTERS, STORY_BOSSES, OPTIONAL_BOSSES = 15, 32, 4   # round 71: ten more; round 72: Behemoth out; round 121: Adrastea; round 134: seven more; round 152: Ignis 9023; round 153: Leviathan, Lazarov
 ARENA_RANKS = 4   # round 135: one location per rank, behind arena_ranks
 # Round 135: the Chamber of Arms pedestals whose base weapon a location holds; round 136: two more,
 # whose weapons the merchant ships sell.
 ARMS_FIGHTS = 11   # round 137: Alpherg and Sadalsuud, from the Arena's battles
-ESPERS = 5        # round 136: Ramuh, Titan, Ifrit, Shiva, Odin's Shadow
+ESPERS = 6        # round 136: Ramuh, Titan, Ifrit, Shiva, Odin's Shadow; round 153: Bahamut
+QUEST_BOSSES = 9  # round 153: Gilgamesh's three fights and six character-quest bosses
+GENJI_REWARDS = 2  # round 153: Gilgamesh's Genji Gloves and Genji Armor
 FRAGMENT_BOSSES = (CAVE_MASTERS + STORY_BOSSES + OPTIONAL_BOSSES + ARENA_RANKS + ARMS_FIGHTS
-                   + ESPERS)   # round 97: every boss gives one
+                   + ESPERS + QUEST_BOSSES)   # round 97: every boss gives one
 ESPER_GROUPS = {int(b["key"].split(":")[1]) for b in BOSSES if b["kind"] == "esper"}
-# The bosses TestBosses turns on: all but the Chamber of Arms and the espers (their own tests).
-BOSSES_ON = [b for b in BOSSES if "weapon" not in b and b["kind"] != "esper"]
-FRAGMENTS_ON = [f for f in FRAGMENTS if "weapon" not in f and f["boss"] not in ESPER_GROUPS]
+QUEST_GROUPS = {int(b["key"].split(":")[1]) for b in BOSSES if b["kind"] == "quest"}
+# The bosses TestBosses turns on: all but the Chamber of Arms, the espers and the quest bosses
+# (their own tests).
+BOSSES_ON = [b for b in BOSSES if "weapon" not in b and b["kind"] not in ("esper", "quest")]
+FRAGMENTS_ON = [f for f in FRAGMENTS if "weapon" not in f and f["boss"] not in ESPER_GROUPS | QUEST_GROUPS]
 TITAN, ODIN, GAIA_HAMMER = 9909, 9913, "Gaia Hammer"
-ESPER_NAMES = ("Siren", "Ramuh", "Titan", "Ifrit", "Shiva", "Odin", "Carbuncle", "Leviathan")
+ESPER_NAMES = ("Siren", "Ramuh", "Titan", "Ifrit", "Shiva", "Odin", "Carbuncle", "Leviathan", "Bahamut")
 CARBUNCLE_QUEST = "Ruby Cave: Carbuncle"
 ELNATH, SHAULA = 9924, 9943   # the Tome's and the Cloak's pedestals
 SHIP_SALES = 4   # ship 5's radar part is left out
@@ -1338,11 +1342,11 @@ class TestData(FFResonanceTestBase):
 
     def test_bosses(self) -> None:
         # Round 137: a Chamber of Arms fight holds its awakened weapon, as a cave master its Magicite
-        self.assertEqual(sum(1 for b in BOSSES if b["vanilla"] is not None), CAVE_MASTERS + ARMS_FIGHTS)
+        self.assertEqual(sum(1 for b in BOSSES if b["vanilla"] is not None), CAVE_MASTERS + ARMS_FIGHTS + GENJI_REWARDS)
         kinds = [b["kind"] for b in BOSSES]
         self.assertEqual((kinds.count("cave"), kinds.count("story"), kinds.count("optional"), kinds.count("arena"),
-                          kinds.count("arms"), kinds.count("esper")),
-                         (CAVE_MASTERS, STORY_BOSSES, OPTIONAL_BOSSES, ARENA_RANKS, ARMS_FIGHTS, ESPERS))
+                          kinds.count("arms"), kinds.count("esper"), kinds.count("quest")),
+                         (CAVE_MASTERS, STORY_BOSSES, OPTIONAL_BOSSES, ARENA_RANKS, ARMS_FIGHTS, ESPERS, QUEST_BOSSES))
         self.assertEqual(len(FRAGMENTS), FRAGMENT_BOSSES)
         areas = {b["key"]: b["area"] for b in BOSSES}
         self.assertEqual((areas[f"boss:{MARAUDER}"], areas[f"boss:{LIQUID_THUNDER}"]), ("Lanzelt", "Dirnado"))
@@ -1587,7 +1591,8 @@ class TestArena(FFResonanceTestBase):
         self.assertEqual(rank_2_rule(self.multiworld.state), rank_2.can_reach(self.multiworld.state))
 
     def test_the_fragments_needed_are_no_more_than_the_seed_has(self) -> None:
-        self.assertEqual(self.world.final_boss_fragments, FRAGMENT_BOSSES - ARENA_RANKS - ARMS_FIGHTS - ESPERS + 2)
+        self.assertEqual(self.world.final_boss_fragments,
+                         FRAGMENT_BOSSES - ARENA_RANKS - ARMS_FIGHTS - ESPERS - QUEST_BOSSES + 2)
 
 
 class TestChamberOfArms(FFResonanceTestBase):
@@ -1669,6 +1674,61 @@ class TestEspers(FFResonanceTestBase):
     def test_carbuncle_quest_is_a_location_in_olderion(self) -> None:
         location = self.multiworld.get_location(CARBUNCLE_QUEST, self.player)
         self.assertEqual(location.parent_region.name, "Olderion")
+
+
+class TestBahamut(FFResonanceTestBase):
+    """Round 153: Bahamut's chain starts once flags 91 to 97 are on, so his fight needs the other
+    esper fights, the Gaia Hammer for Titan, Carbuncle's and Leviathan's quests, and the Airship."""
+    options = {"include_bosses": True, "include_espers": True, "start_with_airship": False}
+
+    def test_bahamut_needs_titan_and_the_airship(self) -> None:
+        bahamut = self.multiworld.get_location("Airship: Bahamut", self.player)
+        self.collect_all_but([GAIA_HAMMER])
+        self.assertFalse(bahamut.can_reach(self.multiworld.state), "Titan's rock needs the hammer")
+        self.collect_by_name([GAIA_HAMMER])
+        self.assertTrue(bahamut.can_reach(self.multiworld.state))
+        self.remove_by_name(["Airship"])
+        self.assertFalse(bahamut.can_reach(self.multiworld.state))
+
+
+class TestQuestBosses(FFResonanceTestBase):
+    """Round 153 (the user): Gilgamesh's three fights and the character-quest bosses."""
+    options = {"include_bosses": True, "include_quest_bosses": True, "start_with_airship": False}
+
+    def fight(self, group):
+        name = next(b["name"] for b in BOSSES if b["key"] == f"boss:{group}")
+        return self.multiworld.get_location(name, self.player)
+
+    def test_every_quest_boss_is_a_location_with_a_fragment(self) -> None:
+        names = {loc.name for loc in self.multiworld.get_locations(self.player)}
+        for group in QUEST_GROUPS:
+            name = self.fight(group).name
+            self.assertIn(f"{name} - Crystal Fragment", names)
+        self.assertEqual(self.world.fill_slot_data()["include_quest_bosses"], 1)
+
+    def test_the_genji_rewards_are_in_the_pool(self) -> None:
+        pool = [i.name for i in self.multiworld.itempool if i.player == self.player]
+        self.assertEqual((pool.count("Genji Gloves"), pool.count("Genji Armor")), (1, 1))
+
+    def test_gilgamesh_on_the_deck_needs_his_quest_steps(self) -> None:
+        """The deck needs the Airship, and his earlier steps Lanzelt, Olderion and Zoldaad."""
+        deck = self.fight(9140)
+        self.collect_all_but(["Zoldaad Unlock"])
+        self.assertFalse(deck.can_reach(self.multiworld.state))
+        self.collect_by_name(["Zoldaad Unlock"])
+        self.assertTrue(deck.can_reach(self.multiworld.state))
+        self.remove_by_name(["Airship"])
+        self.assertFalse(deck.can_reach(self.multiworld.state))
+
+
+class TestQuestBossesOff(FFResonanceTestBase):
+    options = {"include_bosses": True}
+
+    def test_no_quest_boss_and_no_genji(self) -> None:
+        names = {loc.name for loc in self.multiworld.get_locations(self.player)}
+        self.assertFalse([b["name"] for b in BOSSES if b["kind"] == "quest" and b["name"] in names])
+        pool = [i.name for i in self.multiworld.itempool if i.player == self.player]
+        self.assertNotIn("Genji Armor", pool)
 
 
 class TestEspersOff(FFResonanceTestBase):

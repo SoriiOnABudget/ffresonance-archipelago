@@ -2232,6 +2232,8 @@ local function talkTable(name, parents)
       SubEv_Dng_06Zol_44_GimEv_03_B = { ObtainItemList = { { ID = 20021, Num = 1 } } },
       SubEv_Dng_06Zol_44_GimEv_04 = { ObtainItemList = { { ID = 20, Num = 1 } } },
       Arena_RankRewardGet2_First = { ObtainItemList = { { ID = 29001, Num = 1 }, { ID = 10499, Num = 1 }, { ID = -1, Num = 2000 } } },
+      SubEv_C09_Gilgamesh_08 = { ObtainItemList = { { ID = 12096, Num = 1 } } },
+      SubEv_C09_Gilgamesh_17 = { ObtainItemList = { { ID = 11396, Num = 1 } } },
       ["12Arms_02Blade_1stAwake_Victory"] = { ObtainItemList = { { ID = 10299, Num = 1 } } },
       ["12Arms_04Hammer_1stAwake_Victory"] = { ObtainItemList = { { ID = 10498, Num = 1 } } },
       ["12Arms_01Sword_1stAwake_Victory"] = { ObtainItemList = { { ID = 10199, Num = 1 } } },
@@ -2327,6 +2329,12 @@ assert L.eval("G.RowItemToStandIn(G.GAIA_HAMMER.rows, G.GAIA_HAMMER.item)") == 2
 for table in ("cdtTalk", "gimTalk"):
     ids = [L.eval(f"{table}.rows.Arena_RankRewardGet2_First.ObtainItemList[{i}].ID") for i in (1, 2, 3)]
     assert ids == [PROOF, STAND_IN, GIL], (table, ids)
+# Round 153: with the quest bosses on, Gilgamesh's Genji Gloves and Genji Armor rows give the stand-in
+assert L.eval("G.GilgameshRewardsPatch()") == 4, "two rows, both tables"
+for table in ("cdtTalk", "gimTalk"):
+    for row in ("SubEv_C09_Gilgamesh_08", "SubEv_C09_Gilgamesh_17"):
+        assert L.eval(f"{table}.rows.{row}.ObtainItemList[1].ID") == STAND_IN, (table, row)
+assert L.eval("G.GilgameshRewardsPatch()") == 0, "nothing to write the second time"
 # Round 137: a Chamber of Arms win row gives the stand-in for its awakened weapon, but only where the
 # fight is a location: the Hammer's needs the radar treasures, the Cuirass's Arena rank 2
 RAGNAROK, CUIRASS_AWAKENED, HAMMER_AWAKENED = 10199, 11399, 10498
@@ -4326,7 +4334,7 @@ assert L.eval("#dlgBox.kids") == 0 and L.eval("(G.ChestPopupRetag(dlgWidget))") 
 
 # Round 148 (the user): with the espers as items, "You can now summon" is made see-through in its
 # SetDialogTag hook and closed on the next fast tick, then made opaque again for the game's next use.
-# Bahamut's stays (he is not an item), as does every other dialog.
+# Round 153: Bahamut's too, as he is an item now; every other dialog stays.
 L.execute("""
 local function hookTag(name) return { get = function() return { TagName = FName(name) } end } end
 summonTag, bahamutTag, otherTag = hookTag("UI.Dialog.Box.Event.Summon_Ramuh"),
@@ -4339,7 +4347,7 @@ dialogLib.closed = {}
 function dialogLib:CloseDialog(now) self.closed[#self.closed + 1] = now; self.active = false end
 says = {}
 """)
-assert L.eval("G.SummonPopupHide(summonDlg, bahamutTag)") is None and L.eval("G.SummonPopupHide(summonDlg, otherTag)") is None
+assert L.eval("G.SummonPopupName(bahamutTag)") == "Bahamut" and L.eval("G.SummonPopupHide(summonDlg, otherTag)") is None
 assert L.eval("G.SummonPopupClose(say)") is None and L.eval("#dialogLib.closed") == 0, "nothing hidden, nothing closed"
 assert L.eval("G.SummonPopupHide(summonDlg, summonTag)") == "Ramuh" and L.eval("summonDlg.opacity") == 0
 L.execute("dialogLib.active = true")
@@ -4462,3 +4470,56 @@ assert [L.eval(f"trophyAsset.QuestCompleteProgressList[{i}].Value") for i in (1,
 assert L.eval("next(G.CHARA_TROPHY.values)") is None
 L.execute("_restoreTrophy()")
 print("character quest trophy: ok")
+
+# Round 153: ffrap_hosts lists the map's zones and doors with their places and event rows, and
+# the player's place, to choose a host for a boss on a map the dump has no actors for.
+SHIPYARD_TOP, ZONE_UID = 3062, 7
+L.execute(f"""
+local prevFAO, prevPose, prevMap = FindAllOf, G.PlayerPose, G.CurrentMap
+local function actor(fields)
+  fields.IsValid = function() return true end
+  fields.HasAnyFlags = function() return false end
+  fields.HasAnyInternalFlags = function() return false end
+  return fields
+end
+hostZone = actor({{ m_UniqueId = {ZONE_UID}, m_GimmickCondition = 1,
+  K2_GetActorLocation = function() return {{ X = 100, Y = 200, Z = 30 }} end,
+  m_EventList = {{ {{ EventId = FName("C04_430_01"), Condition = "!{{flag:5}}" }} }} }})
+hostDoor = actor({{ m_UniqueId = 2, K2_GetActorLocation = function() return {{ X = 0, Y = 0, Z = 0 }} end,
+  mTransitionDataList = {{ {{ mapId = 3061, pointId = 4, FlagCondition = "", EventList = {{}} }} }} }})
+FindAllOf = function(c)
+  if c == "CPP_MapGimmick_EventTrigger" then return {{ hostZone }} end
+  if c == "BP_MapTransitionTrigger_C" then return {{ hostDoor }} end
+  return nil
+end
+G.PlayerPose = function() return {{ x = 110, y = 190, z = 32, class = "BP_MapUnit_Player_C" }} end
+G.CurrentMap = function() return {SHIPYARD_TOP} end
+hostLines = {{}}
+hostCount = G.ListMapHosts(G.HOST_CLASSES, function(line) hostLines[#hostLines + 1] = line end)
+FindAllOf, G.PlayerPose, G.CurrentMap = prevFAO, prevPose, prevMap
+""")
+lines = list(L.eval("hostLines").values())
+assert L.eval("hostCount") == 2 and lines[0] == f"map {SHIPYARD_TOP}, player 110, 190, 32 (BP_MapUnit_Player_C)", lines
+assert f"uid {ZONE_UID}" in lines[1] and "at 100, 200, 30" in lines[1] and "m_EventList [C04_430_01 if !{flag:5}]" in lines[1], lines[1]
+assert "door 1: map 3061 point 4 []" in lines[2], lines[2]
+print("map hosts: ok")
+
+# Round 153: ffrap_bossat moves a boss's `host` zone to the player, for this session, and logs where.
+ZOLDAAD_CASTLE, LAZAROV, BALCONY = 3160, 9029, (30000, 16700, 3540)
+L.execute(f"""
+local prevPose, prevMap, prevSync = G.PlayerPose, G.CurrentMap, G.SyncStoryBossTrigger
+G.PlayerPose = function() return {{ x = {BALCONY[0]}, y = {BALCONY[1]}, z = {BALCONY[2]} }} end
+G.CurrentMap = function() return {ZOLDAAD_CASTLE} end
+G.SyncStoryBossTrigger = function() return true, "synced" end
+bossAt = G.BossAt()
+for _, boss in ipairs(G.STORY_BOSSES_ON[{ZOLDAAD_CASTLE}]) do
+  if boss.group == {LAZAROV} then lazarovMove = boss.move; boss.move = nil end
+end
+G.CurrentMap = function() return 3150 end
+bossAtNone, bossAtWhy = G.BossAt()
+G.PlayerPose, G.CurrentMap, G.SyncStoryBossTrigger = prevPose, prevMap, prevSync
+""")
+assert L.eval("bossAt") == f"group {LAZAROV} zone 7 to 30000, 16700, 3540 | synced", L.eval("bossAt")
+assert L.eval("lazarovMove.uid") == 7 and L.eval("lazarovMove.at.Z") == BALCONY[2] and L.eval("lazarovMove.size") is None
+assert L.eval("bossAtNone") is None and L.eval("bossAtWhy") == "no boss with a movable zone on map 3150"
+print("boss at: ok")

@@ -270,6 +270,7 @@ class FFResonanceContext(BaseContext):
         wanted.append(("cfg", "arena", int(slot_data.get("arena_ranks", 0))))
         wanted.append(("cfg", "arms", int(bool(slot_data.get("include_chamber_of_arms")))))
         wanted.append(("cfg", "espers", int(bool(slot_data.get("include_espers")))))
+        wanted.append(("cfg", "questbosses", int(bool(slot_data.get("include_quest_bosses")))))
         wanted.append(("cfg", "esperitems", int(bool(slot_data.get("esper_items")))))
         wanted.append(("cfg", "ships", int(bool(slot_data.get("include_merchant_ships")))))
         wanted.append(("cfg", "shops", int(bool(slot_data.get("shopsanity")))))

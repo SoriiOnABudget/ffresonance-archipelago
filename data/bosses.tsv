@@ -68,3 +68,15 @@ group	flag	map	kind	name	reward	win_row	round	note	area	tier	level
 9957	901	3290	arms	Alpherg	10199	12Arms_01Sword_1stAwake_Victory	137	First awakening of the Ancient Greatsword (10198), the Arena's Fledgling Battle 3 first-time reward; its win sets flag 901 and gives Ragnarok (10199)		D	50
 9954	909	3290	arms	Sadalsuud	11399	12Arms_09HeavyArmor_1stAwake_Victory	137	First awakening of the Ancient Cuirass (11398), the Arena's Brawler Battle 5 first-time reward; its win sets flag 909 and gives its awakened armour (11399)		D	50
 9023	1261	3130	story	Ignis		Gim_EV_Majipot_Delete_02	152	Zone uid 28 (C04_421_01, Ignis's second fight in the story) rewritten to !{flag:1261}; his first fight (unit 2010, absorbs fire, weak to water); the user: the Weapons Factory needs a boss		B	27
+9914	98	20001	esper	Bahamut		Summon700_Bahamut_04	153	The airship's cabin starts his chain once flags 91 to 97 are on (00Com_01's startupEventList); an NPC on the airship then; the win sets flag 98. No weakness		D	50
+9139		3030	quest	Gilgamesh		SubEv_C09_Gilgamesh_03	153	A trap chest in Siren's Tower; counter 54 at 10. No weakness		A	11
+9140		20002	quest	Gilgamesh	12096	SubEv_C09_Gilgamesh_08	153	An NPC on the airship's deck; counter 54 at 40; gives the Genji Gloves. No weakness		C	40
+9141		1000	quest	Gilgamesh	11396	SubEv_C09_Gilgamesh_17	153	An NPC on the world map; counter 54 at 80; gives the Genji Armor. No weakness		C	45
+9901		1000	quest	Adamandelion		ChrEv_0020_003_01	153	The Twin Titleholders; counter 2 at 30. Weak to ice		C	48
+9902		20001	quest	Typhon		ChrEv_0040_005_01	153	Beyond the Blue, on the airship; counter 4 at 40. Weak to ice, halves wind		B	35
+9906		1000	quest	Sahagin		ChrEv_0050_004_02	153	Nichol's Duty; counter 5 at 40. Weak to lightning, absorbs water		C	40
+9095		3121	quest	True Form		ChrEv_0410_007_01	153	The Call from Beyond; counter 36 at 60, as the quest's reward. Weak to ice and light		B	32
+9119	321	1000	quest	Blood Dragon		SubEv_C03_TreatmentGirl_03_02	153	Medicinal Mission; his win sets flag 321 (other rows also move counter 41 to 40). Weak to fire, halves ice		B	28
+9134		10030	quest	Ashasaur		ChrEv_0420_003_02	153	The Admirable Apprentice; counter 47 at 40. Weak to fire and light, halves earth		C	47
+9021	1262	2080	story	Leviathan		Gim_EV_Majipot_Delete_02	153	Lake Dorr's interact point uid 1 (FEV_Town_05Old_20_Rain) rewritten to !{flag:1262}; the user: by the lake, near the shore. Weak to lightning, halves water (the Orbs of Light: weak to fire)		B	23
+9029	1263	3160	story	Lazarov		Gim_EV_Majipot_Delete_03	153	Zone uid 7 (C04_430_01) on the castle's event level, with fight row C05_Library_EncountA; the user: the castle balcony, behind the Throne Room Key. Weak to earth		B	30

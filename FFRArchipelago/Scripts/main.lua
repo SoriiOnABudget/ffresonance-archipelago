@@ -546,7 +546,7 @@ local function newSession(key)
     seedCfg.quests, seedCfg.quest2, seedCfg.goal, seedCfg.checks, seedCfg.hidequests = nil, nil, nil, nil, nil
     seedCfg.forge, seedCfg.keyitems, seedCfg.server, seedCfg.player = nil, nil, nil, nil
     seedCfg.partymembers, seedCfg.visions, seedCfg.arena, seedCfg.arms, seedCfg.shops = nil, nil, nil, nil, nil
-    seedCfg.espers, seedCfg.esperitems, seedCfg.ships = nil, nil, nil
+    seedCfg.espers, seedCfg.esperitems, seedCfg.ships, seedCfg.questbosses = nil, nil, nil, nil
     game.blankRadarParts, game.blankAdamantite = false, false
     if save.apObj ~= nil and save.apObj == save.obj and save.autoDone then save.reskip = true end
     save.obj = nil     -- judge the loaded save again for this session
@@ -599,7 +599,8 @@ local function readInbox(initial)
             seedCfg.hidequests = f[3] == "1"
         elseif f[1] == "cfg" and f[2] == "forge" then
             seedCfg.forge = f[3] == "1"
-        elseif f[1] == "cfg" and (f[2] == "arena" or f[2] == "arms" or f[2] == "espers" or f[2] == "esperitems" or f[2] == "ships" or f[2] == "shops") then
+        elseif f[1] == "cfg" and (f[2] == "arena" or f[2] == "arms" or f[2] == "espers" or f[2] == "esperitems" or f[2] == "ships" or f[2] == "shops"
+            or f[2] == "questbosses") then
             seedCfg[f[2]] = tonumber(f[3]) or 0
         elseif f[1] == "cfg" and f[2] == "keyitems" then
             seedCfg.keyitems = f[3] == "1"
@@ -2140,8 +2141,8 @@ state.welcomeText = function()
     local ranks = seedCfg.arena or 0
     if ranks >= 1 then on[#on + 1] = ranks == 1 and "the Arena (rank 1)" or ("the Arena (ranks 1 to " .. ranks .. ")")
     else off[#off + 1] = "the Arena" end
-    for _, k in ipairs({ { "arms", "the Chamber of Arms" }, { "espers", "espers" }, { "ships", "merchant ships" },
-                         { "shops", "shops" } }) do
+    for _, k in ipairs({ { "arms", "the Chamber of Arms" }, { "espers", "espers" }, { "questbosses", "quest bosses" },
+                         { "ships", "merchant ships" }, { "shops", "shops" } }) do
         local list = (seedCfg[k[1]] or 0) >= 1 and on or off
         list[#list + 1] = k[2]
     end
@@ -2686,6 +2687,10 @@ local function tick()
                     log("espers: " .. tostring(written) .. " summons taken out of their rows (both Finas, each table)" .. (okRows and "" or " (failed)"))
                 end
                 if newSave then state.arenaPatch() end
+                if newSave and (seedCfg.questbosses or 0) >= 1 then
+                    local okGil, written = pcall(game.GilgameshRewardsPatch)
+                    log("quest bosses: " .. tostring(written) .. " Gilgamesh rewards give the stand-in" .. (okGil and "" or " (failed)"))
+                end
                 if newSave and (seedCfg.arms or 0) >= 1 then
                     local okArms, written = pcall(game.ArmsRewardsPatch, seedCfg)
                     log("arms: " .. tostring(written) .. " awakened weapons give the stand-in" .. (okArms and "" or " (failed)"))
@@ -3640,6 +3645,27 @@ command("ffrap_find", function(p)
     local n = game.FindNames(text, function(line) f:write(line, "\n") end)
     f:close()
     notify("find_" .. name .. ".txt: " .. n .. " matches")
+end)
+
+-- Round 153: ffrap_hosts [class ...]: the current map's zones, doors, NPCs and lifts, with their
+-- places and event rows, and the player's place, to hosts_<map>.txt.
+command("ffrap_hosts", function(p)
+    local mapId = tostring(game.CurrentMap())
+    local f = io.open(MOD_DIR .. "hosts_" .. mapId .. ".txt", "w")
+    if not f then
+        notify("Could not write hosts_" .. mapId .. ".txt")
+        return
+    end
+    local n = game.ListMapHosts((p and p[1]) and p or game.HOST_CLASSES, function(line) f:write(line, "\n") end)
+    f:close()
+    notify("hosts_" .. mapId .. ".txt: " .. n .. " actors")
+end)
+
+-- Round 153: ffrap_bossat, standing where a boss should be: moves its zone there (Lazarov, Leviathan).
+command("ffrap_bossat", function()
+    local detail, why = game.BossAt(log)
+    log("boss at: " .. tostring(detail or why))
+    notify("Boss at: " .. tostring(detail or why))
 end)
 
 command("ffrap_functions", function(p)

@@ -16,9 +16,10 @@ Universal Tracker is supported if you want to check what is currently in logic w
 
 Known work in progress:
 - A few NPCs and pickup spots that hold key items or visions in the base game are not shuffled locations yet and still give their normal contents, so you may get a key item or vision you already received from the multiworld. A quest's own fetch items (Ruby Fragments and the like) also stay where they are.
-- Espers come the way the base game gives them. Siren comes from beating her (with `include_bosses` off, you start with her). With `include_espers` on, every esper but Bahamut is an item in the pool instead, and Carbuncle's quest (the Ruby Fragments) is a location.
+- Espers come the way the base game gives them. Siren comes from beating her (with `include_bosses` off, you start with her). With `include_espers` on, every esper is an item in the pool instead (Bahamut too, from round 153), and Carbuncle's quest (the Ruby Fragments) is a location.
 - The Arena's ranks can be locations with `arena_ranks`, and seven Chamber of Arms fights with `include_chamber_of_arms` (both off by default; round 135).
-- The espers (Ramuh, Titan, Ifrit, Shiva, Odin's Shadow) can be locations with `include_espers`, and the merchant ships' sales with `include_merchant_ships` (both off by default; round 136). With the espers on, the Gaia Hammer is in the pool and the Arena no longer gives it. Keep the hammer in the bag for Titan's rock. A ship's sale still costs its gil.
+- The espers (Ramuh, Titan, Ifrit, Shiva, Odin's Shadow, and Bahamut from round 153) can be locations with `include_espers`, and the merchant ships' sales with `include_merchant_ships` (both off by default; round 136). Bahamut shows up on the airship once the other espers' fights and quests are done.
+- Gilgamesh's three fights and the character-quest bosses (Adamandelion, Typhon, Sahagin, the Phantom Train, Blood Dragon, Ashasaur) can be locations with `include_quest_bosses` (off by default; round 153). Each needs its quest's earlier steps, and Gilgamesh's Genji Gloves and Genji Armor go into the pool. With the espers on, the Gaia Hammer is in the pool and the Arena no longer gives it. Keep the hammer in the bag for Titan's rock. A ship's sale still costs its gil.
 
 ## Installing a release
 

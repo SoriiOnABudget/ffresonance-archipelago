@@ -68,7 +68,8 @@ class FFResonanceLocation(Location):
 
 def chosen_bosses(world: FFResonanceWorld) -> list[dict]:
     """The boss locations the options turn on: the Arena's ranks up to arena_ranks, the Chamber of
-    Arms' fights whose base weapon a chosen location holds (round 135), and the espers (round 136)."""
+    Arms' fights whose base weapon a chosen location holds (round 135), the espers (round 136),
+    and Gilgamesh and the character-quest bosses (round 153)."""
     ranks = world.options.arena_ranks.value
     weapons = {loc["vanilla"] for loc in CHESTS} | {b["vanilla"] for b in ARENA_BATTLES if b["arena"] <= ranks}
     if world.options.include_radar_treasures:
@@ -76,7 +77,9 @@ def chosen_bosses(world: FFResonanceWorld) -> list[dict]:
     if world.options.include_merchant_ships:
         weapons |= {loc["vanilla"] for loc in SHIPS}
     arms, espers = world.options.include_chamber_of_arms, world.options.include_espers
+    quests = world.options.include_quest_bosses
     return [b for b in BOSSES if b.get("arena", 0) <= ranks and (b["kind"] != "esper" or espers)
+            and (b["kind"] != "quest" or quests)
             and ("weapon" not in b or (arms and b["weapon"] in weapons))]
 
 

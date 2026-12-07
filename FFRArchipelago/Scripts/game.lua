@@ -3147,6 +3147,8 @@ G.BOSSES = {
     { group = 9051, flag = 1260 },
     -- Round 152: Ignis's first fight, in the Weapons Factory.
     { group = 9023, flag = 1261 },
+    -- Round 153: Leviathan in Lake Dorr, and Lazarov in Zoldaad Castle.
+    { group = 9021, flag = 1262 }, { group = 9029, flag = 1263 },
     -- Round 135: bosses behind an option, sent when the seed's `cfg <option>` is at least `need`,
     -- and left to their own scaling. A boss whose win sets no flag is won once its counter
     -- (`progress`) reaches `value` (round 136). The Arena's ranks, each by its first clear's flag and keyed
@@ -3166,6 +3168,19 @@ G.BOSSES = {
     { group = 9908, flag = 92, option = "espers", need = 1 }, { group = 9909, flag = 96, option = "espers", need = 1 },
     { group = 9910, flag = 94, option = "espers", need = 1 }, { group = 9911, flag = 95, option = "espers", need = 1 },
     { group = 9913, progress = 17, value = 30, option = "espers", need = 1 },
+    -- Round 153: Bahamut, whose chain the airship's cabin starts once flags 91 to 97 are on.
+    { group = 9914, flag = 98, option = "espers", need = 1 },
+    -- Round 153 (the user): Gilgamesh's three fights and the character-quest bosses, by what their
+    -- wins write. Blood Dragon by his flag, as other rows also move Medicinal Mission to 40.
+    { group = 9139, progress = 54, value = 10, option = "questbosses", need = 1 },
+    { group = 9140, progress = 54, value = 40, option = "questbosses", need = 1 },
+    { group = 9141, progress = 54, value = 80, option = "questbosses", need = 1 },
+    { group = 9901, progress = 2, value = 30, option = "questbosses", need = 1 },
+    { group = 9902, progress = 4, value = 40, option = "questbosses", need = 1 },
+    { group = 9906, progress = 5, value = 40, option = "questbosses", need = 1 },
+    { group = 9095, progress = 36, value = 60, option = "questbosses", need = 1 },
+    { group = 9119, flag = 321, option = "questbosses", need = 1 },
+    { group = 9134, progress = 47, value = 40, option = "questbosses", need = 1 },
 }
 -- Win rows whose own reward is the location's item now: the 15 cave masters' Magicite, and
 -- Sephiroth's vision.
@@ -3278,7 +3293,22 @@ G.STORY_BOSSES = {
     -- Alluvion, Water Shrine
     [3110] = { group = 9061, flag = 1254, event = "C03_326_01", kind = "data", sprite = { battle = 411, anim = "idle" } },
     -- The Emperor of Zoldaad, at the throne room's door (the Throne Room Key in logic)
-    [3160] = { group = 9027, flag = 1255, event = "C04_432_01", kind = "data", sprite = { battle = 426, anim = "idle" } },
+    -- Round 153 (the user): Lazarov in the castle too, past the Throne Room Key, on zone uid 7 of
+    -- the event level (C04_430_01, story 4200), with fight and win rows of his own, as Guardian
+    -- has. `host` is the zone `ffrap_bossat` moves: where the balcony is, the test round says.
+    [3160] = {
+        { group = 9027, flag = 1255, event = "C04_432_01", kind = "data", sprite = { battle = 426, anim = "idle" } },
+        { group = 9029, flag = 1263, event = "C04_430_01", kind = "list", class = "BP_MapGimmick_EventTrigger_C",
+          field = "m_EventList", fight = "C05_Library_EncountA", win = "Gim_EV_Majipot_Delete_03", host = 7,
+          nowalk = true, sprite = { battle = 415, anim = "idle" } },
+    },
+    -- Round 153 (the user): Leviathan in Lake Dorr, by the lake. The town has no zone, so his host
+    -- is the interact point uid 1 (at -43266, 1037), whose first row is a line of Rain's
+    -- (FEV_Town_05Old_20_Rain); its second, a step of counter 3's quest at 40, stays. Where the
+    -- shore is, the test round says (`ffrap_bossat`).
+    [2080] = { group = 9021, flag = 1262, event = "FEV_Town_05Old_20_Rain", kind = "list",
+               class = "CPP_MapGimmick_InteractEventTrigger", field = "m_EventList", host = 1,
+               sprite = { battle = 459, anim = "idle" } },
     -- Byblos, Arcane Library: the bookshelf shows only at story 5108, so `show` shows it. His
     -- sprite stood in the shelves (round 137): `shift` brings it towards the camera, which looks
     -- along +Y (the save point, 470 lower in Y, drew nearer the screen's bottom).
@@ -3694,6 +3724,15 @@ function G.ThroneKeyRowsPatch() return G.RowItemToStandIn(G.THRONE_KEY.rows, G.T
 -- Round 136: with the espers on, the Gaia Hammer is in the pool, and Titan's rock asks for exactly
 -- one ({item:10499}==1). The Arena's rank 2 first clear gives the stand-in in its place.
 G.GAIA_HAMMER = { item = 10499, rows = { Arena_RankRewardGet2_First = true } }
+-- Round 153: with the quest bosses on, Gilgamesh's Genji Gloves and Genji Armor are in the pool, and
+-- his win rows give the stand-in, which brings the pop-up the mod writes.
+G.GILGAMESH_REWARDS = { { item = 12096, rows = { SubEv_C09_Gilgamesh_08 = true } },
+                        { item = 11396, rows = { SubEv_C09_Gilgamesh_17 = true } } }
+function G.GilgameshRewardsPatch()
+    local written = 0
+    for _, reward in ipairs(G.GILGAMESH_REWARDS) do written = written + G.RowItemToStandIn(reward.rows, reward.item) end
+    return written
+end
 
 -- Shopsanity (round 138, the user): every slot of a shop open at story 8000 is a location
 -- (`shops.lua`, generated). The save keeps a record per shop and item for an item with a limit
@@ -5250,11 +5289,98 @@ function G.MoveZone(a, move, step)
     local at = a:K2_GetActorLocation()
     local off = math.abs(at.X - move.at.X) + math.abs(at.Y - move.at.Y) + math.abs(at.Z - move.at.Z)
     if off < 1 then return string.format("zone %d in place", move.uid) end
-    step(string.format("story boss: zone %d K2_SetActorLocation %d, %d, %d and SetActorScale3D", move.uid, move.at.X, move.at.Y, move.at.Z))
+    step(string.format("story boss: zone %d K2_SetActorLocation %d, %d, %d", move.uid, move.at.X, move.at.Y, move.at.Z))
     a:K2_SetActorLocation(move.at, false, {}, true)
-    a:SetActorScale3D(move.size)
+    if move.size then
+        step("story boss: SetActorScale3D")
+        a:SetActorScale3D(move.size)
+    end
     local now = a:K2_GetActorLocation()
     return string.format("zone %d moved from %.0f, %.0f, %.0f to %.0f, %.0f, %.0f", move.uid, at.X, at.Y, at.Z, now.X, now.Y, now.Z)
+end
+
+-- Round 153: a boss whose spot is not known off-line (Lazarov's balcony, Leviathan's shore) names
+-- its zone in `host`. `ffrap_bossat` moves that zone and the boss's sprite to the player and logs the
+-- spot for `move`. The move holds until the game restarts.
+function G.BossAt(say)
+    local pose, why = G.PlayerPose()
+    if not pose then return nil, why end
+    local moved = {}
+    for _, boss in ipairs(G.STORY_BOSSES_ON[G.CurrentMap()] or {}) do
+        if boss.host then
+            boss.move = { uid = boss.host, at = { X = pose.x, Y = pose.y, Z = pose.z }, size = boss.move and boss.move.size }
+            local path = G.BOSS_SPRITE.spawned[boss.group]
+            local live = path and Find(path)
+            if live and Alive(live) then pcall(function() live:K2_DestroyActor() end) end
+            G.BOSS_SPRITE.spawned[boss.group] = nil
+            moved[#moved + 1] = string.format("group %d zone %d to %.0f, %.0f, %.0f", boss.group, boss.host, pose.x, pose.y, pose.z)
+        end
+    end
+    if #moved == 0 then return nil, "no boss with a movable zone on map " .. tostring(G.CurrentMap()) end
+    local _, detail = G.SyncStoryBossTrigger(say)
+    return table.concat(moved, "; ") .. " | " .. tostring(detail)
+end
+
+-- Round 153: hosts for bosses on maps the dump has no actors for (the Mobliz Shipyard's top, 3062)
+-- or no zone where the user wants the boss (Lake Dorr's shore). `ffrap_hosts` lists every zone,
+-- door, NPC and lift on the current map with its place and event rows, and the player's place.
+-- Whether FindAllOf also returns a native class's Blueprint children is not known, so both are
+-- listed: an actor can show twice.
+G.HOST_CLASSES = {
+    "CPP_MapGimmick_EventTrigger", "BP_MapGimmick_EventTrigger_C", "CPP_MapGimmick_InteractEventTrigger",
+    "BP_MapGimmick_InteractEventTrigger_C", "BP_MapTransitionTrigger_C", "BP_MapUnit_NPC_C", "BP_MapUnit_NPC_Field_C",
+    "BP_MapGimmick_Floor_Elevator_Interact_C", "BP_MapGimmick_Floor_Elevator_Interact_002_C",
+}
+
+function G.ListMapHosts(classes, out)
+    local function when(condition)
+        local text = ObjText(condition)
+        return text ~= "" and (" if " .. text) or ""
+    end
+    local function events(list)
+        local rows = {}
+        for i = 1, #list do rows[#rows + 1] = ObjText(list[i].EventId) .. when(list[i].Condition) end
+        return table.concat(rows, ", ")
+    end
+    local pose = G.PlayerPose()
+    out(string.format("map %s, player %s", tostring(G.CurrentMap()),
+        pose and string.format("%.0f, %.0f, %.0f (%s)", pose.x, pose.y, pose.z, pose.class) or "?"))
+    local n = 0
+    for _, cls in ipairs(classes) do
+        local ok, all = pcall(FindAllOf, cls)
+        for _, a in ipairs(ok and all or {}) do
+            if Alive(a) then
+                n = n + 1
+                local parts = { cls }
+                pcall(function() parts[#parts + 1] = a:GetClass():GetFName():ToString() end)
+                pcall(function() parts[#parts + 1] = "uid " .. Int(a.m_UniqueId) end)
+                pcall(function() parts[#parts + 1] = "unit " .. Int(a.m_MapUnitId) end)
+                pcall(function()
+                    local at = a:K2_GetActorLocation()
+                    parts[#parts + 1] = string.format("at %.0f, %.0f, %.0f", at.X, at.Y, at.Z)
+                end)
+                pcall(function() parts[#parts + 1] = "condition " .. Int(a.m_GimmickCondition) end)
+                for _, field in ipairs({ "m_EventList", "m_EventList2" }) do
+                    pcall(function() parts[#parts + 1] = field .. " [" .. events(a[field]) .. "]" end)
+                end
+                pcall(function()
+                    local d = a.mTransitionDataList
+                    for i = 1, #d do
+                        parts[#parts + 1] = string.format("door %d: map %d point %d%s [%s]", i, Int(d[i].mapId),
+                            Int(d[i].pointId), when(d[i].FlagCondition), events(d[i].EventList))
+                    end
+                end)
+                pcall(function()
+                    local list = a.m_EventSettings.EventList
+                    for i = 1, #list do
+                        parts[#parts + 1] = "talk " .. i .. when(list[i].Condition) .. " [" .. events(list[i].EventList) .. "]"
+                    end
+                end)
+                out(table.concat(parts, " | "))
+            end
+        end
+    end
+    return n
 end
 
 -- An esper in the summon menu is an ability on both Finas (units 1003 and 1006), with the summon
@@ -5262,11 +5388,12 @@ end
 -- does nothing (round 46). Round 143 (the user): with the espers on, Siren and the five esper
 -- fights' summons are items, and their win rows (`rows`, row -> the summon it adds) add none.
 -- Part two: Carbuncle's and Leviathan's too, from their quests' last rows; Carbuncle's quest is a
--- location by its flag (`locations`), Leviathan's is Nichol's Duty. `all`: Bahamut's too.
+-- location by its flag (`locations`), Leviathan's is Nichol's Duty. `all`: Bahamut's too. Round 153: Bahamut's
+-- win row (his fight a location with the espers on) adds the command in place of his summon too.
 G.ESPER = { units = { 1003, 1006 }, command = 6, siren = 430980, sirenBoss = 3030,
             rows = { Summon620_Ramuh_03 = 431010, Summon680_Titan_04_01 = 431040, Summon630_Ifrit_04_01 = 430990,
                      Summon640_Shiva_03_01 = 431000, Summon670_Odin_04 = 431030, Summon660_Carbuncle_05 = 431020,
-                     ChrEv_0050_006_01 = 431060 },
+                     ChrEv_0050_006_01 = 431060, Summon700_Bahamut_04 = 431050 },
             locations = { { key = "summon:91", flag = 91 } },
             all = { 430980, 430990, 431000, 431010, 431020, 431030, 431040, 431050, 431060 },
             names = { [430980] = "Siren", [430990] = "Ifrit", [431000] = "Shiva", [431010] = "Ramuh",
@@ -5372,16 +5499,15 @@ end
 -- (CPP_TalkEventSequenceDirector:OpenDialog with UI.Dialog.Box.Event.Summon_<name>) and a later
 -- event waits for it to close (DialogWait). The dialog's SetDialogTag hook makes it see-through
 -- (`Hide`), and the next fast tick closes it with CPP_BFL_Dialog:CloseDialog, as OK would
--- (`Close`). Bahamut is not an item: his stays. ffrap_summonpopup off shows them again.
-G.SUMMON_POPUP = { on = true, PREFIX = "UI.Dialog.Box.Event.Summon_", KEEP = { Bahamut = true }, pending = nil }
+-- (`Close`). Round 153: Bahamut's too, as he is an item now. ffrap_summonpopup off shows them again.
+G.SUMMON_POPUP = { on = true, PREFIX = "UI.Dialog.Box.Event.Summon_", pending = nil }
 -- The esper a summon pop-up's tag names, or nil for any other tag. `tag` is the hook's parameter.
 function G.SummonPopupName(tag)
     local name
     pcall(function() name = tag:get().TagName:ToString() end)
     local P = G.SUMMON_POPUP
     local esper = name and name:sub(1, #P.PREFIX) == P.PREFIX and name:sub(#P.PREFIX + 1) or nil
-    if esper and not P.KEEP[esper] then return esper end
-    return nil
+    return esper
 end
 -- In SetDialogTag's post hook: hides a summon pop-up and keeps it for `Close`. Returns its esper.
 function G.SummonPopupHide(w, tag)

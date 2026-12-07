@@ -136,6 +136,9 @@ BOSS_NEEDS: dict[int, Callable[[Callable[[str], bool]], bool]] = {
     9018: lambda has: has("heal") or has("ice"),                                            # Wave Lopros
     # Round 152: absorbs fire, weak to water (unit 2010).
     9023: lambda has: has("water") or has("aoe_heal"),                                      # Ignis (Weapons Factory)
+    # Round 153: halves water; the Orbs of Light with him are weak to fire.
+    9021: lambda has: has("lightning") or has("heal"),                                      # Leviathan
+    9029: lambda has: has("earth") or has("heal"),                                          # Lazarov
     # Water does nothing to it.
     9061: lambda has: has("lightning"),                                                     # Alluvion
     9027: lambda has: has("water"),                                                         # Emperor of Zoldaad
@@ -177,6 +180,21 @@ BOSS_NEEDS: dict[int, Callable[[Callable[[str], bool]], bool]] = {
     # Absorbs ice.
     9911: lambda has: has("fire"),                                                          # Shiva
     9913: lambda has: has("lightning"),                                                     # Odin's Shadow
+    # Round 153: no weakness; Megaflare hits the whole party.
+    9914: lambda has: has("aoe_heal") and has("revive"),                                    # Bahamut
+    # Round 153: Gilgamesh, with no weakness in any of his three fights, and the character-quest bosses.
+    9140: lambda has: True,                                                                 # Gilgamesh (Deck)
+    9141: lambda has: True,                                                                 # Gilgamesh (World Map)
+    9901: lambda has: has("ice"),                                                           # Adamandelion
+    # Halves wind.
+    9902: lambda has: has("ice"),                                                           # Typhon
+    # Absorbs water.
+    9906: lambda has: has("lightning"),                                                     # Sahagin
+    9095: lambda has: has("ice") or has("light"),                                           # Phantom Train
+    # Halves ice.
+    9119: lambda has: has("fire"),                                                          # Blood Dragon
+    # Halves earth.
+    9134: lambda has: has("fire") or has("light"),                                          # Ashasaur
 }
 
 

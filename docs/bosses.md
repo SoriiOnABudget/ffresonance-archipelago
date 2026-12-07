@@ -252,8 +252,11 @@ So only Ignis has a ready host on his own map. The others need a host chosen wit
 - Lazarov: the Zoldaad Castle balcony (3160), behind the Throne Room Key (item 20021). The castle's door uid 5 leads to Evan's event map 5100 today.
 - Ignis 9023 (level 27, the Weapons Factory, 3130) and the second Aether (9045, level 46, the airship's deck at story 7000) are repeat fights of bosses already in the pool (9046 and 9017). Optional: Ignis has a host ready, Aether has none.
 - **The user (2026-12-07): Ignis 9023 in, as the Weapons Factory needs a boss; Aether 9045 stays out.**
+- **Built in round 153:** Lazarov (9029, flag 1263) on zone uid 7 of the castle's event level (`C04_430_01`, at 28683, 1995, 423), with fight row `C05_Library_EncountA` and win row `Gim_EV_Majipot_Delete_03`, behind the Throne Room Key; Leviathan (9021, flag 1262) on Lake Dorr's interact point uid 1 (at -43266, 1037), whose first row was a line of Rain's. Both carry `host`, so `ffrap_bossat` moves the zone to the player for the test round, which says where the balcony and the shore are. Evan waits for `ffrap_hosts` on the shipyard's top (3062), which is not in the dump.
 
 **Built in round 152 (mod 0.64.4, world 0.33.4): Ignis 9023, "Weapons Factory: Ignis"** (tier B, level 27, flag 1261, which no game row sets). The host is zone uid 28 (`CPP_MapGimmick_EventTrigger`, at 6442, 13709, 32), in the corridor before the east door; its own row, `C04_421_01` (story 4140), starts his second fight in the story (9024). Kind `list`, with Mt. Reizan's Ignis sprite (413). His group (unit 2010) has no lose event: the fight is meant to be won. The story's fight row `C04_418_02` adds no guest and no fixed party, and sets flag 40, which the shared fight row leaves off. His script (4190) only plays `C04_419_01`'s lines at the start, and the mod runs the fight without it.
+
+**Built in round 153:** Bahamut (with `include_espers`, his summon an item) and `include_quest_bosses`: Gilgamesh's three fights and the six character-quest bosses below, checked by their counters (Blood Dragon by his flag 321). Gilgamesh's Genji Gloves and Genji Armor go into the pool. See playtesting_archive.md, round 153.
 
 **Round 135 survey: fights seen by a flag or a counter.** These need no trigger rewrite, as their own chains run at story 8000. Like the Arena (built in round 135), each can be a boss location checked by what its win writes, with logic for its chain's places:
 - The espers: Ramuh (flag 92), Titan (96), Ifrit (94), Shiva (95), Bahamut (98), and Odin's Shadow by counter 17 at 30 (his win sets no flag). Their first steps are the rumour NPCs in the table below.
@@ -275,7 +278,7 @@ Each esper's chain runs on its own counter. Every first step holds at story 8000
 | 9910 | Ifrit | 33, B | counter 18: Zoldaad (2110), then the world map | a world map door | flag 94 |
 | 9911 | Shiva | 35, B | counter 20: the Village of Sunioo (2140), then the world map | a world map zone | flag 95 |
 | 9913 | Odin's Shadow | 45, C | counter 17: Bladerain Stele (10060), then the world map; the Iron Splitter quest | an interact point on the world map | counter 17 to 30 |
-| 9914 | Bahamut | 50, D | counter 46: **its first step (`Summon700_Bahamut_01`) is run by nothing in the tables** (a Blueprint or the airship's chat?) | an NPC on the airship (20001), also needing counter 4 not at 30 | flag 98 |
+| 9914 | Bahamut | 50, D | counter 46: its first step (`Summon700_Bahamut_01`) is the airship cabin's `startupEventList` row, once flags 91 to 97 are on, at story 7000 or more (round 153) | an NPC on the airship (20001), also needing counter 4 not at 30 | flag 98 |
 
 - **The Gaia Hammer comes only from the Arena's rank 2 first clear** (`Arena_RankRewardGet2_First`). It is in no chest, shiny or shop. So Titan needs the Arena, or the hammer as a key item.
 - An esper's win row also adds its summon to both Finas (`AbilitySettings`). That stays as in the game, unless the espers are items.

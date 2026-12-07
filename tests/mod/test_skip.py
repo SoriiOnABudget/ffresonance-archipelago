@@ -395,8 +395,11 @@ _lua = [(b["group"], b["flag"] or 0) for b in L.eval("G.BOSSES").values()]
 assert sorted(_lua) == sorted((int(r[0]), int(r[1] or 0)) for r in _bosses), "data/bosses.tsv and G.BOSSES differ"
 _flags = [flag for _, flag in _lua if flag]
 assert len(set(_flags)) == len(_flags), "a win flag is one boss"
-# Round 136: a boss with no win flag is won by its counter (Odin's Shadow)
-assert [(b["progress"], b["value"]) for b in L.eval("G.BOSSES").values() if not b["flag"]] == [(17, 30)]
+# Round 136: a boss with no win flag is won by its counter (Odin's Shadow); round 153: Gilgamesh and
+# the character-quest bosses too, behind their option
+by_counter = [(b["group"], b["progress"], b["value"], b["option"]) for b in L.eval("G.BOSSES").values() if not b["flag"]]
+assert by_counter[0] == (9913, 17, 30, "espers") and len(by_counter) == 9, by_counter
+assert all(option == "questbosses" for *_, option in by_counter[1:]), by_counter
 L.execute("shopRows = crystalRows")
 # Round 46: a shiny that is a location is blanked; a key item, a story spot and an open one are not
 L.execute("""

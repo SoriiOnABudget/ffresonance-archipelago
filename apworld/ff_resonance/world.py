@@ -20,7 +20,8 @@ SLOT_OPTIONS = ("tablet_shards_required", "include_shinies", "include_crystals",
                 "include_bosses", "start_with_chocobo", "start_with_airship", "shuffle_party_members",
                 "shuffle_visions", "shuffle_key_items", "include_radar_treasures", "include_side_quests",
                 "hide_quest_rewards", "include_aileens_forge", "arena_ranks",
-                "include_chamber_of_arms", "include_espers", "include_merchant_ships", "shopsanity")
+                "include_chamber_of_arms", "include_espers", "include_merchant_ships", "shopsanity",
+                "include_quest_bosses")
 
 
 class FFResonanceSettings(settings.Group):

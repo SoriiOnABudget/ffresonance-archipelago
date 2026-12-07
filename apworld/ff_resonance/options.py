@@ -55,8 +55,8 @@ class FinalBossFragments(Range):
     """
     With the final_boss goal: how many Crystal Fragments you need before the way to the top of the
     Crystal Tower opens. Every boss gives one when you beat it, story bosses, cave masters and the
-    optional bosses alike, and each Arena rank, Chamber of Arms fight and esper the options turn
-    on. A number above the fragments the seed has is lowered to that.
+    optional bosses alike, and each Arena rank, Chamber of Arms fight, esper and quest boss the
+    options turn on. A number above the fragments the seed has is lowered to that.
     """
     display_name = "Final Boss Fragments"
     range_start = 0
@@ -209,13 +209,24 @@ class IncludeChamberOfArms(Toggle):
 
 class IncludeEspers(Toggle):
     """
-    The esper fights are locations, each with a Crystal Fragment: Ramuh, Titan, Ifrit, Shiva and
-    Odin's Shadow. Titan's rock needs the Gaia Hammer, which becomes a key item in the pool. Bahamut
-    is left out. The fights are at levels 20 to 45.
-    Every esper but Bahamut becomes an item: a summon comes from its item, not from its fight or
-    quest. Carbuncle's quest (the Ruby Fragments) is a location too.
+    The esper fights are locations, each with a Crystal Fragment: Ramuh, Titan, Ifrit, Shiva,
+    Odin's Shadow and Bahamut. Titan's rock needs the Gaia Hammer, which becomes a key item in the
+    pool. Bahamut comes to the airship after the fights and quests of the seven others (all but
+    Siren). The fights are at levels 20 to 50.
+    Every esper becomes an item: a summon comes from its item, not from its fight or quest.
+    Carbuncle's quest (the Ruby Fragments) is a location too.
     """
     display_name = "Include Espers"
+
+
+class IncludeQuestBosses(Toggle):
+    """
+    Gilgamesh's three fights and the bosses of the character quests are locations, each with a
+    Crystal Fragment: Adamandelion, Typhon, Sahagin, the Phantom Train, Blood Dragon and Ashasaur.
+    Each needs its quest's earlier steps. Gilgamesh's Genji Gloves and Genji Armor go into the
+    pool. The fights are at levels 11 to 48.
+    """
+    display_name = "Include Quest Bosses"
 
 
 class IncludeMerchantShips(Toggle):
@@ -371,6 +382,7 @@ class FFResonanceOptions(PerGameCommonOptions):
     arena_ranks: ArenaRanks
     include_chamber_of_arms: IncludeChamberOfArms
     include_espers: IncludeEspers
+    include_quest_bosses: IncludeQuestBosses
     include_merchant_ships: IncludeMerchantShips
     shopsanity: Shopsanity
     priority_bosses: PriorityBosses
@@ -389,6 +401,7 @@ option_groups = [
                           StartingCharacter3, StartingCharacter4, StartWithChocobo,
                           StartWithAirship]),
     OptionGroup("Locations", [IncludeRadarTreasures, IncludeSideQuests, HideQuestRewards, IncludeAileensForge, ArenaRanks, IncludeChamberOfArms, IncludeEspers,
+                              IncludeQuestBosses,
                               IncludeMerchantShips, PriorityBosses, PriorityStoryBosses,
                               ExcludedRegions]),
     OptionGroup("Sanities", [Shopsanity]),

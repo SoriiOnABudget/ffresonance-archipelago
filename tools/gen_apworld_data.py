@@ -185,7 +185,7 @@ CONTINENT_ITEM_BASE = 700_000_000  # AP id of a continent's unlock: base + its e
 # Part two: Carbuncle and Leviathan too, whose summons come at the end of a quest.
 ESPER_ITEM_BASE = 950_000_000      # AP id of an esper: base + its summon ability
 ESPERS = {430980: "Siren", 431010: "Ramuh", 431040: "Titan", 430990: "Ifrit", 431000: "Shiva", 431030: "Odin",
-          431020: "Carbuncle", 431060: "Leviathan"}
+          431020: "Carbuncle", 431060: "Leviathan", 431050: "Bahamut"}
 # Carbuncle's quest (counter 45: the Ruby Cave stele, three Ruby Fragments on Olderion's world map,
 # the stele again) ends in Summon660_Carbuncle_05, which sets flag 91: a location with the espers on.
 # Leviathan's is Nichol's Duty, a side quest location already.
@@ -531,6 +531,17 @@ ARENA_RANK_GROUPS = {1: 9704, 2: 9709, 3: 9715, 4: 9720}
 # Titan's rock needs it. In the game only the Arena's rank 2 first clear gives it.
 GAIA_HAMMER = 10499
 TITAN = 9909
+# Round 153: Bahamut's chain starts in the airship's cabin (00Com_01's startupEventList) once flags
+# 91 to 97 are on: Carbuncle's quest, Ramuh, Leviathan (Nichol's Duty), Ifrit, Shiva, Titan and Odin.
+BAHAMUT = 9914
+BAHAMUT_ESPERS = [9908, 9909, 9910, 9911, 9913]
+BAHAMUT_QUESTS = ["quest:4"]
+CARBUNCLE_AREA = "Olderion"
+# Round 153 (the user): Gilgamesh's three fights and the character-quest bosses, behind
+# include_quest_bosses: battle group -> the counter and the value its win writes. Blood Dragon is
+# checked by his win's flag (321), as other rows also move Medicinal Mission's counter to 40.
+QUEST_BOSSES = {9139: (54, 10), 9140: (54, 40), 9141: (54, 80), 9901: (2, 30), 9902: (4, 40), 9906: (5, 40),
+                9095: (36, 60), 9119: (41, 40), 9134: (47, 40)}
 # Round 136: the merchant ships' one-time sales (data/merchant_ships.tsv), behind their own option.
 # Ship 5 sells a radar part and shows only once the radar quest reaches it: left out.
 SHIP_LOCATION_BASE = 8_500_000_000       # + the sale's flag
@@ -845,11 +856,12 @@ def main() -> None:
         if map_id != WORLD_MAP:
             place = ascii_name(maps[map_id]["name"])
         else:
-            place = "World Map" if r["kind"] == "esper" else "Lanzelt Desert"
+            place = "World Map" if r["kind"] in ("esper", "quest") else "Lanzelt Desert"
         name = place if r["kind"] == "cave" else f"{place}: {r['name']}"
         reward = int(r["reward"]) if r["reward"] else 0
         # Round 137 (the user): a Chamber of Arms fight holds its awakened weapon, which goes into the pool.
-        vanilla = item_for(reward, 1, 0) if r["kind"] in ("cave", "arms") else None
+        # Round 153: so do Gilgamesh's second and third fights, their Genji Gloves and Armor.
+        vanilla = item_for(reward, 1, 0) if r["kind"] in ("cave", "arms") or (r["kind"] == "quest" and reward) else None
         entry = {"key": f"boss:{group}", "name": name, "region": "Bosses", "area": r.get("area") or map_area(map_id),
                  "open_world": True, "id": BOSS_LOCATION_BASE + group, "vanilla": vanilla,
                  "kind": r["kind"], "tier": r["tier"], "level": int(r["level"])}
@@ -1098,6 +1110,30 @@ def main() -> None:
         if second:
             side_quests.append(second)
     side_quests.sort(key=lambda e: e["id"])
+    # Round 153: a quest boss needs its quest's steps before the fight, and the fight's own place.
+    # The quest's other ways to the same value (Medicinal Mission's) are not needed.
+    party_of = {int(r["counter"]): int(r["party"]) for r in quest_rows if r["party"]}
+    by_group = {int(e["key"].split(":")[1]): e for e in bosses}
+    for group, (counter, value) in QUEST_BOSSES.items():
+        entry = by_group[group]
+        assert entry["kind"] == "quest", f"bosses.tsv: {group} is not kind quest"
+        groups, past = quest_needs(counter, value - 1)
+        fight = {step_area(s) for s in quest_steps if int(s["counter"]) == counter and str(group) in s["fights"].split()}
+        assert fight and None not in fight, f"quest boss {group}: no step starts the fight"
+        if OPEN_AREA not in fight:
+            groups = groups | {tuple(sorted(fight))}
+        entry.update({"area": OPEN_AREA, "steps": sorted(groups), "counter": counter, "value": value})
+        if counter in party_of:
+            entry["party"] = party_of[counter]
+        if past:
+            assert len(past) == 1, f"quest boss {group} is past two bosses on foot"
+            entry["past_boss"] = past.pop()
+    quest_by_key = {e["key"]: e for e in side_quests}
+    bahamut = by_group[BAHAMUT]
+    steps = {(by_group[g]["area"],) for g in BAHAMUT_ESPERS} | {(CARBUNCLE_AREA,), (AIRSHIP_AREA,)}
+    steps |= {tuple(s) for key in BAHAMUT_QUESTS for s in quest_by_key[key]["steps"]}
+    bahamut.update({"area": OPEN_AREA, "steps": sorted(steps - {(OPEN_AREA,)}), "after_boss": list(BAHAMUT_ESPERS),
+                    "needs": [item_for(GAIA_HAMMER, 1, -1)]})
     forger = next(e for e in side_quests if e["key"] == f"quest:{FORGER_OF_WILLS}")
     forge = [{"key": f"forge:{n}", "name": f"Aileen's Forge: Weapon {n}", "region": "Aileen's Forge",
               "area": OPEN_AREA, "open_world": True, "id": FORGE_LOCATION_BASE + n, "vanilla": None,
