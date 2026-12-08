@@ -24,6 +24,7 @@ An Archipelago implementation for Final Fantasy Resonance (UE 5.6, game module `
   - `docs/bosses.md`: boss fights as locations, Crystal Fragments, and how the story bosses come back.
   - `docs/side_quests.md`: side quests as locations, and which quest items the game tests.
   - `DISCLOSURE.md`: the AI disclosure. Keep it accurate.
+  - `docs/explorer.html`: an interactive page of the live data (versions, scaling, bosses, logic, options), built by `tools/build_explorer.py` and meant for GitHub Pages. Never edit it by hand.
 
 ## How we work
 
@@ -48,6 +49,7 @@ An Archipelago implementation for Final Fantasy Resonance (UE 5.6, game module `
 - **Commits:**
   - Commit each finished round on `main` without asking, and say so in the reply.
   - **Before each commit, sweep `IDEAS.md`** (decided 2026-11-22). Update each idea the commit touches: what was built, in which round and build. Add new ideas from the user or testers. Move an idea that is fully done to `docs/ideas_archive.md`. If the change moves the plan, update `docs/roadmap.md` too.
+  - **Before each commit, rebuild the explorer** (decided 2026-12-08): run `python tools/build_explorer.py` and commit `docs/explorer.html` in the same commit whenever it changes. It reads the versions, `main.lua`'s scaling, `data/`, the apworld's data, options and boss logic, so most rounds and every version bump change it. `python tools/build_explorer.py --check` says whether it is current, and `tests/tools/test_build_explorer.py` fails when it is not.
   - Never push; the user pushes. The user also commits from other machines, so when they mention a commit, `git fetch` and fast-forward first.
 - **Tests:** `python tests/run_all.py` runs everything. Add or update a test with every change. See `tests/README.md` for the setup (a `.venv-tests` with `lupa`, and a scratch Archipelago copy from `tests/make_aptest.py`). Never add the world to the user's own Archipelago checkout.
 - **Writing style:** plain, simple English in short sentences, for the README, IDEAS, the docs and code comments alike. Every finding goes in the docs with the round it came from.
