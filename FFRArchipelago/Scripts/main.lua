@@ -59,7 +59,7 @@
 -- follows the save slots the linked game is saved to. While any other save is loaded, the mod
 -- grants nothing, reports nothing and leaves the chests vanilla.
 
-local VERSION = "0.64.4"
+local VERSION = "0.64.5"
 local PROTOCOL = 2        -- the bridge protocol; the apworld's MOD_PROTOCOL
 
 local MOD_DIR = (debug.getinfo(1, "S").source:gsub("^@", ""):gsub("\\", "/"):match("^(.*/)Scripts/[^/]+$"))
@@ -3895,7 +3895,7 @@ local SETTINGS_FILE = MOD_DIR .. "settings.txt"
 -- and bosses each have level, HP and power (Attack and Intelligence); `eatk` is the enemies' power.
 local SETTING_DEFAULTS = { exp = 1, gil = 1, mrp = 1, encounters = true, encounterrate = 1, scaling = true, strength = 1,
                            bossscaling = true, bossstrength = 1, custom = false,
-                           elevel = 92, ehp = 85, eatk = 100, blevel = 103, bhp = 105, bpower = 105 }
+                           elevel = 100, ehp = 100, eatk = 100, blevel = 103, bhp = 105, bpower = 105 }
 state.SLIDER_KEYS = { "elevel", "ehp", "eatk", "blevel", "bhp", "bpower" }
 local SETTING_RANGES = { exp = { 0, 10 }, gil = { 0, 10 }, mrp = { 0, 10 }, encounterrate = { 0.1, 5 }, strength = { 0, 2 },
                          bossstrength = { 0, 2 }, elevel = { 50, 120 }, ehp = { 30, 150 }, eatk = { 30, 150 },
@@ -4441,11 +4441,15 @@ end)
 -- Round 101: every strength came down one step, and enemies lose more HP than Attack. A vanilla
 -- run felt much softer than Normal: Normal's enemies sat at the party's level with 115% power,
 -- and the enemies of regions ahead (half the map) at +3 with 1.5x HP. Hallway fights were long,
--- and the fights are mostly there for MRP. Expert is the old Normal with 10% less HP.
+-- and the fights are mostly there for MRP.
+-- Round 158 (the user and testers, low-level runs at EXP x1): under level 20 Normal's enemies
+-- died too easily, and past 40 everything took too long to kill. Normal's enemies sit nearer the
+-- party's level (95 to 100%) with 85 to 100% HP; Expert's go up a step (it was round 100's Normal
+-- with 10% less HP). Casual and Normal's bosses are unchanged. The late end is SEED_RAMP's taper.
 local SEED_SCALES = {
     [0] = { at = { 80, 88 }, hp = { 60, 75 }, attack = { 75, 90 }, above = 1, bossAt = { 95, 100 }, bossHp = { 90, 100 }, bossPower = { 90, 100 } },
-    [1] = { at = { 85, 92 }, hp = { 70, 85 }, attack = { 85, 100 }, above = 1, bossAt = { 100, 103 }, bossHp = { 100, 105 }, bossPower = { 100, 105 } },
-    [2] = { at = { 90, 100 }, hp = { 80, 105 }, attack = { 90, 115 }, above = 3, bossAt = { 105, 110 }, bossHp = { 105, 110 }, bossPower = { 105, 110 } },
+    [1] = { at = { 95, 100 }, hp = { 85, 100 }, attack = { 85, 100 }, above = 1, bossAt = { 100, 103 }, bossHp = { 100, 105 }, bossPower = { 100, 105 } },
+    [2] = { at = { 100, 103 }, hp = { 95, 115 }, attack = { 95, 115 }, above = 3, bossAt = { 107, 112 }, bossHp = { 110, 115 }, bossPower = { 108, 112 } },
 }
 -- Round 77: bosses lose `emptySlotCut` % power for each empty slot of the `slots` in the party.
 -- Small parties were wiped by bosses' opening attacks and ran short of turns.
@@ -4453,8 +4457,14 @@ local SEED_SCALES = {
 -- a level for each party level. The enemy curve grows faster than the party: from level 40 to 60
 -- a player's Attack grows x1.4, a curve enemy's x2.05, its HP x6.9. On Normal the user found
 -- level 40 a slog and level 50 too hard, and at 60 lost to the final boss on Casual.
+-- Round 158: past counted level `taperFrom`, HP loses `hpTaper` (enemies) or `bossHpTaper` of
+-- itself for each counted level, down to `hpFloor` / `bossHpFloor`. A curve enemy's HP grows about
+-- 9.8% a level at 40 and a boss's 5%, where the party's damage grows about 1.7%. On Normal the time
+-- to kill an enemy grew 7 times from party level 30 to 70; with the taper, 2.5 times (bosses 2.3
+-- times before, 1.7 now). In the `scale:` line, HP is after the taper.
 local SEED_RAMP = { below = 1, bossRange = 2, rampFrom = 5, rampTo = 25, slots = 4, emptySlotCut = 12,
-                    slowFrom = 30, slowRate = 0.75 }
+                    slowFrom = 30, slowRate = 0.75,
+                    taperFrom = 30, hpTaper = 0.045, hpFloor = 0.2, bossHpTaper = 0.01, bossHpFloor = 0.5 }
 
 -- Ideas 49 and 56: enemies take their strength's rows and bosses theirs. With Custom scaling
 -- each slider sets its pair's level-25 end, and the start keeps the enemy or boss strength's
@@ -4482,7 +4492,7 @@ end
 -- A slider's value as a whole number: the option save gives 88.0 where the mod wrote 88.
 function state.wholeSetting(k) return string.format("%d", math.floor(setting(k) + 0.5)) end
 -- The scaling in force, for the log lines: "normal", "enemies casual, bosses expert",
--- "custom 92/85/100/103/105", "enemies off, bosses normal".
+-- "custom 100/100/100/103/105/105", "enemies off, bosses normal".
 function state.scaleName()
     local enemies, bosses = setting("scaling"), setting("bossscaling")
     if setting("custom") then
@@ -4521,8 +4531,11 @@ local function seedScaleToParty()
     local size = #(game.PartyIds() or {})
     local empty = math.max(0, SEED_RAMP.slots - size)
     local cut = (100 - SEED_RAMP.emptySlotCut * empty) / 100
-    bossHp, bossPower = math.floor(bossHp * cut + 0.5), math.floor(bossPower * cut + 0.5)
     local counted = math.min(lv, SEED_RAMP.slowFrom + (lv - SEED_RAMP.slowFrom) * SEED_RAMP.slowRate)
+    local over = math.max(0, counted - SEED_RAMP.taperFrom)
+    hp = math.floor(hp * math.max(SEED_RAMP.hpFloor, math.exp(-SEED_RAMP.hpTaper * over)) + 0.5)
+    local bossTaper = math.max(SEED_RAMP.bossHpFloor, math.exp(-SEED_RAMP.bossHpTaper * over))
+    bossHp, bossPower = math.floor(bossHp * cut * bossTaper + 0.5), math.floor(bossPower * cut + 0.5)
     local a, b, c = game.LevelBand(counted, SEED_RAMP.below, at, s.above)
     local ba, bb, bc = game.LevelBand(counted, SEED_RAMP.bossRange, bossAt)
     -- Round 101: MRP is paid as if the band's centre were the (counted) party level. A band under

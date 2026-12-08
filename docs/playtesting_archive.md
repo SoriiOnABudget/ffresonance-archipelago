@@ -2575,3 +2575,15 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 - A sprite line that holds (a texture that will not load) is logged once, not every 0.1 s.
 
 **Round 157 tried (the user):** the builds were right (mod `0b44554f`, apworld `05c3d94f`). The user chose to ship this build as the v0.33.4 tester pre-release, packaged from 84cf501. Round 156's checklist asked whether Lazarov's win showed an item pop-up; a story boss win shows none by design (a known issue since v0.33.3), so the `no chest pop-up on screen` line is expected and the question is dropped.
+
+## Round 158 (v0.33.4: mod 0.64.4 build 0b44554f, apworld 0.33.4 build 05c3d94f; feedback still coming)
+
+**Results so far:**
+- Leviathan's fight was black again, with no way to finish it (the user, 2026-12-08, UE4SS v4.0.0). The save loaded straight into Lake Dorr (10:40:05). The mod wrote stage 15's row to load on demand at 10:40:07.3 (`stage 15 loaded on demand (2 rows written)`), after the map was built, and the field went away at 10:40:10 for the fight. Another tester finished his fight.
+- Loading that save, walking out to the world map and back in, then fighting: the lake background showed. So the game reads `isLoadLevelInstance` as the map loads, not as the battle starts. Round 155 passed because the user walked in from the world map.
+- To fix (not built yet): write the boss stage rows before a map loads, from the map the save or the transition names (the mod knows the save's map at `save loaded, map 2080`, before the level is up), not only once the field HUD is up.
+- Testers and the user find v0.33.4's scaling too easy. Nothing in scaling changed since v0.33.0: `SEED_SCALES`, `SEED_RAMP` and the setting defaults are as in round 101 (Normal), and the only curve change since, round 147's `ARENA_CURVE`, is for Arena units. What did change in v0.33.4 is `shuffle_summons`, on by default: the nine summons are items that can come at any level, where v0.33.3's default (`include_espers` off) gave them from esper fights at levels 20 to 45. Still to find out: which strength the testers play on, whether field fights, bosses or both feel easy, and whether they had summons early.
+
+**Built (round 158, mod 0.64.5 build 7f1a9d65, apworld 0.33.5 build 05c3d94f, only the version changed):**
+- Scaling, from the user (low-level runs at EXP x1): under level 20 too weak, past 40 too spongy, mostly on HP. Normal's enemies are at 95% to 100% of the party's level with 85% to 100% HP, and Expert is a step harder. Casual and Normal's bosses are unchanged. Past party level 30, HP tapers: enemies lose 4.5% a counted level (down to 20%), bosses 1% (down to 50%). On Normal the time to kill an enemy from party level 30 to 70 grows 2.5 times, where it grew 7 times ([open_world.md](open_world.md), round 158). The Custom sliders' defaults follow (enemy level and HP 100).
+- Leviathan's stage on a save loaded in Lake Dorr is not fixed yet.

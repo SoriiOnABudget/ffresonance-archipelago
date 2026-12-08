@@ -1012,12 +1012,12 @@ assert lua(tag("FFRAP_Encounters") + ".Value") == 1 and lua(tag("FFRAP_Encounter
 assert lua(tag("FFRAP_EncounterHalves") + ".Value") == 6 and lua(tag("FFRAP_Scaling") + ".Value") == 0, "held to the slider"
 assert lua(tag("FFRAP_ScalingStrength") + ".Value") == 2 and lua(tag("FFRAP_ScalingStrength") + ".Type") == 2, "a choice is its index"
 assert lua(tag("FFRAP_CustomScaling") + ".Value") == 1 and lua(tag("FFRAP_BossScaling") + ".Value") == 0, "Custom off, bosses on"
-assert lua(tag("FFRAP_EnemyLevel") + ".Value") == 92 and lua(tag("FFRAP_EnemyLevel") + ".Type") == 1, "a slider not on the page is seeded too"
+assert lua(tag("FFRAP_EnemyLevel") + ".Value") == 100 and lua(tag("FFRAP_EnemyLevel") + ".Type") == 1, "a slider not on the page is seeded too"
 assert show_type("FFRAP_EnemyLevel") == SHOW_TITLE and show_type("FFRAP_BossPower") == SHOW_TITLE, "the sliders hidden"
 assert show_type("FFRAP_BossStrength") == SHOW_ALL and show_type("FFRAP_CustomScaling") == SHOW_ALL
 assert lua("G.optionRowsCustom") is False
 # The Custom sliders follow the strengths through their save entries, held to each slider's range
-wrote = L.execute("return G.SetOptionValues({ elevel = 88, ehp = 85, bpower = 500 })")
+wrote = L.execute("return G.SetOptionValues({ elevel = 88, ehp = 100, bpower = 500 })")
 assert wrote == 2 and lua(tag("FFRAP_EnemyLevel") + ".Value") == 88 and lua(tag("FFRAP_BossPower") + ".Value") == 200, wrote
 assert lua(tag("FFRAP_Exp") + ".Value") == 4, "only the sliders asked for"
 L.execute("FindFirstOf = prevFFOseed; G.ForgetObjects()")

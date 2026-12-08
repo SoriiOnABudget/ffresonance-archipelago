@@ -213,6 +213,26 @@ MP does not correlate with level (r² 0.09) and remains unchanged.
   On Normal at party levels 25 to 30, enemies are now about 0.69 HP and 0.92 Attack, and 0.77 HP at the band's top. Bosses are about 1.11 HP and 1.10 Attack. The final boss meets a level 60 party at 54.
 
   **MRP no longer falls with the band.** Battle MRP follows the enemies' level. A band under the party's level would have cut MRP per battle by 12% at party level 20 and 27% at 60, so the grind for visions would have got longer as the fights got shorter. The seed's scaling now pays MRP as if the band's centre were the party's level (counted with round 100's slowdown): `mrpLift` in the knobs, which `G.ScaleEnemies` adds to the band for the MRP sum only. A boss band at or over the party's level gets no lift. EXP and gil still follow the enemies' real level. The user chose not to add a boss MRP bonus: the MRP slider is the player's choice of how much to grind.
+- **Round 158: harder early, less spongy late (mod 0.64.5, build 7f1a9d65).** The user plays low-level runs at EXP x1, because enemies get spongier as the party's level goes up. Testers on v0.33.4 found the scaling too easy. Under party level 20, Normal's enemies died too easily. Past 40, their power felt right, but everything took too long to kill. A curve enemy's HP grows about 9.8% a level at level 40, and a boss's about 5%. The party's damage grows about 1.7% a level.
+  - Normal's enemies sit nearer the party: level 95% to 100%, HP 85% to 100%. Their Attack is unchanged (85% to 100%), but it comes up a little with the level. Expert goes up a step. Casual and Normal's bosses are unchanged. The Custom sliders' defaults follow Normal's new top (100/100/100/103/105/105).
+
+    | Strength | Enemy level | Enemy HP | Enemy Attack | Band over centre | Boss level | Boss HP | Boss power |
+    |---|---|---|---|---|---|---|---|
+    | Casual | 80% to 88% | 60% to 75% | 75% to 90% | +1 | 95% to 100% | 90% to 100% | 90% to 100% |
+    | Normal | 95% to 100% | 85% to 100% | 85% to 100% | +1 | 100% to 103% | 100% to 105% | 100% to 105% |
+    | Expert | 100% to 103% | 95% to 115% | 95% to 115% | +3 | 107% to 112% | 110% to 115% | 108% to 112% |
+
+  - Past counted level 30 (round 100's slowdown, so party level 30), HP tapers on every strength and on Custom: enemies lose 4.5% of their HP for each counted level, down to 20%, and bosses 1%, down to 50% (`taperFrom`, `hpTaper`, `bossHpTaper` and the floors in `SEED_RAMP`). Power is not tapered. The `scale:` line shows HP after the taper.
+  - The time to kill, from the same estimate (normal enemies, against a party at level 30 on the new Normal):
+
+    | Party level | 10 | 20 | 30 | 40 | 50 | 60 | 70 |
+    |---|---|---|---|---|---|---|---|
+    | Normal enemies before | 0.10 | 0.27 | 0.69 | 1.19 | 1.82 | 3.04 | 5.04 |
+    | Normal enemies now | 0.14 | 0.40 | 1.00 | 1.34 | 1.61 | 2.10 | 2.48 |
+    | Normal bosses before | 0.30 | 0.64 | 1.11 | 1.45 | 1.72 | 2.10 | 2.52 |
+    | Normal bosses now | 0.30 | 0.64 | 1.11 | 1.34 | 1.48 | 1.68 | 1.86 |
+
+  - The estimate leaves out gear, visions and abilities, which grow with the run too. The rates are guesses for the user to tune in play.
 - **Round 125: enemies and bosses apart, and Custom back (ideas 49 and 56, mod build 8a217013).** Testers asked for boss scaling of its own. Enemies and bosses each have a switch and a strength, so a player can take Casual hallway fights with Expert bosses, or the game's own bosses. A kind switched off keeps the game's stats. **AP: Custom scaling** swaps the strengths for five sliders; each is its value at party level 25 and up, and below that the curve keeps the strength's ramp (round 102's Custom was flat). The curve in force is named in each `scale:` and `battle: won` line, so reports stay comparable (round 103's worry).
 - **Round 103: the test presets are gone; preset A is the curve.** The user played round 102 and liked A, and thinks letting every tester set their own curve would add more noise than help. The Scaling test tab, presets B and C and Custom were taken out; the `battle: won` line stays. Round 102's notes follow, for the record.
 - **Round 102: test presets on the Archipelago page (mod 0.62.0, removed in round 103).** The user wants crowd feedback on several curves without a release for each. The page has a third tab, **Scaling test** (the Options screen's Graphics tab made ours, as Sound is the Seed tab). Its rows are copies of the game's slider, as the Settings rows are. A radio button would need a `DT_RadioButton` table of four labels, so the preset is a slider from 1 to 4. `ffrap_apmenu testtab off` puts the rows under Settings, in case the Graphics tab does not save them.

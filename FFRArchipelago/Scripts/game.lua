@@ -8635,9 +8635,9 @@ G.OPTION_ROWS = {
     -- RadioButton labels come from referenced DT_RadioButton tables, keeping labels within UI bounds.
     { key = "strength", row = "FFRAP_ScalingStrength", copy = OPTION_CHOICE, choices = 3, default = 1, when = "standard",
       label = "AP: Enemy strength", help = "How strong scaled enemies are. It stacks with the game's own difficulty." },
-    { key = "elevel", row = "FFRAP_EnemyLevel", copy = OPTION_SLIDER, min = 50, max = 120, default = 92, when = "custom",
+    { key = "elevel", row = "FFRAP_EnemyLevel", copy = OPTION_SLIDER, min = 50, max = 120, default = 100, when = "custom",
       label = "AP: Enemy level (%)", help = "Enemies' level as a % of your party's." },
-    { key = "ehp", row = "FFRAP_EnemyHp", copy = OPTION_SLIDER, min = 30, max = 150, default = 85, when = "custom",
+    { key = "ehp", row = "FFRAP_EnemyHp", copy = OPTION_SLIDER, min = 30, max = 150, default = 100, when = "custom",
       label = "AP: Enemy HP (%)", help = "Enemies' HP as a % of the game's for their level." },
     -- Round 128 (the user): level, HP and power for enemies and bosses alike. `eatk` and its row
     -- keep their old names, so a saved value still reads.
