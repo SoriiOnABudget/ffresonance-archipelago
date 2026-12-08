@@ -140,6 +140,8 @@ BOSS_NEEDS: dict[int, Callable[[Callable[[str], bool]], bool]] = {
     9021: lambda has: has("lightning") or has("heal"),                                      # Leviathan
     # Round 156: standalone on the castle balcony, weak to earth.
     9029: lambda has: has("earth") or has("heal"),                                            # Lazarov
+    # Round 158: halves dark; Paradise Lost hits the whole party.
+    9037: lambda has: has("water") or has("light") or has("aoe_heal"),                       # Archwitch Fina
     # Water does nothing to it.
     9061: lambda has: has("lightning"),                                                     # Alluvion
     9027: lambda has: has("water"),                                                         # Emperor of Zoldaad

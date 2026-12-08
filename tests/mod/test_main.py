@@ -416,6 +416,13 @@ G.BEHEMOTH, G.behemothPatches = { map = 3280 }, 0
 function G.BehemothPatch() G.behemothPatches = G.behemothPatches + 1; return 3 end
 G.FOOT_STARTS = { lanzelt = { name = "foot lanzelt", story = 8000, map = 1000, x = 12470, y = 14980, z = 65 } }
 function G.AirshipItemSync(asItem) G.airshipSyncs[#G.airshipSyncs + 1] = asItem; return nil end
+G.BOSS_STAGE, G.stageSyncs = { set = {} }, {}
+function G.SyncBossStages(on)
+    G.stageSyncs[#G.stageSyncs + 1] = on
+    local was = next(G.BOSS_STAGE.set) ~= nil
+    G.BOSS_STAGE.set = on and { [15] = true } or {}
+    return (was ~= (on == true)) and 1 or 0
+end
 function G.ParkAirship(x, y, z) G.parks[#G.parks + 1] = x .. " " .. y .. " " .. z; return true end
 G.shipsOnMap, G.shipFar, G.shipMoves = 0, false, 0
 function G.MoveAirships(a, far, step)
@@ -561,6 +568,7 @@ def boot(before=""):
       posts = {}
       function RegisterHook(name, fn, post) hooks[name] = fn; posts[name] = post end
       function RegisterLoadMapPostHook(fn) loadMapHook = fn end
+      function RegisterLoadMapPreHook(fn) loadMapPreHook = fn end
     ''')
     G = L.execute(STUB)
     L.globals().package.loaded["game"] = G
@@ -2343,8 +2351,14 @@ assert G.crystalPatches == 1 and G.bossPatches == 1, "the seed's new game is pat
 seed_syncs = G.slotSyncs
 assert seed_syncs and seed_syncs > 0, "and its unjoined Rain follows the party's level"
 assert list(G.airshipSyncs.values())[-1] is True, "the airship waits for its item"
+# Round 158: the boss stages load on demand on the seed's save, set before a map loads too
+assert list(G.stageSyncs.values())[-1] is True
+assert any("story boss: 1 stage rows set tick (on demand)" in s for s in L.eval("logged").values())
+L.execute('loadMapPreHook()')
+assert list(G.stageSyncs.values())[-1] is True, "and before a map load"
 G.saveObj, G.saveTicks = "SD_MAIN", "700"                    # the player's own save, in slot 4
 tick(30)
+assert list(G.stageSyncs.values())[-1] is False, "the game's own stages on the player's own save"
 assert G.crystalPatches == 1 and G.bossPatches == 1, "no patches for the player's own save"
 assert G.slotSyncs == seed_syncs, "Rain's level is left alone"
 assert list(G.airshipSyncs.values())[-1] is False, "the game's own airship condition"
@@ -2362,6 +2376,7 @@ G.story = 8000
 tick(30)
 assert not G.crystalPatches and not G.bossPatches and not G.slotSyncs, (G.crystalPatches, G.slotSyncs)
 assert True not in list(G.airshipSyncs.values()), list(G.airshipSyncs.values())
+assert True not in list(G.stageSyncs.values()), "no stage on demand before the save is judged"
 assert not any("restart the game" in s for s in L.eval("logged").values()), "nothing was patched in this run"
 
 # With no session at all, no save is the seed's.

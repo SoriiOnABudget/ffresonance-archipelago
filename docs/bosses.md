@@ -183,7 +183,7 @@ Every battle group with a Boss-category unit (155), walked back from its fight r
 | 9021, 9023, 9028, 9029, 9045 | Leviathan, Ignis, Evan, Lazarov, Aether | | no actor found: they run inside longer story scenes | not yet |
 | 9027 | Emperor of Zoldaad | 3160 | door with no condition | not yet: to look at |
 | 9035 | Byblos | 3190 Arcane Library | a bookshelf (`InteractEventTrigger`), story 5108, hidden otherwise | not yet: the shelf is hidden |
-| 9037 | Archwitch Fina | 10041, 10042 | native zone, story 5270 | no: event-only maps |
+| 9037 | Archwitch Fina | 10041, 10042 | native zone, story 5270 | round 158 (the user): a spot fight on the Battlefield (10042) at (16981, 1662, 302), battle sprite 416, flag 1264 |
 | 9042, 9043 | Lasswell | 3250 | door, story 6140 | not yet: a party member's duel |
 | 9047 | Alluvion | 3260 | runs after a door into map 2180 | not yet: shares map 3260 with Ignis |
 | 9049 | Umbra | 3272 Wandering Lands | after a door, which itself tests `{progress:0}<7090` | not yet: the door is off at 8000 |
@@ -270,7 +270,7 @@ So only Ignis has a ready host on his own map. The others need a host chosen wit
 
 `G.BOSSES` checked flags only; Odin, Gilgamesh and the quest bosses need a counter check (`progress` and `value`) added beside it. Round 136 added it, for Odin's Shadow.
 
-Still left out: Umbra 9001 (a scripted loss), Ignis 9024 and 9025 (a scripted loss and the fight after it), Archwitch Fina 9037 (event-only maps), Lasswell 9042 (round 137: his pawn could not be reached), the final fights 9053 to 9056, and the opening battlefield's fights 9057 to 9059.
+Still left out: Umbra 9001 (a scripted loss), Ignis 9024 and 9025 (a scripted loss and the fight after it), Lasswell 9042 (round 137: his pawn could not be reached), the final fights 9053 to 9056, and the opening battlefield's fights 9057 to 9059.
 
 ### Tier 2: espers
 

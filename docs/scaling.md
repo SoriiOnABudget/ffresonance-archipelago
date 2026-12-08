@@ -1,0 +1,121 @@
+# Enemy and boss scaling (live numbers)
+
+This file holds the scaling that is in the mod now, as of round 158 (mod 0.64.5). The history of how it got here, round by round, is in [open_world.md](open_world.md), section 5. Keep this file in step with `SEED_SCALES` and `SEED_RAMP` in `FFRArchipelago/Scripts/main.lua` and the curves in `game.lua`.
+
+## What it does
+
+On a seed's save, once the story is past the open-world start, the mod rewrites the enemy and boss rows of `DT_UnitParameter` to follow the party's level. It rewrites them again when the party's level changes, when a setting changes, and when the game loads the table again. A save that is not the seed's gets the game's own rows.
+
+The player picks it in the **Archipelago** entry (the Settings tab). Enemies and bosses each have a switch and a strength (Casual, Normal, Expert). **AP: Custom scaling** replaces the strengths with six sliders. A kind that is switched off keeps the game's own stats. The default is Normal for both.
+
+The game's own difficulty (`DT_GameDifficultyParam`) applies on top in battle. For example, the game's Expert gives enemies x1.6 HP and the party x1.4 damage taken.
+
+## Step by step
+
+1. **Party level.** This is the average level of the party members, rounded.
+2. **Counted level.** Up to 30 it is the party level. Above 30 it grows 0.75 for each party level: 40 counts as 37.5, 60 as 52.5 (`slowFrom`, `slowRate`).
+3. **Ramp.** Each strength value is a pair, *start* to *top*. It is the start at party level 5 or below and the top at 25 or above, in a straight line between (`rampFrom`, `rampTo`).
+4. **Band.** The centre is the counted level times the level %. Enemies are pulled into a band from 1 under the centre to `above` over it (1 on Casual and Normal, 3 on Expert). Bosses go 2 each way. An enemy whose own level is inside the band keeps its level. One below goes to the bottom, and one above goes to the top. Regions ahead of the party therefore sit at the top of the band.
+5. **Stats.** Each stat moves from the unit's own level to its new level along a curve fitted to the game's own enemies: `stat x (to / from)^b x e^(c x (to - from))`. The curve stops at level 70. Then HP is multiplied by the HP %, and Attack and Intelligence by the power %.
+6. **Small parties.** Bosses lose 12% HP and power for each empty slot of four (`emptySlotCut`).
+7. **Late HP taper.** For each counted level over 30, enemies lose 4.5% of their HP, down to 20%. Bosses lose 1%, down to 50% (`taperFrom`, `hpTaper`, `bossHpTaper`, `hpFloor`, `bossHpFloor`). Power is not tapered. The `scale:` line shows HP after the taper.
+8. **MRP.** Battles pay MRP as if the band's centre were the counted party level, so an easy band does not cut the vision grind (`mrpLift`). EXP and gil follow the enemies' real level.
+
+## The strengths
+
+Each value is *start* (party level 5) to *top* (party level 25).
+
+| Strength | Enemy level | Enemy HP | Enemy power | Band over centre | Boss level | Boss HP | Boss power |
+|---|---|---|---|---|---|---|---|
+| Casual | 80% to 88% | 60% to 75% | 75% to 90% | +1 | 95% to 100% | 90% to 100% | 90% to 100% |
+| Normal | 95% to 100% | 85% to 100% | 85% to 100% | +1 | 100% to 103% | 100% to 105% | 100% to 105% |
+| Expert | 100% to 103% | 95% to 115% | 95% to 115% | +3 | 107% to 112% | 110% to 115% | 108% to 112% |
+
+**Custom:** each slider (enemy level, HP and power; boss level, HP and power) sets its value's *top*. The *start* keeps the chosen strength's ratio, so the early ramp keeps its shape. The taper, the band and the small-party cut still apply. The slider defaults are Normal's tops: 100, 100, 100, 103, 105, 105.
+
+## What it comes to
+
+These tables are for a party of four, with HP after the taper. The band is the level range enemies are pulled into, with its centre in brackets. Percentages are of the curve's stats for the new level.
+
+**Normal**
+
+| Party level | Counted as | Enemy band (centre) | Enemy HP | Enemy power | Boss band (centre) | Boss HP | Boss power |
+|---|---|---|---|---|---|---|---|
+| 5 | 5 | 4 to 6 (5) | 85% | 85% | 3 to 7 (5) | 100% | 100% |
+| 10 | 10 | 9 to 11 (10) | 89% | 89% | 8 to 12 (10) | 101% | 101% |
+| 15 | 15 | 14 to 16 (15) | 93% | 93% | 13 to 17 (15) | 103% | 103% |
+| 20 | 20 | 19 to 21 (20) | 96% | 96% | 18 to 22 (20) | 104% | 104% |
+| 25 | 25 | 24 to 26 (25) | 100% | 100% | 24 to 28 (26) | 105% | 105% |
+| 30 | 30 | 29 to 31 (30) | 100% | 100% | 29 to 33 (31) | 105% | 105% |
+| 40 | 37.5 | 37 to 39 (38) | 71% | 100% | 37 to 41 (39) | 97% | 105% |
+| 50 | 45 | 44 to 46 (45) | 51% | 100% | 44 to 48 (46) | 90% | 105% |
+| 60 | 52.5 | 52 to 54 (53) | 36% | 100% | 52 to 56 (54) | 84% | 105% |
+| 70 | 60 | 59 to 61 (60) | 26% | 100% | 60 to 64 (62) | 78% | 105% |
+| 80 | 67.5 | 67 to 69 (68) | 20% | 100% | 68 to 72 (70) | 72% | 105% |
+
+**Casual**
+
+| Party level | Counted as | Enemy band (centre) | Enemy HP | Enemy power | Boss band (centre) | Boss HP | Boss power |
+|---|---|---|---|---|---|---|---|
+| 5 | 5 | 3 to 5 (4) | 60% | 75% | 3 to 7 (5) | 90% | 90% |
+| 10 | 10 | 7 to 9 (8) | 64% | 79% | 8 to 12 (10) | 93% | 93% |
+| 15 | 15 | 12 to 14 (13) | 68% | 83% | 13 to 17 (15) | 95% | 95% |
+| 20 | 20 | 16 to 18 (17) | 71% | 86% | 18 to 22 (20) | 98% | 98% |
+| 25 | 25 | 21 to 23 (22) | 75% | 90% | 23 to 27 (25) | 100% | 100% |
+| 30 | 30 | 25 to 27 (26) | 75% | 90% | 28 to 32 (30) | 100% | 100% |
+| 40 | 37.5 | 32 to 34 (33) | 54% | 90% | 36 to 40 (38) | 93% | 100% |
+| 50 | 45 | 39 to 41 (40) | 38% | 90% | 43 to 47 (45) | 86% | 100% |
+| 60 | 52.5 | 45 to 47 (46) | 27% | 90% | 51 to 55 (53) | 80% | 100% |
+| 70 | 60 | 52 to 54 (53) | 19% | 90% | 58 to 62 (60) | 74% | 100% |
+| 80 | 67.5 | 58 to 60 (59) | 15% | 90% | 66 to 70 (68) | 69% | 100% |
+
+**Expert**
+
+| Party level | Counted as | Enemy band (centre) | Enemy HP | Enemy power | Boss band (centre) | Boss HP | Boss power |
+|---|---|---|---|---|---|---|---|
+| 5 | 5 | 4 to 8 (5) | 95% | 95% | 3 to 7 (5) | 110% | 108% |
+| 10 | 10 | 9 to 13 (10) | 100% | 100% | 9 to 13 (11) | 111% | 109% |
+| 15 | 15 | 14 to 18 (15) | 105% | 105% | 15 to 19 (17) | 113% | 110% |
+| 20 | 20 | 19 to 23 (20) | 110% | 110% | 20 to 24 (22) | 114% | 111% |
+| 25 | 25 | 25 to 29 (26) | 115% | 115% | 26 to 30 (28) | 115% | 112% |
+| 30 | 30 | 30 to 34 (31) | 115% | 115% | 32 to 36 (34) | 115% | 112% |
+| 40 | 37.5 | 38 to 42 (39) | 82% | 115% | 40 to 44 (42) | 107% | 112% |
+| 50 | 45 | 45 to 49 (46) | 59% | 115% | 48 to 52 (50) | 99% | 112% |
+| 60 | 52.5 | 53 to 57 (54) | 42% | 115% | 57 to 61 (59) | 92% | 112% |
+| 70 | 60 | 61 to 65 (62) | 30% | 115% | 65 to 69 (67) | 85% | 112% |
+| 80 | 67.5 | 69 to 73 (70) | 23% | 115% | 74 to 78 (76) | 79% | 112% |
+
+The low HP percentages late in the game are against a steep curve. At level 40 a curve enemy's HP grows about 9.8% a level, a boss's about 5%, and the party's damage about 1.7%. On Normal, the time to kill an enemy grows about 2.5 times from party level 30 to 70, and a boss about 1.7 times. That leaves out gear, visions and abilities.
+
+## The curves
+
+`G.ENEMY_CURVE` in `game.lua` is fitted over 256 of the game's normal enemies: `log(stat) = a + b log(level) + c level`.
+
+| Stat | b | c |
+|---|---|---|
+| HP | 0.3675 | 0.08917 |
+| Break | -0.1249 | 0.05094 |
+| Attack | 0.3207 | 0.02946 |
+| Defence | 0.7752 | 0.00867 |
+| Intelligence | 0.5644 | 0.03269 |
+| Mind | 0.7289 | 0.01236 |
+| Agility | 0.7853 | 0.00899 |
+| EXP | -0.0647 | 0.12967 |
+| Gil | 0.0934 | 0.09910 |
+| Battle MRP | 0.0689 | 0.06162 |
+
+- **Bosses** take HP from `G.BOSS_CURVE` (b 0.91163, c 0.02766), fitted to the game's own bosses. The enemy curve gave Siren 2.4 million HP at level 57.
+- **Defence** grows as the curve's factor to the power 0.75 when it grows (`G.DEFENCE_GROWTH`), so physical damage keeps up.
+- **Arena rank units** (groups 9705 to 9721) scale as bosses. They also take the lower HP of the boss curve and `G.ARENA_CURVE` (7.8% a level, no top at 70), because their own levels go up to 99.
+- **Which units count as bosses:** the game's Boss category; units in a boss location's group (cave masters and others in the Enemy category), which get a boss's EXP if they have none; and the Arena rank units. The Arena's Fledgling battles use field units and stay enemies.
+- **Not scaled:** MP, and units of other categories (party members, guests).
+
+## Reading the log
+
+Each rescale logs one line:
+
+```
+scale: party level 12 (1007:12 1008:12 1002:12), counted as 12, strength normal: enemies centre 12 (97%), 11 to 13, HP 90%, attack 90%; bosses centre 12 (101%), HP 90%, power 90%; MRP as level 12 (3 in the party)
+```
+
+Each battle won logs `battle: won (...), N s off the field; strength ..., party level ...`. Both name the strength, or the Custom values, so reports can be compared.

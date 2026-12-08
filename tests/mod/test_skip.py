@@ -930,7 +930,9 @@ G.OnField, G.BossSpriteTick = prevOnFieldSpot, prevSpriteTickSpot
 G.BOSS_SPRITE.ready, G.BOSS_SPRITE.fieldTicks, G.BOSS_SPRITE.synced = false, 0, nil
 G.BOSS_SPRITE.spotArmed = {}""")
 # Round 154 (the user): Leviathan's fight was black, as Lake Dorr's level streams none of its stage
-# (15). On his map the stage loads on demand; on any other it is the game's again.
+# (15). Round 158: a save loaded in Lake Dorr was black again, as the game reads the row as the
+# map loads. The stage loads on demand whenever a seed's save is loaded or about to be, whatever
+# the map, and is the game's again otherwise. The sync only reports it.
 LAKE_DORR_STAGE, OTHER_STAGE = 15, 29
 L.execute("""
 stageRows = { { ID = 15, isLoadLevelInstance = false }, { ID = 29, isLoadLevelInstance = false } }
@@ -938,14 +940,28 @@ fakePaths[G.BOSS_STAGE.TABLE] = { IsValid = function() return true end, GetFullN
   ForEachRow = function(_, fn) for i, r in ipairs(stageRows) do fn(i, r) end end }
 mockMap = 2080""")
 ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
-assert "stage 15 loaded on demand (1 rows written)" in detail, detail
+assert "stage 15 NOT on demand" in detail, detail
+assert lua("stageRows[1].isLoadLevelInstance") is False, "the sync writes no stage"
+assert lua("G.SyncBossStages(true)") == 1, "one row on"
 assert lua("stageRows[1].isLoadLevelInstance") is True and lua("stageRows[2].isLoadLevelInstance") is False
 ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
-assert detail.endswith("stage 15 loaded on demand") or "stage 15 loaded on demand;" in detail, "written once"
+assert "stage 15 loads on demand" in detail, detail
 L.execute("mockMap = 1000")
-L.execute("G.SyncStoryBossTrigger(say)")
-assert lua("stageRows[1].isLoadLevelInstance") is False, "the game's again off Lake Dorr"
+assert lua("G.SyncBossStages(true)") == 0, "kept on away from Lake Dorr"
+assert lua("stageRows[1].isLoadLevelInstance") is True
+assert lua("G.SyncBossStages(false)") == 1, "no seed's save: the game's own"
+assert lua("stageRows[1].isLoadLevelInstance") is False
 assert lua("G.BossStages({})") == 0, "nothing to put back"
+# Round 158 (the user): Archwitch Fina (9037) on the Battlefield in Fina's Psyche (10042), a spot
+# fight at the user's mark with battle sprite 416. Her win turns flag 1264 on.
+ARCHWITCH, ARCHWITCH_FLAG = 9037, 1264
+assert lua("G.STORY_BOSSES_ON[10042][1].kind") == "spot" and lua("G.STORY_BOSSES_ON[10042][1].sprite.battle") == 416
+assert lua("G.STORY_BOSSES_ON[10042][1].at.X") == 16981 and lua("G.STORY_BOSSES_ON[10042][1].radius") == 250
+L.execute("mockMap = 10042")
+ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
+assert ok is True and detail.startswith(f"map 10042 group {ARCHWITCH}"), detail
+assert lua("talkRows.SubEv_C02_SymbolEnemy_Encount.encountGroupId") == ARCHWITCH
+assert lua(pot) == ARCHWITCH_FLAG
 L.execute("mockMap = 1000")   # the world map: no story boss (3060 has Adrastea since round 121)
 ok, detail = L.execute("return G.SyncStoryBossTrigger(say)")
 assert ok is None and lua(pot) == 915, "off a story boss map, magic pot win row restores flag 915"

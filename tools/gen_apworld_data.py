@@ -209,7 +209,12 @@ NO_ROUTE_CHESTS = {"chest:2012:1"}
 # three fights, Archaeoaevis, Dad Bomb and Test Rider.
 # Round 78 (the user): every chest in Dragon's Maw (3010) is past Intangir, airship or not. Its
 # Tablet Shard and the Rogue Magitek Weapon are too.
-AFTER_BOSS = {3210: [9038], 3211: [9038], 3212: [9038], 3250: [9075, 9074, 9073], 3010: [7042]}
+# Round 158: the Battlefield (10042) is reached through Fina's Psyche (3210's door 18, then 10044).
+AFTER_BOSS = {3210: [9038], 3211: [9038], 3212: [9038], 10042: [9038], 10044: [9038], 3250: [9075, 9074, 9073],
+              3010: [7042]}
+# Round 158: a boss's place where its map's own name would mislead: the Battlefield is a memory
+# inside Fina's Psyche.
+BOSS_PLACES = {10042: "Fina's Psyche"}
 # Single locations behind a boss fight, where the rest of their map is not. Round 73: the Crystal
 # Tower's third section is past Behemoth (9051). Its door (transition 11, at story 8020) leads to
 # the room at y -125400, and that room's other door to the section around (8000, -58000). These
@@ -848,7 +853,9 @@ def main() -> None:
         boss_maps[f"boss:{group}"] = map_id
         # Round 69: a boss on the world map (the Antlion) names its place and continent itself.
         # Round 137 (the user): no continent in a name, so an esper on the world map is "World Map".
-        if map_id != WORLD_MAP:
+        if map_id in BOSS_PLACES:
+            place = BOSS_PLACES[map_id]
+        elif map_id != WORLD_MAP:
             place = ascii_name(maps[map_id]["name"])
         else:
             place = "World Map" if r["kind"] == "esper" else "Lanzelt Desert"

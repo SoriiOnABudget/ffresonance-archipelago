@@ -3151,6 +3151,8 @@ G.BOSSES = {
     { group = 9025, flag = 1261 },
     -- Round 153: Leviathan in Lake Dorr, and Lazarov in Zoldaad Castle; round 156: Evan dropped.
     { group = 9021, flag = 1262 }, { group = 9029, flag = 1263 },
+    -- Round 158: Archwitch Fina on the Battlefield in Fina's Psyche.
+    { group = 9037, flag = 1264 },
     -- Round 135: bosses behind an option, sent when the seed's `cfg <option>` is at least `need`,
     -- and left to their own scaling. A boss whose win sets no flag is won once its counter
     -- (`progress`) reaches `value` (round 136). The Arena's ranks, each by its first clear's flag and keyed
@@ -3296,6 +3298,12 @@ G.STORY_BOSSES = {
     [5100] = { group = 9029, flag = 1263, kind = "spot",
                at = { X = 1384, Y = 0, Z = 102 }, radius = 250,
                sprite = { battle = 415, anim = "idle" } },
+    -- Round 158 (the user): Archwitch Fina on the Battlefield in Fina's Psyche (10042, 00Com_47),
+    -- at the user's spot (hosts_10042). Her own zone (uid 6, C05_537_Trigger) holds only at story
+    -- 5270, so she is a `spot` boss as Lazarov is, with her battle sprite (416).
+    [10042] = { group = 9037, flag = 1264, kind = "spot",
+                at = { X = 16981, Y = 1662, Z = 302 }, radius = 250,
+                sprite = { battle = 416, anim = "idle" } },
     -- Round 153 (the user): Leviathan in Lake Dorr, by the lake. The town has no zone, so his host
     -- is the interact point uid 1 (at -43266, 1037), whose first row is a line of Rain's
     -- (FEV_Town_05Old_20_Rain); its second, a step of counter 3's quest at 40, stays. Where the
@@ -4853,11 +4861,6 @@ function G.SyncStoryBossTrigger(say)
     local rowKeys = {}
     for key in pairs(G.STORY_BOSS_FIGHTS) do rowKeys[#rowKeys + 1] = key end
     for key in pairs(POT_FLAGS) do rowKeys[#rowKeys + 1] = key end
-    local stages = {}
-    for _, boss in ipairs(bosses) do
-        if boss.stage then stages[boss.stage] = true end
-    end
-    local okStages, stagesSet = pcall(G.BossStages, stages)
     if #bosses == 0 then
         G.BOSS_SPRITE.synced = nil
         if not bossTestSaved then
@@ -5127,8 +5130,8 @@ function G.SyncStoryBossTrigger(say)
             woken > 0 and ("; " .. woken .. " zones turned on") or "")
         if moved then detail = detail .. "; " .. moved end
         if boss.stage then
-            detail = detail .. "; stage " .. boss.stage .. " loaded on demand"
-                .. (okStages and stagesSet > 0 and (" (" .. stagesSet .. " rows written)") or "")
+            detail = detail .. "; stage " .. boss.stage
+                .. (G.BOSS_STAGE.set[boss.stage] and " loads on demand" or " NOT on demand")
         end
         if spot then G.BOSS_SPRITE.spots[boss.group] = { X = spot.X, Y = spot.Y, Z = spot.Z } end
         details[#details + 1] = detail
@@ -8517,8 +8520,8 @@ end
 
 -- Round 154 (the user): Leviathan's fight in Lake Dorr was black. A battle stage whose
 -- isLoadLevelInstance is false is streamed in by the map's own level, and Lake Dorr's level has
--- none of its stage. A boss's `stage` is set to load on demand (true, as stage 39's) while on its
--- map, and put back on any other map. `want`: stage id -> true. Returns rows changed.
+-- none of its stage. A boss's `stage` is set to load on demand (true, as stage 39's), and put back
+-- when no seed's save is loaded. `want`: stage id -> true. Returns rows changed.
 G.BOSS_STAGE = { TABLE = "/Game/Datatable/Asset/Battle/Stage/CDT_BtlStageAsset_Prod.CDT_BtlStageAsset_Prod",
                  set = {}, original = {} }
 function G.BossStages(want)
@@ -8543,6 +8546,23 @@ function G.BossStages(want)
     return changed
 end
 
+-- Round 158 (the user): a save loaded in Lake Dorr had a black fight again, and walking out and
+-- back in mended it. The game reads the row as the map loads, and the sync wrote it only once the
+-- field was up. Every story boss's stage now loads on demand while a seed's save is loaded or
+-- about to be (`on`), whatever the map; main.lua calls this each tick and before each map load.
+-- Lake Dorr's two maps (2080 and 2081) share one save map, so the sync already kept it on in 2081.
+function G.SyncBossStages(on)
+    local want = {}
+    if on then
+        for _, list in pairs(G.STORY_BOSSES_ON) do
+            for _, boss in ipairs(list) do
+                if boss.stage then want[boss.stage] = true end
+            end
+        end
+    end
+    return G.BossStages(want)
+end
+
 -- Writes the map tables. Returns how many rows changed and how many tables were found.
 function G.ApplyEncounterTables(on, rate)
     local changed, tables = 0, MapDataTables()
@@ -8558,8 +8578,13 @@ function G.ApplyEncounterTables(on, rate)
                           row.chocoboEncountMinMovementLength, row.chocoboEncountMaxMovementLength }
                     mapOriginals[key] = o
                 end
-                local wantOn = on and o.on
-                local want = { o[1] / rate, o[2] / rate, o[3] / rate, o[4] / rate }
+                local base, baseOn = o, o.on
+                if G.EXTRA_ENCOUNTERS.maps[Int(row.ID)] then
+                    baseOn = true
+                    if not (o[1] > 0 and o[2] > 0) then base = G.EXTRA_ENCOUNTERS.LENGTHS end
+                end
+                local wantOn = on and baseOn
+                local want = { base[1] / rate, base[2] / rate, base[3] / rate, base[4] / rate }
                 if row.doMovementEncount ~= wantOn or not (Near(row.encountMinMovementLength, want[1]) and
                     Near(row.encountMaxMovementLength, want[2]) and Near(row.chocoboEncountMinMovementLength, want[3]) and
                     Near(row.chocoboEncountMaxMovementLength, want[4])) then
@@ -8572,6 +8597,78 @@ function G.ApplyEncounterTables(on, rate)
         end)
     end
     return changed, #tables
+end
+
+-- Round 158 (the user): random battles in Fina's Psyche. Its forest and camp maps (3210 to 3212)
+-- have none: their map rows say no, and their levels hold no encounter pile. The Battlefield maps
+-- (10042, 10044) each have a pile of the Psyche's table (groups 5018 to 5023) from story 5000.
+-- The test (`ffrap_encounters add`) puts the current map in `maps`, which ApplyEncounterTables
+-- turns on with the Battlefield's step lengths, and spawns a pile of that table.
+G.EXTRA_ENCOUNTERS = { maps = {}, LENGTHS = { 600, 1000, 0, 0 },
+                       TABLE = "/Game/Datatable/Encount/07Mys/DT_07Mys_Dng_46_1_Encount.DT_07Mys_Dng_46_1_Encount",
+                       PILE = { pkg = "/Game/BP/Map/Encount/BP_MapEncountPile", name = "BP_MapEncountPile" } }
+
+-- The current map's encounter state, for the log: its map rows, its piles and the storage's lists.
+function G.EncounterReport()
+    local mapId = G.CurrentMap()
+    local parts = { "map " .. tostring(mapId) }
+    for _, dt in ipairs(MapDataTables()) do
+        pcall(function()
+            dt:ForEachRow(function(_, row)
+                if Int(row.ID) == mapId then
+                    parts[#parts + 1] = string.format("row on %s if '%s', steps %.0f to %.0f", tostring(row.doMovementEncount),
+                        ObjText(row.doEncountCondition), row.encountMinMovementLength, row.encountMaxMovementLength)
+                end
+            end)
+        end)
+    end
+    local ok, piles = pcall(FindAllOf, "CPP_MapEncountPile")
+    for _, pile in ipairs(ok and piles or {}) do
+        if Alive(pile) then
+            pcall(function()
+                parts[#parts + 1] = string.format("pile %s, table %s, if '%s'", G.PathOf(pile),
+                    pile.m_pEncountDatatable:GetFullName(), ObjText(pile.m_VisiblFlagCondition))
+            end)
+        end
+    end
+    local okS, stores = pcall(FindAllOf, "CPP_MapEncountStorage")
+    for _, store in ipairs(okS and stores or {}) do
+        if Alive(store) then
+            pcall(function() parts[#parts + 1] = "storage piles " .. #store.m_MapEncountPileList end)
+        end
+    end
+    return table.concat(parts, "; ")
+end
+
+-- Turns random battles on for the current map and spawns a pile of the Psyche's table at the
+-- player. Each step is said before it runs. Returns the pile's path, or nil and why.
+function G.AddEncounters(say)
+    local E = G.EXTRA_ENCOUNTERS
+    local mapId = G.CurrentMap()
+    local pose, why = G.PlayerPose()
+    if not (mapId and pose) then return nil, "no map or player: " .. tostring(why) end
+    E.maps[mapId] = true
+    say("encounters: load " .. E.TABLE)
+    local tbl = G.LoadObject(E.TABLE)
+    if not tbl then return nil, "could not load the table" end
+    say("encounters: load " .. E.PILE.name)
+    local cls = G.LoadBlueprintClass(E.PILE.pkg, E.PILE.name)
+    if not cls then return nil, "could not load " .. E.PILE.name end
+    local stats = Find("/Script/Engine.Default__GameplayStatics")
+    local at = { X = pose.x, Y = pose.y, Z = pose.z }
+    local transform = { Rotation = { X = 0, Y = 0, Z = 0, W = 1 }, Translation = at, Scale3D = { X = 1, Y = 1, Z = 1 } }
+    local actor
+    say(string.format("encounters: BeginDeferredActorSpawnFromClass at %.0f, %.0f, %.0f", at.X, at.Y, at.Z))
+    local okBegin, err = pcall(function() actor = stats:BeginDeferredActorSpawnFromClass(pose.world, cls, transform, 1, nil, 1) end)
+    if not (okBegin and actor and Alive(actor)) then return nil, "deferred spawn failed: " .. tostring(err) end
+    say("encounters: m_pEncountDatatable, m_VisiblFlagCondition, FinishSpawningActor")
+    pcall(function()
+        actor.m_pEncountDatatable = tbl
+        actor.m_VisiblFlagCondition = ""
+    end)
+    local okFinish, e2 = pcall(function() stats:FinishSpawningActor(actor, transform, 1) end)
+    if not okFinish then return nil, "FinishSpawningActor failed: " .. tostring(e2) end
+    return G.PathOf(actor)
 end
 
 -- The player on this map. Safe to call often. Returns how many players changed.

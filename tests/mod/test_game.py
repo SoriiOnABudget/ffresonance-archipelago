@@ -2208,6 +2208,27 @@ assert L.eval("mapRow.chocoboEncountMaxMovementLength") == 2000
 assert L.eval("G.ApplyPlayerEncounter(true)") == 1 and L.eval("walker.m_EncountThresholdDistance") == 1234
 L.execute("G.ApplyEncounterTables(true, 1); G.ApplyRates(1, 1, 1)")
 assert L.eval("mapRow.encountMaxMovementLength") == 1600 and L.eval("diffRows.Expert.MRPointRate") == 1.5
+# Round 158 (the user): random battles in Fina's Psyche. A map put in EXTRA_ENCOUNTERS.maps is on,
+# with the Battlefield's steps where its own row has none; the setting and the rate still apply.
+PSYCHE_CAMP, BATTLEFIELD_STEPS = 3211, (600, 1000)
+L.execute(f"""
+psycheRow = {{ ID = {PSYCHE_CAMP}, doMovementEncount = false, encountMinMovementLength = 0, encountMaxMovementLength = 0,
+               chocoboEncountMinMovementLength = 0, chocoboEncountMaxMovementLength = 0 }}
+function mapDT:ForEachRow(fn) fn(fname("1000"), mapRow); fn(fname("07Mys_45"), psycheRow) end""")
+assert L.eval("(G.ApplyEncounterTables(true, 1))") == 0, "a Psyche map stays off until added"
+assert L.eval("psycheRow.doMovementEncount") is False
+L.execute(f"G.EXTRA_ENCOUNTERS.maps[{PSYCHE_CAMP}] = true")
+assert L.eval("(G.ApplyEncounterTables(true, 1))") == 1
+assert L.eval("psycheRow.doMovementEncount") is True
+assert (L.eval("psycheRow.encountMinMovementLength"), L.eval("psycheRow.encountMaxMovementLength")) == BATTLEFIELD_STEPS
+L.execute("G.ApplyEncounterTables(true, 2)")
+assert L.eval("psycheRow.encountMinMovementLength") == BATTLEFIELD_STEPS[0] / 2, "the rate divides the steps"
+L.execute("G.ApplyEncounterTables(false, 1)")
+assert L.eval("psycheRow.doMovementEncount") is False, "the battles setting off turns it off too"
+L.execute(f"G.EXTRA_ENCOUNTERS.maps[{PSYCHE_CAMP}] = nil; G.ApplyEncounterTables(true, 1)")
+assert L.eval("psycheRow.doMovementEncount") is False and L.eval("psycheRow.encountMaxMovementLength") == 0, "the game's own again"
+assert L.eval("mapRow.doMovementEncount") is True and L.eval("mapRow.encountMaxMovementLength") == 1600
+L.execute('function mapDT:ForEachRow(fn) fn(fname("1000"), mapRow) end')
 print("settings: ok")
 
 # Round 67: the ferry. Each port's menu (from story 3210) offers the other three ports; a port on a

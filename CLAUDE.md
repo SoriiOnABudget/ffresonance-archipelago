@@ -20,6 +20,7 @@ An Archipelago implementation for Final Fantasy Resonance (UE 5.6, game module `
   - `docs/progression.md`: the game's chapters and gates.
   - `docs/logic.md`: the progression logic design (in progress).
   - `docs/open_world.md`: the open world design (the main direction since round 30): the cleared state, gates, enemy scaling.
+  - `docs/scaling.md`: the live scaling numbers (strengths, ramp, taper, tables). Keep it in step with `SEED_SCALES` and `SEED_RAMP`.
   - `docs/bosses.md`: boss fights as locations, Crystal Fragments, and how the story bosses come back.
   - `docs/side_quests.md`: side quests as locations, and which quest items the game tests.
   - `DISCLOSURE.md`: the AI disclosure. Keep it accurate.

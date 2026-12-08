@@ -395,6 +395,17 @@ local function locksOn()
     return seedCfg.openworld or continentLocks == true
 end
 
+-- Round 158: story boss stages load on demand while a seed's save is loaded or about to be.
+function state.bossStagesTick(when)
+    local ok, changed = pcall(game.SyncBossStages, seedCfg.bosses and save.seedExpected())
+    if not ok then
+        log("story boss: stages failed " .. when .. ": " .. tostring(changed))
+    elseif changed > 0 then
+        log(string.format("story boss: %d stage rows set %s (%s)", changed, when,
+            next(game.BOSS_STAGE.set) and "on demand" or "the game's own"))
+    end
+end
+
 local function slotsText(withItems)
     local list = {}
     for slot in pairs(state.slots) do list[#list + 1] = slot end
@@ -2634,6 +2645,7 @@ local function tick()
     if state.ticks % LOCKS_EVERY == 0 then
         local okSync, wrote = pcall(game.AirshipItemSync, seedCfg.airship == false and save.seedExpected())
         if okSync and wrote then log("airship: spawn condition " .. wrote) end
+        state.bossStagesTick("tick")
     end
     if not game.InGame() then
         if state.inGameTicks > 0 then log("left the game (title screen or loading)") end
@@ -3697,6 +3709,18 @@ end)
 
 -- Round 153: ffrap_hosts [class ...]: the current map's zones, doors, NPCs and lifts, with their
 -- places and event rows, and the player's place, to hosts_<map>.txt.
+-- Round 158: ffrap_encounters [add]. With no word: the current map's random battles, to the log.
+-- `add`: the Fina's Psyche test (game.AddEncounters), each step logged before it runs.
+command("ffrap_encounters", function(p)
+    if p and p[1] == "add" then
+        local path, why = game.AddEncounters(log)
+        log("encounters: " .. (path and ("pile spawned: " .. path) or ("not added: " .. tostring(why))))
+    end
+    local line = game.EncounterReport()
+    log("encounters: " .. line)
+    notify("Encounters: " .. line)
+end)
+
 command("ffrap_hosts", function(p)
     local mapId = tostring(game.CurrentMap())
     local f = io.open(MOD_DIR .. "hosts_" .. mapId .. ".txt", "w")
@@ -5017,6 +5041,12 @@ command("ffrap_chats", function(p)
     log("chats: " .. text)
     notify("Active Time Chats: " .. text)
 end)
+
+-- Round 158: the boss stage rows must be right before a level loads (game.SyncBossStages).
+if RegisterLoadMapPreHook then
+    local okHook, errHook = pcall(RegisterLoadMapPreHook, function() state.bossStagesTick("before a map load") end)
+    if not okHook then log("story boss: could not hook map loads for the stages: " .. tostring(errHook)) end
+end
 
 -- Re-apply continent locks on map load so saves loaded in the air cannot land prematurely.
 if RegisterLoadMapPostHook then
