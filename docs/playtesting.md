@@ -2,14 +2,15 @@
 
 Only open items that still need to be tested in game live here. Once tested, record the results in [docs/playtesting_archive.md](playtesting_archive.md) and remove completed items from this file. Automated suite tests are documented in [tests/README.md](../tests/README.md).
 
-Current builds: mod `0.64.6` (`7a86c925`), world `0.33.6` (`553a4ddf`), round 163. The last release is v0.33.5 (tag `0.33.5`, from 10706df). Copy `Scripts` and the apworld, and generate a new seed (rounds 162 and 163 change the logic, the options and two location names).
+Current builds: mod `0.64.6` (`a93b27f8`), world `0.33.6` (`d9227981`), round 164. The last release is v0.33.5 (tag `0.33.5`, from 10706df). Copy `Scripts` and the apworld, and generate a new seed (rounds 162 to 164 change the logic, the options and two location names).
 
 Install: copy `FFRArchipelago/Scripts` and the apworld (`dist/ff_resonance.apworld` into Archipelago's `custom_worlds`), then generate a new seed with `include_chamber_of_arms` on (story bosses, cave masters, optional bosses, and espers are always included now, with no `include_espers` or `include_quest_bosses` options). Close the Launcher and every client window first. Send the `[FFRAP]` lines of `UE4SS.log`. If the game crashes, send `Mods/FFRArchipelago/ap_trace.txt`, the crash folder, and the log before starting the game again.
 
-## Open from rounds 147 to 163
+## Open from rounds 147 to 164
 
-- [ ] **First: the builds (round 163).** The log shows mod `0.64.6 (build 7a86c925)`, and the client shows apworld build `553a4ddf`.
-- [ ] **Shop prices from the yaml (round 163).** With `shopsanity: true` and the default range (`shop_price_min: 100`, `shop_price_max: 2500`): **does every Archipelago slot cost between 100 and 2,500 gil, different from slot to slot, and is that what the purchase takes?** Once bought, the slot sells its own item at the game's price again.
+- [ ] **First: the builds (round 164).** The log shows mod `0.64.6 (build a93b27f8)`, and the client shows apworld build `d9227981`.
+- [ ] **The Seed tab's Quality of life section (round 164).** At the bottom of the Archipelago page's Seed tab: **does it list fast travel from dungeons, the Oblivion Palace safes and the scene skip?** Turn **AP: Instant scene skip** off on the Settings tab and back to the Seed tab: **does the scene skip line say hold to skip?**
+- [ ] **Shop prices from the yaml (round 163).** With `shopsanity: true` and the default range (`shop_price_min: 500`, `shop_price_max: 10000`): **does every Archipelago slot cost between 500 and 10,000 gil, different from slot to slot, and is that what the purchase takes?** Once bought, the slot sells its own item at the game's price again.
 - [ ] **Shops that do not restock (round 163).** In a seed with `restock_shop: false`: buy a slot's Archipelago item, leave the shop and open it again. **Is the slot gone (no vanilla item back), with the shop's other slots as they were?** Then check that the tracker counts a resistance accessory (Insulated Gloves and the like) for bosses only once you have received it.
 - [ ] **Late power taper (round 163).** On Normal past party level 40, the `scale:` line's `attack` and `power` now go down past counted level 30: at party level 47 about 95% and 99%. **Do plain hits in the Crystal Tower (the Chameleons) and Behemoth's Flame Blast and Meteor still one-shot the party?** Do field fights past 40 still feel like a fight?
 - [ ] **Two names (round 163).** "Grandshelt Castle - Lower East Wing Corridor Chest" and "World Map Radar Treasure - Grandshelt - Plateau South of Earth Shrine": **do the names match where they are?**

@@ -2650,3 +2650,13 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 - The late power taper: past counted level 30, enemy Attack and Intelligence lose 1.5% for each counted level, down to 50%, and boss power 1%, down to 60% (`attackTaper`, `bossPowerTaper`). A curve enemy's Attack grows about 3.75% a level at 40 and the party's about 1.7%; with the counted level's 0.75 a party level, the gap is about 1.5% a counted level, which the taper takes back. Normal at party level 40: power 103% (was 115%), bosses 104% (was 112%); at 60, 82% and 89%. `docs/scaling.md` has the tables.
 - `docs/boss_logic.md` rebuilt from the live data: the rule (tier, baseline, the boss's own needs), how each capability counts, all 73 bosses by tier with their rules, and what gives each capability. The old first-pass tables (41 bosses, the old group numbers) are gone.
 - The settings question is answered in the reply, not built.
+
+## Round 164 (the user, 2026-12-09: requests; built: mod 0.64.6 build a93b27f8, apworld 0.33.6 build d9227981)
+
+**Requests:**
+- The user agreed with round 163's answer on settings (idea 68): keep the line, and list the always-on features on the Seed tab.
+- The user: 100 to 2,500 gil is too low for the shop prices; 500 to 10,000 for the defaults.
+
+**Built (round 164):**
+- The Seed tab ends with a **Quality of life** section: "Fast travel: works from dungeons too", "Oblivion Palace: the safes open with the shards you have, no talk with the princess needed", and the scene skip's line, which follows **AP: Instant scene skip** ("one press skips" or "hold to skip, as in the game").
+- `shop_price_min` defaults to 500 and `shop_price_max` to 10,000 (an average of 5,250 a slot, about 2.3 million gil for all 434, half the shops' own 4.4 million).

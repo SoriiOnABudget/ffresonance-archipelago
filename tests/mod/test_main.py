@@ -3558,6 +3558,11 @@ assert body.split("\n") == [
     "Locations: chests, shinies, side quests",
     "Start: on foot on Lanzelt",
     "Scaling: enemies follow your party's level, so no area is out of reach (Normal)",
+    "",
+    "Quality of life:",
+    "Fast travel: works from dungeons too",
+    "Oblivion Palace: the safes open with the shards you have, no talk with the princess needed",
+    "Scene skip: one press skips (AP: Instant scene skip, Settings tab)",
 ], body
 inbox("cfg\tgoal\ttablet_shards\t7\t50\n")
 tick(2)
@@ -3567,7 +3572,7 @@ assert body.startswith("Goal: receive 50 Tablet Shards (7 so far)\n"), body
 inbox("cfg\tairship\t1\n")
 tick(2)
 body = list(L.eval("package.loaded.game.APMENU.paged").values())[1]
-assert body.split("\n")[-2] == "Start: on foot on Lanzelt, next to your airship", body
+assert "Start: on foot on Lanzelt, next to your airship" in body.split("\n"), body
 # Round 148 (the user): with the espers as items, the summons held, as no key item shows them.
 L.execute("package.loaded.game.heldSummons = {}; function package.loaded.game.HeldSummons() return package.loaded.game.heldSummons end")
 inbox("cfg\tesperitems\t1\n")
@@ -3588,7 +3593,8 @@ def scaling_line(*settings):
     for key, value in settings:
         L.execute('commands["ffrap_set"]("ffrap_set", {"%s", "%s"})' % (key, value))
     tick(2)
-    return list(L.eval("package.loaded.game.APMENU.paged").values())[1].split("\n")[-1]
+    return next(line for line in list(L.eval("package.loaded.game.APMENU.paged").values())[1].split("\n")
+                if line.startswith("Scaling:"))
 assert scaling_line(("strength", "casual"), ("bossstrength", "normal")) == \
     "Scaling: enemies follow your party's level, so no area is out of reach (enemies Casual, bosses Normal)"
 assert scaling_line(("custom", "on")) == "Scaling: enemies follow your party's level, so no area is out of reach (Custom)"
@@ -3596,6 +3602,11 @@ assert scaling_line(("bossscaling", "off"), ("strength", "expert")) == \
     "Scaling: enemies follow your party's level, bosses keep the game's levels (Expert)"
 assert scaling_line(("scaling", "off")) == "Scaling: bosses follow your party's level, other enemies keep the game's levels (Normal)"
 assert scaling_line(("scaling", "off"), ("bossscaling", "off")) == "Scaling: off, enemies keep the game's levels"
+# Round 164 (idea 68): the scene skip's line follows its setting
+L.execute('commands["ffrap_set"]("ffrap_set", {"fastskip", "off"})')
+tick(2)
+assert list(L.eval("package.loaded.game.APMENU.paged").values())[1].split("\n")[-1] == \
+    "Scene skip: hold to skip, as in the game (AP: Instant scene skip is off)"
 L.execute('commands["ffrap_set"]("ffrap_set", {"reset"})')
 # Round 83: `state` logs the page's screens, `close` is a way out of one that will not close, and
 # `tree` writes the open page's widgets to ffrap_apmenu.txt

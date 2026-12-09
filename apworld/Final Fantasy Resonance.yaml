@@ -328,7 +328,7 @@ Final Fantasy Resonance:
     # You can define additional values between the minimum and maximum values.
     # Minimum value is 0
     # Maximum value is 250000
-    100: 50
+    500: 50
     random: 0
     random-low: 0 # random value weighted towards lower values
     random-high: 0 # random value weighted towards higher values
@@ -340,7 +340,7 @@ Final Fantasy Resonance:
     # You can define additional values between the minimum and maximum values.
     # Minimum value is 0
     # Maximum value is 250000
-    2500: 50
+    10000: 50
     random: 0
     random-low: 0 # random value weighted towards lower values
     random-high: 0 # random value weighted towards higher values

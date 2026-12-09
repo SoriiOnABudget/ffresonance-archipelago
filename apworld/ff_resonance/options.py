@@ -237,7 +237,7 @@ class ShopPriceMin(Range):
     display_name = "Shop Price Min"
     range_start = 0
     range_end = 250000
-    default = 100
+    default = 500
 
 
 class ShopPriceMax(Range):
@@ -247,7 +247,7 @@ class ShopPriceMax(Range):
     display_name = "Shop Price Max"
     range_start = 0
     range_end = 250000
-    default = 2500
+    default = 10000
 
 
 class RestockShop(DefaultOnToggle):

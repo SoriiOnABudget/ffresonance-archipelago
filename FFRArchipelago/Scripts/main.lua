@@ -3369,6 +3369,14 @@ state.apMenuPage = function()
             lines[#lines + 1] = "Scaling: off, enemies keep the game's levels"
         end
     end
+    -- Round 164 (the user, idea 68): what a seed's save always has, and the instant skip's
+    -- setting, so players know they are there.
+    lines[#lines + 1] = ""
+    lines[#lines + 1] = "Quality of life:"
+    lines[#lines + 1] = "Fast travel: works from dungeons too"
+    lines[#lines + 1] = "Oblivion Palace: the safes open with the shards you have, no talk with the princess needed"
+    lines[#lines + 1] = state.currentSettings().fastskip and "Scene skip: one press skips (AP: Instant scene skip, Settings tab)"
+        or "Scene skip: hold to skip, as in the game (AP: Instant scene skip is off)"
     return lines
 end
 -- Round 148: the game's "You can now summon" pop-ups, closed with the espers as items (on) or shown.
