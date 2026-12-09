@@ -2621,3 +2621,15 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 
 **Built (round 161, mod build d70aea69):**
 - The perf summary now gives the Lua heap (`collectgarbage("count")`) and, for each loop, the time between runs (`one each N ms`), which follows the frame time. A growing heap would point to a leak in our Lua; a slow frame with a flat heap points elsewhere.
+
+## Round 162 (Lostii, a Discord tester, 2026-12-09, on round 159's build: mod 0.64.6 build 24996ecd; built: apworld 0.33.6 build 700b0faf)
+
+**Results:**
+- Behemoth was in logic with two continents. The tester started with four party members and had one heal Vision. At level 42 he had no checks left but six past Behemoth, quests and shops. The user's rule for Behemoth (four in the party, four continents, a group heal or a revive) is tier C's; round 73 had made him tier B (three in the party plus one for Double Action, two continents, a heal), and the tester's seed met that.
+- Behemoth opened with Flame Blast, twice in a row, and killed the party. The tester got to his third phase at level 47, where Meteor hit for 8000 against 2000 HP (idea 67).
+- Field enemies in the Crystal Tower hit for 1600 with a plain attack (idea 67).
+- One check's name is wrong: "It is not upper" (a screenshot, not seen here). Which check is not known yet.
+
+**Built (round 162, apworld build 700b0faf):**
+- Behemoth is tier C at level 49 (the top of tier C, as 39 was of tier B): four continents and a group heal or a revive. He keeps four in the party: he is out of the Double Action step, as the Sworn Six's support hits break him, and the goal needs him, so a fifth would raise every goal to five party members.
+- A test holds the start, then adds continents one at a time: he is out of logic with two and three, and in with four.

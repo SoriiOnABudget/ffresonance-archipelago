@@ -19,8 +19,9 @@ PARTY_MEMBERS = [ap_id - UNIT_ITEM_BASE for ap_id in PROGRESSION["party"]]
 # Party size, continents unlocked, and Airship requirement per tier (docs/boss_logic.md).
 TIER_NEEDS = {"A": (0, 0, False), "B": (3, 2, False), "C": (4, 4, False), "D": (5, 6, True)}
 # Round 73 (the user): Behemoth, level 52 in the game, is tier B once the Sworn Six's assist hits deal
-# 1 damage (game.BehemothPatch). Its skills count to level 39, the top of tier B. A location since
-# round 137 (data/bosses.tsv).
+# 1 damage (game.BehemothPatch). A location since round 137 (data/bosses.tsv). Round 162 (a tester):
+# with two continents he was in logic and could not be beaten at level 47. He is tier C now, his
+# skills counted to level 49, the top of tier C.
 BOSS_TIER = {int(b["key"].split(":")[1]): b["tier"] for b in BOSSES}
 BOSS_LEVEL = {int(b["key"].split(":")[1]): b["level"] for b in BOSSES}
 
@@ -34,11 +35,12 @@ AWAKENING_COPIES = 2
 # Round 74 (a tester): a boss that acts twice a turn kills a small party before it can act. These
 # need one party member more than their tier, up to tier D's five (docs/boss_logic.md, section 5:
 # Double Action). Tier D's bosses are at five already.
-# Tier B: Pyroviper, Salome, Tellus (Tower of Mysidia), Behemoth. Tier C: Jotunn, Malboro Varietas,
-# Dad Bomb, Test Rider, Dragon, Gelidus, Lux, Elfdrit, Tellus (Wandering Lands). Round 121 (the dump's
+# Tier B: Pyroviper, Salome, Tellus (Tower of Mysidia). Tier C: Jotunn, Malboro Varietas, Dad Bomb,
+# Test Rider, Dragon, Gelidus, Lux, Elfdrit, Tellus (Wandering Lands). Behemoth acts twice too, but
+# the Sworn Six's support hits break him: round 162 (the user) keeps him at tier C's four. Round 121 (the dump's
 # passive 1003, Double Action): Archaeoaevis and Yakhanati too.
 # Round 134 (Stage B): Byblos too.
-MULTI_ACTION = {9093, 9109, 9038, 9051, 9110, 9111, 9074, 9073, 9076, 9044, 9039, 9040, 9048, 9075, 9072, 9035}
+MULTI_ACTION = {9093, 9109, 9038, 9110, 9111, 9074, 9073, 9076, 9044, 9039, 9040, 9048, 9075, 9072, 9035}
 MULTI_ACTION_MOST = TIER_NEEDS["D"][0]
 
 # Round 152: Lid's Mechamog Scan (skill 404120) gives an enemy a weakness. The game adds it in the

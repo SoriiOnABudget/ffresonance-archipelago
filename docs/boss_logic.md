@@ -178,7 +178,7 @@ Baseline: `PartyCount >= 4`, `ContinentsUnlocked >= 4`, `CanAoEHealOrRevive`.
 | `9040` | Elfdrit | Gronoa (`3240` Gronoa Shrine) | 42 | 120,000 / 1,200 | Weak: Fire, Light; Half: Dark | `Double Action`, restores break gauge, Poison/Sleep/Paralysis | `(HasFire OR HasLight) AND (CanCleanse OR HasDarkMitigation OR HasAirship)` |
 | `9046` | Ignis | Pharm (`3260` Mt. Reizan) | 47 | 205,000 / 1,300 | Weak: Water; Half: Fire | `First Strike`, escalates on Water hits | `HasWater AND (HasFireMitigation OR PartyCount >= 5)` |
 | `9048` | Tellus (3rd) | Pharm (`3270` Wandering Lands) | 49 | 220,000 / 1,400 | Weak: Wind; Half: Earth | `Double Action`, alternating Physical/Magic stance rules | `CanPhysAndMag AND HasWind` |
-| `9051` | Behemoth | Grandshelt (`3280` Crystal Tower) | 52 | 320,000 / 1,500 | Weak: Wind, Light | `Double Action`, high DEF (400) and MDEF (400) | `HasWind OR HasLight` |
+| `9051` | Behemoth | Grandshelt (`3280` Crystal Tower) | 52 | 320,000 / 1,500 | Weak: Wind, Light | `Double Action`, high DEF (400) and MDEF (400) | `HasWind OR HasLight` (tier C at 49 since round 162, four in the party: no Double Action step, as the Sworn Six's support hits break him) |
 
 Sanctissimus Shrine (`3250`) is a sequential gauntlet (`Archaeoaevis` -> `Dad Bomb` -> `Test Rider` -> `Yakhanati` -> `Arch Gargoyles` -> `Dragon` -> `Gelidus`), so each boss in the chain inherits the requirements of the bosses before it.
 

@@ -2,13 +2,14 @@
 
 Only open items that still need to be tested in game live here. Once tested, record the results in [docs/playtesting_archive.md](playtesting_archive.md) and remove completed items from this file. Automated suite tests are documented in [tests/README.md](../tests/README.md).
 
-Current builds: mod `0.64.6` (`d70aea69`), world `0.33.6` (`bd759a82`), round 161. The last release is v0.33.5 (tag `0.33.5`, from 10706df). Rounds 159 to 161 change only the mod: copy `Scripts`. The apworld's files are as in v0.33.5 apart from its version: copy it too so the yaml's version matches, and a v0.33.5 seed keeps working.
+Current builds: mod `0.64.6` (`d70aea69`), world `0.33.6` (`700b0faf`), round 162. The last release is v0.33.5 (tag `0.33.5`, from 10706df). Rounds 159 to 161 change the mod: copy `Scripts`. Round 162 changes the logic: copy the apworld and generate a new seed.
 
 Install: copy `FFRArchipelago/Scripts` and the apworld (`dist/ff_resonance.apworld` into Archipelago's `custom_worlds`), then generate a new seed with `include_chamber_of_arms` on (story bosses, cave masters, optional bosses, and espers are always included now, with no `include_espers` or `include_quest_bosses` options). Close the Launcher and every client window first. Send the `[FFRAP]` lines of `UE4SS.log`. If the game crashes, send `Mods/FFRArchipelago/ap_trace.txt`, the crash folder, and the log before starting the game again.
 
-## Open from rounds 147 to 161
+## Open from rounds 147 to 162
 
-- [ ] **First: the builds (round 161).** The log shows mod `0.64.6 (build d70aea69)`, and the client shows apworld build `bd759a82`.
+- [ ] **First: the builds (round 162).** The log shows mod `0.64.6 (build d70aea69)`, and the client shows apworld build `700b0faf`.
+- [ ] **Behemoth in logic (round 162).** In a new seed, **does the tracker keep "Crystal Tower: Behemoth" and the tower's third section out of logic until you hold four continents, four party members and a group heal or a revive?** If you reach him in logic, **can a party at that point beat him?**
 - [ ] **The game slowing to a crawl (round 161, idea 66).** Play a long session as before. The `perf: the last 120 s` lines now give the Lua heap, and each loop's line says `one each N ms`. At normal speed the fast tick reads about 117 ms.
   - If the game slows down again: **note the time, and say whether it stays slow after the battle or on the world map.** Send the whole `UE4SS.log`.
   - Then save, quit the game and start it again. **Is it back to normal speed?**

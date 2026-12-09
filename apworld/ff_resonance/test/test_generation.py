@@ -316,7 +316,7 @@ class TestAirshipItem(FFResonanceTestBase):
 
     def test_the_tower_third_section_is_past_behemoth(self) -> None:
         """Round 73 (the user): the tower's first two sections need only the Airship. Chests 3 and 6
-        to 9 are past Behemoth, which needs a tier B party with Wind or Light."""
+        to 9 are past Behemoth, which needs a tier C party (round 162) with Wind or Light."""
         self.collect_by_name(["Airship"])
         state = self.multiworld.state
         for n in (1, 2, 4, 5, 10, 11):
@@ -1001,6 +1001,16 @@ class TestSideQuestsByDefault(FFResonanceTestBase, real_defaults=True):
         self.assertEqual(self.world.fill_slot_data()["include_side_quests"], 1)
         names = {loc.name for loc in self.multiworld.get_locations(self.player)}
         self.assertTrue({"Quest: Mog Tag", "Quest: More Mog Tag"} <= names)
+
+    def test_behemoth_needs_four_continents(self) -> None:
+        """Round 162 (a tester): Behemoth was tier B, in logic with two continents, and he could not
+        be beaten at level 47. As tier C he needs four continents."""
+        others = [ITEMS[ap_id]["name"] for name, ap_id in CONTINENT_UNLOCKS.items() if name != self.world.starting_continent]
+        self.collect_all_but(others)
+        behemoth = self.multiworld.get_location("Crystal Tower: Behemoth", self.player)
+        for held, name in enumerate(others[:3], start=2):
+            self.collect_by_name([name])
+            self.assertEqual(behemoth.can_reach(self.multiworld.state), held >= 4, held)
 
 
 class TestBossesNotPriority(FFResonanceTestBase):
