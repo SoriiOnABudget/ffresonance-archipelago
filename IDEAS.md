@@ -516,6 +516,8 @@ Along the same lines, I would also want an option for players to start with all 
 
 **Built in round 159 (mod 0.64.6 build 24996ecd):** not this, but each strength moved up one, so Normal is round 158's Expert. Testing that first.
 
+**Round 166:** the user and a tester say the scaling feels better on Normal; nobody has compared the three yet.
+
 **To find out:** whether testers can tell the three apart after round 159. Dropping one means a strength row of two choices (every radio button table in the game is in use, round 52), and saved settings of 2 must map to the new top.
 
 ## 66. The game slows to a crawl in a long session
@@ -523,6 +525,8 @@ Along the same lines, I would also want an option for players to start with all 
 **Finding (the user, round 161, 2026-12-09):** about 40 minutes into a session on mod build 44f95208, the game slowed until it was hard to play. It got bad in the Phantom Train battle and stayed slow after it.
 
 **What is known (round 161):** the mod's ticks cost the same through the whole session. Two 100 ms loops (ours and FFR_MapMarkers') ran less often from the Phantom Train battle on: the frames got longer while our Lua work did not. Round 161 logs the Lua heap and each loop's time between runs in the perf summary (mod build d70aea69).
+
+**Round 166 (the user):** not seen again in later sessions; the user takes it for a one-off. Open until a long session shows the heap flat.
 
 **To find out:** whether the Lua heap grows over a session; whether a restart brings the speed back; whether it happens with `fastskip` off, or on v0.33.5 (round 159's scaling only); whether hooks that run outside the ticks cost more as the session goes on.
 
@@ -534,7 +538,9 @@ Along the same lines, I would also want an option for players to start with all 
 
 **Built in round 163 (mod build 7a86c925):** power tapers past counted level 30, enemies 1.5% a counted level (floor 50%) and bosses 1% (floor 60%), as HP has since round 158. Lostii's hard hitters in the Crystal Tower were the Chameleons.
 
-**To find out:** whether a party that meets Behemoth in tier C logic can live through his opening; whether the top of the scaling is too steep past party level 40 (field attack 115% on Normal since round 159); whether bosses whose first turn hits the whole party need a fire or other resist in logic, or a lower power.
+**Round 166 (the user, level 48):** field enemies feel good, and bosses fight back but can be beaten; a tester agrees. Boss HP may still be high. Behemoth stayed out of logic until tier C (passed).
+
+**To find out:** whether boss HP past level 40 is still too high; whether a party that meets Behemoth in tier C logic can live through his opening; whether the top of the scaling is too steep past party level 40 (field attack 115% on Normal since round 159); whether bosses whose first turn hits the whole party need a fire or other resist in logic, or a lower power.
 
 ## 68. Which quality-of-life features are settings
 
@@ -542,4 +548,6 @@ Along the same lines, I would also want an option for players to start with all 
 
 **Answer in round 163 (not built):** keep the line where it is. A setting is a player's taste that changes nothing in the seed: the rates, encounters, scaling and the instant skip, which a player who reads every scene may want off. The other two are part of how an open-world seed plays: the safes follow the shards Archipelago sends, and the lift and raft fixes (rounds 113 and 114) were built around fast travel out of a dungeon. A switch to turn them off would be a path nobody plays or tests. The Seed tab could list them as the seed's own rules, so players know they are there.
 
-**Built in round 164 (the user, mod build a93b27f8):** the Seed tab ends with a **Quality of life** section: fast travel from dungeons, the palace safes with no talk, and the scene skip as its setting has it.
+**Built in round 164 (the user, mod build a93b27f8):** the Seed tab ends with a **Quality of life** section: fast travel from dungeons, the palace safes with no talk, and the scene skip as its setting has it. It passed in round 166, but the heading looked like an empty row.
+
+**Built in round 166 (the user, mod build 2e1c06b9):** no heading; each line starts "QoL:": "Fast travel from anywhere", "Oblivion Palace - skip talking to the princess", "Scene skip - instant" or "hold to skip".

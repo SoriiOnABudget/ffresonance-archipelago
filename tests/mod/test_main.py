@@ -3560,11 +3560,9 @@ assert body.split("\n") == [
     "Locations: chests, shinies, side quests",
     "Start: on foot on Lanzelt",
     "Scaling: enemies follow your party's level, so no area is out of reach (Normal)",
-    "",
-    "Quality of life:",
-    "Fast travel: works from dungeons too",
-    "Oblivion Palace: the safes open with the shards you have, no talk with the princess needed",
-    "Scene skip: one press skips (AP: Instant scene skip, Settings tab)",
+    "QoL: Fast travel from anywhere",
+    "QoL: Oblivion Palace - skip talking to the princess",
+    "QoL: Scene skip - instant",
 ], body
 inbox("cfg\tgoal\ttablet_shards\t7\t50\n")
 tick(2)
@@ -3608,7 +3606,7 @@ assert scaling_line(("scaling", "off"), ("bossscaling", "off")) == "Scaling: off
 L.execute('commands["ffrap_set"]("ffrap_set", {"fastskip", "off"})')
 tick(2)
 assert list(L.eval("package.loaded.game.APMENU.paged").values())[1].split("\n")[-1] == \
-    "Scene skip: hold to skip, as in the game (AP: Instant scene skip is off)"
+    "QoL: Scene skip - hold to skip"
 L.execute('commands["ffrap_set"]("ffrap_set", {"reset"})')
 # Round 83: `state` logs the page's screens, `close` is a way out of one that will not close, and
 # `tree` writes the open page's widgets to ffrap_apmenu.txt

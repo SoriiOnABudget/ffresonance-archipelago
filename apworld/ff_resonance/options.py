@@ -48,7 +48,7 @@ class FinalBossVisions(Range):
     display_name = "Final Boss Visions"
     range_start = 0
     range_end = 26
-    default = 12
+    default = 14
 
 
 class FinalBossFragments(Range):
@@ -79,7 +79,7 @@ class StartingContinent(Choice):
     option_mysidia = 6
     option_gronoa = 7
     option_pharm = 8
-    default = 0
+    default = "random"
 
 
 class StartingRoster(Range):
@@ -113,25 +113,25 @@ class StartingCharacter(Choice):
 class StartingCharacter1(StartingCharacter):
     """The first party member, who leads the party."""
     display_name = "Starting Character 1"
-    default = 1001
+    default = "random"
 
 
 class StartingCharacter2(StartingCharacter):
     """The second party member, if starting_roster is 2 or more. A repeat is swapped for someone else."""
     display_name = "Starting Character 2"
-    default = 1002
+    default = "random"
 
 
 class StartingCharacter3(StartingCharacter):
     """The third party member, if starting_roster is 3 or more. A repeat is swapped for someone else."""
     display_name = "Starting Character 3"
-    default = 1003
+    default = "random"
 
 
 class StartingCharacter4(StartingCharacter):
     """The fourth party member, if starting_roster is 4. A repeat is swapped for someone else."""
     display_name = "Starting Character 4"
-    default = 1004
+    default = "random"
 
 
 # The location options are always on for players; they stay settable for test seeds.
@@ -192,7 +192,7 @@ class ArenaRanks(Range):
     display_name = "Arena Ranks"
     range_start = 0
     range_end = 4
-    default = 0
+    default = 2
 
 
 class IncludeChamberOfArms(Toggle):
@@ -286,7 +286,7 @@ class PriorityBosses(DefaultOnToggle):
     display_name = "Priority Cave Masters"
 
 
-class PriorityStoryBosses(Toggle):
+class PriorityStoryBosses(DefaultOnToggle):
     """
     The story bosses are priority locations: the generator puts items that someone needs on them
     first.
@@ -364,7 +364,7 @@ class StartingGil(Range):
     default = 5000
 
 
-class StartWithAirship(DefaultOnToggle):
+class StartWithAirship(Toggle):
     """
     You start in the airship. With this off, you start on foot on your starting continent, and the
     Airship is an item you find. Until then the ferry and two bridges are the only ways between

@@ -5,7 +5,13 @@ from test.bases import WorldTestBase
 # to give. Round 121: side quests are on by default, so they are turned off here.
 CHESTS_ONLY = {"goal": "final_boss", "include_shinies": False, "include_crystals": False,
                "include_tablet_shards": False, "include_bosses": False, "include_radar_treasures": False,
-               "include_side_quests": False, "shuffle_summons": False, "extra_magicite": 0}
+               "include_side_quests": False, "shuffle_summons": False, "extra_magicite": 0,
+               # Round 166 made the start random, on foot, with two Arena ranks; these tests keep
+               # the fixed start they were written for.
+               "starting_continent": "grandshelt", "starting_character_1": "rain",
+               "starting_character_2": "lasswell", "starting_character_3": "fina",
+               "starting_character_4": "lid", "start_with_airship": True, "arena_ranks": 0,
+               "final_boss_visions": 12, "priority_story_bosses": False}
 
 
 class FFResonanceTestBase(WorldTestBase):

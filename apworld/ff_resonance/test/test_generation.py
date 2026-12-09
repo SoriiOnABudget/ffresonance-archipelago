@@ -15,7 +15,7 @@ from ..boss_logic import BOSS_NEEDS, BOSS_TIER, ELEMENTS, MECHAMOG_SCAN, awakeni
 from ..data import CAPABILITIES
 from ..items import CLASSIFICATIONS, FILLER_CATEGORIES, FRAGMENT_NAME, HEALING_VISIONS, additions, item_name_groups
 from ..locations import GOAL_EVENT, LOCATION_KEY_TO_ID, SEPHIROTH, VICTORY, chosen_bosses
-from ..options import ExcludedRegions, ExtraMagicite, FinalBossFragments, Goal, TabletShardsRequired
+from ..options import ExcludedRegions, ExtraMagicite, FinalBossFragments, Goal, StartingContinent, TabletShardsRequired
 from . import FFResonanceTestBase
 
 # Round 77: location names are readable now; tests that pick a place by its number use the key.
@@ -375,6 +375,14 @@ class TestAirshipItemRealDefaults(FFResonanceTestBase, real_defaults=True):
 
     def test_the_airship_is_in_the_pool(self) -> None:
         self.assertIn(AIRSHIP_ITEM, [i.code for i in self.multiworld.itempool if i.player == self.player])
+
+
+# Round 166 (the user): a default seed starts on foot on a random continent, so each of the nine
+# must fill and be beatable with the real defaults (WorldTestBase's own tests, one class each).
+for _continent in StartingContinent.options:
+    globals()[f"TestOnFootFrom{_continent.title()}"] = type(
+        f"TestOnFootFrom{_continent.title()}", (FFResonanceTestBase,),
+        {"options": {"start_with_airship": False, "starting_continent": _continent}}, real_defaults=True)
 
 
 class TestDirnadoOnFoot(FFResonanceTestBase, real_defaults=True):

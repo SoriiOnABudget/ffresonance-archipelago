@@ -52,6 +52,10 @@ check("no hidden or unknown option in the template: " + ", ".join(sorted(set(tem
       not set(template) - visible - COMMON)
 for name in sorted(visible & set(template)):
     option, value = options[name], chosen(template[name])
+    if option.default == "random":
+        # Round 166: rolled at generation, so the template's one weight is on "random".
+        check(f"{name} is its default (random)", value == "random")
+        continue
     check(f"{name} is its default", value is not None and option.from_any(value).value == option.from_any(option.default).value)
 
 print("failures:", failures)

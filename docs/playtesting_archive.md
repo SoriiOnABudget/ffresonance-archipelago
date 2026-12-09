@@ -2682,3 +2682,21 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 - Archwitch Fina wears a Leather Robe (11500) in the new start's NewGame row and after the prologue skip, and a starter's bag gets one for her (`STARTER_GEAR`).
 - `starting_gil` (0 to 999,999, default 5,000) under **Start**. The world sends it in slot data, the client a `cfg startgil` line, and the new start writes it into the NewGame row's `Money` (the game's own is 1,000), which goes back with the rest of the row. An older seed keeps 1,000. The prologue skip (the fallback when the new start is off) does not set it.
 - `shop_price_max` defaults to 7,500: an average of 4,000 a slot, about 1.7 million gil for all 434.
+
+## Round 166 (the user, 2026-12-09: results and requests; built: mod 0.64.6 build 2e1c06b9, apworld 0.33.6 build e46f4c22; packaged as v0.33.6)
+
+**Results (round 165's builds, mod 8e296c19 and apworld 01fa457b):**
+- Passed: the builds, `starting_gil` (5,000), Archwitch Fina's Leather Robe, the Seed tab's Quality of life section, shop prices in the yaml's range, and Behemoth out of logic until tier C (round 162).
+- The slowdown (idea 66) has not come back; the user takes it for a one-off.
+- The late power taper (round 163): at party level 48 field enemies feel good, and bosses fight back but can be beaten. The user thinks boss HP may still be high and will keep fighting: "Tough fights are cool, HP sponges are not." A tester agrees the scaling feels better.
+- The two renamed checks are still being checked.
+- The Seed tab: with the menu's row style, the "Quality of life:" heading looked like an empty row.
+
+**Requests (the user):**
+- A "QoL:" prefix on each line in place of the heading, and shorter words: "Fast travel from anywhere", "Oblivion Palace - skip talking to the princess", "Scene skip - instant" (or "hold to skip").
+- New yaml defaults: `start_with_airship` false, `starting_continent` random, every starting character random, `final_boss_visions` 14, `arena_ranks` 2, `priority_story_bosses` true.
+- Package a release.
+
+**Built (round 166):**
+- The Seed tab's three lines, as asked.
+- The defaults, in the options and the template. A Choice's `default = "random"` is rolled at generation, and the template puts its weight on `random`. `starting_roster` stays at 2. The generation tests' small-pool base keeps the old fixed start (Grandshelt, Rain, Lasswell, Fina, Lid, the airship, no Arena, 12 visions); the real-defaults tests now roll the start. A new class for each of the nine continents fills and beats a default seed on foot (they passed three runs in a row).

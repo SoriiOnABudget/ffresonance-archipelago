@@ -65,7 +65,7 @@ The story counter is `Progress[0]`. Every story gate is a condition such as `{pr
 
 | Gate | How | State |
 |---|---|---|
-| The airship | Free from the start (decided, round 31). From world 0.21.0, `start_with_airship` (on by default) decides: off starts on foot and makes "Airship" an item (below) | Item: flag 1431, the airship's spawn condition |
+| The airship | Free from the start (decided, round 31). From world 0.21.0, `start_with_airship` (on by default until round 166, off since) decides: off starts on foot and makes "Airship" an item (below) | Item: flag 1431, the airship's spawn condition |
 | Continents | No landing on a continent until its item arrives (idea 17), with the game's own no-landing boxes (below) | Round 32 probe: `ffrap_noland` |
 | Ships and the Chocobo | The Chocobo is item 30002, and the game checks the item (round 5). The ferry is a talk menu at four ports (round 67, below) | Chocobo: given on every seed's open world save from mod 0.43.0. From world 0.20.0, `start_with_chocobo` (on by default) decides: off makes it an item, "Chocobo". Ferry: gated by the continent unlocks from mod 0.53.0 |
 | Dungeons and choke points | Our own blockers (idea 16), which work everywhere (mod 0.11.3). Or the game's own exits, with their condition rewritten | Blockers: work. Rewriting a live exit's condition: not tried |

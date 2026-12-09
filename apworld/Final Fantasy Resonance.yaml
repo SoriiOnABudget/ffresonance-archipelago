@@ -109,7 +109,7 @@ Final Fantasy Resonance:
     # You can define additional values between the minimum and maximum values.
     # Minimum value is 0
     # Maximum value is 26
-    12: 50
+    14: 50
     random: 0
     random-low: 0 # random value weighted towards lower values
     random-high: 0 # random value weighted towards higher values
@@ -136,7 +136,8 @@ Final Fantasy Resonance:
   starting_continent:
     # The continent you can land on at the start. Each other continent opens when you receive its
     # Unlock item.
-    grandshelt: 50
+    random: 50
+    grandshelt: 0
     lanzelt: 0
     kolobos: 0
     dirnado: 0
@@ -161,7 +162,8 @@ Final Fantasy Resonance:
 
   starting_character_1:
     # The first party member, who leads the party.
-    rain: 50
+    random: 50
+    rain: 0
     lasswell: 0
     fina: 0
     lid: 0
@@ -172,8 +174,9 @@ Final Fantasy Resonance:
 
   starting_character_2:
     # The second party member, if starting_roster is 2 or more. A repeat is swapped for someone else.
+    random: 50
     rain: 0
-    lasswell: 50
+    lasswell: 0
     fina: 0
     lid: 0
     nichol: 0
@@ -183,9 +186,10 @@ Final Fantasy Resonance:
 
   starting_character_3:
     # The third party member, if starting_roster is 3 or more. A repeat is swapped for someone else.
+    random: 50
     rain: 0
     lasswell: 0
-    fina: 50
+    fina: 0
     lid: 0
     nichol: 0
     archwitch_fina: 0
@@ -194,10 +198,11 @@ Final Fantasy Resonance:
 
   starting_character_4:
     # The fourth party member, if starting_roster is 4. A repeat is swapped for someone else.
+    random: 50
     rain: 0
     lasswell: 0
     fina: 0
-    lid: 50
+    lid: 0
     nichol: 0
     archwitch_fina: 0
     jake: 0
@@ -213,8 +218,8 @@ Final Fantasy Resonance:
     # You start in the airship. With this off, you start on foot on your starting continent, and the
     # Airship is an item you find. Until then the ferry and two bridges are the only ways between
     # continents, and Mysidia, Gronoa, Pharm and the Crystal Tower need the Airship.
-    'false': 0
-    'true': 50
+    'false': 50
+    'true': 0
 
   starting_gil:
     # The gil your new game starts with. The game's own new game has 1000.
@@ -270,7 +275,7 @@ Final Fantasy Resonance:
     # You can define additional values between the minimum and maximum values.
     # Minimum value is 0
     # Maximum value is 4
-    0: 50
+    2: 50
     random: 0
     random-low: 0 # random value weighted towards lower values
     random-high: 0 # random value weighted towards higher values
@@ -304,8 +309,8 @@ Final Fantasy Resonance:
   priority_story_bosses:
     # The story bosses are priority locations: the generator puts items that someone needs on them
     # first.
-    'false': 50
-    'true': 0
+    'false': 0
+    'true': 50
 
   priority_espers:
     # The six esper fights (Ramuh, Titan, Ifrit, Shiva, Odin's Shadow and Bahamut) are priority
