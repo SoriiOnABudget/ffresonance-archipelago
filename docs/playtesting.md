@@ -2,7 +2,7 @@
 
 Only open items that still need to be tested in game live here. Once tested, record the results in [docs/playtesting_archive.md](playtesting_archive.md) and remove completed items from this file. Automated suite tests are documented in [tests/README.md](../tests/README.md).
 
-Current builds: mod `0.64.6` (`24996ecd`), world `0.33.6` (`bd759a82`), round 159. The last release is v0.33.5 (tag `0.33.5`, from 10706df). Round 159 changes only the mod's scaling: copy `Scripts`. The apworld's files are as in v0.33.5 apart from its version: copy it too so the yaml's version matches, and a v0.33.5 seed keeps working.
+Current builds: mod `0.64.6` (`24996ecd`), world `0.33.6` (`bd759a82`), round 159. The last release is v0.33.5 (tag `0.33.5`, from 10706df). Round 159 changes only the mod's scaling, and the user sent it to Lostii as a zip (2026-12-09), not as a release: copy `Scripts`. The apworld's files are as in v0.33.5 apart from its version: copy it too so the yaml's version matches, and a v0.33.5 seed keeps working.
 
 Install: copy `FFRArchipelago/Scripts` and the apworld (`dist/ff_resonance.apworld` into Archipelago's `custom_worlds`), then generate a new seed with `include_chamber_of_arms` on (story bosses, cave masters, optional bosses, and espers are always included now, with no `include_espers` or `include_quest_bosses` options). Close the Launcher and every client window first. Send the `[FFRAP]` lines of `UE4SS.log`. If the game crashes, send `Mods/FFRArchipelago/ap_trace.txt`, the crash folder, and the log before starting the game again.
 
