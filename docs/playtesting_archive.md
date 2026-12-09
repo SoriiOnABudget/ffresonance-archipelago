@@ -2666,3 +2666,19 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 - Bosses, the priority toggles and `shuffle_summons` passed (rounds 155 and 156).
 - The boss sprites on the fast tick passed (round 157).
 - Fina's Psyche: random battles came on the Battlefield maps, and Archwitch Fina's sprite started her fight. The user did not finish the fight, and has not tried the forest or the camp yet. The user is not sure whether they had battles in the game.
+
+## Round 165 (the user, 2026-12-09: results and requests; built: mod 0.64.6 build 8e296c19, apworld 0.33.6 build 01fa457b)
+
+**Results (round 164's builds, mod a93b27f8 and apworld d9227981):**
+- The builds matched.
+- Shops with `restock_shop: false` passed: a bought slot stays gone.
+
+**Requests (the user):**
+- Archwitch Fina starts with no armor, which makes her starts rough. Give her a Leather Robe, as Fina has.
+- A `starting_gil` option, 5,000 by default.
+- `shop_price_max` 7,500 by default, not 10,000.
+
+**Built (round 165):**
+- Archwitch Fina wears a Leather Robe (11500) in the new start's NewGame row and after the prologue skip, and a starter's bag gets one for her (`STARTER_GEAR`).
+- `starting_gil` (0 to 999,999, default 5,000) under **Start**. The world sends it in slot data, the client a `cfg startgil` line, and the new start writes it into the NewGame row's `Money` (the game's own is 1,000), which goes back with the rest of the row. An older seed keeps 1,000. The prologue skip (the fallback when the new start is off) does not set it.
+- `shop_price_max` defaults to 7,500: an average of 4,000 a slot, about 1.7 million gil for all 434.

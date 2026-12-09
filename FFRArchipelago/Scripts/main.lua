@@ -562,6 +562,7 @@ local function newSession(key)
     seedCfg.forge, seedCfg.keyitems, seedCfg.server, seedCfg.player = nil, nil, nil, nil
     seedCfg.partymembers, seedCfg.visions, seedCfg.arena, seedCfg.arms, seedCfg.shops = nil, nil, nil, nil, nil
     seedCfg.espers, seedCfg.esperitems, seedCfg.ships, seedCfg.restock, seedCfg.shopPrices = nil, nil, nil, nil, nil
+    seedCfg.startGil = nil
     game.blankRadarParts, game.blankAdamantite = false, false
     if save.apObj ~= nil and save.apObj == save.obj and save.autoDone then save.reskip = true end
     save.obj = nil     -- judge the loaded save again for this session
@@ -628,6 +629,8 @@ local function readInbox(initial)
             seedCfg[f[2]] = f[3] == "1"
         elseif f[1] == "cfg" and f[2] == "continent" then
             seedCfg.continent = f[3] and f[3]:lower()
+        elseif f[1] == "cfg" and f[2] == "startgil" then
+            seedCfg.startGil = tonumber(f[3])
         elseif f[1] == "cfg" and f[2] == "finalboss" then
             -- Legacy clients without fragment counts leave lock thresholds unconstrained.
             seedCfg.finalboss = { characters = tonumber(f[3]) or 0, needCharacters = tonumber(f[4]) or 0,
@@ -1838,7 +1841,7 @@ function save.newStartStep(what) log("newstart: " .. what) end
 function save.armNewStart()
     local a = game.FOOT_STARTS[seedCfg.continent or ""] or seedArrival()
     local ok, report = game.NewStartPrepare({ arrival = a, party = seedCfg.party, step = save.newStartStep,
-                                              airship = seedCfg.airship ~= false })
+                                              airship = seedCfg.airship ~= false, gil = seedCfg.startGil })
     for _, line in ipairs(report) do log("newstart: " .. line) end
     if not ok then
         log("newstart: not set up; the prologue skip takes over")

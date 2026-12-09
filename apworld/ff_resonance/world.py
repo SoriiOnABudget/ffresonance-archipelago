@@ -169,5 +169,6 @@ class FFResonanceWorld(World):
             "final_boss_visions": self.final_boss_visions,
             "final_boss_fragments": self.final_boss_fragments,
             "starting_continent": self.starting_continent,
+            "starting_gil": self.options.starting_gil.value,
             "shop_prices": self.shop_prices,
         }

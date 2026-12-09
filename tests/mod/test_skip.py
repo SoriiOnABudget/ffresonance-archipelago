@@ -11,6 +11,8 @@ from lupa import lua54
 
 SCRIPTS = str(paths.SCRIPTS).replace("\\", "/")
 L = lua54.LuaRuntime(unpack_returned_tuples=True)
+LEATHER_ROBE = 11500   # Fina's armor; Archwitch Fina wears one too since round 165
+VANILLA_GIL = 1000     # DT_InitGameSaveData's NewGame row
 L.execute(f'package.path = "{SCRIPTS}/?.lua;" .. package.path')
 L.execute(r'''
 -- A UE4SS-like TArray: 1-based, # works, reading one past the end grows it by a zeroed element.
@@ -125,7 +127,7 @@ assert lua("sd.unitParameterList[1].JoinStatus") == 0 and lua("sd.unitParameterL
 assert lua("sd.unitParameterList[1].baseParameterList[6]") == 3 and lua("sd.unitParameterList[2].baseParameterList[6]") == 0
 fina = "sd.unitParameterList[3]"
 for field, want in (("JoinStatus", 2), ("Experience", 0), ("HitPoint", 200), ("MagicPoint", 70),
-                    ("EquipWeaponId", 10600), ("EquipArmorId", -1)):
+                    ("EquipWeaponId", 10600), ("EquipArmorId", LEATHER_ROBE)):
     assert lua(f"{fina}.{field}") == want, (field, lua(f"{fina}.{field}"))
 assert lua(f"#{fina}.EquipAccessoryIdList") == 0 and lua(f"#{fina}.activeSkillIdList") == 0
 for item, n in ((10100, 1), (10200, 1), (11000, 2), (12000, 2), (10699, 0), (11301, 0), (12029, 0), (1, 4)):
@@ -292,6 +294,7 @@ assert "ok   maps known and visited: 5010, 20000" in lines, lines
 assert lua("unitAt(1007).JoinStatus") == 0 and lua("unitAt(1006).JoinStatus") == 0 and lua("unitAt(1001).JoinStatus") == 1
 assert lua("unitAt(1006).activeSkillIdList[1]") == 408010 and lua("unitAt(1006).EquipWeaponId") == 10600
 assert lua("bag[10700]") == 1 and lua("bag[12022]") == 1 and lua("bag[10600]") == 1, "Jake's and her gear"
+assert lua(f"bag[{LEATHER_ROBE}]") == 1 and lua("unitAt(1006).EquipArmorId") == LEATHER_ROBE, "round 165: her robe"
 assert lua("bag[10100]") is None and lua("bag[10699]") == 0, "Rain's gear stays out, the prologue gear goes"
 # Round 44: everyone starts at level 1 with HP and MP filled, Jake's 27 included
 assert "ok   party levels: all 8 at level 1" in lines, lines
@@ -1155,7 +1158,7 @@ function initUnit(id, level, join, weapon, armor, acc, skills)
            EquipAccessoryIdList = arr(acc), SkillList = arr(skills) }
 end
 -- the dump's NewGame row, cut down: Archwitch Fina joined at 55, the others not joined
-newGameRow = { Progress = tmap({ [0] = 1000 }), Party = { partyList = arr({ 1006 }), guestUnitId = -1 },
+newGameRow = { Progress = tmap({ [0] = 1000 }), Party = { partyList = arr({ 1006 }), guestUnitId = -1 }, Money = 1000,
   OnFlagList = arr({ 1160, 1161, 1162, 1163, 1182 }),
   unitDataList = arr({ initUnit(1001, 1, 1, 10100, 11000, { 12000 }, { 401010 }),
                        initUnit(1002, 1, 1, 10200, 11000, { 12000 }, { 402010 }),
@@ -1186,9 +1189,10 @@ assert ok is True, list(report.values())
 assert lua("gameSettings.GameStartSettings.TransitionMapId") == WORLD_MAP
 assert lua("newGameRow.Progress.v[0]") == DOCK_STORY
 assert ints("newGameRow.Party.partyList") == [1001, 1002]
+assert lua("newGameRow.Money") == VANILLA_GIL, "no seed gil keeps the row's"
 assert (lua("unit(1001).JoinStatus"), lua("unit(1001).Level")) == (0, 1)
 assert (lua("unit(1007).JoinStatus"), lua("unit(1007).Level")) == (1, 1), "a non-starter stays out, at level 1"
-assert (lua("unit(1006).JoinStatus"), lua("unit(1006).Level"), lua("unit(1006).EquipWeaponId"), lua("unit(1006).EquipArmorId")) == (1, 1, 10600, -1)
+assert (lua("unit(1006).JoinStatus"), lua("unit(1006).Level"), lua("unit(1006).EquipWeaponId"), lua("unit(1006).EquipArmorId")) == (1, 1, 10600, LEATHER_ROBE)
 assert ints("unit(1006).EquipAccessoryIdList") == [] and ints("unit(1006).SkillList") == [408010]
 assert ints("unit(1001).EquipAccessoryIdList") == [12000], "a starter keeps the row's gear"
 flags = ints("newGameRow.OnFlagList")
@@ -1216,13 +1220,17 @@ assert lua("airshipRow.initSpawnPointId") == SIAN_LANDING
 put = lua("G.NewStartRestore(step)")
 assert put.endswith(f"; airship's first place {VANILLA_SPAWN_POINT}"), put
 assert lua("airshipRow.initSpawnPointId") == VANILLA_SPAWN_POINT
-# a second set-up (the player backed out and chose the entry again) starts from the game's own row
-ok, _ = L.execute("return G.NewStartPrepare({ arrival = G.FOOT_STARTS.lanzelt, party = { 1004 }, step = step })")
+# a second set-up (the player backed out and chose the entry again) starts from the game's own row.
+# Round 165: the seed's starting gil goes in the row, and comes back out with the rest.
+SEED_GIL = 5000
+ok, report = L.execute(f"return G.NewStartPrepare({{ arrival = G.FOOT_STARTS.lanzelt, party = {{ 1004 }}, step = step, gil = {SEED_GIL} }})")
 assert ok is True and ints("newGameRow.Party.partyList") == [1004] and 31 not in ints("newGameRow.OnFlagList")
+assert lua("newGameRow.Money") == SEED_GIL and any(f"gil {SEED_GIL}," in r for r in report.values()), list(report.values())
 put = lua("G.NewStartRestore(step)")
 assert put.startswith(f"start map {VANILLA_START_MAP}; NewGame row in ") and "failed" not in put, put
 assert lua("gameSettings.GameStartSettings.TransitionMapId") == VANILLA_START_MAP
 assert lua("newGameRow.Progress.v[0]") == NEW_GAME_STORY and ints("newGameRow.Party.partyList") == [1006]
+assert lua("newGameRow.Money") == VANILLA_GIL
 assert (lua("unit(1006).JoinStatus"), lua("unit(1006).Level"), lua("unit(1006).EquipWeaponId")) == (0, 55, 10699)
 assert ints("unit(1006).EquipAccessoryIdList") == [12029] and ints("unit(1006).SkillList") == [408010, 220070, 220030]
 assert ints("newGameRow.OnFlagList") == [1160, 1161, 1162, 1163, 1182]

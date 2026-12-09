@@ -247,7 +247,7 @@ class ShopPriceMax(Range):
     display_name = "Shop Price Max"
     range_start = 0
     range_end = 250000
-    default = 10000
+    default = 7500
 
 
 class RestockShop(DefaultOnToggle):
@@ -354,6 +354,16 @@ class StartWithChocobo(DefaultOnToggle):
     display_name = "Start With Chocobo"
 
 
+class StartingGil(Range):
+    """
+    The gil your new game starts with. The game's own new game has 1000.
+    """
+    display_name = "Starting Gil"
+    range_start = 0
+    range_end = 999999
+    default = 5000
+
+
 class StartWithAirship(DefaultOnToggle):
     """
     You start in the airship. With this off, you start on foot on your starting continent, and the
@@ -398,6 +408,7 @@ class FFResonanceOptions(PerGameCommonOptions):
     starting_character_4: StartingCharacter4
     start_with_chocobo: StartWithChocobo
     start_with_airship: StartWithAirship
+    starting_gil: StartingGil
     include_shinies: IncludeShinies
     include_crystals: IncludeCrystals
     include_tablet_shards: IncludeTabletShards
@@ -429,7 +440,7 @@ option_groups = [
     OptionGroup("Goal", [Goal, TabletShardsRequired, FinalBossCharacters, FinalBossVisions, FinalBossFragments]),
     OptionGroup("Start", [StartingContinent, StartingRoster, StartingCharacter1, StartingCharacter2,
                           StartingCharacter3, StartingCharacter4, StartWithChocobo,
-                          StartWithAirship]),
+                          StartWithAirship, StartingGil]),
     OptionGroup("Locations", [IncludeRadarTreasures, IncludeSideQuests, HideQuestRewards, IncludeAileensForge, ArenaRanks, IncludeChamberOfArms,
                               IncludeMerchantShips, PriorityBosses, PriorityStoryBosses, PriorityEspers,
                               ExcludedRegions]),

@@ -1050,6 +1050,19 @@ class TestShopPrices(FFResonanceTestBase):
         self.assertEqual(self.world.fill_slot_data()["restock_shop"], 1)
         self.assertFalse(self.world.create_item("Insulated Gloves").advancement)
 
+    def test_starting_gil_is_sent(self) -> None:
+        """Round 165 (the user): the new game's gil, 5000 by default."""
+        self.assertEqual(self.world.fill_slot_data()["starting_gil"], 5000)
+
+
+class TestShopPriceDefaults(FFResonanceTestBase):
+    """Rounds 164 and 165 (the user): 500 to 7,500 gil unless the yaml says otherwise."""
+    options = {"shopsanity": True}
+
+    def test_prices_in_the_default_range(self) -> None:
+        prices = self.world.fill_slot_data()["shop_prices"].values()
+        self.assertTrue(all(500 <= price <= 7500 for price in prices))
+
 
 class TestBossesNotPriority(FFResonanceTestBase):
     options = {"include_bosses": True, "priority_bosses": False, "priority_espers": False}

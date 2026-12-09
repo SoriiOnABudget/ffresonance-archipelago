@@ -1196,6 +1196,7 @@ L.eval("""function(G)
   function G.InputState() return "controller PC_0" end
   function G.NewStartPrepare(opts)
     G.prepares[#G.prepares + 1] = opts.arrival.name .. " " .. table.concat(opts.party or {}, ",")
+    G.prepareGil = opts.gil
     G.armed = true
     return true, { "ok   start map 10040 -> " .. opts.arrival.map }
   end
@@ -1218,7 +1219,7 @@ L.eval("""function(G)
 end""")(G)
 logged = lambda: list(L.eval("logged").values())
 G.titleOk, G.slotOf = True, L.table_from({})
-inbox("seed\tS109:0:1\ncfg\topenworld\t1\ncfg\tparty\t1004,1005\ncfg\tcontinent\tlanzelt\n", "w")
+inbox("seed\tS109:0:1\ncfg\topenworld\t1\ncfg\tparty\t1004,1005\ncfg\tcontinent\tlanzelt\ncfg\tstartgil\t5000\n", "w")
 tick(7)
 entry = lambda: L.eval('hooks["/Script/mucha.CPP_VM_Title:ExecuteEntry"]')(None, L.eval(
     "(function() local p = { v = 5 }; function p:get() return self.v end; function p:set(x) self.v = x end; return p end)()"))
@@ -1233,6 +1234,7 @@ assert "newstart\t1" in read("ap_state.txt")
 entry()
 # Round 109 (the user): on foot by the starting continent's town, for an airship seed too
 assert list(G.prepares.values())[-1] == "foot lanzelt 1004,1005", list(G.prepares.values())
+assert G.prepareGil == 5000, "round 165: the seed's starting gil"
 # The new game is at the arrival's story, and its timestamp is the autosave slot's it would
 # overwrite: still the Archipelago new game, linked, and finished at once.
 G.story, G.saveTicks, G.slotOf = ARRIVAL_STORY, "7000", L.table_from({"7000": INHERITED_SLOT})

@@ -2687,10 +2687,11 @@ local SKIP_FLAGS_OFF = { 1, 8 }     -- on between story 1000 and 1005, off again
 local SKIP_PARTY = { 1001, 1002 }   -- Rain, Lasswell
 local SKIP_GEAR_OUT = { 10699, 11301, 12029 }   -- Archwitch Fina's prologue gear goes
 -- Equipped gear is counted in the bag, so each starter's gear comes in: what DT_InitGameSaveData
--- (NewGame) equips them with. Archwitch Fina's own is the weapon the skip gives her.
+-- (NewGame) equips them with. Archwitch Fina's own is the weapon the skip gives her, and since
+-- round 165 (the user) Fina's Leather Robe, as she started with no armor.
 local STARTER_GEAR = {
     [1001] = { 10100, 11000, 12000 }, [1002] = { 10200, 11000, 12000 }, [1003] = { 10300, 11500 },
-    [1004] = { 10400, 11007 }, [1005] = { 10500, 11509 }, [1006] = { 10600 },
+    [1004] = { 10400, 11007 }, [1005] = { 10500, 11509 }, [1006] = { 10600, 11500 },
     [1007] = { 10700, 11010, 12022 }, [1008] = { 10800, 11502 },
 }
 local UNIT_NAMES = { [1001] = "Rain", [1002] = "Lasswell", [1003] = "Fina", [1004] = "Lid", [1005] = "Nichol",
@@ -5913,11 +5914,12 @@ function G.SkipPrologue(opts)
     if rain then pcall(function() okBase = Put(rain.baseParameterList, 6, 3) end) end
     step(okBase, "Rain baseParameterList[5] -> 3")
 
-    -- Archwitch Fina back to level 1, her own weapon, no armor, accessories or skills.
+    -- Archwitch Fina back to level 1, her own weapon, a Leather Robe, no accessories or skills.
     local okFina = fina ~= nil
     if fina then
+        local weapon, armor = STARTER_GEAR[ARCHWITCH_FINA][1], STARTER_GEAR[ARCHWITCH_FINA][2]
         for _, kv in ipairs({ { "Experience", 0 }, { "HitPoint", 200 }, { "MagicPoint", 70 },
-                              { "EquipWeaponId", 10600 }, { "EquipArmorId", -1 } }) do
+                              { "EquipWeaponId", weapon }, { "EquipArmorId", armor } }) do
             okFina = Put(fina, kv[1], kv[2]) and okFina
         end
         for _, field in ipairs({ "EquipAccessoryIdList", "activeSkillIdList" }) do
@@ -5934,7 +5936,7 @@ function G.SkipPrologue(opts)
             end) and okFina
         end
     end
-    step(okFina, "Archwitch Fina reset: Experience 0, HP 200, MP 70, weapon 10600, no armor, accessories or skills")
+    step(okFina, "Archwitch Fina reset: Experience 0, HP 200, MP 70, weapon 10600, armor 11500, no accessories or skills")
 
     -- Inventory, through the game's call: equipped gear is counted in the bag.
     if doInventory then
@@ -6202,6 +6204,7 @@ local function ReadInitRow(row)
     r.story = StoryOf(row.Progress)
     pcall(function() r.party = Ints(row.Party.partyList) end)
     pcall(function() r.flags = Ints(row.OnFlagList) end)
+    pcall(function() r.money = Int(row.Money) end)
     pcall(function()
         local list = row.unitDataList
         for i = 1, #list do
@@ -6224,6 +6227,10 @@ local function WriteInitRow(row, r, step)
     ok = SetInts(row.Party.partyList, r.party) and ok
     step("NewGame row: " .. #r.flags .. " flags")
     ok = SetInts(row.OnFlagList, r.flags) and ok
+    if r.money then
+        step("NewGame row: gil " .. r.money)
+        ok = pcall(function() row.Money = r.money end) and ok
+    end
     for i, u in ipairs(r.units) do
         step("NewGame row: unit " .. tostring(u.id))
         ok = pcall(function()
@@ -6241,13 +6248,14 @@ local function DescribeRow(r)
     for _, u in ipairs(r.units) do
         units[#units + 1] = string.format("%s:%s:%s", tostring(u.id), tostring(u.level), tostring(u.join))
     end
-    return string.format("story %s, party [%s], %d flags, units (id:level:join) %s", tostring(r.story),
-        table.concat(r.party, ","), #r.flags, table.concat(units, " "))
+    return string.format("story %s, party [%s], %d flags, gil %s, units (id:level:join) %s", tostring(r.story),
+        table.concat(r.party, ","), #r.flags, tostring(r.money), table.concat(units, " "))
 end
 
 -- The NewGame row the arrival needs: its story, the party joined at level 1 and everyone else not
 -- joined, and the flags the prologue skip writes. Archwitch Fina gets what SkipPrologue leaves her.
-local function NewStartRow(r, a, party)
+-- Round 165: the seed's starting gil, `gil`, in place of the row's 1000; nil keeps the row's.
+local function NewStartRow(r, a, party, gil)
     local isStarter, flags, have = {}, {}, {}
     for _, id in ipairs(party) do isStarter[id] = true end
     for _, list in ipairs({ r.flags, SKIP_FLAGS_ON, OPEN_WORLD_FEATURES, OPEN_WORLD_TUTORIALS, a.flags or {}, NS.flags }) do
@@ -6260,10 +6268,11 @@ local function NewStartRow(r, a, party)
         units[i] = { id = u.id, level = 1, join = isStarter[u.id] and 0 or 1, weapon = u.weapon, armor = u.armor,
                      accessories = u.accessories, skills = u.skills }
         if u.id == ARCHWITCH_FINA then
-            units[i].weapon, units[i].armor, units[i].accessories, units[i].skills = 10600, -1, {}, { ARCHWITCH_FIRST_SKILL }
+            local gear = STARTER_GEAR[ARCHWITCH_FINA]
+            units[i].weapon, units[i].armor, units[i].accessories, units[i].skills = gear[1], gear[2], {}, { ARCHWITCH_FIRST_SKILL }
         end
     end
-    return { story = a.story, party = party, flags = flags, units = units }
+    return { story = a.story, party = party, flags = flags, money = gil or r.money, units = units }
 end
 
 local function EachNewGameRow(dt, fn)
@@ -6272,7 +6281,8 @@ local function EachNewGameRow(dt, fn)
     end)
 end
 
--- Points the next new game at opts.arrival with opts.party (default Rain and Lasswell).
+-- Points the next new game at opts.arrival with opts.party (default Rain and Lasswell) and
+-- opts.gil (default the row's).
 -- opts.step(what) runs before each write. Returns ok and report lines. A failure leaves the
 -- game's data as it was found.
 function G.NewStartPrepare(opts)
@@ -6306,7 +6316,7 @@ function G.NewStartPrepare(opts)
         EachNewGameRow(dt, function(row)
             rows = rows + 1
             local before = ReadInitRow(row)
-            local want = NewStartRow(before, a, party)
+            local want = NewStartRow(before, a, party, opts.gil)
             saved.tables[#saved.tables + 1] = { path = G.PathOf(dt), row = before }
             local wrote = WriteInitRow(row, want, step)
             local after = DescribeRow(ReadInitRow(row))

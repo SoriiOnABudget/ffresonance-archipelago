@@ -31,6 +31,7 @@
 --     cfg shops <0|1>                             every open shop slot is a location (round 138)
 --     cfg restock <0|1>                           a bought slot sells its own item again (round 163)
 --     cfg shopprices <shop:item=gil,...>          each slot's price; a slot not listed keeps its own
+--     cfg startgil <gil>                          the new game's gil (round 165); none keeps the game's 1000
 --     cfg finalboss <have> <need> ...             the tower lock: characters, visions, Crystal Fragments
 --     cfg goal <kind> <shards> <shards needed>    the goal (final_boss | tablet_shards), for the Archipelago page
 --     cfg checks <done> <total>                   the slot's locations checked, for the Archipelago page

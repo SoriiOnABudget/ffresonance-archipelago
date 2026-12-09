@@ -286,6 +286,8 @@ class FFResonanceContext(BaseContext):
         wanted.append(("cfg", "visions", int(bool(slot_data.get("shuffle_visions", True)))))
         # Legacy seeds without this option started in the airship.
         wanted.append(("cfg", "airship", int(bool(slot_data.get("start_with_airship", True)))))
+        if "starting_gil" in slot_data:
+            wanted.append(("cfg", "startgil", int(slot_data["starting_gil"])))
         if slot_data.get("starting_continent"):
             wanted.append(("cfg", "continent", str(slot_data["starting_continent"]).lower()))
         party = slot_data.get("starting_party") or []

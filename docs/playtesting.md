@@ -2,16 +2,17 @@
 
 Only open items that still need to be tested in game live here. Once tested, record the results in [docs/playtesting_archive.md](playtesting_archive.md) and remove completed items from this file. Automated suite tests are documented in [tests/README.md](../tests/README.md).
 
-Current builds: mod `0.64.6` (`a93b27f8`), world `0.33.6` (`d9227981`), round 164. The last release is v0.33.5 (tag `0.33.5`, from 10706df). Copy `Scripts` and the apworld, and generate a new seed (rounds 162 to 164 change the logic, the options and two location names).
+Current builds: mod `0.64.6` (`8e296c19`), world `0.33.6` (`01fa457b`), round 165. The last release is v0.33.5 (tag `0.33.5`, from 10706df). Copy `Scripts` and the apworld, and generate a new seed (rounds 162 to 165 change the logic, the options and two location names).
 
 Install: copy `FFRArchipelago/Scripts` and the apworld (`dist/ff_resonance.apworld` into Archipelago's `custom_worlds`), then generate a new seed with `include_chamber_of_arms` on (story bosses, cave masters, optional bosses, and espers are always included now, with no `include_espers` or `include_quest_bosses` options). Close the Launcher and every client window first. Send the `[FFRAP]` lines of `UE4SS.log`. If the game crashes, send `Mods/FFRArchipelago/ap_trace.txt`, the crash folder, and the log before starting the game again.
 
-## Open from rounds 147 to 164
+## Open from rounds 147 to 165
 
-- [ ] **First: the builds (round 164).** The log shows mod `0.64.6 (build a93b27f8)`, and the client shows apworld build `d9227981`.
+- [ ] **First: the builds (round 165).** The log shows mod `0.64.6 (build 8e296c19)`, and the client shows apworld build `01fa457b`.
+- [ ] **Starting gil (round 165).** In a new seed with the default `starting_gil: 5000`, start an Archipelago new game. **Do you have 5,000 gil?** The log's `newstart: ok   NewGame row in ...` line says `gil 5000`. After the start, a plain New Game on a save of your own **still starts with the game's 1,000.**
+- [ ] **Archwitch Fina's Leather Robe (round 165).** With Archwitch Fina as a starter: **does she wear a Leather Robe, and is one in the bag for her?** As a party member found later, **does she join wearing it?**
 - [ ] **The Seed tab's Quality of life section (round 164).** At the bottom of the Archipelago page's Seed tab: **does it list fast travel from dungeons, the Oblivion Palace safes and the scene skip?** Turn **AP: Instant scene skip** off on the Settings tab and back to the Seed tab: **does the scene skip line say hold to skip?**
-- [ ] **Shop prices from the yaml (round 163).** With `shopsanity: true` and the default range (`shop_price_min: 500`, `shop_price_max: 10000`): **does every Archipelago slot cost between 500 and 10,000 gil, different from slot to slot, and is that what the purchase takes?** Once bought, the slot sells its own item at the game's price again.
-- [ ] **Shops that do not restock (round 163).** In a seed with `restock_shop: false`: buy a slot's Archipelago item, leave the shop and open it again. **Is the slot gone (no vanilla item back), with the shop's other slots as they were?** Then check that the tracker counts a resistance accessory (Insulated Gloves and the like) for bosses only once you have received it.
+- [ ] **Shop prices from the yaml (round 163).** With `shopsanity: true` and the default range (`shop_price_min: 500`, `shop_price_max: 7500` since round 165): **does every Archipelago slot cost between 500 and 7,500 gil, different from slot to slot, and is that what the purchase takes?** Once bought, the slot sells its own item at the game's price again.
 - [ ] **Late power taper (round 163).** On Normal past party level 40, the `scale:` line's `attack` and `power` now go down past counted level 30: at party level 47 about 95% and 99%. **Do plain hits in the Crystal Tower (the Chameleons) and Behemoth's Flame Blast and Meteor still one-shot the party?** Do field fights past 40 still feel like a fight?
 - [ ] **Two names (round 163).** "Grandshelt Castle - Lower East Wing Corridor Chest" and "World Map Radar Treasure - Grandshelt - Plateau South of Earth Shrine": **do the names match where they are?**
 - [ ] **Behemoth in logic (round 162).** In a new seed, **does the tracker keep "Crystal Tower: Behemoth" and the tower's third section out of logic until you hold four continents, four party members and a group heal or a revive?** If you reach him in logic, **can a party at that point beat him?**
