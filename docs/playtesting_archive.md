@@ -2660,3 +2660,9 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 **Built (round 164):**
 - The Seed tab ends with a **Quality of life** section: "Fast travel: works from dungeons too", "Oblivion Palace: the safes open with the shards you have, no talk with the princess needed", and the scene skip's line, which follows **AP: Instant scene skip** ("one press skips" or "hold to skip, as in the game").
 - `shop_price_min` defaults to 500 and `shop_price_max` to 10,000 (an average of 5,250 a slot, about 2.3 million gil for all 434, half the shops' own 4.4 million).
+
+**Results (the user, 2026-12-09, from an earlier session on round 161's build and older checks):**
+- The instant scene skip passed the rest of its checks (round 160, idea 65).
+- Bosses, the priority toggles and `shuffle_summons` passed (rounds 155 and 156).
+- The boss sprites on the fast tick passed (round 157).
+- Fina's Psyche: random battles came on the Battlefield maps, and Archwitch Fina's sprite started her fight. The user did not finish the fight, and has not tried the forest or the camp yet. The user is not sure whether they had battles in the game.

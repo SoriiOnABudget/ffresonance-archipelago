@@ -1248,3 +1248,15 @@ Awakening a vision fully costs one of each tier, so 26 visions need 78. A defaul
 **Built in round 145 (mod build 4a08a314, to test):** `SetQuestIdList` fills one `WBP_PreferredQuest_Entry` per quest, and each entry's `VM_QuestData.QuestData.Category` is 1 for a main quest. On an open world seed's save the mod collapses those entries (`G.QuestTrackerHide`), every 4 ticks and from a hook on `SetQuestIdList`. A side quest the player picks still shows, and the entries come back on the player's own saves. `MainQuestId` is left alone, as the Quests screen and its warp read it.
 
 **Passed in round 145 (the user):** the tracker stayed hidden on every map, and a picked side quest showed. Round 146 stopped an emptied entry being given back and hidden again (mod build e76bd4e0).
+
+## 65. An instant scene skip
+
+**Status:** Implemented (round 160, mod build 44f95208), passed in rounds 161 and 164.
+
+**Idea (the user, 2026-12-09):** skipping a scene needs the skip button held, with a gauge that fills first. Make it skip on a press.
+
+**What is known (round 160, off-line):** the skip is an Enhanced Input action, `IA_UI_Event_Skip` (key 1, the pad's View button). The event's pause screen has its own, `IA_UI_EventPause_Skip` (also key 1). Each has a one-shot `InputTriggerHold` with no threshold set, so it holds for the engine's default 1 s. The player input copies an action's triggers when it first uses the action. The talk layout's Blueprint (`Handle_InputSkip_Ongoing`) finds that copy each frame and zeroes its `HeldDuration` while `CPP_WBP_TalkEvent:CanSkip` is false, so the hold never fills in a part that may not be skipped. The skip itself is native code, so whether it checks `CanSkip` again is not known. The game's other holds: the party edit's (0.3 s, one-shot), the quest screen's (0.5 s, one-shot), the race's retire (1 s, not one-shot) and the map zoom (0 s, not one-shot).
+
+**Built in round 160 (mod build 44f95208):** a setting, **AP: Instant scene skip** (`fastskip`), on by default, for the seed's saves only. On the fast tick, while a talk event screen or its pause screen is on show and says `CanSkip`, every one-shot hold at 1 s gets 0.01 s, so the first frame of a press fires it. Otherwise they go back to 1 s. The short hold is not left on in a part that may not be skipped, because it would fire before the Blueprint's reset. `ffrap_fastskip` logs the holds and the screens.
+
+**Passed:** one tap skips a scene (round 161), and the rest of the checks passed in round 164: a part that may not be skipped still ignores the press, the pause screen's skip, the setting off, and a save of the player's own. Round 164 lists the setting on the Seed tab (idea 68).
