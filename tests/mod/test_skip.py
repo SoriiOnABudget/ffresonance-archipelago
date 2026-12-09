@@ -1012,10 +1012,10 @@ prevFFOseed = FindFirstOf
 function FindFirstOf(c) if c == "CPP_MuchaOptionSaveData" then return seedSave end return prevFFOseed(c) end""")
 ok, detail, added = L.execute("return G.AddOptionRows(say, { exp = 4, encounters = false, encounterrate = 9, strength = 2 })")
 # Ideas 49 and 56: with Custom scaling off, the page has the two strengths and not the sliders.
-# Round 126: all the rows (16 since round 128's Boss HP) are in the table, the sliders hidden by their ShowType (TitleOnly), so a
+# Round 126: all the rows (17 since round 160's instant skip) are in the table, the sliders hidden by their ShowType (TitleOnly), so a
 # flip of Custom adds or removes no row under the open list. Every row's save entry is seeded
 # (the Gil one was there).
-ALL_ROWS = 16
+ALL_ROWS = 17
 SHOW_ALL, SHOW_TITLE = 0, 1
 show_type = lambda row: lua(f"optRows.{row}.ShowCommandData.ShowType")
 assert added == ALL_ROWS, added

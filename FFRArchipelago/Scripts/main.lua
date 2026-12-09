@@ -3917,8 +3917,9 @@ local SETTINGS_FILE = MOD_DIR .. "settings.txt"
 -- Ideas 49 and 56: `scaling` and `strength` are the enemies' (the keys predate boss scaling of
 -- its own). The six Custom sliders default to Normal's level-25 end. Round 128 (the user): enemies
 -- and bosses each have level, HP and power (Attack and Intelligence); `eatk` is the enemies' power.
+-- Idea 65: `fastskip` makes the scene skip fire on press (state.fastSkipTick).
 local SETTING_DEFAULTS = { exp = 1, gil = 1, mrp = 1, encounters = true, encounterrate = 1, scaling = true, strength = 1,
-                           bossscaling = true, bossstrength = 1, custom = false,
+                           bossscaling = true, bossstrength = 1, custom = false, fastskip = true,
                            elevel = 103, ehp = 115, eatk = 115, blevel = 112, bhp = 115, bpower = 112 }
 state.SLIDER_KEYS = { "elevel", "ehp", "eatk", "blevel", "bhp", "bpower" }
 local SETTING_RANGES = { exp = { 0, 10 }, gil = { 0, 10 }, mrp = { 0, 10 }, encounterrate = { 0.1, 5 }, strength = { 0, 2 },
@@ -3960,7 +3961,7 @@ local function writeSettings()
 end
 local function settingsText()
     local parts = {}
-    for _, k in ipairs({ "exp", "gil", "mrp", "encounters", "encounterrate", "scaling", "strength", "bossscaling",
+    for _, k in ipairs({ "exp", "gil", "mrp", "encounters", "encounterrate", "fastskip", "scaling", "strength", "bossscaling",
                          "bossstrength", "custom", "elevel", "ehp", "eatk", "blevel", "bhp", "bpower" }) do
         local v = setting(k)
         local text
@@ -4029,6 +4030,20 @@ settingsTick = function()
             vanilla and "the game's own, for a save not linked to the seed" or settingsText(), rates, rows, tables, players)
         if line ~= settingsLogged then log(line) end
         settingsLogged = line
+    end
+end
+
+-- Idea 65 (round 160): in the seed's saves, with `fastskip` on, the skip holds are short while a
+-- scene may be skipped, and back at the game's 1 s otherwise (game.SetSkipHold). Each fast tick.
+function state.fastSkipTick()
+    local want = setting("fastskip") and game.InGame() and sessionSave() and game.SkipScreenCanSkip() or false
+    if not want and not game.FAST_SKIP.on then return end
+    local changed = game.SetSkipHold(want)
+    state.skipLogs = state.skipLogs or 0
+    if changed > 0 and state.skipLogs < 20 then
+        state.skipLogs = state.skipLogs + 1
+        log(string.format("fast skip: %d skip holds set to %s s%s", changed, tostring(want and game.FAST_SKIP.fast
+            or game.FAST_SKIP.slow), state.skipLogs == 20 and " (no more of these lines this run)" or ""))
     end
 end
 
@@ -4413,7 +4428,7 @@ command("ffrap_set", function(p)
     elseif key ~= "" then
         local default = SETTING_DEFAULTS[key]
         if default == nil then
-            notify("Usage: ffrap_set [exp|gil|mrp|encounterrate <number>] [encounters|scaling|bossscaling|custom <on|off>] " ..
+            notify("Usage: ffrap_set [exp|gil|mrp|encounterrate <number>] [encounters|fastskip|scaling|bossscaling|custom <on|off>] " ..
                 "[strength|bossstrength casual|normal|expert] [elevel|ehp|eatk|blevel|bhp|bpower <percent>] [reset]")
             return
         end
@@ -4437,6 +4452,12 @@ command("ffrap_set", function(p)
     end
     log("settings: " .. settingsText())
     notify("Settings: " .. settingsText())
+end)
+
+-- ffrap_fastskip: logs every hold trigger and talk event screen (idea 65).
+command("ffrap_fastskip", function()
+    for _, line in ipairs(game.SkipHoldReport()) do log("fastskip: " .. line) end
+    notify("Fast skip report written to the log")
 end)
 
 -- ffrap_menu add: insert our settings rows at the end of the Options screen's Gameplay tab.
@@ -5204,6 +5225,12 @@ local function fastTick()
         elseif line then
             log(line)
         end
+    end
+    state.mark("fast: skip")
+    local okSkip, errSkip = pcall(state.fastSkipTick)
+    if not okSkip and not state.skipFailLogged then
+        state.skipFailLogged = true
+        log("fast skip: failed: " .. tostring(errSkip))
     end
     if not game.InGame() or state.inGameTicks <= SETTLE_TICKS or not sessionSave() then return end
     if game.BOSS_SPRITE.synced then

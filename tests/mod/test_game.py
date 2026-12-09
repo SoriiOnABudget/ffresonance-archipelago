@@ -3923,17 +3923,17 @@ assert shown("FFRAP_ScalingStrength") == HIDDEN and shown("FFRAP_EnemyLevel") ==
 assert lua("G.optionRowsCustom") is True and lua("#optTabs.selects") == 0, "live off: the list is left to a tab switch"
 L.execute("G.APMENU.live = true")
 line = lua("G.APMENU.ShowMode({}, say)")
-assert line == "2 rows written; TabSelect 1 true, 0 true; list items 10 -> 10; cursor to row 5", line
+assert line == "2 rows written; TabSelect 1 true, 0 true; list items 10 -> 10; cursor to row 6", line
 assert shown("FFRAP_ScalingStrength") == SHOWN and shown("FFRAP_EnemyLevel") == HIDDEN
 assert list(L.eval("optTabs.selects").values()) == [1, 0] and lua("optList.built") == 1, "the Seed tab and back"
-assert lua("optList.focused") == 5 and lua("G.APMENU.refocus") is None, "the cursor on the Custom row"
+assert lua("optList.focused") == 6 and lua("G.APMENU.refocus") is None, "the cursor on the Custom row"
 assert list(L.eval("says").values())[-3:] == ["apmenu: TabSelect 1 (the list has 10 items)", "apmenu: TabSelect 0",
-                                              "apmenu: SetFocusedItemByIndex 5"], "each step told before it runs"
+                                              "apmenu: SetFocusedItemByIndex 6"], "each step told before it runs"
 # A list the game builds later in the frame gets the cursor at the next tick
 L.execute("optList.items = 0; optList.focused = nil")
 line = lua("G.APMENU.ShowMode({ custom = true }, say)")
-assert line.endswith("list items 0 -> 0") and lua("optList.focused") is None and lua("G.APMENU.refocus") == 5, line
-assert lua("G.APMENU.Refocus(say)") == "cursor to row 5" and lua("optList.focused") == 5 and lua("G.APMENU.refocus") is None
+assert line.endswith("list items 0 -> 0") and lua("optList.focused") is None and lua("G.APMENU.refocus") == 6, line
+assert lua("G.APMENU.Refocus(say)") == "cursor to row 6" and lua("optList.focused") == 6 and lua("G.APMENU.refocus") is None
 # On the Seed tab the rows are written and the list is left alone: the Settings tab builds it
 L.execute("optTabs.index = 1; optTabs.selects = {}")
 line = lua("G.APMENU.ShowMode({}, say)")
@@ -4603,3 +4603,52 @@ assert L.eval("bossAt") == f"group {LEVIATHAN} zone 1 to -43000, 1500, 120 | syn
 assert L.eval("leviathanMove.uid") == 1 and L.eval("leviathanMove.at.Z") == SHORE[2] and L.eval("leviathanMove.size") is None
 assert L.eval("bossAtNone") is None and L.eval("bossAtWhy") == "no boss with a movable zone on map 3150"
 print("boss at: ok")
+
+# Round 160 (idea 65): the skip holds are written short while a skip screen on show says CanSkip.
+# Only one-shot holds at the game's 1 s (or at ours) are skip holds: the party edit's 0.3 s hold
+# and the race's retire hold (not one-shot) keep theirs.
+SKIP_HOLD, SKIP_FAST, PARTY_HOLD = 1.0, 0.01, 0.3
+L.execute(f"""
+local function hold(name, threshold, oneShot, alive)
+  return {{ name = name, HoldTimeThreshold = threshold, bIsOneShot = oneShot, HeldDuration = 0,
+    IsValid = function() return alive ~= false end, HasAnyInternalFlags = function() return false end,
+    HasAnyFlags = function() return false end, GetFullName = function(self) return "InputTriggerHold " .. self.name end }}
+end
+local function screen(shown, can)
+  return {{ IsValid = function() return true end, HasAnyInternalFlags = function() return false end,
+    HasAnyFlags = function() return false end, IsVisible = function() return shown end,
+    CanSkip = function() return can end, GetFullName = function() return "WBP_TalkEventLayout_C /Engine/Transient.Layout" end }}
+end
+skipHolds = {{ asset = hold("/Game/Input/UI/Event/Event/InputAction/IA_UI_Event_Skip.IA_UI_Event_Skip:InputTriggerHold_0", {SKIP_HOLD}, true),
+  copy = hold("/Engine/Transient.InputTriggerHold_12", {SKIP_HOLD}, true),
+  party = hold("/Engine/Transient.InputTriggerHold_13", {PARTY_HOLD}, true),
+  race = hold("/Engine/Transient.InputTriggerHold_14", {SKIP_HOLD}, false),
+  gone = hold("/Engine/Transient.InputTriggerHold_15", {SKIP_HOLD}, true, false) }}
+skipScreens = {{ WBP_TalkEventLayout_C = {{ screen(false, true) }}, WBP_TalkEvent_Pause_C = {{}} }}
+prevFAOskip = FindAllOf
+function FindAllOf(c)
+  if c == "InputTriggerHold" then local all = {{}} for _, h in pairs(skipHolds) do all[#all + 1] = h end return all end
+  return skipScreens[c]
+end
+""")
+holds = lambda: {k: round(v, 3) for k, v in ((k, L.eval(f"skipHolds.{k}.HoldTimeThreshold")) for k in ("asset", "copy", "party", "race", "gone"))}
+assert L.eval("G.SkipScreenCanSkip()") is False, "a template, never drawn, does not count"
+L.execute("skipScreens.WBP_TalkEventLayout_C[2] = { IsValid = function() return true end, HasAnyInternalFlags = function() return false end,"
+          " HasAnyFlags = function() return false end, IsVisible = function() return true end, CanSkip = function() return false end }")
+assert L.eval("G.SkipScreenCanSkip()") is False, "on show, but the scene may not be skipped now"
+L.execute("skipScreens.WBP_TalkEvent_Pause_C[1] = skipScreens.WBP_TalkEventLayout_C[2]; skipScreens.WBP_TalkEventLayout_C[2].CanSkip = function() return true end")
+assert L.eval("G.SkipScreenCanSkip()") is True
+assert L.eval("G.SetSkipHold(true)") == 2 and L.eval("G.FAST_SKIP.on") is True
+assert holds() == {"asset": SKIP_FAST, "copy": SKIP_FAST, "party": PARTY_HOLD, "race": SKIP_HOLD, "gone": SKIP_HOLD}, holds()
+assert L.eval("G.SetSkipHold(true)") == 0, "already short"
+L.execute(f"skipHolds.newCopy = {{ HoldTimeThreshold = {SKIP_HOLD}, bIsOneShot = true, HeldDuration = 0,"
+          " IsValid = function() return true end, HasAnyInternalFlags = function() return false end, HasAnyFlags = function() return false end }")
+assert L.eval("G.SetSkipHold(true)") == 1, "a copy made after the first write is written too"
+assert L.eval("G.SetSkipHold(false)") == 3 and L.eval("G.FAST_SKIP.on") is False
+assert holds() == {"asset": SKIP_HOLD, "copy": SKIP_HOLD, "party": PARTY_HOLD, "race": SKIP_HOLD, "gone": SKIP_HOLD}
+report = list(L.eval("G.SkipHoldReport()").values())
+assert sum(": threshold 1.000, one-shot true, held 0.000" in line for line in report) == 3, report
+assert any("threshold 0.300" in line for line in report), report
+assert any("shown true, CanSkip true" in line for line in report) and report[-1] == "fast skip written: false", report
+L.execute("FindAllOf = prevFAOskip")
+print("fast skip holds: ok")

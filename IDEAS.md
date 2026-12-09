@@ -513,3 +513,13 @@ Along the same lines, I would also want an option for players to start with all 
 **Built in round 159 (mod 0.64.6 build 24996ecd):** not this, but each strength moved up one, so Normal is round 158's Expert. Testing that first.
 
 **To find out:** whether testers can tell the three apart after round 159. Dropping one means a strength row of two choices (every radio button table in the game is in use, round 52), and saved settings of 2 must map to the new top.
+
+## 65. An instant scene skip
+
+**Idea (the user, 2026-12-09):** skipping a scene needs the skip button held, with a gauge that fills first. Make it skip on a press.
+
+**What is known (round 160, off-line):** the skip is an Enhanced Input action, `IA_UI_Event_Skip` (key 1, the pad's View button). The event's pause screen has its own, `IA_UI_EventPause_Skip` (also key 1). Each has a one-shot `InputTriggerHold` with no threshold set, so it holds for the engine's default 1 s. The player input copies an action's triggers when it first uses the action. The talk layout's Blueprint (`Handle_InputSkip_Ongoing`) finds that copy each frame and zeroes its `HeldDuration` while `CPP_WBP_TalkEvent:CanSkip` is false, so the hold never fills in a part that may not be skipped. The skip itself is native code, so whether it checks `CanSkip` again is not known. The game's other holds: the party edit's (0.3 s, one-shot), the quest screen's (0.5 s, one-shot), the race's retire (1 s, not one-shot) and the map zoom (0 s, not one-shot).
+
+**Built in round 160 (mod build 44f95208):** a setting, **AP: Instant scene skip** (`fastskip`), on by default, for the seed's saves only. On the fast tick, while a talk event screen or its pause screen is on show and says `CanSkip`, every one-shot hold at 1 s gets 0.01 s, so the first frame of a press fires it. Otherwise they go back to 1 s. The short hold is not left on in a part that may not be skipped, because it would fire before the Blueprint's reset. `ffrap_fastskip` logs the holds and the screens.
+
+**To find out:** whether one press skips, on the keyboard and the pad, in a scene and in the pause screen; whether a part that may not be skipped (a choice, the fade-in) still ignores the press; and whether the 2 to 3 s the user saw was one hold or two (the scene's, then the pause screen's).

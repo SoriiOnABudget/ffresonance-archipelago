@@ -8721,6 +8721,9 @@ G.OPTION_ROWS = {
     -- (0.5-3.0). Renamed row avoids misreading old whole-rate saved values as half steps.
     { key = "encounterrate", row = "FFRAP_EncounterHalves", copy = OPTION_SLIDER, min = 1, max = 6, default = 2, step = 0.5,
       label = "AP: Encounter rate (x0.5)", help = "How often random battles come, in halves: 1 is half as often, 2 is normal, 6 is three times as often." },
+    -- Idea 65 (round 160).
+    { key = "fastskip", row = "FFRAP_FastSkip", copy = OPTION_SWITCH, default = 0,
+      label = "AP: Instant scene skip", help = "On: a press of the skip button skips a scene. Off: hold it, as the game does." },
     -- Ideas 49 and 56: a `when` row shows only in that mode (Custom scaling on or off). Round 126:
     -- every row is in the table while the page is open, and the other mode's rows are hidden by
     -- their ShowType, as the game's own rows are, so a flip adds or removes no row under the open
@@ -9892,5 +9895,80 @@ function A.Close(say)
     return okPop and ("PopScene; the stack ends with " .. tostring(now)) or ("PopScene failed: " .. tostring(errPop))
 end
 end)()
+
+-- Idea 65 (round 160): the scene skip fires on press. The skip is an Enhanced Input action,
+-- IA_UI_Event_Skip (key 1, the pad's View button), and IA_UI_EventPause_Skip on the event's pause
+-- screen. Each has a one-shot InputTriggerHold left at the engine's default of 1 s. The player
+-- input copies an action's triggers when it first uses the action, so the asset's trigger and its
+-- copies are written alike. They are known by their settings: one-shot at 1 s (or at ours). The
+-- game's other one-shot holds are 0.3 and 0.5 s, and the race's retire hold is not one-shot.
+-- The talk layout's Blueprint (Handle_InputSkip_Ongoing) zeroes the hold while CanSkip is false,
+-- so a 1 s hold never fires there. A short hold fires on the first frame, before that reset, so it
+-- is written only while a skip screen on show says CanSkip.
+G.FAST_SKIP = { fast = 0.01, slow = 1.0, on = false, screens = { "WBP_TalkEventLayout_C", "WBP_TalkEvent_Pause_C" } }
+
+local function SameFloat(a, b) return type(a) == "number" and math.abs(a - b) < 1e-4 end
+
+-- True when a talk event screen or its pause screen is on show and says a skip may run now.
+function G.SkipScreenCanSkip()
+    for _, class in ipairs(G.FAST_SKIP.screens) do
+        local ok, all = pcall(FindAllOf, class)
+        for _, w in ipairs(ok and all or {}) do
+            if Alive(w) and Shown(w) then
+                local okSkip, can = pcall(function() return w:CanSkip() end)
+                if okSkip and can == true then return true end
+            end
+        end
+    end
+    return false
+end
+
+-- Writes the skip holds' threshold: FAST_SKIP.fast when `fast`, the game's 1 s otherwise.
+-- Returns how many triggers were changed.
+function G.SetSkipHold(fast)
+    local S = G.FAST_SKIP
+    local want = fast and S.fast or S.slow
+    local changed = 0
+    local ok, all = pcall(FindAllOf, "InputTriggerHold")
+    for _, t in ipairs(ok and all or {}) do
+        if Alive(t) then
+            pcall(function()
+                local now = t.HoldTimeThreshold
+                if t.bIsOneShot == true and (SameFloat(now, S.slow) or SameFloat(now, S.fast)) and not SameFloat(now, want) then
+                    t.HoldTimeThreshold = want
+                    changed = changed + 1
+                end
+            end)
+        end
+    end
+    S.on = fast
+    return changed
+end
+
+-- ffrap_fastskip: every hold trigger and skip screen, as lines.
+function G.SkipHoldReport()
+    local out = {}
+    local ok, all = pcall(FindAllOf, "InputTriggerHold")
+    for _, t in ipairs(ok and all or {}) do
+        if Alive(t) then
+            pcall(function()
+                out[#out + 1] = string.format("hold %s: threshold %.3f, one-shot %s, held %.3f", tostring(G.PathOf(t)),
+                    t.HoldTimeThreshold, tostring(t.bIsOneShot), t.HeldDuration)
+            end)
+        end
+    end
+    for _, class in ipairs(G.FAST_SKIP.screens) do
+        local okW, ws = pcall(FindAllOf, class)
+        for _, w in ipairs(okW and ws or {}) do
+            if Alive(w) then
+                local okSkip, can = pcall(function() return w:CanSkip() end)
+                out[#out + 1] = string.format("screen %s: shown %s, CanSkip %s", tostring(G.PathOf(w)), tostring(Shown(w)),
+                    okSkip and tostring(can) or "failed")
+            end
+        end
+    end
+    out[#out + 1] = "fast skip written: " .. tostring(G.FAST_SKIP.on)
+    return out
+end
 
 return G

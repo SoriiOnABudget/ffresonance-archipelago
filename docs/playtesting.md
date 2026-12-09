@@ -2,13 +2,20 @@
 
 Only open items that still need to be tested in game live here. Once tested, record the results in [docs/playtesting_archive.md](playtesting_archive.md) and remove completed items from this file. Automated suite tests are documented in [tests/README.md](../tests/README.md).
 
-Current builds: mod `0.64.6` (`24996ecd`), world `0.33.6` (`bd759a82`), round 159. The last release is v0.33.5 (tag `0.33.5`, from 10706df). Round 159 changes only the mod's scaling, and the user sent it to Lostii as a zip (2026-12-09), not as a release: copy `Scripts`. The apworld's files are as in v0.33.5 apart from its version: copy it too so the yaml's version matches, and a v0.33.5 seed keeps working.
+Current builds: mod `0.64.6` (`44f95208`), world `0.33.6` (`bd759a82`), round 160. The last release is v0.33.5 (tag `0.33.5`, from 10706df). Rounds 159 and 160 change only the mod: copy `Scripts`. The apworld's files are as in v0.33.5 apart from its version: copy it too so the yaml's version matches, and a v0.33.5 seed keeps working.
 
 Install: copy `FFRArchipelago/Scripts` and the apworld (`dist/ff_resonance.apworld` into Archipelago's `custom_worlds`), then generate a new seed with `include_chamber_of_arms` on (story bosses, cave masters, optional bosses, and espers are always included now, with no `include_espers` or `include_quest_bosses` options). Close the Launcher and every client window first. Send the `[FFRAP]` lines of `UE4SS.log`. If the game crashes, send `Mods/FFRArchipelago/ap_trace.txt`, the crash folder, and the log before starting the game again.
 
-## Open from rounds 147 to 159
+## Open from rounds 147 to 160
 
-- [ ] **First: the builds (round 159).** The log shows mod `0.64.6 (build 24996ecd)`, and the client shows apworld build `bd759a82`.
+- [ ] **First: the builds (round 160).** The log shows mod `0.64.6 (build 44f95208)`, and the client shows apworld build `bd759a82`.
+- [ ] **The instant scene skip (round 160, idea 65).** In the seed's save, with **AP: Instant scene skip** on (the default). Start a scene that can be skipped and tap the skip button once (1 on the keyboard, View on the pad).
+  - **Does one tap skip it, with no gauge to fill?** Try the keyboard and the pad. The log should show `fast skip: 2 skip holds set to 0.01 s` as the scene starts, and `... set to 1 s` after it. The number may differ.
+  - In a part that may not be skipped (a choice on screen, or the fade at the start), **does a tap still do nothing?**
+  - If a scene's pause screen offers a skip (it may come up with Escape, or on its own when the game is paused), **does one tap of 1 skip from there too?**
+  - Turn **AP: Instant scene skip** off on the Archipelago page. **Is the hold back as the game has it?**
+  - On a save of your own (not the seed's), **is the hold as the game has it?**
+  - If a tap does not skip: during the scene, open the console and run `ffrap_fastskip`, then send the `fastskip:` lines.
 - [ ] **Archwitch Fina (round 158 part two).** On the Battlefield in Fina's Psyche (map 10042), at the user's mark. **Does her sprite stand there, does walking up to it start her fight, and does winning send "Fina's Psyche: Archwitch Fina" and give a Crystal Fragment?** After the win her sprite goes, and walking there again does nothing. Log: `story boss 9037: spot started SubEv_C02_SymbolEnemy_Encount`.
 - [ ] **Random battles in Fina's Psyche (round 158 part two).**
   - On the Battlefield (10042 or 10044) with random battles on: **do you get random battles there already?** If not, run `ffrap_encounters` there and send the `encounters:` line.

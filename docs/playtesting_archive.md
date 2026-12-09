@@ -2602,3 +2602,9 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 
 **Built (round 159, mod 0.64.6 build 24996ecd, apworld 0.33.6 build bd759a82, only the version changed; sent to Lostii as a zip, not a release):**
 - Each strength moved up one: Casual is round 158's Normal, Normal is round 158's Expert, and Expert is a new step over it ([open_world.md](open_world.md), round 159; [scaling.md](scaling.md)). The Custom sliders' defaults follow Normal's tops (103/115/115/112/115/112).
+- The user ticked the builds check (2026-12-09): the log showed mod `0.64.6 (build 24996ecd)` and apworld build `bd759a82`.
+
+## Round 160 (mod 0.64.6 build 44f95208, apworld 0.33.6 build bd759a82; not tested yet)
+
+**Built:**
+- An instant scene skip (idea 65): **AP: Instant scene skip** (`fastskip`), on by default, in the seed's saves. The skip is a 1 s Enhanced Input hold (`IA_UI_Event_Skip`, and `IA_UI_EventPause_Skip` on the pause screen). While a talk event screen on show says `CanSkip`, the fast tick writes those holds down to 0.01 s, and puts them back to 1 s when it does not. `ffrap_fastskip` logs the holds and the screens. The open checks are in [playtesting.md](playtesting.md).

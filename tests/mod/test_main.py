@@ -445,6 +445,10 @@ G.orders, G.titleLines = 0, {}
 function G.OrderTitleEntries() G.orders = G.orders + 1; return true, G.orders == 1 and "rebuilt as [0,1,2,5,3,4]" or "already in order" end
 G.describes = 0
 G.FEED_MAX, G.feedReady, G.feed, G.toasts = 5, true, {}, {}
+G.FAST_SKIP, G.skipCan, G.skipWrites = { fast = 0.01, slow = 1.0, on = false }, false, {}
+function G.SkipScreenCanSkip() return G.skipCan end
+function G.SetSkipHold(fast) G.skipWrites[#G.skipWrites + 1] = fast; G.FAST_SKIP.on = fast; return 2 end
+function G.SkipHoldReport() return { "hold stub" } end
 function G.FeedLine(text, now, opts)
   if not G.feedReady then return false, "no field HUD" end
   G.feed[#G.feed + 1] = text
@@ -4227,3 +4231,19 @@ assert list(L.eval("G.popups").values()) == ["You found Alice's:\nMasamune"]
 assert L.eval("G.ARMS_POPUP.wroteAt") is not None
 print("arms pop-up: ok")
 
+
+# Round 160 (idea 65): in the seed's save with `fastskip` on, the fast tick makes the skip holds
+# short while a scene may be skipped, and puts the game's hold back once when it may not.
+L.execute(CAPTURE)
+L.execute("G.skipWrites = {}; G.skipCan = true; fastFn()")
+assert list(L.eval("G.skipWrites").values()) == [True]
+assert any("fast skip: 2 skip holds set to 0.01 s" in m for m in logged()), logged()
+L.execute("fastFn(); G.skipCan = false; fastFn(); fastFn()")
+assert list(L.eval("G.skipWrites").values()) == [True, True, False], "kept short while it may, then back once"
+L.execute('commands["ffrap_set"]("ffrap_set", {"fastskip", "off"}); G.skipCan = true; fastFn()')
+assert list(L.eval("G.skipWrites").values()) == [True, True, False], "off: the game's hold"
+L.execute('commands["ffrap_set"]("ffrap_set", {"fastskip", "on"}); fastFn(); G.ready = false; fastFn(); fastFn()')
+assert list(L.eval("G.skipWrites").values()) == [True, True, False, True, False], "back to the game's hold out of the game"
+L.execute('G.ready = true; commands["ffrap_fastskip"]("ffrap_fastskip", {})')
+assert any("fastskip: hold stub" in m for m in logged()), logged()
+print("fast skip: ok")
