@@ -345,7 +345,7 @@ function G.ShopDetailEntry(w, names) return 0 end
 function G.ShopRecords() return G.shopRecords end
 function G.SetShopRecordMax(index, max) G.shopMax[index] = max; G.shopRecords[index].max = max end
 function G.TakeItem(id, n) G.taken[#G.taken + 1] = id; return "ok", "held 1 -> 0" end
-function G.ShopListPatch(done) G.shopPatches = G.shopPatches + 1; return 1 end
+function G.ShopListPatch(done, prices, restock) G.shopPatches = G.shopPatches + 1; G.shopPatchArgs = { prices = prices, restock = restock }; return 1 end
 function G.ShopOnScreen() return G.shopOnScreen, G.shopWindowOpen ~= nil and G.shopWindowOpen or (G.shopOnScreen ~= nil) end
 function G.ShopRowsTick(shop) G.rowsTicks = (G.rowsTicks or 0) + 1 end
 function G.ShopRemoveSlot(slot) G.removedSlots = (G.removedSlots or 0) + 1; return true end
@@ -2185,19 +2185,21 @@ assert calls()[-1] == "clamp 30 34 true hp115 atk115 mag115; bosses 32 36 hp115 
 # Round 100: above 30 the bands follow 3 levels for every 4 the party gains. Party level 40 counts
 # as 37.5: enemies centre 39 (103%), bosses 42 (112%). Round 158: past counted level 30 HP tapers,
 # enemies' by 4.5% a level and bosses' by 1%: 7.5 levels over leave enemies 115 x 0.714 = 82%,
-# bosses 115 x 0.928 = 107% (power stays 112%).
+# bosses 115 x 0.928 = 107%. Round 163: power tapers too, enemies' by 1.5% a level and bosses' by 1%:
+# 115 x 0.894 = 103%, 112 x 0.928 = 104%.
 G.partyLv = 40
 tick(10)
-assert calls()[-1] == "clamp 38 42 true hp82 atk115 mag115; bosses 40 44 hp107 atk112; MRP +0/+0", calls()
+assert calls()[-1] == "clamp 38 42 true hp82 atk103 mag103; bosses 40 44 hp107 atk104; MRP +0/+0", calls()
 # Level 60 counts as 52.5: the final boss (Chaotic Darkness, level 55) meets the party at 59.
-# 22.5 levels over: enemies' HP 115 x 0.363 = 42%, bosses' 115 x 0.799 = 92%.
+# 22.5 levels over: enemies' HP 115 x 0.363 = 42%, bosses' 115 x 0.799 = 92%; power 115 x 0.714 = 82%,
+# 112 x 0.799 = 89%.
 G.partyLv = 60
 tick(10)
-assert calls()[-1] == "clamp 53 57 true hp42 atk115 mag115; bosses 57 61 hp92 atk112; MRP +0/+0", calls()
+assert calls()[-1] == "clamp 53 57 true hp42 atk82 mag82; bosses 57 61 hp92 atk89; MRP +0/+0", calls()
 L.execute('commands["ffrap_set"]("ffrap_set", {"strength", "casual"})')
 L.execute('commands["ffrap_set"]("ffrap_set", {"bossstrength", "casual"})')
 tick(10)
-assert calls()[-1] == "clamp 52 54 true hp36 atk100 mag100; bosses 52 56 hp84 atk105; MRP +0/+0", "casual at 60 (round 158's Normal): bosses at 54; the taper too"
+assert calls()[-1] == "clamp 52 54 true hp36 atk71 mag71; bosses 52 56 hp84; MRP +0/+0", "casual at 60 (round 158's Normal): bosses at 54; the taper too"
 L.execute('commands["ffrap_set"]("ffrap_set", {"reset"})')
 G.partyLv = 3
 tick(10)
@@ -4031,8 +4033,12 @@ G.shopRecords = {{ {{ shop = 25, item = {KNIFE_OF_POISON}, max = 1, bought = 1, 
   {{ shop = 2, item = {HEALING_SPRING}, max = 2, bought = 1, index = 2 }},
   {{ shop = 7, item = {SHURIKEN}, max = 3, bought = 0, index = 3 }},
   {{ shop = 25, item = {X_POTION}, max = 5, bought = 4, index = 4 }} }}""")
-inbox("cfg\tbosses\t1\ncfg\tshops\t1\n")
+# Round 163: the seed's prices and its restock switch reach the shop list
+inbox(f"cfg\tbosses\t1\ncfg\tshops\t1\ncfg\trestock\t0\ncfg\tshopprices\t25:{X_POTION}=1200,2:{MAGIC_STAFF}=90\n")
 tick(2)
+assert L.eval("G.shopPatchArgs.restock") is False
+assert L.eval(f'G.shopPatchArgs.prices["shop:25:{X_POTION}"]') == 1200 and L.eval(f'G.shopPatchArgs.prices["shop:2:{MAGIC_STAFF}"]') == 90
+inbox("cfg\trestock\t1\n")
 out = read("ap_out.txt")
 assert f"check\tshop:25:{X_POTION}\n" in out and f"check\tshop:2:{MAGIC_STAFF}\n" in out, out
 assert list(L.eval("G.taken").values()) == [KNIFE_OF_POISON], "only the new purchase's stand-in is taken back"

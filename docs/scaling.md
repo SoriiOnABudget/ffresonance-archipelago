@@ -1,6 +1,6 @@
 # Enemy and boss scaling (live numbers)
 
-This file holds the scaling that is in the mod now, as of round 159 (mod 0.64.6). The history of how it got here, round by round, is in [open_world.md](open_world.md), section 5. Keep this file in step with `SEED_SCALES` and `SEED_RAMP` in `FFRArchipelago/Scripts/main.lua` and the curves in `game.lua`.
+This file holds the scaling that is in the mod now, as of round 163 (mod 0.64.6). The history of how it got here, round by round, is in [open_world.md](open_world.md), section 5. Keep this file in step with `SEED_SCALES` and `SEED_RAMP` in `FFRArchipelago/Scripts/main.lua` and the curves in `game.lua`.
 
 ## What it does
 
@@ -18,7 +18,7 @@ The game's own difficulty (`DT_GameDifficultyParam`) applies on top in battle. F
 4. **Band.** The centre is the counted level times the level %. Enemies are pulled into a band from 1 under the centre to `above` over it (1 on Casual, 3 on Normal and Expert). Bosses go 2 each way. An enemy whose own level is inside the band keeps its level. One below goes to the bottom, and one above goes to the top. Regions ahead of the party therefore sit at the top of the band.
 5. **Stats.** Each stat moves from the unit's own level to its new level along a curve fitted to the game's own enemies: `stat x (to / from)^b x e^(c x (to - from))`. The curve stops at level 70. Then HP is multiplied by the HP %, and Attack and Intelligence by the power %.
 6. **Small parties.** Bosses lose 12% HP and power for each empty slot of four (`emptySlotCut`).
-7. **Late HP taper.** For each counted level over 30, enemies lose 4.5% of their HP, down to 20%. Bosses lose 1%, down to 50% (`taperFrom`, `hpTaper`, `bossHpTaper`, `hpFloor`, `bossHpFloor`). Power is not tapered. The `scale:` line shows HP after the taper.
+7. **Late HP taper.** For each counted level over 30, enemies lose 4.5% of their HP, down to 20%. Bosses lose 1%, down to 50% (`taperFrom`, `hpTaper`, `bossHpTaper`, `hpFloor`, `bossHpFloor`). Since round 163 power tapers too: enemies lose 1.5% of it for each counted level over 30, down to 50%, and bosses 1%, down to 60% (`attackTaper`, `attackFloor`, `bossPowerTaper`, `bossPowerFloor`). The `scale:` line shows HP and power after the taper.
 8. **MRP.** Battles pay MRP as if the band's centre were the counted party level, so an easy band does not cut the vision grind (`mrpLift`). EXP and gil follow the enemies' real level.
 
 ## The strengths
@@ -37,7 +37,7 @@ Round 159 moved each strength up one: Casual is round 158's Normal, Normal is ro
 
 ## What it comes to
 
-These tables are for a party of four, with HP after the taper. The band is the level range enemies are pulled into, with its centre in brackets. Percentages are of the curve's stats for the new level.
+These tables are for a party of four, with HP and power after the taper. The band is the level range enemies are pulled into, with its centre in brackets. Percentages are of the curve's stats for the new level.
 
 **Normal**
 
@@ -49,11 +49,11 @@ These tables are for a party of four, with HP after the taper. The band is the l
 | 20 | 20 | 19 to 23 (20) | 110% | 110% | 20 to 24 (22) | 114% | 111% |
 | 25 | 25 | 25 to 29 (26) | 115% | 115% | 26 to 30 (28) | 115% | 112% |
 | 30 | 30 | 30 to 34 (31) | 115% | 115% | 32 to 36 (34) | 115% | 112% |
-| 40 | 37.5 | 38 to 42 (39) | 82% | 115% | 40 to 44 (42) | 107% | 112% |
-| 50 | 45 | 45 to 49 (46) | 59% | 115% | 48 to 52 (50) | 99% | 112% |
-| 60 | 52.5 | 53 to 57 (54) | 42% | 115% | 57 to 61 (59) | 92% | 112% |
-| 70 | 60 | 61 to 65 (62) | 30% | 115% | 65 to 69 (67) | 85% | 112% |
-| 80 | 67.5 | 69 to 73 (70) | 23% | 115% | 74 to 78 (76) | 79% | 112% |
+| 40 | 37.5 | 38 to 42 (39) | 82% | 103% | 40 to 44 (42) | 107% | 104% |
+| 50 | 45 | 45 to 49 (46) | 59% | 92% | 48 to 52 (50) | 99% | 96% |
+| 60 | 52.5 | 53 to 57 (54) | 42% | 82% | 57 to 61 (59) | 92% | 89% |
+| 70 | 60 | 61 to 65 (62) | 30% | 73% | 65 to 69 (67) | 85% | 83% |
+| 80 | 67.5 | 69 to 73 (70) | 23% | 66% | 74 to 78 (76) | 79% | 77% |
 
 **Casual**
 
@@ -65,11 +65,11 @@ These tables are for a party of four, with HP after the taper. The band is the l
 | 20 | 20 | 19 to 21 (20) | 96% | 96% | 18 to 22 (20) | 104% | 104% |
 | 25 | 25 | 24 to 26 (25) | 100% | 100% | 24 to 28 (26) | 105% | 105% |
 | 30 | 30 | 29 to 31 (30) | 100% | 100% | 29 to 33 (31) | 105% | 105% |
-| 40 | 37.5 | 37 to 39 (38) | 71% | 100% | 37 to 41 (39) | 97% | 105% |
-| 50 | 45 | 44 to 46 (45) | 51% | 100% | 44 to 48 (46) | 90% | 105% |
-| 60 | 52.5 | 52 to 54 (53) | 36% | 100% | 52 to 56 (54) | 84% | 105% |
-| 70 | 60 | 59 to 61 (60) | 26% | 100% | 60 to 64 (62) | 78% | 105% |
-| 80 | 67.5 | 67 to 69 (68) | 20% | 100% | 68 to 72 (70) | 72% | 105% |
+| 40 | 37.5 | 37 to 39 (38) | 71% | 89% | 37 to 41 (39) | 97% | 97% |
+| 50 | 45 | 44 to 46 (45) | 51% | 80% | 44 to 48 (46) | 90% | 90% |
+| 60 | 52.5 | 52 to 54 (53) | 36% | 71% | 52 to 56 (54) | 84% | 84% |
+| 70 | 60 | 59 to 61 (60) | 26% | 64% | 60 to 64 (62) | 78% | 78% |
+| 80 | 67.5 | 67 to 69 (68) | 20% | 57% | 68 to 72 (70) | 72% | 72% |
 
 **Expert**
 
@@ -81,13 +81,15 @@ These tables are for a party of four, with HP after the taper. The band is the l
 | 20 | 20 | 20 to 24 (21) | 120% | 120% | 21 to 25 (23) | 123% | 117% |
 | 25 | 25 | 26 to 30 (27) | 125% | 125% | 27 to 31 (29) | 125% | 118% |
 | 30 | 30 | 31 to 35 (32) | 125% | 125% | 33 to 37 (35) | 125% | 118% |
-| 40 | 37.5 | 39 to 43 (40) | 89% | 125% | 41 to 45 (43) | 116% | 118% |
-| 50 | 45 | 47 to 51 (48) | 64% | 125% | 50 to 54 (52) | 108% | 118% |
-| 60 | 52.5 | 55 to 59 (56) | 45% | 125% | 58 to 62 (60) | 100% | 118% |
-| 70 | 60 | 63 to 67 (64) | 32% | 125% | 67 to 71 (69) | 93% | 118% |
-| 80 | 67.5 | 71 to 75 (72) | 25% | 125% | 76 to 80 (78) | 86% | 118% |
+| 40 | 37.5 | 39 to 43 (40) | 89% | 112% | 41 to 45 (43) | 116% | 109% |
+| 50 | 45 | 47 to 51 (48) | 64% | 100% | 50 to 54 (52) | 108% | 102% |
+| 60 | 52.5 | 55 to 59 (56) | 45% | 89% | 58 to 62 (60) | 100% | 94% |
+| 70 | 60 | 63 to 67 (64) | 32% | 80% | 67 to 71 (69) | 93% | 87% |
+| 80 | 67.5 | 71 to 75 (72) | 25% | 71% | 76 to 80 (78) | 86% | 81% |
 
 The low HP percentages late in the game are against a steep curve. At level 40 a curve enemy's HP grows about 9.8% a level, a boss's about 5%, and the party's damage about 1.7%. On every strength, the time to kill an enemy grows about 2.5 times from party level 30 to 70, and a boss about 1.7 times. That leaves out gear, visions and abilities.
+
+The power taper is for the same kind of gap. At level 40 a curve enemy's Attack grows about 3.75% a level and the party's about 1.7%. With the counted level's 0.75 a party level, that is about 1.5% a counted level, which the enemies' taper takes back. Round 163: a tester at party level 47 on Normal took 1600 from a plain hit in the Crystal Tower, with 2000 HP.
 
 ## The curves
 

@@ -20,7 +20,7 @@ SLOT_OPTIONS = ("tablet_shards_required", "include_shinies", "include_crystals",
                 "include_bosses", "start_with_chocobo", "start_with_airship", "shuffle_party_members",
                 "shuffle_visions", "shuffle_key_items", "shuffle_summons", "include_radar_treasures",
                 "include_side_quests", "hide_quest_rewards", "include_aileens_forge", "arena_ranks",
-                "include_chamber_of_arms", "include_merchant_ships", "shopsanity")
+                "include_chamber_of_arms", "include_merchant_ships", "shopsanity", "restock_shop")
 
 
 class FFResonanceSettings(settings.Group):
@@ -78,6 +78,7 @@ class FFResonanceWorld(World):
         super().__init__(multiworld, player)
         self.vanilla_items: list[int] = []
         self.extra_items: list[int] = []      # items a location adds to the pool beyond its own
+        self.shop_prices: dict[str, int] = {}  # shop location key -> its price in gil (shopsanity)
         self.starting_party: list[int] = []
         self.starting_continent = ""
         self.final_boss_characters = 0
@@ -119,6 +120,11 @@ class FFResonanceWorld(World):
             if self.options.include_bosses:
                 fragments = len(locations.chosen_bosses(self))
                 self.final_boss_fragments = min(self.options.final_boss_fragments.value, fragments)
+        # Round 163 (the user's Discord group): a slot's price comes from the yaml's range, as a
+        # later continent's 50,000 gil slots were out of reach at 400 gil a battle.
+        if self.options.shopsanity:
+            low, high = sorted((self.options.shop_price_min.value, self.options.shop_price_max.value))
+            self.shop_prices = {slot["key"]: round(self.random.randint(low, high), -1) for slot in locations.SHOPS}
 
     def take_slot_data(self, slot_data: Mapping[str, Any]) -> None:
         """A tracker's rebuild: the seed's own rolls and options, from its slot data. A key an older
@@ -163,4 +169,5 @@ class FFResonanceWorld(World):
             "final_boss_visions": self.final_boss_visions,
             "final_boss_fragments": self.final_boss_fragments,
             "starting_continent": self.starting_continent,
+            "shop_prices": self.shop_prices,
         }

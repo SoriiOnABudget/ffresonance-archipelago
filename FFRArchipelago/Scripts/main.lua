@@ -561,7 +561,7 @@ local function newSession(key)
     seedCfg.quests, seedCfg.quest2, seedCfg.goal, seedCfg.checks, seedCfg.hidequests = nil, nil, nil, nil, nil
     seedCfg.forge, seedCfg.keyitems, seedCfg.server, seedCfg.player = nil, nil, nil, nil
     seedCfg.partymembers, seedCfg.visions, seedCfg.arena, seedCfg.arms, seedCfg.shops = nil, nil, nil, nil, nil
-    seedCfg.espers, seedCfg.esperitems, seedCfg.ships = nil, nil, nil
+    seedCfg.espers, seedCfg.esperitems, seedCfg.ships, seedCfg.restock, seedCfg.shopPrices = nil, nil, nil, nil, nil
     game.blankRadarParts, game.blankAdamantite = false, false
     if save.apObj ~= nil and save.apObj == save.obj and save.autoDone then save.reskip = true end
     save.obj = nil     -- judge the loaded save again for this session
@@ -616,6 +616,12 @@ local function readInbox(initial)
             seedCfg.forge = f[3] == "1"
         elseif f[1] == "cfg" and (f[2] == "arena" or f[2] == "arms" or f[2] == "espers" or f[2] == "esperitems" or f[2] == "ships" or f[2] == "shops") then
             seedCfg[f[2]] = tonumber(f[3]) or 0
+        elseif f[1] == "cfg" and f[2] == "restock" then
+            seedCfg.restock = f[3] ~= "0"
+        elseif f[1] == "cfg" and f[2] == "shopprices" then
+            -- Round 163: "1:1=120,1:4=340": shop:item=gil.
+            seedCfg.shopPrices = {}
+            for slot, gil in (f[3] or ""):gmatch("(%d+:%d+)=(%d+)") do seedCfg.shopPrices["shop:" .. slot] = tonumber(gil) end
         elseif f[1] == "cfg" and f[2] == "keyitems" then
             seedCfg.keyitems = f[3] == "1"
         elseif f[1] == "cfg" and (f[2] == "partymembers" or f[2] == "visions") then
@@ -2095,7 +2101,7 @@ state.SOLD_GREY = { R = 0.45, G = 0.45, B = 0.45 }   -- a slot bought this visit
 state.shopPatch = function()
     local okColors, colors = pcall(game.ShopPriceColors)
     if okColors and colors > 0 then state.shopColorsAt = colors end
-    local ok, written = pcall(game.ShopListPatch, state.shopDone())
+    local ok, written = pcall(game.ShopListPatch, state.shopDone(), seedCfg.shopPrices, seedCfg.restock)
     log("shops: " .. tostring(written) .. " slots written" .. (ok and "" or " (failed)"))
 end
 -- Each pass with the seed's shops on: a stand-in's record bought with its limit still 1 is a new
@@ -4514,9 +4520,16 @@ local SEED_SCALES = {
 -- 9.8% a level at 40 and a boss's 5%, where the party's damage grows about 1.7%. On Normal the time
 -- to kill an enemy grew 7 times from party level 30 to 70; with the taper, 2.5 times (bosses 2.3
 -- times before, 1.7 now). In the `scale:` line, HP is after the taper.
+-- Round 163 (a tester at party level 47 on Normal): Crystal Tower enemies hit for 1600 against
+-- 2000 HP, and Behemoth's Meteor for 8000. Power had no taper. A curve enemy's Attack grows about
+-- 3.75% a level at 40 and the party's about 1.7%; with the counted level's 0.75 a party level, the
+-- gap is about 1.5% a counted level. Power now loses `attackTaper` (enemies) or `bossPowerTaper`
+-- of itself for each counted level over `taperFrom`, down to its floor, so the threat stays about
+-- where it is at level 30. In the `scale:` line, power is after the taper.
 local SEED_RAMP = { below = 1, bossRange = 2, rampFrom = 5, rampTo = 25, slots = 4, emptySlotCut = 12,
                     slowFrom = 30, slowRate = 0.75,
-                    taperFrom = 30, hpTaper = 0.045, hpFloor = 0.2, bossHpTaper = 0.01, bossHpFloor = 0.5 }
+                    taperFrom = 30, hpTaper = 0.045, hpFloor = 0.2, bossHpTaper = 0.01, bossHpFloor = 0.5,
+                    attackTaper = 0.015, attackFloor = 0.5, bossPowerTaper = 0.01, bossPowerFloor = 0.6 }
 
 -- Ideas 49 and 56: enemies take their strength's rows and bosses theirs. With Custom scaling
 -- each slider sets its pair's level-25 end, and the start keeps the enemy or boss strength's
@@ -4586,8 +4599,10 @@ local function seedScaleToParty()
     local counted = math.min(lv, SEED_RAMP.slowFrom + (lv - SEED_RAMP.slowFrom) * SEED_RAMP.slowRate)
     local over = math.max(0, counted - SEED_RAMP.taperFrom)
     hp = math.floor(hp * math.max(SEED_RAMP.hpFloor, math.exp(-SEED_RAMP.hpTaper * over)) + 0.5)
+    attack = math.floor(attack * math.max(SEED_RAMP.attackFloor, math.exp(-SEED_RAMP.attackTaper * over)) + 0.5)
     local bossTaper = math.max(SEED_RAMP.bossHpFloor, math.exp(-SEED_RAMP.bossHpTaper * over))
-    bossHp, bossPower = math.floor(bossHp * cut * bossTaper + 0.5), math.floor(bossPower * cut + 0.5)
+    local bossPowerTaper = math.max(SEED_RAMP.bossPowerFloor, math.exp(-SEED_RAMP.bossPowerTaper * over))
+    bossHp, bossPower = math.floor(bossHp * cut * bossTaper + 0.5), math.floor(bossPower * cut * bossPowerTaper + 0.5)
     local a, b, c = game.LevelBand(counted, SEED_RAMP.below, at, s.above)
     local ba, bb, bc = game.LevelBand(counted, SEED_RAMP.bossRange, bossAt)
     -- Round 101: MRP is paid as if the band's centre were the (counted) party level. A band under

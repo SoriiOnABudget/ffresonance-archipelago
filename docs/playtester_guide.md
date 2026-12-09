@@ -18,6 +18,7 @@ Known work in progress:
 - A few NPCs and pickup spots that hold key items or visions in the base game are not shuffled locations yet and still give their normal contents, so you may get a key item or vision you already received from the multiworld. A quest's own fetch items (Ruby Fragments and the like) also stay where they are.
 - Espers (Ramuh, Titan, Ifrit, Shiva, Odin's Shadow, and Bahamut) are always boss locations alongside story bosses, cave masters, and optional bosses. The Gaia Hammer is in the pool and the Arena no longer gives it; keep the hammer in the bag for Titan's rock. Bahamut shows up on the airship once the other espers' fights and quests are done.
 - By default (`shuffle_summons` on), all nine esper summons are items in the pool and Carbuncle's quest (the Ruby Fragments) is a location. With `shuffle_summons` off, each summon comes from beating its esper or finishing its quest as in the base game.
+- `shopsanity` makes every open shop slot a location. Each slot's price is picked between `shop_price_min` and `shop_price_max` (100 to 2,500 gil by default). With `restock_shop` off, a bought slot never sells its own item again.
 - The Arena's ranks can be locations with `arena_ranks`, up to eleven Chamber of Arms fights with `include_chamber_of_arms`, and the merchant ships' sales with `include_merchant_ships` (all off by default). A ship's sale still costs its gil.
 
 ## Installing a release

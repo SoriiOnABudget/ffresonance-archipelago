@@ -2428,6 +2428,20 @@ L.execute(f'G.ShopRemoveSlot({{ key = "shop:25:{HI_POTION}", shop = 25, standin 
 assert entry(1, 2)[0] == -1
 assert L.eval(f'G.ShopListPatch({{ ["shop:25:{X_POTION}"] = true, ["shop:25:{HI_POTION}"] = true }})') == 1
 assert entry(1, 2) == (HI_POTION, -1, 1.0) and L.eval('G.SHOP.removed["25:2"]') is None
+# Round 163: a seed's price sets the stand-in's ratio (a quarter gil over); with restock off a bought
+# slot is emptied for good, and stays so
+KNIFE_PRICE, SEED_PRICE = 500, 1200
+L.execute(f'G.SHOP_BY_ITEM["shop:25:{X_POTION}"].standinPrice = {KNIFE_PRICE}')
+assert L.eval(f'G.ShopListPatch({{}}, {{ ["shop:25:{X_POTION}"] = {SEED_PRICE} }})') == 2
+assert entry(1, 1)[:2] == (KNIFE_OF_POISON, 1) and abs(entry(1, 1)[2] - (SEED_PRICE + 0.25) / KNIFE_PRICE) < 1e-9
+assert L.eval(f'G.ShopListPatch({{}}, {{ ["shop:25:{X_POTION}"] = {SEED_PRICE} }})') == 0, "nothing twice"
+L.execute("shopRows[1].ItemList[1].PriceRatio = shopRows[1].ItemList[1].PriceRatio * (1 + 1e-7)")
+assert L.eval(f'G.ShopListPatch({{}}, {{ ["shop:25:{X_POTION}"] = {SEED_PRICE} }})') == 0, "a 32-bit float's read-back is the same ratio"
+bought = f'{{ ["shop:25:{X_POTION}"] = true }}'
+assert L.eval(f'G.ShopListPatch({bought}, {{}}, false)') == 1 and entry(1, 1)[0] == -1
+assert L.eval(f'G.ShopListPatch({bought}, {{}}, false)') == 0, "an empty entry stays empty"
+L.execute(f"shopRows[1].ItemList[1].ItemId = {X_POTION}")
+assert L.eval(f'G.ShopListPatch({bought}, {{}}, false)') == 1 and entry(1, 1)[0] == -1, "a table loaded again is emptied again"
 # The price colours for a discount and a premium go white; a shortage stays red
 L.execute('''
 local function kv(k, c) return { get = function() return k end }, { get = function() return c end } end

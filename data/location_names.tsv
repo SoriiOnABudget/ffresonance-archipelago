@@ -8,7 +8,7 @@ chest:2001:0	Grandshelt, the Royal Capital Chest 1	Grandshelt, the Royal Capital
 chest:2001:2	Grandshelt, the Royal Capital Chest 2	Grandshelt, the Royal Capital - 400 Gil Chest	Royal Capital - North Avenue NW Spur Chest	
 chest:2012:0	Grandshelt Castle Chest 1	Grandshelt Castle - Hoodwink Garb Chest	Grandshelt Castle - Upper West Outer Wall North Chest	
 chest:2012:5	Grandshelt Castle Chest 2	Grandshelt Castle - Phoenix Down Chest	Grandshelt Castle - Upper North-Central Chamber Chest	
-chest:2012:6	Grandshelt Castle Chest 3	Grandshelt Castle - Phoenix Down x2 Chest	Grandshelt Castle - Upper East Wing Corridor Chest	
+chest:2012:6	Grandshelt Castle Chest 3	Grandshelt Castle - Phoenix Down x2 Chest	Grandshelt Castle - Lower East Wing Corridor Chest	
 chest:2012:7	Grandshelt Castle Chest 4	Grandshelt Castle - Black Garb Chest	Grandshelt Castle - Upper NW Pillared Hall Chest	
 chest:2012:8	Grandshelt Castle Chest 5	Grandshelt Castle - Mist Turbo Ether Chest	Grandshelt Castle - Upper West Outer Wall South Chest	
 chest:2012:9	Grandshelt Castle Chest 6	Grandshelt Castle - Mist Hi-Potion x2 Chest	Grandshelt Castle - Upper Far-West Alcove Chest	
@@ -411,7 +411,7 @@ radar:3	Radar Treasure 3	Zoldaad - Radar Treasure S of Sanctum of Shantotto	Worl
 radar:4	Radar Treasure 4	Pharm - Radar Treasure SW of Abandoned Cabin	World Map Radar Treasure - Pharm - Valley SW of Abandoned Cabin	
 radar:5	Radar Treasure 5	Mysidia - Radar Treasure E of Nameless Ruins	World Map Radar Treasure - Mysidia - South Bay Coast East of Nameless Ruins	
 radar:6	Radar Treasure 6	Dirnado - Radar Treasure S of Sanctum of Noctis	World Map Radar Treasure - Dirnado - West Sea Inlet South of Sanctum of Noctis	
-radar:7	Radar Treasure 7	Grandshelt - Radar Treasure E of Lost Cave	World Map Radar Treasure - Grandshelt - Plateau East of Earth Shrine	
+radar:7	Radar Treasure 7	Grandshelt - Radar Treasure E of Lost Cave	World Map Radar Treasure - Grandshelt - Plateau South of Earth Shrine	
 radar:8	Radar Treasure 8	Pharm - Radar Treasure W of Titanoraidos Cave	World Map Radar Treasure - Pharm - West Sea off Titanoraidos Cave	nearest door 3747 units away
 radar:9	Radar Treasure 9	Zoldaad - Radar Treasure S of Gogmagog Cave	World Map Radar Treasure - Zoldaad - South Bay Inlet (South of Gogmagog Cave)	nearest door 3127 units away
 radar:10	Radar Treasure 10	Sea - Radar Treasure SE of Salome Cave	World Map Radar Treasure - Open Sea - Far-South Sea SE of Mysidia	nearest door 10706 units away

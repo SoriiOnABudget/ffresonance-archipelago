@@ -1013,6 +1013,44 @@ class TestSideQuestsByDefault(FFResonanceTestBase, real_defaults=True):
             self.assertEqual(behemoth.can_reach(self.multiworld.state), held >= 4, held)
 
 
+class TestShopsWithoutRestock(FFResonanceTestBase):
+    """Round 163: with restock_shop off, a shop never sells its gear again, so the gear counts once
+    received from the pool, and is progression for that."""
+    options = {"include_bosses": True, "shuffle_visions": True, "shopsanity": True, "restock_shop": False}
+
+    def has(self, capability: str, level: int) -> bool:
+        return has_capability(self.world, self.multiworld.state, capability, level)
+
+    def test_shop_gear_counts_once_received(self) -> None:
+        """Insulated Gloves are sold in Sian, in Pharm."""
+        self.collect_by_name(["Pharm Unlock"])
+        self.assertFalse(self.has("resist_lightning", MAX_LEVEL), "the shop is open, but it never sells them")
+        self.collect_by_name(["Insulated Gloves"])
+        self.assertTrue(self.has("resist_lightning", MAX_LEVEL))
+
+    def test_the_gear_is_progression_in_the_pool(self) -> None:
+        gloves = [item for item in self.multiworld.itempool if item.player == self.player and item.name == "Insulated Gloves"]
+        self.assertTrue(gloves and all(item.advancement for item in gloves))
+        self.assertFalse(self.world.create_item("Stout Armor").advancement, "gear no boss counts stays useful")
+        self.assertEqual(self.world.fill_slot_data()["restock_shop"], 0)
+
+
+class TestShopPrices(FFResonanceTestBase):
+    """Round 163: each slot's price is picked in the yaml's range, rounded to 10 gil; a min above
+    the max swaps them."""
+    options = {"shopsanity": True, "shop_price_min": 3000, "shop_price_max": 500}
+
+    def test_every_slot_has_a_price_in_the_range(self) -> None:
+        prices = self.world.fill_slot_data()["shop_prices"]
+        self.assertEqual(set(prices), {slot["key"] for slot in SHOPS})
+        self.assertTrue(all(500 <= price <= 3000 and price % 10 == 0 for price in prices.values()))
+        self.assertGreater(len(set(prices.values())), 1)
+
+    def test_restock_is_the_default(self) -> None:
+        self.assertEqual(self.world.fill_slot_data()["restock_shop"], 1)
+        self.assertFalse(self.world.create_item("Insulated Gloves").advancement)
+
+
 class TestBossesNotPriority(FFResonanceTestBase):
     options = {"include_bosses": True, "priority_bosses": False, "priority_espers": False}
 

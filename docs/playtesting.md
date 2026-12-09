@@ -2,13 +2,17 @@
 
 Only open items that still need to be tested in game live here. Once tested, record the results in [docs/playtesting_archive.md](playtesting_archive.md) and remove completed items from this file. Automated suite tests are documented in [tests/README.md](../tests/README.md).
 
-Current builds: mod `0.64.6` (`d70aea69`), world `0.33.6` (`700b0faf`), round 162. The last release is v0.33.5 (tag `0.33.5`, from 10706df). Rounds 159 to 161 change the mod: copy `Scripts`. Round 162 changes the logic: copy the apworld and generate a new seed.
+Current builds: mod `0.64.6` (`7a86c925`), world `0.33.6` (`553a4ddf`), round 163. The last release is v0.33.5 (tag `0.33.5`, from 10706df). Copy `Scripts` and the apworld, and generate a new seed (rounds 162 and 163 change the logic, the options and two location names).
 
 Install: copy `FFRArchipelago/Scripts` and the apworld (`dist/ff_resonance.apworld` into Archipelago's `custom_worlds`), then generate a new seed with `include_chamber_of_arms` on (story bosses, cave masters, optional bosses, and espers are always included now, with no `include_espers` or `include_quest_bosses` options). Close the Launcher and every client window first. Send the `[FFRAP]` lines of `UE4SS.log`. If the game crashes, send `Mods/FFRArchipelago/ap_trace.txt`, the crash folder, and the log before starting the game again.
 
-## Open from rounds 147 to 162
+## Open from rounds 147 to 163
 
-- [ ] **First: the builds (round 162).** The log shows mod `0.64.6 (build d70aea69)`, and the client shows apworld build `700b0faf`.
+- [ ] **First: the builds (round 163).** The log shows mod `0.64.6 (build 7a86c925)`, and the client shows apworld build `553a4ddf`.
+- [ ] **Shop prices from the yaml (round 163).** With `shopsanity: true` and the default range (`shop_price_min: 100`, `shop_price_max: 2500`): **does every Archipelago slot cost between 100 and 2,500 gil, different from slot to slot, and is that what the purchase takes?** Once bought, the slot sells its own item at the game's price again.
+- [ ] **Shops that do not restock (round 163).** In a seed with `restock_shop: false`: buy a slot's Archipelago item, leave the shop and open it again. **Is the slot gone (no vanilla item back), with the shop's other slots as they were?** Then check that the tracker counts a resistance accessory (Insulated Gloves and the like) for bosses only once you have received it.
+- [ ] **Late power taper (round 163).** On Normal past party level 40, the `scale:` line's `attack` and `power` now go down past counted level 30: at party level 47 about 95% and 99%. **Do plain hits in the Crystal Tower (the Chameleons) and Behemoth's Flame Blast and Meteor still one-shot the party?** Do field fights past 40 still feel like a fight?
+- [ ] **Two names (round 163).** "Grandshelt Castle - Lower East Wing Corridor Chest" and "World Map Radar Treasure - Grandshelt - Plateau South of Earth Shrine": **do the names match where they are?**
 - [ ] **Behemoth in logic (round 162).** In a new seed, **does the tracker keep "Crystal Tower: Behemoth" and the tower's third section out of logic until you hold four continents, four party members and a group heal or a revive?** If you reach him in logic, **can a party at that point beat him?**
 - [ ] **The game slowing to a crawl (round 161, idea 66).** Play a long session as before. The `perf: the last 120 s` lines now give the Lua heap, and each loop's line says `one each N ms`. At normal speed the fast tick reads about 117 ms.
   - If the game slows down again: **note the time, and say whether it stays slow after the battle or on the world map.** Send the whole `UE4SS.log`.

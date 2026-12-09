@@ -247,6 +247,7 @@ Along the same lines, I would also want an option for players to start with all 
 - **Round 141 (a tester; apworld build 5f42cd3b, to test):** Olderion's "Armor and Accessory Shop" was for sale nowhere. A town NPC opens a shop by `ShopEntry.ShopID`, and an ID over 10000 is a counter of several lists (`DT_VariousShopsList`); the 8000s armor and accessory lists are opened by no NPC. A slot is a location now only if an NPC opens its shop at the open start (`data/game/shop_npcs.tsv`): 434 slots, 100 fewer, with the Slums' shops (gone once Zoldaad is freed) out too.
 - **Round 139 (mod build 984260ca, to test):** a purchase writes no "Bought ..." feed line (the user: "Received" or "Sent ... to ..." already says it). The merchant ships' offer lines name the Archipelago item, with the player's name for another player's ("Got me Rat's Clump of Hair here! Yers for 40,000 gil!"), from `DT_GimEv_MerchantShip`'s rows 004 to 007; the game's own line comes back on a save not linked to the seed. Passed in round 142; the item's name is now in its colour in the talk window (mod build f5099ab8). Round 143: ship 4's was coloured, but ship 2 showed the game's own line; round 144 swaps the game's line for ours in the talk window too (mod build e7f00185, to test).
 
+- **Round 163 (the user's Discord group):** `shop_price_min` and `shop_price_max` (100 to 2,500 by default) set each slot's price at random, and `restock_shop` (on by default) can stop a bought slot selling its own item again; with it off, boss logic counts shop gear only once received (mod build `7a86c925`, apworld build `553a4ddf`, to test).
 - **Round 147 (the user):** with `arena_ranks: 2`, the seed needed a rank 3 clear for an item in the Colosseum's shop. A Colosseum slot behind a rank past `arena_ranks` now holds only filler, with no new option (apworld build e9f9e585, to test).
 
 ## 41. Deathlink
@@ -538,4 +539,12 @@ Along the same lines, I would also want an option for players to start with all 
 
 **What is known (round 162):** the tester met Behemoth with two continents of shops, as tier B let him in. Round 162 moved him to tier C, so a seed now gives four continents' gear first. Scaled bosses stand a few levels over the party (`bossAt` 107% to 112%), so levelling up does not make one easier.
 
+**Built in round 163 (mod build 7a86c925):** power tapers past counted level 30, enemies 1.5% a counted level (floor 50%) and bosses 1% (floor 60%), as HP has since round 158. Lostii's hard hitters in the Crystal Tower were the Chameleons.
+
 **To find out:** whether a party that meets Behemoth in tier C logic can live through his opening; whether the top of the scaling is too steep past party level 40 (field attack 115% on Normal since round 159); whether bosses whose first turn hits the whole party need a fire or other resist in logic, or a lower power.
+
+## 68. Which quality-of-life features are settings
+
+**Question (the user, 2026-12-09):** the instant scene skip is a setting on the Archipelago page (round 160). The princess's safes with no turn-in (idea 37) and fast travel from dungeons (round 84) are always on in a seed's save. Should all three be settings, or none?
+
+**Answer in round 163 (not built):** keep the line where it is. A setting is a player's taste that changes nothing in the seed: the rates, encounters, scaling and the instant skip, which a player who reads every scene may want off. The other two are part of how an open-world seed plays: the safes follow the shards Archipelago sends, and the lift and raft fixes (rounds 113 and 114) were built around fast travel out of a dungeon. A switch to turn them off would be a path nobody plays or tests. The Seed tab could list them as the seed's own rules, so players know they are there.

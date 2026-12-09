@@ -3746,7 +3746,7 @@ for _, s in ipairs(require("shops")) do
     G.SHOP_BY_ITEM["shop:" .. s.shop .. ":" .. s.item] = s
     G.SHOP_BY_STANDIN["shop:" .. s.shop .. ":" .. s.standin] = s
 end
-G.SHOP = { list = "/Game/Datatable/Shop/DT_ShopList.DT_ShopList", HANDLED = 2,
+G.SHOP = { list = "/Game/Datatable/Shop/DT_ShopList.DT_ShopList", HANDLED = 2, EMPTY = -1,
            window = "WBP_SHOP_TradeWindow_C", entry = "WBP_ActionEntryBase_C", block = "Text_Name",
            dialog = "WBP_SHOP_ItemDetailEntry_C", buyDialog = "WBP_DialogCustomContet_ShopBuy_C",
            -- Part five (the dump): a list row is WBP_SHOP_ItemData_C, its name button PathButton
@@ -3765,9 +3765,11 @@ G.SHOP = { list = "/Game/Datatable/Shop/DT_ShopList.DT_ShopList", HANDLED = 2,
            } }
 function G.ShopKey(shop, item) return "shop:" .. shop .. ":" .. item end
 -- DT_ShopList: each slot not in `done` (key -> true) sells its stand-in, one at most, at the ratio
--- that keeps its price; each in `done` its own item, at its own limit and ratio. Returns the
+-- that keeps its price, or at the seed's price (`prices`: key -> gil, round 163); each in `done`
+-- its own item, at its own limit and ratio. With `restock` false a slot in `done` is emptied for
+-- good (ItemId -1, as the table's padding), and the shop leaves it out of its list. Returns the
 -- entries written.
-function G.ShopListPatch(done)
+function G.ShopListPatch(done, prices, restock)
     local dt, written = G.LoadObject(G.SHOP.list), 0
     if not dt then return 0 end
     dt:ForEachRow(function(_, row)
@@ -3779,10 +3781,19 @@ function G.ShopListPatch(done)
             local place = shop .. ":" .. i
             if not slot and G.SHOP.removed[place] then slot = G.SHOP_SLOTS[G.SHOP.removed[place]] end
             G.SHOP.removed[place] = nil
-            if slot then
+            if slot and done[slot.key] and restock == false then
+                if Int(e.ItemId) ~= G.SHOP.EMPTY then
+                    e.ItemId = G.SHOP.EMPTY
+                    written = written + 1
+                end
+            elseif slot then
                 local item, max, ratio = slot.standin, 1, slot.standinRatio
+                local price = prices and prices[slot.key]
+                -- A quarter gil over, as in the generated ratios, so a float a hair short drops none.
+                if price then ratio = (price + 0.25) / slot.standinPrice end
                 if done[slot.key] then item, max, ratio = slot.item, slot.max, slot.ratio end
-                if Int(e.ItemId) ~= item or Int(e.MaxOrderNum) ~= max then
+                -- The table keeps the ratio as a 32-bit float, so it reads back a hair off.
+                if Int(e.ItemId) ~= item or Int(e.MaxOrderNum) ~= max or math.abs(e.PriceRatio - ratio) > ratio * 1e-5 then
                     e.ItemId, e.MaxOrderNum, e.PriceRatio = item, max, ratio
                     written = written + 1
                 end
@@ -4023,7 +4034,7 @@ function G.ShopRemoveSlot(slot)
         local list = row.ItemList
         for i = 1, #list do
             if not removed and Int(list[i].ItemId) == slot.standin then
-                list[i].ItemId = -1
+                list[i].ItemId = G.SHOP.EMPTY
                 G.SHOP.removed[slot.shop .. ":" .. i] = slot.key
                 removed = true
             end

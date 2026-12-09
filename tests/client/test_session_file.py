@@ -72,6 +72,17 @@ async def main():
         assert "cfg\tespers\t1" in new_lines, new_lines
         assert f"cfg\tesperitems\t{shuffle_summons}" in new_lines, new_lines
         assert not any(l.startswith("cfg\tquestbosses\t") for l in new_lines), new_lines
+    assert "cfg\trestock\t1" in lines and not any(l.startswith("cfg\tshopprices\t") for l in lines), \
+        "round 163: an older seed restocks at the slots' own prices"
+
+    # Round 163: the seed's restock switch and its prices, shop:item=gil
+    os.remove(in_path)
+    ctx.slot_data = {"open_world": True, "starting_party": [1004, 1005], "shopsanity": True, "restock_shop": False,
+                     "shop_prices": {"shop:25:14": 1200, "shop:2:10805": 90}}
+    ctx.start_session()
+    ctx.write_config(ctx.slot_data)
+    new_lines = open(in_path, encoding="utf-8").read().splitlines()
+    assert "cfg\trestock\t0" in new_lines and "cfg\tshopprices\t25:14=1200,2:10805=90" in new_lines, new_lines
     print("ok  ap_in.txt written again after a delete")
 
 

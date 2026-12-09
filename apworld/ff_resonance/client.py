@@ -273,6 +273,12 @@ class FFResonanceContext(BaseContext):
         wanted.append(("cfg", "esperitems", int(bool(slot_data.get("shuffle_summons", slot_data.get("esper_items"))))))
         wanted.append(("cfg", "ships", int(bool(slot_data.get("include_merchant_ships")))))
         wanted.append(("cfg", "shops", int(bool(slot_data.get("shopsanity")))))
+        # Round 163: older seeds restocked, at the slot's own price.
+        wanted.append(("cfg", "restock", int(bool(slot_data.get("restock_shop", True)))))
+        prices = slot_data.get("shop_prices") or {}
+        if prices:
+            wanted.append(("cfg", "shopprices", ",".join(f"{key.removeprefix('shop:')}={price}"
+                                                         for key, price in sorted(prices.items()))))
         # Legacy seeds without this option shuffled the key items (the option's default).
         wanted.append(("cfg", "keyitems", int(bool(slot_data.get("shuffle_key_items", True)))))
         # Round 131: for the welcome window. Both options default on, as in legacy seeds.

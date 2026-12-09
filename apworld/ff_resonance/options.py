@@ -221,11 +221,42 @@ class Shopsanity(Toggle):
     """
     Every slot of the shops you can reach in the open world is a location: about 430, in the towns,
     on the airship and at the Colosseum. A slot shows the Archipelago item it holds, at the price
-    of the item it sold, and its own item goes into the pool. Once bought it sells its own item
-    again. Logic does not count gil. The Colosseum's slots need its Arena ranks cleared, as its
+    set by shop_price_min and shop_price_max, and its own item goes into the pool. Once bought it
+    sells its own item again, unless restock_shop is off. Logic does not count gil. The Colosseum's slots need its Arena ranks cleared, as its
     Proofs of Victory open them, and a slot behind a rank past arena_ranks holds only filler.
     """
     display_name = "Shopsanity"
+
+
+class ShopPriceMin(Range):
+    """
+    With shopsanity, each shop slot's price is picked at random between shop_price_min and
+    shop_price_max (rounded to 10 gil). If the min is above the max, the two swap. The shops'
+    own prices run from 100 to 250,000 gil, half of them under 2,200.
+    """
+    display_name = "Shop Price Min"
+    range_start = 0
+    range_end = 250000
+    default = 100
+
+
+class ShopPriceMax(Range):
+    """
+    With shopsanity, the most a shop slot can cost. See shop_price_min.
+    """
+    display_name = "Shop Price Max"
+    range_start = 0
+    range_end = 250000
+    default = 2500
+
+
+class RestockShop(DefaultOnToggle):
+    """
+    With shopsanity, a slot sells its own item again once its Archipelago item is bought. With this
+    off, the slot is gone for good, and the shop's own items come only from the pool. Logic then
+    counts shop gear (resistance rings and the like) only once you have received it.
+    """
+    display_name = "Restock Shop"
 
 
 class IncludeAileensForge(Toggle):
@@ -379,6 +410,9 @@ class FFResonanceOptions(PerGameCommonOptions):
     include_chamber_of_arms: IncludeChamberOfArms
     include_merchant_ships: IncludeMerchantShips
     shopsanity: Shopsanity
+    shop_price_min: ShopPriceMin
+    shop_price_max: ShopPriceMax
+    restock_shop: RestockShop
     priority_bosses: PriorityBosses
     priority_story_bosses: PriorityStoryBosses
     priority_espers: PriorityEspers
@@ -399,6 +433,6 @@ option_groups = [
     OptionGroup("Locations", [IncludeRadarTreasures, IncludeSideQuests, HideQuestRewards, IncludeAileensForge, ArenaRanks, IncludeChamberOfArms,
                               IncludeMerchantShips, PriorityBosses, PriorityStoryBosses, PriorityEspers,
                               ExcludedRegions]),
-    OptionGroup("Sanities", [Shopsanity]),
+    OptionGroup("Sanities", [Shopsanity, ShopPriceMin, ShopPriceMax, RestockShop]),
     OptionGroup("Items", [ShufflePartyMembers, ShuffleVisions, ShuffleKeyItems, ShuffleSummons, ExtraMagicite, EarlyHealingVision]),
 ]

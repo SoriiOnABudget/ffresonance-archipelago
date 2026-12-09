@@ -2633,3 +2633,20 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 **Built (round 162, apworld build 700b0faf):**
 - Behemoth is tier C at level 49 (the top of tier C, as 39 was of tier B): four continents and a group heal or a revive. He keeps four in the party: he is out of the Double Action step, as the Sworn Six's support hits break him, and the goal needs him, so a fifth would raise every goal to five party members.
 - A test holds the start, then adds continents one at a time: he is out of logic with two and three, and in with four.
+
+## Round 163 (the user and Lostii, 2026-12-09: requests; built: mod 0.64.6 build 7a86c925, apworld 0.33.6 build 553a4ddf)
+
+**Results and requests:**
+- The game ran with no slowdown in the user's next session (idea 66 stays open).
+- Lostii's misnamed check: "Grandshelt Castle - Upper East Wing Corridor Chest" is on the lower floor. The user: the radar treasure named "Plateau East of Earth Shrine" is south of it.
+- Lostii: the hard hitters in the Crystal Tower were the Chameleons. The user: the high end of the scaling still needs to come in, as it did when scaling was cut weeks ago; the early game feels right now.
+- The user's Discord group: shopsanity prices from a range in the yaml, as a later continent's 50,000 gil slots were out of reach at 400 gil a battle. And `restock_shop`, on by default: off, a bought slot never sells its own item again.
+- The user: should the princess skip (idea 37) and fast travel from dungeons be settings too, as the instant scene skip is, or should the skip leave the settings page?
+
+**Built (round 163):**
+- The two names: "Grandshelt Castle - Lower East Wing Corridor Chest" and "World Map Radar Treasure - Grandshelt - Plateau South of Earth Shrine" (`data/location_names.tsv`). Location IDs do not change.
+- `shop_price_min` (default 100) and `shop_price_max` (default 2,500), 0 to 250,000: each shopsanity slot's price is picked in the range, rounded to 10 gil; a min over the max swaps them. The world sends `shop_prices` in slot data, the client a `cfg shopprices` line (`shop:item=gil`), and the mod sets the stand-in's price ratio from it (`standinPrice` in `shops.lua`). A slot with no price (an older seed) keeps its own. The slots' own prices run from 100 to 250,000 gil (median 2,200; Grandshelt's median 10,000), 4.4 million in all; the default range averages 1,300 a slot, about 560,000 in all.
+- `restock_shop` (on by default): off, a bought slot's entry is emptied for good (`ItemId -1`, as the table's padding), and emptied again whenever the game loads the table back. Boss logic then counts shop gear only once received: the 18 pieces of gear any capability names are progression in that case, and `has_capability` asks for the item in place of the shop (`boss_logic.gear_from_pool`). Every one of them is sold by a shopsanity slot, so with no restock the pool's copies are the only ones.
+- The late power taper: past counted level 30, enemy Attack and Intelligence lose 1.5% for each counted level, down to 50%, and boss power 1%, down to 60% (`attackTaper`, `bossPowerTaper`). A curve enemy's Attack grows about 3.75% a level at 40 and the party's about 1.7%; with the counted level's 0.75 a party level, the gap is about 1.5% a counted level, which the taper takes back. Normal at party level 40: power 103% (was 115%), bosses 104% (was 112%); at 60, 82% and 89%. `docs/scaling.md` has the tables.
+- `docs/boss_logic.md` rebuilt from the live data: the rule (tier, baseline, the boss's own needs), how each capability counts, all 73 bosses by tier with their rules, and what gives each capability. The old first-pass tables (41 bosses, the old group numbers) are gone.
+- The settings question is answered in the reply, not built.

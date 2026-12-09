@@ -33,8 +33,8 @@ AWAKENING_ITEMS = ("Magicite Shard", "Magicite", "Magicite Cryst")
 AWAKENING_COPIES = 2
 
 # Round 74 (a tester): a boss that acts twice a turn kills a small party before it can act. These
-# need one party member more than their tier, up to tier D's five (docs/boss_logic.md, section 5:
-# Double Action). Tier D's bosses are at five already.
+# need one party member more than their tier, up to tier D's five (docs/boss_logic.md, section 1).
+# Tier D's bosses are at five already.
 # Tier B: Pyroviper, Salome, Tellus (Tower of Mysidia). Tier C: Jotunn, Malboro Varietas, Dad Bomb,
 # Test Rider, Dragon, Gelidus, Lux, Elfdrit, Tellus (Wandering Lands). Behemoth acts twice too, but
 # the Sworn Six's support hits break him: round 162 (the user) keeps him at tier C's four. Round 121 (the dump's
@@ -50,6 +50,18 @@ MULTI_ACTION_MOST = TIER_NEEDS["D"][0]
 MECHAMOG_SCAN = "mechamog_scan"
 LID = 1004
 MECHABO_UNLEASHED = next(quest for quest in SIDE_QUESTS if quest["key"] == "quest:27")
+
+# Round 163: with shopsanity on and restock_shop off, a shop's gear is sold only through its slot's
+# Archipelago item, never again by the shop. It counts once received from the pool (one copy for
+# each slot that sold it), so these items are progression then (items.create_item).
+GEAR_ITEMS = {info["game_id"]: info["name"] for info in ITEMS.values()
+              if info["category"] == "equipment" and info["count"] == 1
+              and any(info["game_id"] in sources["gear"] for sources in CAPABILITIES.values())}
+
+
+def gear_from_pool(world: FFResonanceWorld) -> bool:
+    return bool(world.options.shopsanity) and not world.options.restock_shop
+
 
 # Each tier's baseline: from tier B a healer, from tier C a group heal or a revive.
 TIER_BASELINE: dict[str, Callable[[Callable[[str], bool]], bool]] = {
@@ -219,7 +231,8 @@ def mechamog_scan(world: FFResonanceWorld, state: CollectionState) -> bool:
 
 def has_capability(world: FFResonanceWorld, state: CollectionState, capability: str, level: int) -> bool:
     """Whether the party can do `capability` in a fight at `level`: a party member who has learned
-    it by then, a Vision awake enough, or shop gear someone in the party can wear."""
+    it by then, a Vision awake enough, or shop gear someone in the party can wear (bought, or
+    received when the shops do not restock)."""
     if capability == MECHAMOG_SCAN:
         return mechamog_scan(world, state)
     if capability in ELEMENTS:
@@ -231,6 +244,9 @@ def has_capability(world: FFResonanceWorld, state: CollectionState, capability: 
     awake = awakening(world, state)
     if any(needed <= awake and state.has(ITEMS[ap_id]["name"], world.player) for ap_id, needed in sources["vision"].items()):
         return True
+    if gear_from_pool(world):
+        return any(party.intersection(gear["who"]) and state.has(GEAR_ITEMS[item], world.player)
+                   for item, gear in sources["gear"].items())
     return any(party.intersection(gear["who"]) and any(
         has_airship(world, state) if area == AIRSHIP_AREA else state.can_reach_region(area, world.player)
         for area in gear["shops"]) for gear in sources["gear"].values())
