@@ -3840,6 +3840,9 @@ L.execute('commands["ffrap_perf"]("ffrap_perf", {})')
 lines = [m for m in L.eval("logged").values() if m.startswith("[FFRAP] perf: ")]
 assert any(m.startswith("[FFRAP] perf: tick 12 runs") for m in lines), lines
 assert any("searches FindAllOf CPP_MapGimmick_FieldItem 1x 3 ms" in m for m in lines), lines
+# Round 161: the time between a loop's runs follows the frame time, and the Lua heap shows a leak
+assert any(re.match(r"\[FFRAP\] perf: tick 12 runs \(one each \d+ ms\), avg", m) for m in lines), lines
+assert any(re.match(r"\[FFRAP\] perf: the last \d+ s, Lua heap \d+\.\d MB$", m) for m in lines), lines
 print("timings: ok")
 
 # Round 117 (the user): the slow steps all ran on the same tick. The extras (fast travel, rides,

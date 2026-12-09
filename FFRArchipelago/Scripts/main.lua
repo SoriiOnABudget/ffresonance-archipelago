@@ -283,10 +283,14 @@ end
 
 function state.perfLines()
     local P = state.perf
-    local lines = { string.format("perf: the last %.0f s", os.clock() - P.since) }
+    local elapsed = os.clock() - P.since
+    -- Round 161: a loop runs on the first frame after its delay, so the time between runs grows
+    -- with the frame time. It read 117 ms (fast tick) at the game's normal speed and 167 ms when a
+    -- tester's game slowed to a crawl. The Lua heap is there to show a leak of ours.
+    local lines = { string.format("perf: the last %.0f s, Lua heap %.1f MB", elapsed, collectgarbage("count") / 1024) }
     for name, s in pairs(P.loops) do
-        lines[#lines + 1] = string.format("perf: %s %d runs, avg %.1f ms, max %.0f ms, %d over %.0f ms",
-            name, s.n, s.sum * 1000 / s.n, s.max * 1000, s.over or 0, P.slow * 1000)
+        lines[#lines + 1] = string.format("perf: %s %d runs (one each %.0f ms), avg %.1f ms, max %.0f ms, %d over %.0f ms",
+            name, s.n, elapsed * 1000 / s.n, s.sum * 1000 / s.n, s.max * 1000, s.over or 0, P.slow * 1000)
     end
     lines[#lines + 1] = "perf: steps " .. state.perfTop(P.steps, 6)
     lines[#lines + 1] = "perf: searches " .. state.perfTop(P.finds, 6)

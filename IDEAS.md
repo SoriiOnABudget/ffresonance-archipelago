@@ -523,3 +523,11 @@ Along the same lines, I would also want an option for players to start with all 
 **Built in round 160 (mod build 44f95208):** a setting, **AP: Instant scene skip** (`fastskip`), on by default, for the seed's saves only. On the fast tick, while a talk event screen or its pause screen is on show and says `CanSkip`, every one-shot hold at 1 s gets 0.01 s, so the first frame of a press fires it. Otherwise they go back to 1 s. The short hold is not left on in a part that may not be skipped, because it would fire before the Blueprint's reset. `ffrap_fastskip` logs the holds and the screens.
 
 **To find out:** whether one press skips, on the keyboard and the pad, in a scene and in the pause screen; whether a part that may not be skipped (a choice, the fade-in) still ignores the press; and whether the 2 to 3 s the user saw was one hold or two (the scene's, then the pause screen's).
+
+## 66. The game slows to a crawl in a long session
+
+**Finding (the user, round 161, 2026-12-09):** about 40 minutes into a session on mod build 44f95208, the game slowed until it was hard to play. It got bad in the Phantom Train battle and stayed slow after it.
+
+**What is known (round 161):** the mod's ticks cost the same through the whole session. Two 100 ms loops (ours and FFR_MapMarkers') ran less often from the Phantom Train battle on: the frames got longer while our Lua work did not. Round 161 logs the Lua heap and each loop's time between runs in the perf summary (mod build d70aea69).
+
+**To find out:** whether the Lua heap grows over a session; whether a restart brings the speed back; whether it happens with `fastskip` off, or on v0.33.5 (round 159's scaling only); whether hooks that run outside the ticks cost more as the session goes on.

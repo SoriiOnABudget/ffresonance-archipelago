@@ -2608,3 +2608,16 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 
 **Built:**
 - An instant scene skip (idea 65): **AP: Instant scene skip** (`fastskip`), on by default, in the seed's saves. The skip is a 1 s Enhanced Input hold (`IA_UI_Event_Skip`, and `IA_UI_EventPause_Skip` on the pause screen). While a talk event screen on show says `CanSkip`, the fast tick writes those holds down to 0.01 s, and puts them back to 1 s when it does not. `ffrap_fastskip` logs the holds and the screens. The open checks are in [playtesting.md](playtesting.md).
+
+## Round 161 (the user, 2026-12-09: mod 0.64.6 build 44f95208, apworld 0.33.6 build bd759a82; built: mod 0.64.6 build d70aea69)
+
+**Results:**
+- The builds check passed: the log showed mod `0.64.6 (build 44f95208)` and apworld build `bd759a82`.
+- The instant scene skip works ("works great"). The log shows the holds set to 0.01 s as each scene could be skipped and back to 1 s after it (3 to 5 holds: the player input copies them).
+- The game slowed to a crawl, and the user quit (idea 66). They felt it start in a magi-pot battle in the Weapons Factory, and it was at its worst in the Phantom Train battle.
+  - What the log shows: the mod's own work did not change. Through the whole session the fast tick averaged 1.4 to 2.4 ms and the main tick 6.4 to 13.9 ms, in the Phantom Train battle too. The fast skip's own step cost 0.7 to 1.3 s each 120 s (two `FindAllOf` a fast tick), about 1% of the game thread.
+  - The frame rate did drop. A loop runs on the first frame after its delay, so the time between runs follows the frame time. FFR_MapMarkers' 100 ms loop ran 511 to 516 times a minute from 08:50 to 09:25. It fell to 472 at 09:26 and 465 at 09:27 (the Phantom Train battle, map 3121, 09:25:45 to 09:27:38), then 359 at 09:28 on the world map after the battle. Our fast tick went from about 1028 runs in 120 s to 939 in the window with the battle. The slowdown stayed after the battle, and the user quit at 09:28:42.
+  - So the time went into the game's own frames, not into our ticks. Hooks run outside the ticks and are not measured, but round 160 added none. The cause is not found: a leak (ours or the game's), a heavy battle, or the PC. The Weapons Factory stretch (maps 2110 to 2114, 09:12 to 09:15) shows no drop in either loop.
+
+**Built (round 161, mod build d70aea69):**
+- The perf summary now gives the Lua heap (`collectgarbage("count")`) and, for each loop, the time between runs (`one each N ms`), which follows the frame time. A growing heap would point to a leak in our Lua; a slow frame with a flat heap points elsewhere.

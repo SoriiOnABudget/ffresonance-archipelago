@@ -2,15 +2,18 @@
 
 Only open items that still need to be tested in game live here. Once tested, record the results in [docs/playtesting_archive.md](playtesting_archive.md) and remove completed items from this file. Automated suite tests are documented in [tests/README.md](../tests/README.md).
 
-Current builds: mod `0.64.6` (`44f95208`), world `0.33.6` (`bd759a82`), round 160. The last release is v0.33.5 (tag `0.33.5`, from 10706df). Rounds 159 and 160 change only the mod: copy `Scripts`. The apworld's files are as in v0.33.5 apart from its version: copy it too so the yaml's version matches, and a v0.33.5 seed keeps working.
+Current builds: mod `0.64.6` (`d70aea69`), world `0.33.6` (`bd759a82`), round 161. The last release is v0.33.5 (tag `0.33.5`, from 10706df). Rounds 159 to 161 change only the mod: copy `Scripts`. The apworld's files are as in v0.33.5 apart from its version: copy it too so the yaml's version matches, and a v0.33.5 seed keeps working.
 
 Install: copy `FFRArchipelago/Scripts` and the apworld (`dist/ff_resonance.apworld` into Archipelago's `custom_worlds`), then generate a new seed with `include_chamber_of_arms` on (story bosses, cave masters, optional bosses, and espers are always included now, with no `include_espers` or `include_quest_bosses` options). Close the Launcher and every client window first. Send the `[FFRAP]` lines of `UE4SS.log`. If the game crashes, send `Mods/FFRArchipelago/ap_trace.txt`, the crash folder, and the log before starting the game again.
 
-## Open from rounds 147 to 160
+## Open from rounds 147 to 161
 
-- [ ] **First: the builds (round 160).** The log shows mod `0.64.6 (build 44f95208)`, and the client shows apworld build `bd759a82`.
-- [ ] **The instant scene skip (round 160, idea 65).** In the seed's save, with **AP: Instant scene skip** on (the default). Start a scene that can be skipped and tap the skip button once (1 on the keyboard, View on the pad).
-  - **Does one tap skip it, with no gauge to fill?** Try the keyboard and the pad. The log should show `fast skip: 2 skip holds set to 0.01 s` as the scene starts, and `... set to 1 s` after it. The number may differ.
+- [ ] **First: the builds (round 161).** The log shows mod `0.64.6 (build d70aea69)`, and the client shows apworld build `bd759a82`.
+- [ ] **The game slowing to a crawl (round 161, idea 66).** Play a long session as before. The `perf: the last 120 s` lines now give the Lua heap, and each loop's line says `one each N ms`. At normal speed the fast tick reads about 117 ms.
+  - If the game slows down again: **note the time, and say whether it stays slow after the battle or on the world map.** Send the whole `UE4SS.log`.
+  - Then save, quit the game and start it again. **Is it back to normal speed?**
+  - Next session, play the same stretch with `ffrap_set fastskip off`. **Does it slow down the same way?** This tells us whether the instant skip has a part in it.
+- [ ] **The instant scene skip, the rest (round 160, idea 65).** One tap skips a scene (passed in round 161). In the seed's save, with **AP: Instant scene skip** on (the default):
   - In a part that may not be skipped (a choice on screen, or the fade at the start), **does a tap still do nothing?**
   - If a scene's pause screen offers a skip (it may come up with Escape, or on its own when the game is paused), **does one tap of 1 skip from there too?**
   - Turn **AP: Instant scene skip** off on the Archipelago page. **Is the hold back as the game has it?**
