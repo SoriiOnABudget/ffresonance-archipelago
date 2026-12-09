@@ -59,7 +59,7 @@
 -- follows the save slots the linked game is saved to. While any other save is loaded, the mod
 -- grants nothing, reports nothing and leaves the chests vanilla.
 
-local VERSION = "0.64.5"
+local VERSION = "0.64.6"
 local PROTOCOL = 2        -- the bridge protocol; the apworld's MOD_PROTOCOL
 
 local MOD_DIR = (debug.getinfo(1, "S").source:gsub("^@", ""):gsub("\\", "/"):match("^(.*/)Scripts/[^/]+$"))
@@ -3919,7 +3919,7 @@ local SETTINGS_FILE = MOD_DIR .. "settings.txt"
 -- and bosses each have level, HP and power (Attack and Intelligence); `eatk` is the enemies' power.
 local SETTING_DEFAULTS = { exp = 1, gil = 1, mrp = 1, encounters = true, encounterrate = 1, scaling = true, strength = 1,
                            bossscaling = true, bossstrength = 1, custom = false,
-                           elevel = 100, ehp = 100, eatk = 100, blevel = 103, bhp = 105, bpower = 105 }
+                           elevel = 103, ehp = 115, eatk = 115, blevel = 112, bhp = 115, bpower = 112 }
 state.SLIDER_KEYS = { "elevel", "ehp", "eatk", "blevel", "bhp", "bpower" }
 local SETTING_RANGES = { exp = { 0, 10 }, gil = { 0, 10 }, mrp = { 0, 10 }, encounterrate = { 0.1, 5 }, strength = { 0, 2 },
                          bossstrength = { 0, 2 }, elevel = { 50, 120 }, ehp = { 30, 150 }, eatk = { 30, 150 },
@@ -4470,10 +4470,13 @@ end)
 -- died too easily, and past 40 everything took too long to kill. Normal's enemies sit nearer the
 -- party's level (95 to 100%) with 85 to 100% HP; Expert's go up a step (it was round 100's Normal
 -- with 10% less HP). Casual and Normal's bosses are unchanged. The late end is SEED_RAMP's taper.
+-- Round 159 (a tester on 0.33.5, level 3 in Grandshelt): Normal's enemies died in one or two hits
+-- and the first boss did nothing; Expert felt the way Normal should. Each strength moved up one:
+-- Casual is round 158's Normal, Normal its Expert, and Expert a new step over that.
 local SEED_SCALES = {
-    [0] = { at = { 80, 88 }, hp = { 60, 75 }, attack = { 75, 90 }, above = 1, bossAt = { 95, 100 }, bossHp = { 90, 100 }, bossPower = { 90, 100 } },
-    [1] = { at = { 95, 100 }, hp = { 85, 100 }, attack = { 85, 100 }, above = 1, bossAt = { 100, 103 }, bossHp = { 100, 105 }, bossPower = { 100, 105 } },
-    [2] = { at = { 100, 103 }, hp = { 95, 115 }, attack = { 95, 115 }, above = 3, bossAt = { 107, 112 }, bossHp = { 110, 115 }, bossPower = { 108, 112 } },
+    [0] = { at = { 95, 100 }, hp = { 85, 100 }, attack = { 85, 100 }, above = 1, bossAt = { 100, 103 }, bossHp = { 100, 105 }, bossPower = { 100, 105 } },
+    [1] = { at = { 100, 103 }, hp = { 95, 115 }, attack = { 95, 115 }, above = 3, bossAt = { 107, 112 }, bossHp = { 110, 115 }, bossPower = { 108, 112 } },
+    [2] = { at = { 103, 106 }, hp = { 105, 125 }, attack = { 105, 125 }, above = 3, bossAt = { 110, 115 }, bossHp = { 115, 125 }, bossPower = { 112, 118 } },
 }
 -- Round 77: bosses lose `emptySlotCut` % power for each empty slot of the `slots` in the party.
 -- Small parties were wiped by bosses' opening attacks and ran short of turns.
@@ -4516,7 +4519,7 @@ end
 -- A slider's value as a whole number: the option save gives 88.0 where the mod wrote 88.
 function state.wholeSetting(k) return string.format("%d", math.floor(setting(k) + 0.5)) end
 -- The scaling in force, for the log lines: "normal", "enemies casual, bosses expert",
--- "custom 100/100/100/103/105/105", "enemies off, bosses normal".
+-- "custom 103/115/115/112/115/112", "enemies off, bosses normal".
 function state.scaleName()
     local enemies, bosses = setting("scaling"), setting("bossscaling")
     if setting("custom") then

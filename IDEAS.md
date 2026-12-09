@@ -505,3 +505,11 @@ Along the same lines, I would also want an option for players to start with all 
 **What is known (round 158):** the Battlefield maps (10042, 10044) turn their battles on from story 5000 and hold a pile of the Psyche's table (groups 5018 to 5023), so they should have them already. The forest and camp maps (3210 to 3212) have none: their map rows are off (3211 and 3212 with no step lengths) and their levels hold no encounter pile. Built as a test, off by default: `ffrap_encounters add` turns the current map's row on and spawns a pile of `DT_07Mys_Dng_46_1_Encount` at the player (mod build `44ea9ff5`).
 
 **To find out:** whether the Battlefield has battles at story 8000; whether a spawned pile gives battles, and whether the game reads the map row only as the map loads. If the test works, spawn the pile on each Psyche map's arrival, behind the random battles setting.
+
+## 64. Two scaling strengths instead of three
+
+**Idea (Lostii, a Discord tester, 2026-12-09):** "Maybe 3 difficulty levels is too much and we should reduce it to two?" The game's own difficulty (Casual, Normal, Expert) stacks on top of ours, so a player already has nine pairs.
+
+**Built in round 159 (mod 0.64.6 build 24996ecd):** not this, but each strength moved up one, so Normal is round 158's Expert. Testing that first.
+
+**To find out:** whether testers can tell the three apart after round 159. Dropping one means a strength row of two choices (every radio button table in the game is in use, round 52), and saved settings of 2 must map to the new top.

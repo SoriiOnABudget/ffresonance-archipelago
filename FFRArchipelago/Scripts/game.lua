@@ -8732,23 +8732,23 @@ G.OPTION_ROWS = {
     -- RadioButton labels come from referenced DT_RadioButton tables, keeping labels within UI bounds.
     { key = "strength", row = "FFRAP_ScalingStrength", copy = OPTION_CHOICE, choices = 3, default = 1, when = "standard",
       label = "AP: Enemy strength", help = "How strong scaled enemies are. It stacks with the game's own difficulty." },
-    { key = "elevel", row = "FFRAP_EnemyLevel", copy = OPTION_SLIDER, min = 50, max = 120, default = 100, when = "custom",
+    { key = "elevel", row = "FFRAP_EnemyLevel", copy = OPTION_SLIDER, min = 50, max = 120, default = 103, when = "custom",
       label = "AP: Enemy level (%)", help = "Enemies' level as a % of your party's." },
-    { key = "ehp", row = "FFRAP_EnemyHp", copy = OPTION_SLIDER, min = 30, max = 150, default = 100, when = "custom",
+    { key = "ehp", row = "FFRAP_EnemyHp", copy = OPTION_SLIDER, min = 30, max = 150, default = 115, when = "custom",
       label = "AP: Enemy HP (%)", help = "Enemies' HP as a % of the game's for their level." },
     -- Round 128 (the user): level, HP and power for enemies and bosses alike. `eatk` and its row
     -- keep their old names, so a saved value still reads.
-    { key = "eatk", row = "FFRAP_EnemyAttack", copy = OPTION_SLIDER, min = 30, max = 150, default = 100, when = "custom",
+    { key = "eatk", row = "FFRAP_EnemyAttack", copy = OPTION_SLIDER, min = 30, max = 150, default = 115, when = "custom",
       label = "AP: Enemy power (%)", help = "Enemies' Attack and Intelligence as a % of the game's for their level." },
     { key = "bossscaling", row = "FFRAP_BossScaling", copy = OPTION_SWITCH, default = 0,
       label = "AP: Boss scaling", help = "Bosses follow your party's level. Off: the game's own levels." },
     { key = "bossstrength", row = "FFRAP_BossStrength", copy = OPTION_CHOICE, choices = 3, default = 1, when = "standard",
       label = "AP: Boss strength", help = "How strong scaled bosses are. It stacks with the game's own difficulty." },
-    { key = "blevel", row = "FFRAP_BossLevel", copy = OPTION_SLIDER, min = 70, max = 130, default = 103, when = "custom",
+    { key = "blevel", row = "FFRAP_BossLevel", copy = OPTION_SLIDER, min = 70, max = 130, default = 112, when = "custom",
       label = "AP: Boss level (%)", help = "Bosses' level as a % of your party's." },
-    { key = "bhp", row = "FFRAP_BossHp", copy = OPTION_SLIDER, min = 30, max = 200, default = 105, when = "custom",
+    { key = "bhp", row = "FFRAP_BossHp", copy = OPTION_SLIDER, min = 30, max = 200, default = 115, when = "custom",
       label = "AP: Boss HP (%)", help = "Bosses' HP as a % of the game's." },
-    { key = "bpower", row = "FFRAP_BossPower", copy = OPTION_SLIDER, min = 30, max = 200, default = 105, when = "custom",
+    { key = "bpower", row = "FFRAP_BossPower", copy = OPTION_SLIDER, min = 30, max = 200, default = 112, when = "custom",
       label = "AP: Boss power (%)", help = "Bosses' Attack and Intelligence as a % of the game's." },
 }
 -- Whether row `o` belongs on the page for these settings.

@@ -1,6 +1,6 @@
 # Enemy and boss scaling (live numbers)
 
-This file holds the scaling that is in the mod now, as of round 158 (mod 0.64.5). The history of how it got here, round by round, is in [open_world.md](open_world.md), section 5. Keep this file in step with `SEED_SCALES` and `SEED_RAMP` in `FFRArchipelago/Scripts/main.lua` and the curves in `game.lua`.
+This file holds the scaling that is in the mod now, as of round 159 (mod 0.64.6). The history of how it got here, round by round, is in [open_world.md](open_world.md), section 5. Keep this file in step with `SEED_SCALES` and `SEED_RAMP` in `FFRArchipelago/Scripts/main.lua` and the curves in `game.lua`.
 
 ## What it does
 
@@ -15,7 +15,7 @@ The game's own difficulty (`DT_GameDifficultyParam`) applies on top in battle. F
 1. **Party level.** This is the average level of the party members, rounded.
 2. **Counted level.** Up to 30 it is the party level. Above 30 it grows 0.75 for each party level: 40 counts as 37.5, 60 as 52.5 (`slowFrom`, `slowRate`).
 3. **Ramp.** Each strength value is a pair, *start* to *top*. It is the start at party level 5 or below and the top at 25 or above, in a straight line between (`rampFrom`, `rampTo`).
-4. **Band.** The centre is the counted level times the level %. Enemies are pulled into a band from 1 under the centre to `above` over it (1 on Casual and Normal, 3 on Expert). Bosses go 2 each way. An enemy whose own level is inside the band keeps its level. One below goes to the bottom, and one above goes to the top. Regions ahead of the party therefore sit at the top of the band.
+4. **Band.** The centre is the counted level times the level %. Enemies are pulled into a band from 1 under the centre to `above` over it (1 on Casual, 3 on Normal and Expert). Bosses go 2 each way. An enemy whose own level is inside the band keeps its level. One below goes to the bottom, and one above goes to the top. Regions ahead of the party therefore sit at the top of the band.
 5. **Stats.** Each stat moves from the unit's own level to its new level along a curve fitted to the game's own enemies: `stat x (to / from)^b x e^(c x (to - from))`. The curve stops at level 70. Then HP is multiplied by the HP %, and Attack and Intelligence by the power %.
 6. **Small parties.** Bosses lose 12% HP and power for each empty slot of four (`emptySlotCut`).
 7. **Late HP taper.** For each counted level over 30, enemies lose 4.5% of their HP, down to 20%. Bosses lose 1%, down to 50% (`taperFrom`, `hpTaper`, `bossHpTaper`, `hpFloor`, `bossHpFloor`). Power is not tapered. The `scale:` line shows HP after the taper.
@@ -27,49 +27,19 @@ Each value is *start* (party level 5) to *top* (party level 25).
 
 | Strength | Enemy level | Enemy HP | Enemy power | Band over centre | Boss level | Boss HP | Boss power |
 |---|---|---|---|---|---|---|---|
-| Casual | 80% to 88% | 60% to 75% | 75% to 90% | +1 | 95% to 100% | 90% to 100% | 90% to 100% |
-| Normal | 95% to 100% | 85% to 100% | 85% to 100% | +1 | 100% to 103% | 100% to 105% | 100% to 105% |
-| Expert | 100% to 103% | 95% to 115% | 95% to 115% | +3 | 107% to 112% | 110% to 115% | 108% to 112% |
+| Casual | 95% to 100% | 85% to 100% | 85% to 100% | +1 | 100% to 103% | 100% to 105% | 100% to 105% |
+| Normal | 100% to 103% | 95% to 115% | 95% to 115% | +3 | 107% to 112% | 110% to 115% | 108% to 112% |
+| Expert | 103% to 106% | 105% to 125% | 105% to 125% | +3 | 110% to 115% | 115% to 125% | 112% to 118% |
 
-**Custom:** each slider (enemy level, HP and power; boss level, HP and power) sets its value's *top*. The *start* keeps the chosen strength's ratio, so the early ramp keeps its shape. The taper, the band and the small-party cut still apply. The slider defaults are Normal's tops: 100, 100, 100, 103, 105, 105.
+Round 159 moved each strength up one: Casual is round 158's Normal, Normal is round 158's Expert, and Expert is a new step over it.
+
+**Custom:** each slider (enemy level, HP and power; boss level, HP and power) sets its value's *top*. The *start* keeps the chosen strength's ratio, so the early ramp keeps its shape. The taper, the band and the small-party cut still apply. The slider defaults are Normal's tops: 103, 115, 115, 112, 115, 112. Custom keeps the enemy strength's band too (+3 on Normal).
 
 ## What it comes to
 
 These tables are for a party of four, with HP after the taper. The band is the level range enemies are pulled into, with its centre in brackets. Percentages are of the curve's stats for the new level.
 
 **Normal**
-
-| Party level | Counted as | Enemy band (centre) | Enemy HP | Enemy power | Boss band (centre) | Boss HP | Boss power |
-|---|---|---|---|---|---|---|---|
-| 5 | 5 | 4 to 6 (5) | 85% | 85% | 3 to 7 (5) | 100% | 100% |
-| 10 | 10 | 9 to 11 (10) | 89% | 89% | 8 to 12 (10) | 101% | 101% |
-| 15 | 15 | 14 to 16 (15) | 93% | 93% | 13 to 17 (15) | 103% | 103% |
-| 20 | 20 | 19 to 21 (20) | 96% | 96% | 18 to 22 (20) | 104% | 104% |
-| 25 | 25 | 24 to 26 (25) | 100% | 100% | 24 to 28 (26) | 105% | 105% |
-| 30 | 30 | 29 to 31 (30) | 100% | 100% | 29 to 33 (31) | 105% | 105% |
-| 40 | 37.5 | 37 to 39 (38) | 71% | 100% | 37 to 41 (39) | 97% | 105% |
-| 50 | 45 | 44 to 46 (45) | 51% | 100% | 44 to 48 (46) | 90% | 105% |
-| 60 | 52.5 | 52 to 54 (53) | 36% | 100% | 52 to 56 (54) | 84% | 105% |
-| 70 | 60 | 59 to 61 (60) | 26% | 100% | 60 to 64 (62) | 78% | 105% |
-| 80 | 67.5 | 67 to 69 (68) | 20% | 100% | 68 to 72 (70) | 72% | 105% |
-
-**Casual**
-
-| Party level | Counted as | Enemy band (centre) | Enemy HP | Enemy power | Boss band (centre) | Boss HP | Boss power |
-|---|---|---|---|---|---|---|---|
-| 5 | 5 | 3 to 5 (4) | 60% | 75% | 3 to 7 (5) | 90% | 90% |
-| 10 | 10 | 7 to 9 (8) | 64% | 79% | 8 to 12 (10) | 93% | 93% |
-| 15 | 15 | 12 to 14 (13) | 68% | 83% | 13 to 17 (15) | 95% | 95% |
-| 20 | 20 | 16 to 18 (17) | 71% | 86% | 18 to 22 (20) | 98% | 98% |
-| 25 | 25 | 21 to 23 (22) | 75% | 90% | 23 to 27 (25) | 100% | 100% |
-| 30 | 30 | 25 to 27 (26) | 75% | 90% | 28 to 32 (30) | 100% | 100% |
-| 40 | 37.5 | 32 to 34 (33) | 54% | 90% | 36 to 40 (38) | 93% | 100% |
-| 50 | 45 | 39 to 41 (40) | 38% | 90% | 43 to 47 (45) | 86% | 100% |
-| 60 | 52.5 | 45 to 47 (46) | 27% | 90% | 51 to 55 (53) | 80% | 100% |
-| 70 | 60 | 52 to 54 (53) | 19% | 90% | 58 to 62 (60) | 74% | 100% |
-| 80 | 67.5 | 58 to 60 (59) | 15% | 90% | 66 to 70 (68) | 69% | 100% |
-
-**Expert**
 
 | Party level | Counted as | Enemy band (centre) | Enemy HP | Enemy power | Boss band (centre) | Boss HP | Boss power |
 |---|---|---|---|---|---|---|---|
@@ -85,7 +55,39 @@ These tables are for a party of four, with HP after the taper. The band is the l
 | 70 | 60 | 61 to 65 (62) | 30% | 115% | 65 to 69 (67) | 85% | 112% |
 | 80 | 67.5 | 69 to 73 (70) | 23% | 115% | 74 to 78 (76) | 79% | 112% |
 
-The low HP percentages late in the game are against a steep curve. At level 40 a curve enemy's HP grows about 9.8% a level, a boss's about 5%, and the party's damage about 1.7%. On Normal, the time to kill an enemy grows about 2.5 times from party level 30 to 70, and a boss about 1.7 times. That leaves out gear, visions and abilities.
+**Casual**
+
+| Party level | Counted as | Enemy band (centre) | Enemy HP | Enemy power | Boss band (centre) | Boss HP | Boss power |
+|---|---|---|---|---|---|---|---|
+| 5 | 5 | 4 to 6 (5) | 85% | 85% | 3 to 7 (5) | 100% | 100% |
+| 10 | 10 | 9 to 11 (10) | 89% | 89% | 8 to 12 (10) | 101% | 101% |
+| 15 | 15 | 14 to 16 (15) | 93% | 93% | 13 to 17 (15) | 103% | 103% |
+| 20 | 20 | 19 to 21 (20) | 96% | 96% | 18 to 22 (20) | 104% | 104% |
+| 25 | 25 | 24 to 26 (25) | 100% | 100% | 24 to 28 (26) | 105% | 105% |
+| 30 | 30 | 29 to 31 (30) | 100% | 100% | 29 to 33 (31) | 105% | 105% |
+| 40 | 37.5 | 37 to 39 (38) | 71% | 100% | 37 to 41 (39) | 97% | 105% |
+| 50 | 45 | 44 to 46 (45) | 51% | 100% | 44 to 48 (46) | 90% | 105% |
+| 60 | 52.5 | 52 to 54 (53) | 36% | 100% | 52 to 56 (54) | 84% | 105% |
+| 70 | 60 | 59 to 61 (60) | 26% | 100% | 60 to 64 (62) | 78% | 105% |
+| 80 | 67.5 | 67 to 69 (68) | 20% | 100% | 68 to 72 (70) | 72% | 105% |
+
+**Expert**
+
+| Party level | Counted as | Enemy band (centre) | Enemy HP | Enemy power | Boss band (centre) | Boss HP | Boss power |
+|---|---|---|---|---|---|---|---|
+| 5 | 5 | 4 to 8 (5) | 105% | 105% | 4 to 8 (6) | 115% | 112% |
+| 10 | 10 | 9 to 13 (10) | 110% | 110% | 9 to 13 (11) | 118% | 114% |
+| 15 | 15 | 15 to 19 (16) | 115% | 115% | 15 to 19 (17) | 120% | 115% |
+| 20 | 20 | 20 to 24 (21) | 120% | 120% | 21 to 25 (23) | 123% | 117% |
+| 25 | 25 | 26 to 30 (27) | 125% | 125% | 27 to 31 (29) | 125% | 118% |
+| 30 | 30 | 31 to 35 (32) | 125% | 125% | 33 to 37 (35) | 125% | 118% |
+| 40 | 37.5 | 39 to 43 (40) | 89% | 125% | 41 to 45 (43) | 116% | 118% |
+| 50 | 45 | 47 to 51 (48) | 64% | 125% | 50 to 54 (52) | 108% | 118% |
+| 60 | 52.5 | 55 to 59 (56) | 45% | 125% | 58 to 62 (60) | 100% | 118% |
+| 70 | 60 | 63 to 67 (64) | 32% | 125% | 67 to 71 (69) | 93% | 118% |
+| 80 | 67.5 | 71 to 75 (72) | 25% | 125% | 76 to 80 (78) | 86% | 118% |
+
+The low HP percentages late in the game are against a steep curve. At level 40 a curve enemy's HP grows about 9.8% a level, a boss's about 5%, and the party's damage about 1.7%. On every strength, the time to kill an enemy grows about 2.5 times from party level 30 to 70, and a boss about 1.7 times. That leaves out gear, visions and abilities.
 
 ## The curves
 
@@ -115,7 +117,7 @@ The low HP percentages late in the game are against a steep curve. At level 40 a
 Each rescale logs one line:
 
 ```
-scale: party level 12 (1007:12 1008:12 1002:12), counted as 12, strength normal: enemies centre 12 (97%), 11 to 13, HP 90%, attack 90%; bosses centre 12 (101%), HP 90%, power 90%; MRP as level 12 (3 in the party)
+scale: party level 12 (1007:12 1008:12 1002:12), counted as 12, strength normal: enemies centre 12 (101%), 11 to 15, HP 102%, attack 102%; bosses centre 13 (109%), HP 99%, power 96%; MRP as level 12 (3 in the party)
 ```
 
 Each battle won logs `battle: won (...), N s off the field; strength ..., party level ...`. Both name the strength, or the Custom values, so reports can be compared.

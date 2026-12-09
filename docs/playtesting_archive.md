@@ -2593,3 +2593,12 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 - Archwitch Fina (9037, level 38, tier B) on the Battlefield in Fina's Psyche (10042), from the user. She is a spot fight like Lazarov: battle sprite 416 at the user's mark (16981, 1662, 302), started by walking within 250 units. Her win turns flag 1264 on. Location "Fina's Psyche: Archwitch Fina", with a Crystal Fragment; logic needs water, light or a party heal, behind Tellus (9038) like the rest of the Psyche. 33 story bosses.
 - Random battles in Fina's Psyche. The data says the Battlefield maps (10042, 10044) already have them from story 5000 (map row on, condition `{progress:0}>=5000`, steps 600 to 1000, and a pile of the Psyche's table, groups 5018 to 5023). The forest and camp maps (3210 to 3212) have none: their map rows are off and their levels hold no encounter pile. A test command, `ffrap_encounters`, logs the current map's rows and piles; `ffrap_encounters add` turns the current map's row on (with the Battlefield's steps where it has none) and spawns a pile of the Psyche's table at the player, each step logged before it runs. Off by default.
 - [scaling.md](scaling.md): the live scaling numbers, step by step, with tables per strength.
+
+## Round 159 (v0.33.5: mod 0.64.5 build 44ea9ff5, apworld 0.33.5 build bd759a82; a Discord tester, 2026-12-09)
+
+**Results:**
+- Leviathan on a loaded save passed (Lostii). They saved in the boss arena and before Lake Dorr, quit to the title, loaded and went straight to him, several times. Each time the battle showed the lake and they could finish it.
+- Scaling, Grandshelt's ruins at party level 3 (Lostii, with videos). On Normal, field enemies took one or two hits: better than v0.33.4, but non-weak attacks hit so hard that weaknesses did not matter, and the first boss did nothing. On Expert it felt "just how it should feel for Normal". They switched from the game's own Expert to Normal at 80% of a vanilla run because bosses got spongy, and think round 158's late HP taper fixes that. Players who find it too hard can take Casual. They asked whether two strengths would be enough (idea 64).
+
+**Built (round 159, mod 0.64.6 build 24996ecd, apworld 0.33.6 build bd759a82, only the version changed):**
+- Each strength moved up one: Casual is round 158's Normal, Normal is round 158's Expert, and Expert is a new step over it ([open_world.md](open_world.md), round 159; [scaling.md](scaling.md)). The Custom sliders' defaults follow Normal's tops (103/115/115/112/115/112).

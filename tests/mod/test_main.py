@@ -2168,48 +2168,48 @@ tick(30)
 assert calls() == [], "not before the open world start"
 G.story = 8000
 tick(10)
-# Normal by default. Round 158: enemies nearer the party's level, with more HP. Party level 10 is
-# a quarter of the way up the ramp: centre 96% (10), HP 89%, attack 89%, 1 under and 1 over;
-# bosses 101% (10), 101%, 2 each way. MRP is paid as at level 10: no lift.
-NORMAL_10 = "clamp 9 11 true hp89 atk89 mag89; bosses 8 12 hp101; MRP +0/+0"
+# Normal by default. Round 159: Normal is round 158's Expert. Party level 10 is a quarter of the
+# way up the ramp: centre 101% (10), HP 100%, attack 100%, 1 under and 3 over; bosses 108% (11),
+# HP 111%, power 109%, 2 each way. MRP is paid as at level 10: no lift.
+NORMAL_10 = "clamp 9 13 true hp100 atk100 mag100; bosses 9 13 hp111 atk109; MRP +0/+0"
 assert calls() == [NORMAL_10], calls()
 tick(10)
 assert len(calls()) == 1, "once"
 G.partyLv = 30
 tick(10)
-assert calls()[-1] == "clamp 29 31 true hp100 atk100 mag100; bosses 29 33 hp105; MRP +0/+0", "the top of the ramp: centre 100% (30), HP 100%, attack 100%; bosses 103% (31), 105%"
+assert calls()[-1] == "clamp 30 34 true hp115 atk115 mag115; bosses 32 36 hp115 atk112; MRP +0/+0", "the top of the ramp: centre 103% (31), HP 115%, attack 115%; bosses 112% (34), HP 115%, power 112%"
 # Round 100: above 30 the bands follow 3 levels for every 4 the party gains. Party level 40 counts
-# as 37.5: enemies centre 38, bosses 39 (103%). Round 158: past counted level 30 HP tapers, enemies'
-# by 4.5% a level and bosses' by 1%: 7.5 levels over leave enemies 100 x 0.714 = 71%, bosses
-# 105 x 0.928 = 97% (power stays 105%).
+# as 37.5: enemies centre 39 (103%), bosses 42 (112%). Round 158: past counted level 30 HP tapers,
+# enemies' by 4.5% a level and bosses' by 1%: 7.5 levels over leave enemies 115 x 0.714 = 82%,
+# bosses 115 x 0.928 = 107% (power stays 112%).
 G.partyLv = 40
 tick(10)
-assert calls()[-1] == "clamp 37 39 true hp71 atk100 mag100; bosses 37 41 hp97 atk105; MRP +0/+0", calls()
-# Level 60 counts as 52.5: the final boss (Chaotic Darkness, level 55) meets the party at 54.
-# 22.5 levels over: enemies' HP 36%, bosses' 105 x 0.799 = 84%.
+assert calls()[-1] == "clamp 38 42 true hp82 atk115 mag115; bosses 40 44 hp107 atk112; MRP +0/+0", calls()
+# Level 60 counts as 52.5: the final boss (Chaotic Darkness, level 55) meets the party at 59.
+# 22.5 levels over: enemies' HP 115 x 0.363 = 42%, bosses' 115 x 0.799 = 92%.
 G.partyLv = 60
 tick(10)
-assert calls()[-1] == "clamp 52 54 true hp36 atk100 mag100; bosses 52 56 hp84 atk105; MRP +0/+0", calls()
+assert calls()[-1] == "clamp 53 57 true hp42 atk115 mag115; bosses 57 61 hp92 atk112; MRP +0/+0", calls()
 L.execute('commands["ffrap_set"]("ffrap_set", {"strength", "casual"})')
 L.execute('commands["ffrap_set"]("ffrap_set", {"bossstrength", "casual"})')
 tick(10)
-assert calls()[-1] == "clamp 45 47 true hp27 atk90 mag90; bosses 51 55 hp80 atk100; MRP +7/+0", "casual at 60: bosses at 53, under the game's own 55; the taper too"
+assert calls()[-1] == "clamp 52 54 true hp36 atk100 mag100; bosses 52 56 hp84 atk105; MRP +0/+0", "casual at 60 (round 158's Normal): bosses at 54; the taper too"
 L.execute('commands["ffrap_set"]("ffrap_set", {"reset"})')
 G.partyLv = 3
 tick(10)
-NORMAL_3 = "clamp 2 4 true hp85 atk85 mag85; bosses 1 5 hp100; MRP +0/+0"
-assert calls()[-1] == NORMAL_3, "below the ramp: centre 95% (3), HP 85%, attack 85%; bosses 100%, 100%"
-# Round 56: a new strength rescales at once. Round 158: expert went up a step: centre 100% (3),
-# HP 95%, attack 95%, 3 over; bosses 107%, HP 110%, power 108%. Casual: centre 80% (2), HP 60%,
-# attack 75%; bosses 95% (3), 90%, and MRP paid 1 level up.
+NORMAL_3 = "clamp 2 6 true hp95 atk95 mag95; bosses 1 5 hp110 atk108; MRP +0/+0"
+assert calls()[-1] == NORMAL_3, "below the ramp: centre 100% (3), HP 95%, attack 95%, 3 over; bosses 107%, HP 110%, power 108%"
+# Round 56: a new strength rescales at once. Round 159: expert is a step over round 158's: centre
+# 103% (3), HP 105%, attack 105%; bosses 110%, HP 115%, power 112%. Casual is round 158's Normal:
+# centre 95% (3), HP 85%, attack 85%, 1 over; bosses 100%, 100%.
 L.execute('commands["ffrap_set"]("ffrap_set", {"strength", "expert"})')
 L.execute('commands["ffrap_set"]("ffrap_set", {"bossstrength", "expert"})')
 tick(10)
-assert calls()[-1] == "clamp 2 6 true hp95 atk95 mag95; bosses 1 5 hp110 atk108; MRP +0/+0", calls()
+assert calls()[-1] == "clamp 2 6 true hp105 atk105 mag105; bosses 1 5 hp115 atk112; MRP +0/+0", calls()
 L.execute('commands["ffrap_set"]("ffrap_set", {"strength", "casual"})')
 L.execute('commands["ffrap_set"]("ffrap_set", {"bossstrength", "casual"})')
 tick(10)
-assert calls()[-1] == "clamp 1 3 true hp60 atk75 mag75; bosses 1 5 hp90; MRP +1/+0", calls()
+assert calls()[-1] == "clamp 2 4 true hp85 atk85 mag85; bosses 1 5 hp100; MRP +0/+0", calls()
 L.execute('commands["ffrap_set"]("ffrap_set", {"reset"})')
 tick(10)
 assert calls()[-1] == NORMAL_3, "back to normal"
@@ -2219,12 +2219,12 @@ SET = lambda *a: L.execute('commands["ffrap_set"]("ffrap_set", {%s})' % ", ".joi
 SET("strength", "expert")
 SET("bossstrength", "normal")
 tick(10)
-assert calls()[-1] == "clamp 2 6 true hp95 atk95 mag95; bosses 1 5 hp100; MRP +0/+0", calls()
+assert calls()[-1] == "clamp 2 6 true hp105 atk105 mag105; bosses 1 5 hp110 atk108; MRP +0/+0", calls()
 # A player who has only ever set the one strength (before idea 56) keeps it for bosses too
 SET("reset")
 SET("strength", "expert")
 tick(10)
-assert calls()[-1] == "clamp 2 6 true hp95 atk95 mag95; bosses 1 5 hp110 atk108; MRP +0/+0", calls()
+assert calls()[-1] == "clamp 2 6 true hp105 atk105 mag105; bosses 1 5 hp115 atk112; MRP +0/+0", calls()
 SET("reset")
 L.execute(CAPTURE)
 SET("bossscaling", "off")
@@ -2245,14 +2245,15 @@ SET("reset")
 tick(10)
 assert calls()[-1] == NORMAL_3, calls()
 # Custom: each slider is its pair's level-25 end. At party level 30, enemies at 100% (30), HP and
-# power 100%; bosses at 110% (33), HP 120% and power 90% (round 128: HP and power apart, as enemies').
+# power 100%, 3 over as Normal's band; bosses at 110% (33), HP 120% and power 90% (round 128: HP and
+# power apart, as enemies').
 L.execute(CAPTURE)
 G.partyLv = 30
 for key, value in (("custom", "on"), ("elevel", "100"), ("ehp", "100"), ("eatk", "100"), ("blevel", "110"),
                    ("bhp", "120"), ("bpower", "90")):
     SET(key, value)
 tick(10)
-assert calls()[-1] == "clamp 29 31 true hp100 atk100 mag100; bosses 31 35 hp120 atk90; MRP +0/+0", calls()
+assert calls()[-1] == "clamp 29 33 true hp100 atk100 mag100; bosses 31 35 hp120 atk90; MRP +0/+0", calls()
 assert any("strength custom 100/100/100/110/120/90:" in l for l in L.eval("logged").values()), "the scale line names the curve"
 assert "bosses centre 33 (110%), HP 120%, power 90%" in scale_line(), scale_line()
 # Round 126: the option save gives a slider back as 95.0; the line still reads whole numbers
@@ -2260,12 +2261,12 @@ G.menuValues = L.eval("{ elevel = 95.0 }")
 tick(10)
 assert any("strength custom 95/100/100/110/120/90:" in l for l in L.eval("logged").values()), scale_line()
 G.menuValues = None
-# Below the ramp each value keeps Normal's ratio: enemies at 100 x 95/100 = 95% (3), HP 100 x
-# 85/100 = 85%, power 100 x 85/100 = 85%; bosses 110 x 100/103 = 107% (3), HP 120 x 100/105 = 114%, power
-# 90 x 100/105 = 86%.
+# Below the ramp each value keeps Normal's ratio: enemies at 100 x 100/103 = 97% (3), HP 100 x
+# 95/115 = 83%, power 100 x 95/115 = 83%; bosses 110 x 107/112 = 105% (3), HP 120 x 110/115 = 115%,
+# power 90 x 108/112 = 87%.
 G.partyLv = 3
 tick(10)
-assert calls()[-1] == "clamp 2 4 true hp85 atk85 mag85; bosses 1 5 hp114 atk86; MRP +0/+0", calls()
+assert calls()[-1] == "clamp 2 6 true hp83 atk83 mag83; bosses 1 5 hp115 atk87; MRP +0/+0", calls()
 SET("elevel", "500")
 assert any("elevel 120%" in l for l in L.eval("logged").values()), "a slider is held to its range"
 # Round 128: a Custom boss power set before Boss HP had its own slider keeps the bosses' HP too
@@ -2273,17 +2274,18 @@ SET("reset")
 SET("custom", "on")
 SET("bpower", "120")
 tick(10)
-assert re.search(r"; bosses \d+ \d+ hp114; MRP", calls()[-1]), calls()
+assert re.search(r"; bosses \d+ \d+ hp115 atk116; MRP", calls()[-1]), calls()
 SET("reset")
 tick(10)
 assert calls()[-1] == NORMAL_3, calls()
-# Round 77: bosses lose 12% power for each empty slot of four. Two in the party: 100% x 76%.
+# Round 77: bosses lose 12% power for each empty slot of four. Two in the party: HP 110% x 76%,
+# power 108% x 76%.
 G.party = L.table_from([1001, 1002])
 tick(10)
-assert calls()[-1] == "clamp 2 4 true hp85 atk85 mag85; bosses 1 5 hp76; MRP +0/+0", calls()
+assert calls()[-1] == "clamp 2 6 true hp95 atk95 mag95; bosses 1 5 hp84 atk82; MRP +0/+0", calls()
 G.party = L.table_from([1001])
 tick(10)
-assert calls()[-1] == "clamp 2 4 true hp85 atk85 mag85; bosses 1 5 hp64; MRP +0/+0", "one in the party: 100% x 64%"
+assert calls()[-1] == "clamp 2 6 true hp95 atk95 mag95; bosses 1 5 hp70 atk69; MRP +0/+0", "one in the party: x 64%"
 n = len(calls())
 tick(10)
 assert len(calls()) == n, "no rescale while nothing changes"
@@ -3634,10 +3636,10 @@ assert list(L.eval("package.loaded.game.APMENU.modeAsked").values())[1] > 0, "th
 L.execute('commands["ffrap_set"]("ffrap_set", {"strength", "casual"})')
 L.execute('commands["ffrap_set"]("ffrap_set", {"bossstrength", "expert"})')
 L.execute('commands["ffrap_apmenu"]("ffrap_apmenu", {"mode", "ap"})')
-CASUAL_EXPERT = {"elevel": 88, "ehp": 75, "eatk": 90, "blevel": 112, "bhp": 115, "bpower": 112}
+CASUAL_EXPERT = {"elevel": 100, "ehp": 100, "eatk": 100, "blevel": 115, "bhp": 125, "bpower": 118}
 assert dict(L.eval("package.loaded.game.sliderWrites")) == CASUAL_EXPERT, dict(L.eval("package.loaded.game.sliderWrites"))
-assert L.eval("package.loaded.game.menuSeed.blevel") == 112, "the rows are seeded with them"
-assert any("the Custom sliders follow the strengths: 88/75/90/112/115/112" in s for s in logged())
+assert L.eval("package.loaded.game.menuSeed.blevel") == 115, "the rows are seeded with them"
+assert any("the Custom sliders follow the strengths: 100/100/100/115/125/118" in s for s in logged())
 L.execute("package.loaded.game.sliderWrites = nil")
 L.execute('commands["ffrap_set"]("ffrap_set", {"custom", "on"})')
 L.execute('commands["ffrap_set"]("ffrap_set", {"elevel", "60"})')
@@ -3712,7 +3714,7 @@ L.execute('commands["ffrap_set"]("ffrap_set", {"strength", "casual"})')
 L.execute('commands["ffrap_set"]("ffrap_set", {"custom", "on"})')
 L.execute("logged = {}")
 tick(1)
-CASUAL_BOTH = {"elevel": 88, "ehp": 75, "eatk": 90, "blevel": 100, "bhp": 100, "bpower": 100}
+CASUAL_BOTH = {"elevel": 100, "ehp": 100, "eatk": 100, "blevel": 103, "bhp": 105, "bpower": 105}
 assert shows() == [True] and dict(L.eval("package.loaded.game.sliderWrites")) == CASUAL_BOTH, shows()
 assert any("apmenu: 2 rows written" in s for s in logged()), logged()
 tick(1)
