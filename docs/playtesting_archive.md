@@ -2749,3 +2749,8 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 **Built (part two, mod build bcc239d2):**
 - On a seed's save, the Colosseum's compensation spot gets a condition that never holds and is hidden with no collision, every tick on map 2016 (`G.HideCompensationSpot`, idea 69). The game shows the spot again when a flag changes, so once is not enough.
 - The usmap steps: UE4SS v4 has no `UsmapDumperMod` folder. Ctrl+Numpad 6 (its Keybinds mod) or the console's Dumpers tab writes `Mappings.usmap` to `Binaries\Win64`. Fixed in `docs/dev.md`, the dump tool and the checklist.
+
+**Built (part three, the dump with the new exe's usmap):**
+- UE4SS v4 wrote the usmap to `Binaries\Win64\ue4ss\FFRS-5.6.1-0+UE5-30afe5ff.usmap`, not `Binaries\Win64\Mappings.usmap`. The dump tool now looks in the `ue4ss` folder too.
+- Against the dump made with the old usmap, seven tables changed and nothing else: the three skill animation tables read their rows again (430, 942 and 1355), `eDataTableType` reads right in the two table lists, and `DT_CompensationColosseumData` reads 14 rows. `data/game/` is unchanged.
+- The Colosseum's compensation spot reads its own table, not the Arena's first-time rewards: 14 battles, each with an item and two event flags (1500 to 1527). It holds three Adamantite, the Ancient Greatsword, the Gaia Hammer, the Ancient Cuirass, three rings and rank 4's five rewards. Part two's hidden spot covers all of them (idea 69).

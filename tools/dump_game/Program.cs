@@ -15,8 +15,9 @@
 // Options: --game <Paks dir>, --usmap <file>, --oodle <dll>, --out <dir>.
 //
 // It needs two files that the game does not ship:
-// - Mappings.usmap: the property layout. UE4SS writes it to FFRS/Binaries/Win64 on Ctrl+Numpad 6
-//   (its Keybinds mod) or the console's Dumpers tab. FFR Modding Tools keeps one in workspace/mappings.
+// - A usmap: the property layout. UE4SS v4 writes one on Ctrl+Numpad 6 (its Keybinds mod) or the
+//   console's Dumpers tab, to FFRS/Binaries/Win64/ue4ss as FFRS-<version>+UE5-<UE4SS sha>.usmap
+//   (round 168). Older UE4SS wrote FFRS/Binaries/Win64/Mappings.usmap. FFR Modding Tools keeps one in workspace/mappings.
 //   The newest of the two is used. Make a new one after each game patch.
 // - The Oodle decompressor DLL. FFR Modding Tools has one in workspace/tools/oodle.
 
@@ -305,6 +306,8 @@ string? NewestUsmap()
     if (Directory.Exists(kitMappings)) candidates.AddRange(Directory.GetFiles(kitMappings, "*.usmap"));
     var dumped = Path.Combine(steam, "Binaries", "Win64", "Mappings.usmap");
     if (File.Exists(dumped)) candidates.Add(dumped);
+    var ue4ss = Path.Combine(steam, "Binaries", "Win64", "ue4ss");
+    if (Directory.Exists(ue4ss)) candidates.AddRange(Directory.GetFiles(ue4ss, "*.usmap"));
     return candidates.OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
 }
 
