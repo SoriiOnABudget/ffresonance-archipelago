@@ -130,6 +130,40 @@ Boss fights as checks (all 72 bosses, including story bosses, cave masters, opti
 
 **The user, round 133:** when abilities are shuffled, Lid's six Mechabo skills (from the Mechabo quests' rows' `AbilitySettings`) go in the pool too.
 
+**The user, 2026-12-10:** the feature Discord asks for most. Two settings:
+- Vanilla: each skill's level is a location. Rain reaching level 3 sends the Tackle location, and Rain can use Tackle only once the Tackle item comes in.
+- Chaos: skills are shuffled between characters before they go into the multiworld (Rain might get Rampant Elements, Sakura Ice Splitter).
+
+Visions the same way, in two layers: awakening levels, and per-character skills (Lasswell taking Clive to MRP level 2 sends a "Clive, Lasswell, MRP 2" location).
+
+**Feasibility survey (2026-12-10, off-line, from `dump/`):**
+
+Party skills. Each `DT_UnitLevelParameter<name>` row has an `AddSkills` list. The 8 tables hold 127 skills. 17 are learned at level 1 (Limit Bursts and first spells): keep those as the starting kit. That leaves about 110 level locations, plus the 3 story skills (`G.STORY_ABILITIES`) and Lid's 6 Mechabo skills as items. Each location brings its own item, so the pool stays balanced and needs no new filler. Late levels: Archwitch Fina's last skill is at 61, Fina's at 59, Sakura's at 56. An option could cap them.
+
+The mod already has both levers:
+- `G.StoryLevelRows` writes level table rows (round 122). Clear the shuffled skills from them so the game never gives them.
+- `G.GrantStoryAbilities` appends to a unit's `activeSkillIdList` (round 121). Use it when a skill item comes in.
+
+Also remove, each tick, any shuffled skill a unit holds but has not received. That catches every other way the game gives skills, such as a member who joins at level 40.
+
+The logic work:
+- A level location needs the member plus the tier where that level is fair. The boss tiers already think in levels.
+- Boss logic takes heal, revive and element capabilities from skills by level (`capabilities.tsv`). With shuffled skills it must count the skill items. Fina's Cure can land anywhere, so seeds may need a healing guarantee like `early_healing_vision`.
+
+Chaos mode. `DT_SkillAsset` gives each skill a Level Sequence, and some are one member's by name (`レイン_LB`, `フィーナ_AB小_いのり` for Pray). Another member using one may play wrong or hang the battle. Generic spells are safe: Visions give Fire, Blizzard and Cure to anyone. Probe first: a test command that gives a unit another member's unique skill, then use it in battle. If unique skills fail, chaos shuffles only the generic spells and each member keeps their own.
+
+Vision awakening. `DT_VisionAwakeningMasteryData` has 4 rows per Vision (levels 0 to 3; `masteryPoint` equals the level). Each row lists up to 8 active or passive skills: 505 in all over the 26 Visions. Awakening is per Vision and is bought with Magicite at the moogle. Levels 1 to 3 make 78 locations. One item per skill would be about 400 items for 78 locations, so use one item per awakening level ("Clive Awakening 2"). Gating means rewriting the table's rows, again each tick (rows come back on a table reload). To find out: in chaos mode, where a received Vision skill goes. In the Vision's row it works only while that Vision is equipped. In the unit's list it stays for good.
+
+Per-character synchro (the "Clive, Lasswell, MRP 2" layer). Each `visionList` entry has `synchroPoints`, keyed by party member (`G.VISION_SYNCHRO_KEYS`). `DT_VisionSynchroMasteryData` has 10 levels per Vision (0 to 9). The usual thresholds are 10, 35, 95, 195, 395, 695 and 1195 points, and some Visions differ. Over the 26 Visions the levels give 130 stat bonuses, 92 passives, 38 actives and 26 Master Skills. All of it per member would be about 1,870 locations, most of them grinding. Scope it down: only the 26 Master Skill levels, or the first member to reach each level. To find out: whether a Master Skill stays on the member when the Vision is taken off.
+
+**Suggested order:**
+1. Party skills, vanilla.
+2. The animation probe, then chaos.
+3. Vision awakening.
+4. Synchro, once Master Skills are understood.
+
+Step 1 needs none of the Vision answers and can ship alone.
+
 ## 30. Libra options
 
 **Idea(s):** Users have expressed interest in a "Librasanity" option, which basically means there's a check in the multiworld for scanning each enemy. This would introduce a bunch of extra locations, which would need lots of filler to be populated (gil, consumables, magicite, etc.). To help this out, I would want to introduce some supporting stuff:
