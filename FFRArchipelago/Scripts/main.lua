@@ -1610,6 +1610,11 @@ local function scanLoot()
     if (seedCfg.shinies or seedCfg.shards) and sessionSave() then
         for _, s in ipairs(game.LiveFieldItems()) do game.BlankFieldItem(s, seedCfg.shinies, seedCfg.shards) end
     end
+    if mapId == game.ARENA.map and sessionSave() then
+        for _, s in ipairs(game.LiveFieldItems()) do
+            if game.HideCompensationSpot(s) then log("colosseum: the update's compensation spot (uid " .. s.uid .. ") hidden") end
+        end
+    end
     visit.scans = visit.scans + 1
     if visit.scans <= MAP_SETTLE_SCANS then return end
     scanChests(mapId)

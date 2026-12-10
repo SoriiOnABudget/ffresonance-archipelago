@@ -402,6 +402,23 @@ assert len(set(_flags)) == len(_flags), "a win flag is one boss"
 by_counter = [(b["group"], b["progress"], b["value"], b["option"]) for b in L.eval("G.BOSSES").values() if not b["flag"]]
 assert by_counter == [(9913, 17, 30, "espers")], by_counter
 L.execute("shopRows = crystalRows")
+# Round 168 (idea 69): the update's Colosseum compensation spot gets a condition that never holds,
+# and is hidden with no collision; other spots are left alone.
+L.execute("""
+function spot(visible, hidden)
+  local a = { VisibleCondition = visible }
+  function a:SetActorHiddenInGame(h) self.hiddenSet = h end
+  function a:SetActorEnableCollision(c) self.collision = c end
+  return { actor = a, visible = visible, hidden = hidden } end
+comp, story = spot("!{IsPlayingEvent}&{IsCompensationItem}", false), spot("{progress:30}>=20", false)""")
+assert lua("G.HideCompensationSpot(story)") is False and lua("story.actor.hiddenSet") is None
+assert lua("G.HideCompensationSpot(comp)") is True
+assert lua("comp.actor.VisibleCondition") == "{IsCompensationItem}&!{IsCompensationItem}"
+assert lua("comp.actor.hiddenSet") is True and lua("comp.actor.collision") is False
+L.execute("comp = spot(comp.actor.VisibleCondition, true)")
+assert lua("G.HideCompensationSpot(comp)") is False, "already hidden"
+L.execute("comp = spot(comp.actor.VisibleCondition, false)")
+assert lua("G.HideCompensationSpot(comp)") is True, "the game showed it again"
 # Round 46: a shiny that is a location is blanked; a key item, a story spot and an open one are not
 L.execute("""
 function shiny(id, money, open) local a = { m_ItemId = id, m_ItemNum = 2, m_Money = money }

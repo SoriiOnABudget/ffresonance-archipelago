@@ -15,8 +15,8 @@
 // Options: --game <Paks dir>, --usmap <file>, --oodle <dll>, --out <dir>.
 //
 // It needs two files that the game does not ship:
-// - Mappings.usmap: the property layout. UE4SS's UsmapDumperMod writes it to
-//   FFRS/Binaries/Win64. FFR Modding Tools keeps one in workspace/mappings.
+// - Mappings.usmap: the property layout. UE4SS writes it to FFRS/Binaries/Win64 on Ctrl+Numpad 6
+//   (its Keybinds mod) or the console's Dumpers tab. FFR Modding Tools keeps one in workspace/mappings.
 //   The newest of the two is used. Make a new one after each game patch.
 // - The Oodle decompressor DLL. FFR Modding Tools has one in workspace/tools/oodle.
 
@@ -53,7 +53,7 @@ var usmap = options.GetValueOrDefault("usmap") ?? NewestUsmap();
 var oodle = options.GetValueOrDefault("oodle", Path.Combine(kit, "tools", "oodle", "oodle-data-shared.dll"));
 var classes = new Regex(options.GetValueOrDefault("classes", "MapGimmick|TreasureBox|FieldItem|NPC|Npc|Door|Warp|Event|Trigger|Gate|Block|Airship|AirShip|Vehicle"));
 
-if (usmap == null || !File.Exists(usmap)) Fail("No Mappings.usmap found. Pass --usmap, or turn on UE4SS's UsmapDumperMod and start the game once.");
+if (usmap == null || !File.Exists(usmap)) Fail("No Mappings.usmap found. Pass --usmap, or press Ctrl+Numpad 6 in game with UE4SS (its Keybinds mod).");
 if (!File.Exists(oodle)) Fail($"No Oodle DLL at {oodle}. Pass --oodle.");
 Console.WriteLine($"game:  {gameDir}\nusmap: {usmap}\noodle: {oodle}\nout:   {outDir}");
 

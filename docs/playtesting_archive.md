@@ -2738,3 +2738,14 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 - `shop_price_max` defaults to 5,000 (was 7,500 since round 165).
 - The Seed tab's scaling line reads "Scaling: on for enemies and bosses (Normal)", "on for enemies, off for bosses", "off for enemies, on for bosses" or "off for enemies and bosses".
 - The template yaml is made again off-line with Archipelago's own template code, limited to this world, as the Launcher's "Generate Template Options" makes it. It still asks for Archipelago 0.6.7: the scratch copy is 0.6.8, and players need not update.
+
+**Results (round 168 builds, mod 4df25a57 and apworld 93dae2b2, on the updated game with UE4SS v4.0.0):**
+- The updated game starts with UE4SS and the mod. The log shows both builds, the title's Archipelago entry, a new game and a seed's save.
+- The Seed tab's scaling line follows both switches. Shopsanity's slots cost 500 to 5,000 gil.
+- 3D Resonance Movies works on a seed's save and is not on the Archipelago page.
+- The Colosseum's new shiny did not show until the third Arena battle was won, the one whose first-time reward is the Ancient Greatsword. Then it showed and gave the Greatsword a second time. So the game checks the Arena wins against the bag. The user: remove it on seed saves, so no one gets doubles.
+- Still open: Behemoth in tier D, the Vision pacing, and the airship call.
+
+**Built (part two, mod build bcc239d2):**
+- On a seed's save, the Colosseum's compensation spot gets a condition that never holds and is hidden with no collision, every tick on map 2016 (`G.HideCompensationSpot`, idea 69). The game shows the spot again when a flag changes, so once is not enough.
+- The usmap steps: UE4SS v4 has no `UsmapDumperMod` folder. Ctrl+Numpad 6 (its Keybinds mod) or the console's Dumpers tab writes `Mappings.usmap` to `Binaries\Win64`. Fixed in `docs/dev.md`, the dump tool and the checklist.

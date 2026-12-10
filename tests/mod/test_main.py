@@ -304,6 +304,7 @@ G.BOSS_SPRITE = { synced = nil }
 G.spriteFast, G.spriteLine = 0, nil
 function G.BossSpritesFast() G.spriteFast = G.spriteFast + 1; return G.spriteLine end
 function G.BlankFieldItem(s) G.blanked = (G.blanked or 0) + 1; return true end
+function G.HideCompensationSpot(s) return s.visible == "{IsCompensationItem}" end
 function G.SyncSlotLevel() G.slotSyncs = (G.slotSyncs or 0) + 1; return false end
 function G.SetUnitLevel(id, level) G.leveled = { id = id, level = level }; return true, "level " .. level end
 function G.PartyLevel() return G.partyLv or 7, "1001:7" end
@@ -1663,6 +1664,16 @@ G.chests, G.shinies = L.table(), L.table()
 for uid in (2, 30, 31):
     G.saveOpen[f"{COLOSSEUM}:{uid}"] = None
 print("chest pop-up: ok")
+# Round 168 (the user, idea 69): the update's compensation spot is hidden on a seed's save, each
+# tick it shows again.
+COMPENSATION_UID = 5
+G.shinies = L.table_from({1: L.table_from({"uid": COMPENSATION_UID, "open": False, "itemId": -1, "itemNum": 1,
+                                           "money": -1, "visible": "{IsCompensationItem}", "x": 0, "y": 0})})
+tick(2)
+hidden = [s for s in L.eval("logged").values() if "compensation spot" in s]
+assert hidden and f"colosseum: the update's compensation spot (uid {COMPENSATION_UID}) hidden" in hidden[0], hidden
+G.shinies = L.table()
+print("colosseum compensation spot: ok")
 
 # 13. experimental gate and custom key-item probe (0.11.3): works standalone even on unlinked saves
 L, G = boot5("SD_GATE", "900", {"900": 6})

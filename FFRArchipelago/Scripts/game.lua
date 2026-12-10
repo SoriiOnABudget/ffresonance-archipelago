@@ -1600,6 +1600,25 @@ function G.BlankFieldItem(e, shinies, shards)
     end))
 end
 
+-- Round 168 (the user, idea 69): the game's first update (2026-12-10) added a shining spot in the
+-- Colosseum's reception that hands out the Arena first-time rewards the game thinks were missed.
+-- Its VisibleCondition holds {IsCompensationItem}. On a seed's save the Arena gives stand-ins, so
+-- the spot showed after the third battle and gave the Ancient Greatsword a second time. It gets a
+-- condition that never holds and is hidden with no collision. The game judges the condition again
+-- when a flag changes (an Arena win showed the spot), so this runs every tick on the map. The new
+-- condition keeps the mark, so the spot is still found once rewritten. Returns true if it changed.
+G.COMPENSATION_MARK = "IsCompensationItem"
+G.COMPENSATION_NEVER = "{IsCompensationItem}&!{IsCompensationItem}"
+function G.HideCompensationSpot(e)
+    if not (e.actor and e.visible and e.visible:find(G.COMPENSATION_MARK, 1, true)) then return false end
+    if e.visible == G.COMPENSATION_NEVER and e.hidden then return false end
+    return (pcall(function()
+        e.actor.VisibleCondition = G.COMPENSATION_NEVER
+        e.actor:SetActorHiddenInGame(true)
+        e.actor:SetActorEnableCollision(false)
+    end))
+end
+
 local function FeedName()
     feed.made = feed.made + 1
     return FName(FEED_PREFIX .. "_" .. feed.made)
