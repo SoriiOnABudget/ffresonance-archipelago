@@ -3355,6 +3355,7 @@ state.apMenuPage = function()
         .. (seedCfg.chocobo == false and "; the Chocobo is an item" or "")
     -- Round 122 (roadmap C.1): a tester took scaling for a gate at first.
     -- Ideas 49 and 56: enemies and bosses each on or off, with a strength each or Custom.
+    -- Round 168: the user's wording.
     if seedCfg.openworld then
         local c = state.currentSettings()
         local names = { [0] = "Casual", "Normal", "Expert" }
@@ -3363,13 +3364,13 @@ state.apMenuPage = function()
             or (c.scaling and c.bossscaling and (e == b and e or ("enemies " .. e .. ", bosses " .. b)))
             or (c.scaling and e) or b
         if c.scaling and c.bossscaling then
-            lines[#lines + 1] = "Scaling: enemies follow your party's level, so no area is out of reach (" .. how .. ")"
+            lines[#lines + 1] = "Scaling: on for enemies and bosses (" .. how .. ")"
         elseif c.scaling then
-            lines[#lines + 1] = "Scaling: enemies follow your party's level, bosses keep the game's levels (" .. how .. ")"
+            lines[#lines + 1] = "Scaling: on for enemies, off for bosses (" .. how .. ")"
         elseif c.bossscaling then
-            lines[#lines + 1] = "Scaling: bosses follow your party's level, other enemies keep the game's levels (" .. how .. ")"
+            lines[#lines + 1] = "Scaling: off for enemies, on for bosses (" .. how .. ")"
         else
-            lines[#lines + 1] = "Scaling: off, enemies keep the game's levels"
+            lines[#lines + 1] = "Scaling: off for enemies and bosses"
         end
     end
     -- Round 164 (the user, idea 68): what a seed's save always has, and the instant skip's

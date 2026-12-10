@@ -7,12 +7,10 @@ from .data import BOSSES, CHESTS, CRYSTALS, FORGE, RADAR, SHINIES, SIDE_QUESTS, 
 
 class Goal(Choice):
     """
-    What completes your seed.
-    final_boss: win the last battle at the top of the Crystal Tower. The way up stays sealed until
-    you have the party members, visions and Crystal Fragments that final_boss_characters,
-    final_boss_visions and final_boss_fragments ask for.
-    tablet_shards: receive the number of Tablet Shards set by tablet_shards_required. Only shards
-    received from Archipelago count.
+    Win condition.
+    final_boss: beat the final boss atop Crystal Tower. You need the number of characters, visions
+    and fragments set by the other options.
+    tablet_shards: collect the required number of Tablet Shards.
     """
     display_name = "Goal"
     option_tablet_shards = 0
@@ -25,7 +23,7 @@ FRAGMENT_BOSSES = len(BOSSES)   # every boss gives one (round 97)
 
 
 class TabletShardsRequired(Range):
-    """With the tablet_shards goal: how many of the 99 Tablet Shards you must receive."""
+    """Tablet Shards needed for the tablet_shards goal (out of 99)."""
     display_name = "Tablet Shards Required"
     range_start = 1
     range_end = 99
@@ -34,8 +32,7 @@ class TabletShardsRequired(Range):
 
 class FinalBossCharacters(Range):
     """
-    With the final_boss goal: how many party members you need before the way to the top of the
-    Crystal Tower opens. Your starting party counts.
+    Party members needed to unlock the top of Crystal Tower (including your starting party).
     """
     display_name = "Final Boss Characters"
     range_start = 0
@@ -44,7 +41,7 @@ class FinalBossCharacters(Range):
 
 
 class FinalBossVisions(Range):
-    """With the final_boss goal: how many visions you need before the way to the top of the Crystal Tower opens."""
+    """Visions needed to unlock the top of Crystal Tower."""
     display_name = "Final Boss Visions"
     range_start = 0
     range_end = 26
@@ -53,10 +50,9 @@ class FinalBossVisions(Range):
 
 class FinalBossFragments(Range):
     """
-    With the final_boss goal: how many Crystal Fragments you need before the way to the top of the
-    Crystal Tower opens. Every story boss, cave master, optional boss and esper gives one when you
-    beat it, and each Arena rank and Chamber of Arms fight turned on by options. A number above
-    the fragments the seed has is lowered to that.
+    Crystal Fragments needed to unlock the top of Crystal Tower. Awarded by story bosses, cave
+    masters, optional bosses, espers, and enabled Arena/Chamber of Arms fights. If your options
+    make it impossible to get enough fragments, the generator will cap the number at what's available.
     """
     display_name = "Final Boss Fragments"
     range_start = 0
@@ -66,8 +62,7 @@ class FinalBossFragments(Range):
 
 class StartingContinent(Choice):
     """
-    The continent you can land on at the start. Each other continent opens when you receive its
-    Unlock item.
+    Starting continent; others unlock via continent Unlock items.
     """
     display_name = "Starting Continent"
     option_grandshelt = 0
@@ -84,8 +79,7 @@ class StartingContinent(Choice):
 
 class StartingRoster(Range):
     """
-    How many party members you start with, all at level 1. With shuffle_party_members on, the
-    others are items you can find.
+    Starting party size. Remaining members are items when shuffle_party_members is on.
     """
     display_name = "Starting Roster"
     range_start = 1
@@ -111,25 +105,25 @@ class StartingCharacter(Choice):
 
 
 class StartingCharacter1(StartingCharacter):
-    """The first party member, who leads the party."""
+    """Slot 1 member."""
     display_name = "Starting Character 1"
     default = "random"
 
 
 class StartingCharacter2(StartingCharacter):
-    """The second party member, if starting_roster is 2 or more. A repeat is swapped for someone else."""
+    """Slot 2 member (if starting_roster >= 2); duplicates handled automatically."""
     display_name = "Starting Character 2"
     default = "random"
 
 
 class StartingCharacter3(StartingCharacter):
-    """The third party member, if starting_roster is 3 or more. A repeat is swapped for someone else."""
+    """Slot 3 member (if starting_roster >= 3); duplicates handled automatically."""
     display_name = "Starting Character 3"
     default = "random"
 
 
 class StartingCharacter4(StartingCharacter):
-    """The fourth party member, if starting_roster is 4. A repeat is swapped for someone else."""
+    """Slot 4 member (if starting_roster is 4); duplicates handled automatically."""
     display_name = "Starting Character 4"
     default = "random"
 
@@ -164,30 +158,24 @@ class IncludeBosses(DefaultOnToggle):
 
 class IncludeRadarTreasures(DefaultOnToggle):
     """
-    The airship radar's 13 treasures, dug up at sea, are locations. Three Progressive Radars are
-    items in their place: the first finds treasures 1 to 5, the second 6 to 9, the third 10 to 13.
-    Each radar opens all of its treasures at once. They need the Airship.
+    Adds the 13 sea radar treasures as checks, and 3 Progressive Radars to the pool to find them.
+    Requires Airship.
     """
     display_name = "Include Radar Treasures"
 
 
 class IncludeSideQuests(DefaultOnToggle):
     """
-    The rewards of 28 quests from the game's quest log are locations: the character quests, the
-    vision quests, the town quests and Mog Tag. A quest with a second reward (gil, an item or a
-    vision) has a second location for it. A quest's own fetch items (Ruby Fragments, Viscus
-    Vitae and the like) stay where they are, since the game tests the quest's progress, not them.
-    On by default since v0.33.0.
+    Adds 28 quest-log rewards (character, vision, town, and Mog Tag) as checks, plus bonus
+    rewards as extra checks.
     """
     display_name = "Include Side Quests"
 
 
 class ArenaRanks(Range):
     """
-    How many of the Colosseum's four Arena ranks are locations, from the first. Each rank's first
-    clear holds an item and a Crystal Fragment, and each of its five battles' first-time rewards
-    is a location too. The ranks are hard: rank 3 goes to level 70 and rank 4 ends with Omega at
-    level 99 (scaled to your party when boss scaling is on).
+    Number of Colosseum Arena ranks (from rank 1) turned into checks (first-clear item + Fragment
+    plus all 5 first-time battle rewards).
     """
     display_name = "Arena Ranks"
     range_start = 0
@@ -197,42 +185,33 @@ class ArenaRanks(Range):
 
 class IncludeChamberOfArms(Toggle):
     """
-    The Chamber of Arms' first awakenings are locations, each with a Crystal Fragment, for every
-    pedestal whose base weapon a location holds. Each needs its base weapon, which becomes a
-    progression item, and the awakened weapon goes into the pool. The Hammer and the Garment are
-    radar treasures (include_radar_treasures), the Tome and the Cloak are merchant ship sales
-    (include_merchant_ships), and the Greatsword and the Cuirass are Arena rewards (arena_ranks
-    1 and 2). The fights are at level 50.
+    Adds first-awakening checks + Crystal Fragments for pedestals whose base weapon is a check.
+    Base weapons become progression items; awakened weapons are added to the pool.
     """
     display_name = "Include Chamber of Arms"
 
 
 class IncludeMerchantShips(Toggle):
     """
-    The merchant ships' four one-time sales are locations: what you buy from each ship is an
-    Archipelago item. They need the Airship, and cost 35,000 to 60,000 gil, which logic does not
-    count. With the Chamber of Arms on, the Ancient Cloak and Tome they sell open two more
-    pedestals.
+    Adds the 4 one-time merchant ship purchases as checks. Requires Airship; costs 35k-60k gil
+    (untracked by logic).
     """
     display_name = "Include Merchant Ships"
 
 
 class Shopsanity(Toggle):
     """
-    Every slot of the shops you can reach in the open world is a location: about 430, in the towns,
-    on the airship and at the Colosseum. A slot shows the Archipelago item it holds, at the price
-    set by shop_price_min and shop_price_max, and its own item goes into the pool. Once bought it
-    sells its own item again, unless restock_shop is off. Logic does not count gil. The Colosseum's slots need its Arena ranks cleared, as its
-    Proofs of Victory open them, and a slot behind a rank past arena_ranks holds only filler.
+    Turns ~430 reachable shop slots (towns, airship, Colosseum) into checks showing their AP item
+    for shop_price_min..shop_price_max gil; original items move to the pool and restock afterward
+    unless restock_shop is off. Logic ignores gil. Colosseum slots need Arena ranks cleared for
+    Proofs of Victory; slots past arena_ranks are filler.
     """
     display_name = "Shopsanity"
 
 
 class ShopPriceMin(Range):
     """
-    With shopsanity, each shop slot's price is picked at random between shop_price_min and
-    shop_price_max (rounded to 10 gil). If the min is above the max, the two swap. The shops'
-    own prices run from 100 to 250,000 gil, half of them under 2,200.
+    Min price for shopsanity slots (rounded to 10 gil); swaps with max if higher.
     """
     display_name = "Shop Price Min"
     range_start = 0
@@ -242,63 +221,56 @@ class ShopPriceMin(Range):
 
 class ShopPriceMax(Range):
     """
-    With shopsanity, the most a shop slot can cost. See shop_price_min.
+    Max price for shopsanity slots. See shop_price_min.
     """
     display_name = "Shop Price Max"
     range_start = 0
     range_end = 250000
-    default = 7500
+    default = 5000
 
 
 class RestockShop(DefaultOnToggle):
     """
-    With shopsanity, a slot sells its own item again once its Archipelago item is bought. With this
-    off, the slot is gone for good, and the shop's own items come only from the pool. Logic then
-    counts shop gear (resistance rings and the like) only once you have received it.
+    If true, bought shopsanity slots restock their original item afterward. If false, slots stay
+    gone and logic only counts shop gear once received.
     """
     display_name = "Restock Shop"
 
 
 class IncludeAileensForge(Toggle):
     """
-    Aileen's forge on the airship deck is eight locations: the first weapon you forge, the
-    second, and so on. It opens after the quest Forger of Wills, and each weapon costs one
-    Adamantite. Eight Adamantite go into the pool. You still get the weapon you choose.
+    Adds 8 checks on Aileen's airship forge.
     """
     display_name = "Include Aileen's Forge"
 
 
 class HideQuestRewards(Toggle):
     """
-    The Quests screen's Rewards show ??? for each quest location, in place of the item it holds.
-    With this off, they name the item, coloured by its class. Only matters with
-    include_side_quests on.
+    Masks quest rewards as ??? on the Quests screen instead of showing color-coded item names.
+    Only applies when include_side_quests is on.
     """
     display_name = "Hide Quest Rewards"
 
 
 class PriorityBosses(DefaultOnToggle):
     """
-    The cave masters and the optional bosses (the two Dragon's Maw bosses and the Antlion) are
-    priority locations: the generator puts items that someone needs on them first, so they are
-    worth the fight. Sephiroth is left out, as he can be far too strong for the party.
+    Marks cave masters and optional bosses (Dragon's Maw x2, Antlion) as priority locations for
+    progression items. Excludes Sephiroth.
     """
     display_name = "Priority Cave Masters"
 
 
 class PriorityStoryBosses(DefaultOnToggle):
     """
-    The story bosses are priority locations: the generator puts items that someone needs on them
-    first.
+    Marks story bosses as priority locations.
     """
     display_name = "Priority Story Bosses"
 
 
 class PriorityEspers(DefaultOnToggle):
     """
-    The six esper fights (Ramuh, Titan, Ifrit, Shiva, Odin's Shadow and Bahamut) are priority
-    locations: the generator puts items that someone needs on them first, so they are worth the
-    fight.
+    Marks the 6 esper fights (Ramuh, Titan, Ifrit, Shiva, Odin's Shadow, Bahamut) as priority
+    locations.
     """
     display_name = "Priority Espers"
 
@@ -315,48 +287,44 @@ class ExcludedRegions(OptionSet):
 
 class ShufflePartyMembers(DefaultOnToggle):
     """
-    The party members you do not start with are items. One you receive joins at your party's
-    average level. With this off, only your starting party plays.
+    Non-starting party members become items and join at your party's average level. False = stuck
+    with your starting crew.
     """
     display_name = "Shuffle Party Members"
 
 
 class ShuffleVisions(DefaultOnToggle):
     """
-    The 26 visions are items. With this off, you start with Tronn and Leah, and the rest stay at
-    their Sanctums and locations in the world.
+    All 26 visions become items. False = start with Tronn and Leah; others stay in Sanctums/world.
     """
     display_name = "Shuffle Visions"
 
 
 class ShuffleKeyItems(DefaultOnToggle):
     """
-    The key items are items: keys, key cards, quest items and Colosseum proofs. Some doors and
-    chests need them.
+    Shuffles key items (keys, key cards, quest items, Colosseum proofs) into the pool.
     """
     display_name = "Shuffle Key Items"
 
 
 class ShuffleSummons(DefaultOnToggle):
     """
-    The nine esper summons (Siren, Ramuh, Titan, Ifrit, Shiva, Odin, Carbuncle, Leviathan and
-    Bahamut) are items in the pool, and Carbuncle's quest (the Ruby Fragments) is a location. With
-    this off, each summon comes from its esper fight or quest as in the game.
+    All 9 espers (Siren, Ramuh, Titan, Ifrit, Shiva, Odin, Carbuncle, Leviathan, Bahamut) become
+    items, and Carbuncle's Ruby Fragments quest becomes a check. False = vanilla fights/quests.
     """
     display_name = "Shuffle Summons"
 
 
 class StartWithChocobo(DefaultOnToggle):
     """
-    Your open world save has the Chocobo from the start. With this off, the Chocobo is an item
-    you find.
+    Start with the Chocobo.
     """
     display_name = "Start With Chocobo"
 
 
 class StartingGil(Range):
     """
-    The gil your new game starts with. The game's own new game has 1000.
+    The amount of gil you start with.
     """
     display_name = "Starting Gil"
     range_start = 0
@@ -366,18 +334,15 @@ class StartingGil(Range):
 
 class StartWithAirship(Toggle):
     """
-    You start in the airship. With this off, you start on foot on your starting continent, and the
-    Airship is an item you find. Until then the ferry and two bridges are the only ways between
-    continents, and Mysidia, Gronoa, Pharm and the Crystal Tower need the Airship.
+    Start with the Airship. If false, the Airship is an item, and until you find it you gotta use
+    the ferries and bridges.
     """
     display_name = "Start With Airship"
 
 
 class ExtraMagicite(Range):
     """
-    Magicite added to the pool beyond what the chests, shinies and bosses hold, split evenly
-    between Magicite Shards, Magicite and Magicite Crysts. Each takes the place of a cheap
-    consumable. A default seed holds about 37 of its own; awakening all 26 visions fully takes 78.
+    Adds extra Magicite (even split of Shards, Magicite, Crysts) in place of cheap consumables.
     """
     display_name = "Extra Magicite"
     range_start = 0
@@ -387,8 +352,8 @@ class ExtraMagicite(Range):
 
 class EarlyHealingVision(DefaultOnToggle):
     """
-    One vision that can cast Cure or Esuna from the start (Leah, Ayaka, Warrior of Light, Cecil,
-    Tidus, Y'shtola or Lightning) is placed early in your own world. Only with shuffle_visions on.
+    Places a vision that can cast Cure or Esuna early in your own world. Only with
+    shuffle_visions on.
     """
     display_name = "Early Healing Vision"
 

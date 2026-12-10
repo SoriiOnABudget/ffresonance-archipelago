@@ -3559,7 +3559,7 @@ assert body.split("\n") == [
     "Continents locked: Grandshelt, Kolobos",
     "Locations: chests, shinies, side quests",
     "Start: on foot on Lanzelt",
-    "Scaling: enemies follow your party's level, so no area is out of reach (Normal)",
+    "Scaling: on for enemies and bosses (Normal)",
     "QoL: Fast travel from anywhere",
     "QoL: Oblivion Palace - skip talking to the princess",
     "QoL: Scene skip - instant",
@@ -3587,7 +3587,7 @@ tick(2)
 assert not any(l.startswith("Summons:") for l in list(L.eval("package.loaded.game.APMENU.paged").values())[1].split("\n")), \
     "the game's own summons need no line"
 # Round 122 (roadmap C.1): the scaling line follows the player's settings. Ideas 49 and 56:
-# enemies and bosses each on or off, a strength each, or Custom.
+# enemies and bosses each on or off, a strength each, or Custom. Round 168: the user's wording.
 def scaling_line(*settings):
     L.execute('commands["ffrap_set"]("ffrap_set", {"reset"})')
     for key, value in settings:
@@ -3596,12 +3596,12 @@ def scaling_line(*settings):
     return next(line for line in list(L.eval("package.loaded.game.APMENU.paged").values())[1].split("\n")
                 if line.startswith("Scaling:"))
 assert scaling_line(("strength", "casual"), ("bossstrength", "normal")) == \
-    "Scaling: enemies follow your party's level, so no area is out of reach (enemies Casual, bosses Normal)"
-assert scaling_line(("custom", "on")) == "Scaling: enemies follow your party's level, so no area is out of reach (Custom)"
+    "Scaling: on for enemies and bosses (enemies Casual, bosses Normal)"
+assert scaling_line(("custom", "on")) == "Scaling: on for enemies and bosses (Custom)"
 assert scaling_line(("bossscaling", "off"), ("strength", "expert")) == \
-    "Scaling: enemies follow your party's level, bosses keep the game's levels (Expert)"
-assert scaling_line(("scaling", "off")) == "Scaling: bosses follow your party's level, other enemies keep the game's levels (Normal)"
-assert scaling_line(("scaling", "off"), ("bossscaling", "off")) == "Scaling: off, enemies keep the game's levels"
+    "Scaling: on for enemies, off for bosses (Expert)"
+assert scaling_line(("scaling", "off")) == "Scaling: off for enemies, on for bosses (Normal)"
+assert scaling_line(("scaling", "off"), ("bossscaling", "off")) == "Scaling: off for enemies and bosses"
 # Round 164 (idea 68): the scene skip's line follows its setting
 L.execute('commands["ffrap_set"]("ffrap_set", {"fastskip", "off"})')
 tick(2)

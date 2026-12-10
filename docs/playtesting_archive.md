@@ -2728,3 +2728,13 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 - The new "3D Resonance Movies" row in `DT_OP_GameSetting` is a vanilla row, so the Archipelago page hides it with the others.
 - The airship call fix is in the exe; the data has no change. The mod gates the Airship item by `DT_MapAirShip`'s spawn condition, which needs a test.
 - Our usmap is from the old exe. The three skill animation tables (`DT_SkillAsset`, `DT_SkillAsset_Prod` and its composite) read as 0 rows, and `eDataTableType` gained a member. The mod reads none of these, but the usmap needs a refresh before the next dump.
+
+## Round 168 (the user, 2026-12-10: the yaml's option text; built: mod 0.64.7 build 4df25a57, apworld 0.33.7 build 93dae2b2)
+
+**Requests (the user):** the user rewrote the option text in `options.py`, which the template yaml, the explorer and Archipelago's options page all read, and the Seed tab's scaling line in `main.lua`.
+
+**Built:**
+- The option text is the user's, shorter than before. Proofread: Crystal Tower's spelling, a stray `#` in Priority Espers (it would have shown as a comment mark in the yaml), priority locations hold progression items (not useful ones), Start With Airship says the Airship becomes an item, and Early Healing Vision says it is a Cure or Esuna vision and needs `shuffle_visions`.
+- `shop_price_max` defaults to 5,000 (was 7,500 since round 165).
+- The Seed tab's scaling line reads "Scaling: on for enemies and bosses (Normal)", "on for enemies, off for bosses", "off for enemies, on for bosses" or "off for enemies and bosses".
+- The template yaml is made again off-line with Archipelago's own template code, limited to this world, as the Launcher's "Generate Template Options" makes it. It still asks for Archipelago 0.6.7: the scratch copy is 0.6.8, and players need not update.
