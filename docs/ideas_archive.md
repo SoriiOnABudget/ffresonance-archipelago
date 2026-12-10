@@ -1260,3 +1260,17 @@ Awakening a vision fully costs one of each tier, so 26 visions need 78. A defaul
 **Built in round 160 (mod build 44f95208):** a setting, **AP: Instant scene skip** (`fastskip`), on by default, for the seed's saves only. On the fast tick, while a talk event screen or its pause screen is on show and says `CanSkip`, every one-shot hold at 1 s gets 0.01 s, so the first frame of a press fires it. Otherwise they go back to 1 s. The short hold is not left on in a part that may not be skipped, because it would fire before the Blueprint's reset. `ffrap_fastskip` logs the holds and the screens.
 
 **Passed:** one tap skips a scene (round 161), and the rest of the checks passed in round 164: a part that may not be skipped still ignores the press, the pause screen's skip, the setting off, and a save of the player's own. Round 164 lists the setting on the Seed tab (idea 68).
+
+## 63. Random battles in Fina's Psyche
+
+**Status:** Parked in round 167 (the user, 2026-12-10). The Battlefield has random battles; the forest and the camp have none, as in the game. `ffrap_encounters add` stays as a test command.
+
+**Idea (the user, 2026-12-08):** the Psyche has random battles in the game's own story, the first time through. Bring them back in the open world.
+
+**What is known (round 158):** the Battlefield maps (10042, 10044) turn their battles on from story 5000 and hold a pile of the Psyche's table (groups 5018 to 5023), so they should have them already. The forest and camp maps (3210 to 3212) have none: their map rows are off (3211 and 3212 with no step lengths) and their levels hold no encounter pile. Built as a test, off by default: `ffrap_encounters add` turns the current map's row on and spawns a pile of `DT_07Mys_Dng_46_1_Encount` at the player (mod build `44ea9ff5`).
+
+**Round 164 (the user):** the Battlefield has random battles at story 8000. The forest and the camp are not tried yet.
+
+**To find out:** whether a spawned pile gives battles, and whether the game reads the map row only as the map loads. If the test works, spawn the pile on each Psyche map's arrival, behind the random battles setting.
+
+**Round 167 (the user):** no battles in the forest, and the game likely has none there either. The Battlefield works. Left as it is.

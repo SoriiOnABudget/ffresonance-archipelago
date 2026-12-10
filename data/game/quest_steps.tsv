@@ -421,7 +421,7 @@ counter	value	row	map	level	actor	uid	x	y	z	start	visible	condition	chain	fights
 49	50	SubEv_C05_TreasureRadar_09	20001	Town_00Com_01	BP_MapUnit_NPC_C	5	2225	630	371	SubEv_C05_TreasureRadar_09		({progress:49}==40|{progress:49}==41) & {item:27008}>=1 & {progress:51}==23				20001
 50	10	SubEv_C01_Chloe_Weapon_01	2040	Town_03Kol_20_01	BP_MapUnit_NPC_C	9	-1073	3763	7100	SubEv_C01_Chloe_Weapon_01	{progress:50}==0|{progress:50}==30	{progress:30}==90 & {progress:0}>=5010 & {progress:50}==0				2040
 50	20	SubEv_C01_Chloe_Weapon_02	3290	Dng_04Dir_45_01	BP_MapUnit_NPC_C	1	2535	13412	240	SubEv_C01_Chloe_Weapon_02	{progress:50}>=10 & {progress:50}<=20	{progress:50}==10			10398:1	3290
-50	30	SubEv_C01_Chloe_Weapon_03	3290	Dng_04Dir_45_01	BP_MapUnit_NPC_C	1	2535	13412	240	SubEv_C01_Chloe_Weapon_03	{progress:50}>=10 & {progress:50}<=20	{progress:50}==20 & {item:10399}>=1				3290
+50	30	SubEv_C01_Chloe_Weapon_03	3290	Dng_04Dir_45_01	BP_MapUnit_NPC_C	1	2535	13412	240	SubEv_C01_Chloe_Weapon_03	{progress:50}>=10 & {progress:50}<=20	{progress:50}==20 & ( {flag:933} | {flag:903} )				3290
 51	10	SubEv_C05_TreasureRadar_01_01													20016:1	
 51	11	SubEv_C05_TreasureRadar_01_02													11098:1	
 51	12	SubEv_C05_TreasureRadar_01_03													25001:1	

@@ -1323,7 +1323,7 @@ tr:hover td { background: color-mix(in srgb, var(--accent) 5%, transparent); }
   <section id="sec-logic" data-searchable="logic continents airship chocobo ferry bridge boss_logic capabilities awakening magicite">
     <h2><span class="sec-num">06</span> World &amp; Boss Logic Explorer</h2>
     <p class="lead">
-      Continent Unlocks gate airship landings, ferry ports, and the two land bridges. Boss logic in <code>boss_logic.py</code> then checks party size, unlocked continents, awakening level (2 copies per Magicite tier), and whether any party member, awake Vision, or open shop covers each boss's weaknesses and mechanics.
+      Continent Unlocks gate airship landings, ferry ports, and the two land bridges. Boss logic in <code>boss_logic.py</code> then checks party size, a Vision per party member, unlocked continents, awakening level (2 copies per Magicite tier), and whether any party member, awake Vision, or open shop covers each boss's weaknesses and mechanics.
     </p>
 
     <div class="grid-2">
@@ -2193,6 +2193,7 @@ python tools/crashstack.py &lt;crash_folder_or_dmp&gt;</code></pre>
 
     checks.push({ ok: lg.party.size >= reqParty, text: `Party >= ${reqParty}${isMulti ? " (+1 Multi-Action)" : ""} (have ${lg.party.size})` });
     checks.push({ ok: lg.unlocks.size >= tier.continents, text: `Continents >= ${tier.continents} (have ${lg.unlocks.size})` });
+    checks.push({ ok: lg.visions.size >= reqParty, text: `Visions >= ${reqParty}, one per party member (have ${lg.visions.size})` });
     if (tier.airship) checks.push({ ok: airship, text: "Tier D requires Airship" });
 
     if (boss.tier === "B") {

@@ -308,7 +308,7 @@ map	level	uid	class	id	description	condition	events	x	y	z
 3290	Dng_04Dir_45_01	3	BP_MapGimmick_InteractEventTrigger_C				12Arms_10Armor_Check[{item:11097}==0]	150	14937	200
 3290	Dng_04Dir_45_01	4	BP_MapGimmick_InteractEventTrigger_C				12Arms_12Accessorie_Check[{item:12097}==0]	1220	14654	200
 3290	Dng_04Dir_45_01	5	BP_MapGimmick_InteractEventTrigger_C				12Arms_11Cloak_Check[{item:11597}==0]	1997	13871	200
-3290	Dng_04Dir_45_01	6	BP_MapGimmick_InteractEventTrigger_C				12Arms_03Bow_Check[{item:10397}==0]	1997	11729	200
+3290	Dng_04Dir_45_01	6	BP_MapGimmick_InteractEventTrigger_C				12Arms_03Bow_Check[!{flag:933}&{item:10397}==0]	1997	11729	200
 3290	Dng_04Dir_45_01	7	BP_MapGimmick_InteractEventTrigger_C				12Arms_09HeavyArmor_Check[{item:11397}==0]	1218	10951	200
 3290	Dng_04Dir_45_01	8	BP_MapGimmick_InteractEventTrigger_C				12Arms_01Sword_Check[{item:10197}==0]	153	10663	200
 3290	Dng_04Dir_45_01	9	BP_MapGimmick_InteractEventTrigger_C				12Arms_07Rod_Check[{item:10897}==0]	-913	10947	200

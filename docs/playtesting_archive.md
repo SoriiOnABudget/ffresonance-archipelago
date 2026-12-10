@@ -2700,3 +2700,31 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 **Built (round 166):**
 - The Seed tab's three lines, as asked.
 - The defaults, in the options and the template. A Choice's `default = "random"` is rolled at generation, and the template puts its weight on `random`. `starting_roster` stays at 2. The generation tests' small-pool base keeps the old fixed start (Grandshelt, Rain, Lasswell, Fina, Lid, the airship, no Arena, 12 visions); the real-defaults tests now roll the start. A new class for each of the nine continents fills and beats a default seed on foot (they passed three runs in a row).
+
+## Round 167 (the user, 2026-12-10: results, requests and the game's first update; built: mod 0.64.7 build 19c49d8c, apworld 0.33.7 build 7a95ed67)
+
+**Results (v0.33.6, mod 2e1c06b9 and apworld e46f4c22):** every open check passed.
+- The builds, the Seed tab's "QoL:" lines (both scene skip texts), the new yaml defaults, the two renamed checks, and Archwitch Fina's win (her location and a Crystal Fragment).
+- Scaling on Normal: the user says it "feels great all around now". The late power taper passed, and so did the Arena from rank 3 on.
+- The Chamber of Arms' windows passed: the item shows in the first window, the note does not show, and the scene ends normally.
+- Random battles in Fina's Psyche: the Battlefield has them. The forest has none, and the user thinks the game has none there either. Left as it is (idea 63, now archived).
+
+**Requests (the user):**
+- A tester on v0.33.6 was stuck at Behemoth with every tier need met (party, continents) but no Vision, and could not beat him. Others have also found him hard. Move him to the last tier.
+- Count Visions in the tier needs, at least one per party member.
+- The game had its first update this morning (2026-12-10): a 3D Resonance movie skip, the Colosseum's first-time rewards, the airship call, typo fixes. Dump the game again and check that nothing breaks the mod.
+
+**Built (round 167):**
+- Behemoth is tier D at his game level, 52 (`data/bosses.tsv`): five in the party, six continents, the Airship. The goal is behind him.
+- `boss_rule` asks for a Vision per party member the boss asks for: 3, 4 and 5 for tiers B, C and D, one more for a boss that acts twice, up to five. No clamp: a seed has at least 18 Visions. Tests: a tier B boss with two and three Visions, Behemoth with four and five, Tartarosaurus with four and five, and a new class for each continent that fills and beats a default seed on foot with Visions not shuffled (the third Vision is then in a sanctum). 40 random default seeds (both Vision settings, on foot and by Airship) filled and were beatable. The explorer's logic page shows the Visions line.
+
+**The game's update, checked off-line:**
+- The update is a patch pak, `FFRS-Windows_0_P` (606 files), and a new exe. The base pak is the same.
+- `tools/dump_game` listed a file once per pak that holds it, so each patched map was written twice and `gen_from_dump.py` read it twice. It lists each path once now (loading by path gives the patch's copy). `dump/` is the patched game's now.
+- `data/game/` changes in three rows, none of them a location:
+  - The Colosseum (2016) has a new shiny, uid 5, shown by `{IsCompensationItem}`. It runs `Compensation_Colosseum_Item`, whose Blueprint (`BP_CompensationEntry`) asks native code (`CPP_BFL_Compensation::GetCompensationItemData`) for the items owed from `CDT_Colosseum_RankBattle`, adds them to the bag and marks them received. The mod writes the stand-in into that table's `FirstWinItemList` for the seed's ranks, so what this gives in a seed needs a test (idea 69).
+  - The Chamber of Arms' Bow: Chloe's quest step and the Bow pedestal test flags 903 and 933 (the Bow's two awakenings) in place of holding the Artemis Bow. Dabih and Chloe's quest are no locations.
+- No Blueprint the mod hooks was patched. Every native class and function the mod calls is still in the new exe, and so are the hooked UFunctions.
+- The new "3D Resonance Movies" row in `DT_OP_GameSetting` is a vanilla row, so the Archipelago page hides it with the others.
+- The airship call fix is in the exe; the data has no change. The mod gates the Airship item by `DT_MapAirShip`'s spawn condition, which needs a test.
+- Our usmap is from the old exe. The three skill animation tables (`DT_SkillAsset`, `DT_SkillAsset_Prod` and its composite) read as 0 rows, and `eDataTableType` gained a member. The mod reads none of these, but the usmap needs a refresh before the next dump.

@@ -500,16 +500,6 @@ Along the same lines, I would also want an option for players to start with all 
 
 **To find out:** where the minigame is, what it rewards and at which scores, and which flag or counter records each reward.
 
-## 63. Random battles in Fina's Psyche
-
-**Idea (the user, 2026-12-08):** the Psyche has random battles in the game's own story, the first time through. Bring them back in the open world.
-
-**What is known (round 158):** the Battlefield maps (10042, 10044) turn their battles on from story 5000 and hold a pile of the Psyche's table (groups 5018 to 5023), so they should have them already. The forest and camp maps (3210 to 3212) have none: their map rows are off (3211 and 3212 with no step lengths) and their levels hold no encounter pile. Built as a test, off by default: `ffrap_encounters add` turns the current map's row on and spawns a pile of `DT_07Mys_Dng_46_1_Encount` at the player (mod build `44ea9ff5`).
-
-**Round 164 (the user):** the Battlefield has random battles at story 8000. The forest and the camp are not tried yet.
-
-**To find out:** whether a spawned pile gives battles, and whether the game reads the map row only as the map loads. If the test works, spawn the pile on each Psyche map's arrival, behind the random battles setting.
-
 ## 64. Two scaling strengths instead of three
 
 **Idea (Lostii, a Discord tester, 2026-12-09):** "Maybe 3 difficulty levels is too much and we should reduce it to two?" The game's own difficulty (Casual, Normal, Expert) stacks on top of ours, so a player already has nine pairs.
@@ -517,6 +507,8 @@ Along the same lines, I would also want an option for players to start with all 
 **Built in round 159 (mod 0.64.6 build 24996ecd):** not this, but each strength moved up one, so Normal is round 158's Expert. Testing that first.
 
 **Round 166:** the user and a tester say the scaling feels better on Normal; nobody has compared the three yet.
+
+**Round 167 (the user):** the scaling "feels great all around now" on Normal. Still nobody has compared the three strengths.
 
 **To find out:** whether testers can tell the three apart after round 159. Dropping one means a strength row of two choices (every radio button table in the game is in use, round 52), and saved settings of 2 must map to the new top.
 
@@ -540,7 +532,9 @@ Along the same lines, I would also want an option for players to start with all 
 
 **Round 166 (the user, level 48):** field enemies feel good, and bosses fight back but can be beaten; a tester agrees. Boss HP may still be high. Behemoth stayed out of logic until tier C (passed).
 
-**To find out:** whether boss HP past level 40 is still too high; whether a party that meets Behemoth in tier C logic can live through his opening; whether the top of the scaling is too steep past party level 40 (field attack 115% on Normal since round 159); whether bosses whose first turn hits the whole party need a fire or other resist in logic, or a lower power.
+**Round 167 (the user, mod build 19c49d8c, apworld build 7a95ed67):** scaling passed: it "feels great all around now". But a tester on v0.33.6 met Behemoth in logic with every tier need and no Vision, and could not beat him, and others found him hard too. Behemoth is tier D at 52 now (five members, six continents, the Airship), and every tier from B asks for a Vision per party member (docs/boss_logic.md, section 1).
+
+**To find out:** whether boss HP past level 40 is still too high; whether a party that meets Behemoth in tier D logic, with five Visions, can live through his opening; whether the top of the scaling is too steep past party level 40 (field attack 115% on Normal since round 159); whether bosses whose first turn hits the whole party need a fire or other resist in logic, or a lower power.
 
 ## 68. Which quality-of-life features are settings
 
@@ -551,3 +545,16 @@ Along the same lines, I would also want an option for players to start with all 
 **Built in round 164 (the user, mod build a93b27f8):** the Seed tab ends with a **Quality of life** section: fast travel from dungeons, the palace safes with no talk, and the scene skip as its setting has it. It passed in round 166, but the heading looked like an empty row.
 
 **Built in round 166 (the user, mod build 2e1c06b9):** no heading; each line starts "QoL:": "Fast travel from anywhere", "Oblivion Palace - skip talking to the princess", "Scene skip - instant" or "hold to skip".
+
+## 69. The game's updates
+
+**Finding (round 167, 2026-12-10):** the game's first update is a patch pak (`FFRS-Windows_0_P`, 606 files) and a new exe. Its notes: a 3D Resonance movie skip, the Colosseum's first-time rewards, calling the airship before the story gives it, typos. Off-line, against our November dump:
+- No Blueprint the mod hooks changed, and every native class and function the mod calls is still in the exe.
+- `data/game/` changes in three rows, none a location: the Colosseum's new shiny (uid 5, `{IsCompensationItem}`), and the Bow pedestal and Chloe's quest step in the Chamber of Arms, which test the Bow's awakening flags (903, 933) in place of the Artemis Bow.
+- The Colosseum's shiny runs `BP_CompensationEntry`: native code (`CPP_BFL_Compensation::GetCompensationItemData`) lists the items owed from `CDT_Colosseum_RankBattle`, the Blueprint adds them to the bag, and `UpdateReceivedFlags` marks them. The mod writes the stand-in into that table's `FirstWinItemList` for the seed's ranks.
+- The airship fix is in the exe only.
+- Our usmap is the old exe's: the skill animation tables read empty, and `eDataTableType` gained a member.
+
+**To find out:** whether the Colosseum's shiny shows on a seed's save with Arena wins, and what it gives (stand-ins, or the game's own rewards, such as a second Gaia Hammer). If it gives anything a seed does not want, hide it on a seed's save (its field item, map 2016 uid 5) or empty its talk row. Whether the airship can still be called before the Airship item. Whether UE4SS v3.0.1 and v4.0.0 both start on the new exe.
+
+**After each update:** dump the game again (`tools/dump_game`, with a fresh usmap), run `python tools/gen_from_dump.py`, and diff `data/game/` and the dump against the last one. List the patch pak's files first: they are what changed.

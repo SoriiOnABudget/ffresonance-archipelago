@@ -168,6 +168,7 @@ class TestDefault(FFResonanceTestBase):
         # Round 74: Tower of Mysidia Chest 3, on the top floor, is past Tellus too (a tester's seed).
         top = chest_location(self, "chest:3200:2")
         self.collect_by_name(["Mysidia Unlock", "Fina"])
+        self.collect_visions(4)
         self.assertTrue(chest_location(self, "chest:3200:0").can_reach(self.multiworld.state), "the tower's lower floors")
         self.assertFalse(chest.can_reach(self.multiworld.state), "no Wind")
         self.assertFalse(top.can_reach(self.multiworld.state), "no Wind")
@@ -182,6 +183,7 @@ class TestDefault(FFResonanceTestBase):
         turn, so one member more."""
         duggle = chest_location(self, "chest:2160:0")
         self.collect_by_name(["Gronoa Unlock"])
+        self.collect_visions(5)
         self.assertTrue(chest_location(self, "chest:2150:0").can_reach(self.multiworld.state), "Gaberada's side")
         self.assertTrue(chest_location(self, "chest:3230:0").can_reach(self.multiworld.state), "the path before Lux")
         self.assertFalse(duggle.can_reach(self.multiworld.state), "the airship is no way past Lux")
@@ -195,6 +197,7 @@ class TestDefault(FFResonanceTestBase):
         the Wandering Lands. The mountain's own chests are below him."""
         forest = chest_location(self, "chest:3271:0")
         self.collect_by_name(["Pharm Unlock"])
+        self.collect_visions(4)
         self.assertTrue(chest_location(self, "chest:3260:2").can_reach(self.multiworld.state))
         self.assertFalse(forest.can_reach(self.multiworld.state))
         self.collect_by_name(["Gronoa Unlock", "Mysidia Unlock", "Fina", "Nichol"])
@@ -208,6 +211,7 @@ class TestDefault(FFResonanceTestBase):
         chest = self.multiworld.get_location("Sanctissimus Shrine - Upper East Hall NW Corner Chest", self.player)
         self.collect_by_name(["Gronoa Unlock", "Pharm Unlock", "Mysidia Unlock"])
         self.collect_by_name(["Nichol", "Lid", "Jake"])
+        self.collect_visions(5)
         self.assertFalse(chest.can_reach(self.multiworld.state), "no group heal or revive")
         self.remove_by_name(["Lid"])
         self.collect_by_name(["Fina"])
@@ -383,6 +387,11 @@ for _continent in StartingContinent.options:
     globals()[f"TestOnFootFrom{_continent.title()}"] = type(
         f"TestOnFootFrom{_continent.title()}", (FFResonanceTestBase,),
         {"options": {"start_with_airship": False, "starting_continent": _continent}}, real_defaults=True)
+    # Round 167: tier B asks for three Visions, and with visions unshuffled the third is in a sanctum.
+    globals()[f"TestOnFootUnshuffledFrom{_continent.title()}"] = type(
+        f"TestOnFootUnshuffledFrom{_continent.title()}", (FFResonanceTestBase,),
+        {"options": {"start_with_airship": False, "starting_continent": _continent, "shuffle_visions": False}},
+        real_defaults=True)
 
 
 class TestDirnadoOnFoot(FFResonanceTestBase, real_defaults=True):
@@ -398,6 +407,7 @@ class TestDirnadoOnFoot(FFResonanceTestBase, real_defaults=True):
         return self.multiworld.get_location(name, self.player).can_reach(self.multiworld.state)
 
     def test_forge_quests_wait_for_liquid_thunder(self) -> None:
+        self.collect_visions(2)
         for name in self.FORGE_QUESTS:
             self.assertFalse(self.reachable(name), name)
         self.collect_by_name(["Lid", "Lanzelt Unlock", "Leah"])
@@ -419,6 +429,7 @@ class TestDirnadoOnFoot(FFResonanceTestBase, real_defaults=True):
 
     def test_liquid_thunder_opens_the_rest(self) -> None:
         """Round 73: it needs Earth and a healer too. Lid's Mechabo Kick is Earth from level 1."""
+        self.collect_visions(2)
         self.collect_by_name(["Lid"])
         self.assertFalse(self.reachable("Mt. Thunderclap: Liquid Thunder"), "a second continent too")
         self.collect_by_name(["Lanzelt Unlock"])
@@ -825,6 +836,7 @@ class TestBosses(FFResonanceTestBase):
     def test_a_fragment_needs_what_its_boss_needs(self) -> None:
         boss, fragment = self.boss_location(TARTAROSAURUS), self.multiworld.get_location(
             next(f["name"] for f in FRAGMENTS_ON if f["boss"] == TARTAROSAURUS), self.player)
+        self.collect_visions(5)
         self.collect_by_name(["Pharm Unlock", "Lanzelt Unlock", "Kolobos Unlock", "Dirnado Unlock", "Olderion Unlock"])
         self.collect_by_name(["Fina", "Lid", "Nichol"])
         self.assertTrue(boss.can_reach(self.multiworld.state) and fragment.can_reach(self.multiworld.state))
@@ -872,12 +884,16 @@ class TestBosses(FFResonanceTestBase):
         self.assertFalse(antlion.locked, "a shuffled item, not a Crystal Fragment")
 
     def test_a_late_boss_needs_a_party_and_continents(self) -> None:
-        """Round 72: Tartarosaurus (level 50, tier D) needs five party members and six continents."""
+        """Round 72: Tartarosaurus (level 50, tier D) needs five party members and six continents.
+        Round 167: and five Visions, one per member."""
         boss = self.boss_location(TARTAROSAURUS)
         self.collect_by_name(["Pharm Unlock", "Lanzelt Unlock", "Kolobos Unlock", "Dirnado Unlock", "Olderion Unlock"])
         self.collect_by_name(["Fina", "Lid", "Nichol"])
         self.assertTrue(self.multiworld.state.can_reach_region("Pharm", self.player))
-        self.assertTrue(boss.can_reach(self.multiworld.state), "six continents, five members")
+        self.collect_visions(4)
+        self.assertFalse(boss.can_reach(self.multiworld.state), "four Visions are not enough")
+        self.collect_visions(5)
+        self.assertTrue(boss.can_reach(self.multiworld.state), "six continents, five members, five Visions")
         self.remove_by_name(["Nichol"])
         self.assertFalse(boss.can_reach(self.multiworld.state), "four members are not enough")
 
@@ -945,8 +961,19 @@ class TestBossCapabilities(FFResonanceTestBase):
     def test_liquid_thunder_needs_earth_and_a_healer(self) -> None:
         boss = self.multiworld.get_location("Mt. Thunderclap: Liquid Thunder", self.player)
         self.collect_by_name(["Dirnado Unlock", "Lanzelt Unlock", "Lid"])
+        self.collect_visions(3)
         self.assertFalse(boss.can_reach(self.multiworld.state), "no healer")
         self.collect_by_name(["Fina"])
+        self.assertTrue(boss.can_reach(self.multiworld.state))
+
+    def test_a_tier_b_boss_needs_three_visions(self) -> None:
+        """Round 167 (the user): a Vision per party member the boss asks for. Liquid Thunder is tier B:
+        three members, so three Visions, with no starters as visions are shuffled."""
+        boss = self.multiworld.get_location("Mt. Thunderclap: Liquid Thunder", self.player)
+        self.collect_by_name(["Dirnado Unlock", "Lanzelt Unlock", "Lid", "Fina"])
+        self.collect_visions(2)
+        self.assertFalse(boss.can_reach(self.multiworld.state), "two Visions")
+        self.collect_visions(3)
         self.assertTrue(boss.can_reach(self.multiworld.state))
 
     def test_adrastea_needs_a_healer_or_its_weakness(self) -> None:
@@ -1010,15 +1037,27 @@ class TestSideQuestsByDefault(FFResonanceTestBase, real_defaults=True):
         names = {loc.name for loc in self.multiworld.get_locations(self.player)}
         self.assertTrue({"Quest: Mog Tag", "Quest: More Mog Tag"} <= names)
 
-    def test_behemoth_needs_four_continents(self) -> None:
+    def test_behemoth_needs_six_continents(self) -> None:
         """Round 162 (a tester): Behemoth was tier B, in logic with two continents, and he could not
-        be beaten at level 47. As tier C he needs four continents."""
+        be beaten at level 47. Round 167 (the user): testers still found him hard as tier C. As tier
+        D he needs six continents."""
         others = [ITEMS[ap_id]["name"] for name, ap_id in CONTINENT_UNLOCKS.items() if name != self.world.starting_continent]
         self.collect_all_but(others)
         behemoth = self.multiworld.get_location("Crystal Tower: Behemoth", self.player)
-        for held, name in enumerate(others[:3], start=2):
+        for held, name in enumerate(others[:5], start=2):
             self.collect_by_name([name])
-            self.assertEqual(behemoth.can_reach(self.multiworld.state), held >= 4, held)
+            self.assertEqual(behemoth.can_reach(self.multiworld.state), held >= 6, held)
+
+    def test_behemoth_needs_five_visions(self) -> None:
+        """Round 167 (the user): a tester met Behemoth in logic with no Visions. Tier D asks for five
+        party members, so five Visions."""
+        visions = [i for i in self.multiworld.itempool if i.player == self.player and i.name in item_name_groups["Visions"]]
+        self.collect_all_but([i.name for i in visions])
+        behemoth = self.multiworld.get_location("Crystal Tower: Behemoth", self.player)
+        self.collect(visions[:4])
+        self.assertFalse(behemoth.can_reach(self.multiworld.state), "four Visions")
+        self.collect(visions[4:5])
+        self.assertTrue(behemoth.can_reach(self.multiworld.state))
 
 
 class TestShopsWithoutRestock(FFResonanceTestBase):
@@ -1244,22 +1283,34 @@ class TestPalaceWithoutShards(FFResonanceTestBase):
 
 
 class TestFinalBossLock(FFResonanceTestBase):
-    options = {"final_boss_characters": 4, "final_boss_visions": 3}
+    """Round 167: Behemoth, on the way to the top, is tier D (five members, five Visions), so the
+    lock's counts are above his."""
+    options = {"final_boss_characters": 6, "final_boss_visions": 7}
 
     def test_the_goal_needs_the_characters_and_visions(self) -> None:
         members = [i for i in self.multiworld.itempool if i.player == self.player and i.name in item_name_groups["Party Members"]]
         visions = [i for i in self.multiworld.itempool if i.player == self.player and i.name in item_name_groups["Visions"]]
         self.collect_all_but([VICTORY] + [i.name for i in members + visions])
         self.assertBeatable(False)
-        self.collect(members[:2])            # the starting two and two more: four
-        self.collect(visions[:2])
+        self.collect(members[:4])            # the starting two and four more: six
+        self.collect(visions[:6])
         self.assertBeatable(False)
-        self.collect(visions[2:3])
+        self.collect(visions[6:7])
+        self.assertBeatable(True)
+
+    def test_the_goal_needs_the_characters(self) -> None:
+        members = [i for i in self.multiworld.itempool if i.player == self.player and i.name in item_name_groups["Party Members"]]
+        visions = [i for i in self.multiworld.itempool if i.player == self.player and i.name in item_name_groups["Visions"]]
+        self.collect_all_but([VICTORY] + [i.name for i in members + visions])
+        self.collect(members[:3])
+        self.collect(visions[:7])
+        self.assertBeatable(False)
+        self.collect(members[3:4])
         self.assertBeatable(True)
 
     def test_slot_data(self) -> None:
         slot_data = self.world.fill_slot_data()
-        self.assertEqual((slot_data["final_boss_characters"], slot_data["final_boss_visions"]), (4, 3))
+        self.assertEqual((slot_data["final_boss_characters"], slot_data["final_boss_visions"]), (6, 7))
 
 
 class TestFinalBossLockWithoutShuffles(FFResonanceTestBase):
@@ -1667,6 +1718,7 @@ class TestArena(FFResonanceTestBase):
                          [ARENA_RANK_1, ARENA_RANK_2])
         self.collect_by_name(["Lanzelt Unlock", "Kolobos Unlock", "Dirnado Unlock", "Olderion Unlock"])
         self.collect_by_name(["Fina", "Lid"])
+        self.collect_visions(4)
         rank_1, rank_2 = self.rank(ARENA_RANK_1), self.rank(ARENA_RANK_2, fragment=True)
         self.assertEqual(rank_2.parent_region.name, rank_1.parent_region.name)
         self.assertTrue(rank_1.can_reach(self.multiworld.state))

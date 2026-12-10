@@ -67,6 +67,9 @@ provider.SubmitKey(new FGuid(), new FAesKey("0x" + new string('0', 64)));
 provider.PostMount();
 provider.LoadLocalization(ELanguage.English);
 Console.WriteLine($"mounted {provider.Files.Count} files");
+// A file a patch pak replaces is listed once per pak that holds it; loading by path gives the
+// patch's copy, so each path is dumped once (round 167: the game's first update, FFRS-Windows_0_P).
+var filePaths = provider.Files.Keys.Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(k => k, StringComparer.Ordinal).ToList();
 
 var json = new JsonSerializerSettings { Formatting = Formatting.Indented, ReferenceLoopHandling = ReferenceLoopHandling.Ignore };
 var failures = new List<string>();
@@ -108,7 +111,7 @@ return failures.Count > 0 ? 2 : 0;
 void DumpRaw(string prefix)
 {
     var count = 0;
-    foreach (var path in provider.Files.Keys.Where(k => k.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
+    foreach (var path in filePaths.Where(k => k.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
     {
         var full = Path.Combine(outDir, "raw", path);
         Directory.CreateDirectory(Path.GetDirectoryName(full)!);
@@ -140,8 +143,8 @@ static string TypeText(object? t) => JsonConvert.SerializeObject(t, new JsonSeri
 // Every mounted path, one per line.
 void DumpFiles()
 {
-    Write("files.txt", string.Join("\n", provider.Files.Keys.OrderBy(k => k, StringComparer.Ordinal)) + "\n");
-    Console.WriteLine($"files: {provider.Files.Count}");
+    Write("files.txt", string.Join("\n", filePaths) + "\n");
+    Console.WriteLine($"files: {filePaths.Count}");
 }
 
 // Every enum in the mappings (native and Blueprint), as {name: {value: member}}.
@@ -163,7 +166,7 @@ void DumpEnums()
 void DumpText()
 {
     var count = 0;
-    foreach (var path in provider.Files.Keys.Where(k => k.EndsWith(".locres") && k.Contains("/en/") && k.StartsWith("FFRS/")))
+    foreach (var path in filePaths.Where(k => k.EndsWith(".locres") && k.Contains("/en/") && k.StartsWith("FFRS/")))
     {
         var resource = new FTextLocalizationResource(provider.CreateReader(path));
         var table = new SortedDictionary<string, SortedDictionary<string, string>>(StringComparer.Ordinal);
@@ -180,7 +183,7 @@ void DumpText()
 // Every DataTable in the game (CompositeDataTables too), one JSON file each.
 void DumpTables()
 {
-    var paths = provider.Files.Keys
+    var paths = filePaths
         .Where(k => k.StartsWith("FFRS/") && k.EndsWith(".uasset"))
         .Where(k => k.Contains("/Datatable/") || Regex.IsMatch(Path.GetFileName(k), "^C?DT_"))
         .Where(k => k.Contains(filter, StringComparison.OrdinalIgnoreCase))
@@ -205,7 +208,7 @@ void DumpTables()
 // One JSON file per map, with each actor's properties and its root component's location.
 void DumpMaps()
 {
-    var paths = provider.Files.Keys
+    var paths = filePaths
         .Where(k => k.StartsWith("FFRS/") && k.EndsWith(".umap") && k.Contains(filter, StringComparison.OrdinalIgnoreCase))
         .OrderBy(k => k, StringComparer.Ordinal).ToList();
     var index = new List<object>();
@@ -264,7 +267,7 @@ void AddClassDefaults(UStruct? cls)
 // Any packages under a path prefix, all exports, one JSON file each.
 void DumpAssets(string prefix)
 {
-    var paths = provider.Files.Keys
+    var paths = filePaths
         .Where(k => k.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && (k.EndsWith(".uasset") || k.EndsWith(".umap")))
         .OrderBy(k => k, StringComparer.Ordinal).ToList();
     var written = 0;

@@ -55,7 +55,8 @@ python tools/gen_from_dump.py --check
 Requirements and notes:
 - Requires the .NET 10 SDK (or newer with `DOTNET_ROLL_FORWARD=Major`), a `Mappings.usmap`, and the Oodle DLL. By default, the tool picks up the newest usmap from `%LOCALAPPDATA%\FFR Modding Tools\workspace\mappings` or `FFRS\Binaries\Win64\Mappings.usmap`, and the Oodle DLL from FFR Modding Tools' `workspace\tools\oodle`. Pass `--usmap`, `--oodle`, `--game`, and `--out` to override.
 - After a game patch, regenerate `Mappings.usmap` by enabling UE4SS's `UsmapDumperMod`, starting the game, waiting 30 seconds at the title screen, and turning the dumper back off.
-- The tool reads only the base game paks (unencrypted), not `~mods` or `LogicMods`.
+- The tool reads the game's own paks in `Content/Paks` (unencrypted): the base pak and an update's patch pak (`FFRS-Windows_0_P` since 2026-12-10), not `~mods` or `LogicMods`. A file an update replaces is dumped once, as the patch's copy (round 167).
+- After a game update, list the patch pak's files first: put hard links to `global.*` and `FFRS-Windows_0_P.*` in a scratch folder and run `files --game <that folder> --out <another>`. They are what changed. Then dump everything and diff against the last dump (IDEAS.md, idea 69).
 - Keep `dump/` out of git (roughly 110 MB of game data). Commit only the tables in `data/game/`.
 - Supported commands: `all`, `files`, `enums`, `text`, `tables [filter]`, `maps [filter] [--classes regex]`, `assets <path prefix>`, `structs <regex>`, `raw <path>`. In Git Bash, set `MSYS_NO_PATHCONV=1` before passing a filter starting with `/`.
 

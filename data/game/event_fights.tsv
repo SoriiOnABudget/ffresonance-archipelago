@@ -262,7 +262,7 @@ group	units	boss	level	battle_event	win	lose	escape	win_flags	win_progress	win_i
 9949	Nunki	true	50	-1	None	None	false														
 9950	Nunki	true	50	-1	None	None	false														
 9951	Nunki	true	50	-1	None	None	false														
-9952	Dabih / Dabih Cultist / Dabih Warlock	true	50	-1	12Arms_03Bow_1stAwake_Victory	None	false	903 1237 944		10399:1	12Arms_03Bow_1stAwake_Encount		3290	Dng_04Dir_45_01	BP_MapGimmick_InteractEventTrigger_C	6	12Arms_03Bow_Check		{item:10397}==0	!{flag:903}&{item:10398}==1	3290
+9952	Dabih / Dabih Cultist / Dabih Warlock	true	50	-1	12Arms_03Bow_1stAwake_Victory	None	false	903 1237 944		10399:1	12Arms_03Bow_1stAwake_Encount		3290	Dng_04Dir_45_01	BP_MapGimmick_InteractEventTrigger_C	6	12Arms_03Bow_Check		!{flag:933}&{item:10397}==0	!{flag:903}&{item:10398}==1	3290
 9953	Dabih / Dabih Cultist / Dabih Warlock	true	50	-1	None	None	false														
 9954	Sadalsuud	true	50	-1	12Arms_09HeavyArmor_1stAwake_Victory	None	false	909 1237 944		11399:1	12Arms_09HeavyArmor_1stAwake_Encount		3290	Dng_04Dir_45_01	BP_MapGimmick_InteractEventTrigger_C	7	12Arms_09HeavyArmor_Check		{item:11397}==0	!{flag:909}&{item:11398}==1	3290
 9955	Sadalsuud	true	50	-1	None	None	false														
@@ -301,7 +301,7 @@ group	units	boss	level	battle_event	win	lose	escape	win_flags	win_progress	win_i
 9988	Nunki	true	75	-1	None	None	false														
 9989	Nunki	true	75	-1	None	None	false														
 9990	Nunki	true	75	-1	None	None	false														
-9991	Dabih / Dabih Cultist / Dabih Warlock	true	75	-1	12Arms_03Bow_2ndAwake_Victory	None	false	933		10397:1	12Arms_03Bow_2ndAwake_Encount		3290	Dng_04Dir_45_01	BP_MapGimmick_InteractEventTrigger_C	6	12Arms_03Bow_Check		{item:10397}==0	{flag:903}&!{flag:933}&{unitLevel:1003}>=70	3290
+9991	Dabih / Dabih Cultist / Dabih Warlock	true	75	-1	12Arms_03Bow_2ndAwake_Victory	None	false	933		10397:1	12Arms_03Bow_2ndAwake_Encount		3290	Dng_04Dir_45_01	BP_MapGimmick_InteractEventTrigger_C	6	12Arms_03Bow_Check		!{flag:933}&{item:10397}==0	{flag:903}&!{flag:933}&{unitLevel:1003}>=70	3290
 9992	Dabih / Dabih Cultist / Dabih Warlock	true	75	-1	None	None	false														
 9993	Sadalsuud	true	75	-1	12Arms_09HeavyArmor_2ndAwake_Victory	None	false	939		11397:1	12Arms_09HeavyArmor_2ndAwake_Encount		3290	Dng_04Dir_45_01	BP_MapGimmick_InteractEventTrigger_C	7	12Arms_09HeavyArmor_Check		{item:11397}==0	{flag:909}&!{flag:939}&{unitLevel:1001}>=70	3290
 9994	Sadalsuud	true	75	-1	None	None	false														

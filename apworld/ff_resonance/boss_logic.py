@@ -1,6 +1,7 @@
 """What a boss fight needs (docs/boss_logic.md): its tier's party, continents and Airship, a
-baseline of healing, and what the boss itself asks for (its weaknesses, a way through its worst
-attack). The party's skills count from the level they are learned at, up to the boss's own level."""
+Vision for each party member it asks for, a baseline of healing, and what the boss itself asks
+for (its weaknesses, a way through its worst attack). The party's skills count from the level they
+are learned at, up to the boss's own level."""
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Callable
@@ -20,8 +21,9 @@ PARTY_MEMBERS = [ap_id - UNIT_ITEM_BASE for ap_id in PROGRESSION["party"]]
 TIER_NEEDS = {"A": (0, 0, False), "B": (3, 2, False), "C": (4, 4, False), "D": (5, 6, True)}
 # Round 73 (the user): Behemoth, level 52 in the game, is tier B once the Sworn Six's assist hits deal
 # 1 damage (game.BehemothPatch). A location since round 137 (data/bosses.tsv). Round 162 (a tester):
-# with two continents he was in logic and could not be beaten at level 47. He is tier C now, his
-# skills counted to level 49, the top of tier C.
+# with two continents he was in logic and could not be beaten at level 47. He was tier C at 49 then.
+# Round 167 (the user): testers still found him hard, and one met him in logic with no Visions. He
+# is tier D now, at his own level, 52.
 BOSS_TIER = {int(b["key"].split(":")[1]): b["tier"] for b in BOSSES}
 BOSS_LEVEL = {int(b["key"].split(":")[1]): b["level"] for b in BOSSES}
 
@@ -34,10 +36,9 @@ AWAKENING_COPIES = 2
 
 # Round 74 (a tester): a boss that acts twice a turn kills a small party before it can act. These
 # need one party member more than their tier, up to tier D's five (docs/boss_logic.md, section 1).
-# Tier D's bosses are at five already.
+# Tier D's bosses are at five already, Behemoth among them since round 167.
 # Tier B: Pyroviper, Salome, Tellus (Tower of Mysidia). Tier C: Jotunn, Malboro Varietas, Dad Bomb,
-# Test Rider, Dragon, Gelidus, Lux, Elfdrit, Tellus (Wandering Lands). Behemoth acts twice too, but
-# the Sworn Six's support hits break him: round 162 (the user) keeps him at tier C's four. Round 121 (the dump's
+# Test Rider, Dragon, Gelidus, Lux, Elfdrit, Tellus (Wandering Lands). Round 121 (the dump's
 # passive 1003, Double Action): Archaeoaevis and Yakhanati too.
 # Round 134 (Stage B): Byblos too.
 MULTI_ACTION = {9093, 9109, 9038, 9110, 9111, 9074, 9073, 9076, 9044, 9039, 9040, 9048, 9075, 9072, 9035}
@@ -254,20 +255,23 @@ def has_capability(world: FFResonanceWorld, state: CollectionState, capability: 
 
 def boss_rule(world: FFResonanceWorld, group: int):
     """The rule for beating a boss. Party sizes above what the seed can give (party members not
-    shuffled) count as the most it can."""
+    shuffled) count as the most it can. Round 167 (the user): the party asked for needs as many
+    Visions, one each, as a tester met Behemoth in logic with none. A seed has at least 18."""
     tier, level = BOSS_TIER[group], BOSS_LEVEL[group]
     members, continents, wants_airship = TIER_NEEDS[tier]
     if group in MULTI_ACTION:
         members = min(members + 1, MULTI_ACTION_MOST)
     player = world.player
     most = len(PARTY_MEMBERS) if world.options.shuffle_party_members else len(world.starting_party)
-    extra = max(0, min(members, most) - len(world.starting_party))
+    members = min(members, most)
+    extra = max(0, members - len(world.starting_party))
     airship = wants_airship and not world.options.start_with_airship
     baseline, needs = TIER_BASELINE[tier], BOSS_NEEDS.get(group, lambda has: True)
 
     def beat(state: CollectionState) -> bool:
         if not (state.has_group("Party Members", player, extra)
                 and state.has_group("Continent Unlocks", player, continents)
+                and state.has_group("Visions", player, members)
                 and (not airship or state.has(AIRSHIP, player))):
             return False
         has = lambda capability: has_capability(world, state, capability, level)

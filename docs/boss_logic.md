@@ -10,19 +10,20 @@ Related documents: [bosses.md](bosses.md) (how each fight is a location in game)
 
 A boss is in logic when all of these hold (`boss_rule`):
 
-1. **Its tier's party, continents and Airship** (`TIER_NEEDS`).
+1. **Its tier's party, continents and Airship** (`TIER_NEEDS`), and **a Vision for each party member** it asks for (round 167).
 2. **Its tier's baseline** (`TIER_BASELINE`): from tier B a heal, from tier C a group heal or a revive.
 3. **The boss's own needs** (`BOSS_NEEDS`): its weaknesses, and a way through its worst attack. A boss not listed needs its baseline only.
 
-| Tier | Party members | Continents unlocked | Airship | Baseline |
-|---|---|---|---|---|
-| A | any | any | no | none |
-| B | 3 | 2 | no | `heal` |
-| C | 4 | 4 | no | `aoe_heal or revive` |
-| D | 5 | 6 | yes | `aoe_heal or revive` |
+| Tier | Party members | Visions | Continents unlocked | Airship | Baseline |
+|---|---|---|---|---|---|
+| A | any | any | any | no | none |
+| B | 3 | 3 | 2 | no | `heal` |
+| C | 4 | 4 | 4 | no | `aoe_heal or revive` |
+| D | 5 | 5 | 6 | yes | `aoe_heal or revive` |
 
 - Party members count the starting party plus the members received. With `shuffle_party_members` off, a size the seed cannot reach counts as the most it has.
-- A boss that acts twice a turn (or more) needs one party member more than its tier, up to five (`MULTI_ACTION`, round 74). A tester's two-member party died on turn one or two against them. Behemoth acts twice but is left out (round 162): the Sworn Six's support hits break him, and the goal needs him, so a fifth member would raise every goal.
+- Visions match the party size the boss asks for, after the two rules around it (one more for a boss that acts twice, and the most the seed's party can reach). Each party member wears one Vision, and a Vision adds much of a member's power. Round 167 (the user): a tester met Behemoth in logic with every tier need met but no Vision, and could not beat him. A seed always has at least 18 Visions (the two starters and 16 sanctums when they are not shuffled), so the count never needs lowering.
+- A boss that acts twice a turn (or more) needs one party member more than its tier, up to five (`MULTI_ACTION`, round 74). A tester's two-member party died on turn one or two against them. Behemoth acts twice and needs five as tier D (round 167).
 - `Airship` holds with `start_with_airship` on.
 - Some places sit behind a boss (`after_boss` and `past_boss` in the data): the Crystal Tower's third section and the goal behind Behemoth, the Sanctissimus Shrine's chain (each boss needs the ones before it), Fina's Psyche, the Colosseum's shop slots behind the Arena ranks, and on foot the rest of Dirnado behind Liquid Thunder (or the Airship).
 
@@ -49,7 +50,8 @@ Not counted: consumables, gear from chests or the pool (with shops restocking), 
 - **Round 121:** tiers C and D got rules of their own, checked against the dump: the cave masters' battle groups are 9079 to 9117 (the old tables had 9969 to 9992), Archaeoaevis and Yakhanati act twice too, and Sephiroth's last phase (unit 2520) is weak to Light of either kind.
 - **Rounds 134 to 158:** more fights became locations (Stage B, the Arena, the Chamber of Arms, the espers, Leviathan, Lazarov, Archwitch Fina), each with a rule from its weaknesses in the dump.
 - **Round 152 (the user):** Sephiroth's rule follows six strategy guides: Light for phase 3, a group heal and a revive, and either Mechamog Scan or magic with three of phase 2's four infusion weaknesses (Water, Fire, Earth, Ice).
-- **Round 162 (a tester):** Behemoth was in logic with two continents as tier B, and a party at level 47 could not beat him. He is tier C at 49 now, with four in the party.
+- **Round 162 (a tester):** Behemoth was in logic with two continents as tier B, and a party at level 47 could not beat him. He was tier C at 49 then, with four in the party.
+- **Round 167 (the user):** Behemoth is tier D at his own level, 52: testers still found him hard, and one met him in logic with no Visions. Every tier from B asks for a Vision per party member (section 1). The goal is behind Behemoth, so it now needs five in the party, five Visions, six continents and the Airship.
 - **Round 163:** gear from shops that do not restock counts only once received (section 2).
 
 Findings from the game data that still hold:
@@ -110,7 +112,7 @@ Party members by the level they learn it, Visions by awakening, and shop gear by
 
 ## 5. The bosses
 
-Each boss's tier, its logic level (the level its capabilities are counted at, not its level in the game), the party size it needs (tier, plus one for a boss that acts twice), and its own rule on top of the tier's baseline. Kind: `story`, `cave` (cave master), `optional`, `esper`, `arena` (a rank, keyed by its last fight) or `arms` (Chamber of Arms, which also needs the pedestal's base weapon).
+Each boss's tier, its logic level (the level its capabilities are counted at, not its level in the game), the party size it needs (tier, plus one for a boss that acts twice; as many Visions since round 167), and its own rule on top of the tier's baseline. Kind: `story`, `cave` (cave master), `optional`, `esper`, `arena` (a rank, keyed by its last fight) or `arms` (Chamber of Arms, which also needs the pedestal's base weapon).
 
 ### Tier A (any party, no baseline)
 
@@ -127,7 +129,7 @@ Each boss's tier, its logic level (the level its capabilities are counted at, no
 | 9060 | Antlion | optional | 1000 Field | 20 | - | `heal or water` |
 | 9908 | Ramuh | esper | 3050 Mt. Thunderclap | 20 | - | `earth` |
 
-### Tier B (3 in the party, 2 continents, a heal)
+### Tier B (3 in the party, 3 Visions, 2 continents, a heal)
 
 | Group | Boss | Kind | Map | Logic level | Party | Rule beyond the baseline |
 |---|---|---|---|---|---|---|
@@ -155,7 +157,7 @@ Each boss's tier, its logic level (the level its capabilities are counted at, no
 | 9038 | Tellus | story | 3200 Tower of Mysidia | 39 | 4 (acts twice) | `wind and (aoe_heal or resist_earth)` |
 | 9109 | Salome Cave | cave | 10057 Salome Cave | 39 | 4 (acts twice) | `wind and (cleanse or immune_charm)` |
 
-### Tier C (4 in the party, 4 continents, a group heal or a revive)
+### Tier C (4 in the party, 4 Visions, 4 continents, a group heal or a revive)
 
 | Group | Boss | Kind | Map | Logic level | Party | Rule beyond the baseline |
 |---|---|---|---|---|---|---|
@@ -174,9 +176,8 @@ Each boss's tier, its logic level (the level its capabilities are counted at, no
 | 9046 | Ignis | story | 3260 Mt. Reizan | 47 | 4 | `water and (resist_fire or aoe_heal)` |
 | 9709 | Arena Rank 2 | arena | 2016 Colosseum | 48 | 4 | `any_magic and cleanse` |
 | 9048 | Tellus | story | 3271 Forest Path | 49 | 5 (acts twice) | `wind and any_magic` |
-| 9051 | Behemoth | story | 3280 Crystal Tower | 49 | 4 | `wind or light` |
 
-### Tier D (5 in the party, 6 continents, the Airship, a group heal or a revive)
+### Tier D (5 in the party, 5 Visions, 6 continents, the Airship, a group heal or a revive)
 
 | Group | Boss | Kind | Map | Logic level | Party | Rule beyond the baseline |
 |---|---|---|---|---|---|---|
@@ -195,6 +196,7 @@ Each boss's tier, its logic level (the level its capabilities are counted at, no
 | 9945 | Nunki | arms | 3290 Chamber of Arms | 50 | 5 | `fire` |
 | 9954 | Sadalsuud | arms | 3290 Chamber of Arms | 50 | 5 | none (no weakness) |
 | 9957 | Alpherg | arms | 3290 Chamber of Arms | 50 | 5 | `ice or wind` |
+| 9051 | Behemoth | story | 3280 Crystal Tower | 52 | 5 | `wind or light` |
 | 7042 | Intangir | optional | 3010 Dragon’s Maw | 52 | 5 | `earth_magic or light_magic or dark_magic` |
 | 9113 | Catacumba Cave | cave | 10062 Catacumba Cave | 54 | 5 | `(fire or light) and (immune_death or revive)` |
 | 9114 | Necromonarch Cave | cave | 10063 Necromonarch Cave | 55 | 5 | `fire_physical or light_physical` |

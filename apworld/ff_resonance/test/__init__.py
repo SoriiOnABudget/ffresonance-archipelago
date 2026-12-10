@@ -14,8 +14,17 @@ CHESTS_ONLY = {"goal": "final_boss", "include_shinies": False, "include_crystals
                "final_boss_visions": 12, "priority_story_bosses": False}
 
 
+# Round 167: a boss asks for a Vision per party member it asks for. Unawakened, these give no heal,
+# group heal, revive, Wind, Earth or Light, so a test that collects them meets the count and keeps
+# the capability it tests for missing.
+QUIET_VISIONS = ("Sephiroth", "Zidane", "Noctis", "Shantotto", "Charlotte")
+
+
 class FFResonanceTestBase(WorldTestBase):
     game = "Final Fantasy Resonance"
+
+    def collect_visions(self, count: int) -> None:
+        self.collect_by_name(list(QUIET_VISIONS[:count]))
 
     def __init_subclass__(cls, real_defaults: bool = False, **kwargs) -> None:
         """A test class made with real_defaults=True runs with the options a player gets."""

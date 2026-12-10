@@ -107,6 +107,7 @@ spot	2012	6	BP_MapGimmick_FieldItem_C	-1	1	-1	{progress:40}>=10&{progress:40}<20
 shiny	2015	4	BP_MapGimmick_FieldItem_Medal_C	25004	1	-1			Town_01Gra_04_01	26699	5917	-397
 spot	2016	1	BP_MapGimmick_FieldItem_C	-1	1	-1	!{flag:607}&{progress:6}==10	ChrEv_0060_002_02[!{flag:607}&{progress:6}==10]	Town_01Gra_05_01	28178	-6825	532
 shiny	2016	2	BP_MapGimmick_FieldItem_Medal_C	25004	1	-1			Town_01Gra_05_01	25789	-10567	40
+spot	2016	5	BP_MapGimmick_FieldItem_C	-1	1	-1	!{IsPlayingEvent}&{IsCompensationItem}	Compensation_Colosseum_Item	Town_01Gra_05_01	-3450	70000	0
 shiny	2020	5	BP_MapGimmick_FieldItem_Medal_C	25004	1	-1			Town_02Lan_20_01	6363	4532	-100
 shiny	2030	8	BP_MapGimmick_FieldItem_Medal_C	25004	1	-1			Town_02Lan_21_01	801	-5811	205
 shiny	2030	9	BP_MapGimmick_FieldItem_Medal_C	25004	1	-1			Town_02Lan_21_01	-2665	-4083	216
