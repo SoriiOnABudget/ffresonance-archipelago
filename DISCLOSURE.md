@@ -44,8 +44,9 @@ Every change was tested in the real game, apart from the checks still open in `d
 
 ## Credits
 
-- **FFR-Randomizer** by LordMikoda (MIT): the item names in `data.py` came from it up to world 0.1.4. Since world 0.2.0 they come from the game's own files (`tools/dump_game`).
-- **FFR Modding Tools (FFRSLib)** by Kanaruu, and **FFRS_QoL**: the engine calls this mod uses. No code is copied, but the calls follow theirs. Their permissions are still to be checked; see `README.md`.
-- **FFRBestiary**: how the mod tells which save slot is loaded (0.5.0).
-- **Item and Chest Markers** by ZArkadia (Nexus mod 25): FFRS_QoL's shiny markers are based on it.
-- **The Archipelago logo** (`FFRArchipelago/Assets/archipelago_logo.png`) is the Archipelago project's, used with credit in an unpaid project.
+The mod copies no code from other mods. It learned how to call the game from three of them, and its code still follows what they found:
+- **FFRSLib**, part of FFR Modding Tools by Kanaruu: the calls that add items, party members and Visions, set story flags and the story counter, and save to a slot.
+- **FFRS_QoL**: how to read whether a chest is open (`IsOpenTreasureBox`) and how to set gil.
+- **FFR Bestiary**: how to tell which save slot is loaded.
+
+**The Archipelago logo** (`FFRArchipelago/Assets/archipelago_logo.png`) is the Archipelago project's, used with credit in an unpaid project.
