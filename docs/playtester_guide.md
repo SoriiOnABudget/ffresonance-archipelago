@@ -6,6 +6,8 @@ Thanks for helping test the Final Fantasy Resonance Archipelago randomizer. This
 
 Selecting **New Game (Archipelago)** on the title screen skips the main story and drops you into an open-world start on your starting continent with your starting party. Continents are locked by airship landing restrictions, bridge blockers, and ferry routes until you receive their Unlock items.
 
+This build needs the game as updated on 2026-12-10, the game's first patch. Steam installs it for you.
+
 Locations in the pool include treasure chests, world-map shinies, Tablet Shard shinies, Sanctum crystals, story and cave bosses, airship radar treasures, and (on by default from v0.33.0) the rewards of 28 side quests from the quest log. Aileen's forge on the airship deck can be added with `include_aileens_forge`. Party members, visions, key items, the Chocobo, the Airship, and Progressive Radars can all be shuffled depending on your YAML options.
 
 Two goals are supported:
@@ -39,7 +41,7 @@ Download the `FFRArchipelago` mod zip and `ff_resonance.apworld` from the [lates
 - Known conflict: the `ModSettings` Lua mod (`Mods/ModSettings`) can crash the game a second or two after a map change. Turn off **Hint on map load** in its F10 panel, or set `ModSettings : 0` in `Mods/mods.txt`.
 - Connect the **Final Fantasy Resonance Client** to the server before starting a new game, and start the run from **New Game (Archipelago)** on the title screen (not the regular **New Game**).
 - You can change EXP, Gil, MRP, random encounters, encounter rate, and enemy and boss scaling at any time on the **Settings** tab of the **Archipelago** entry in the main menu. Enemies and bosses each have a switch and a strength (`Casual`, `Normal`, `Expert`), and both strengths stack with the game's own difficulty setting. **AP: Custom scaling** swaps the strengths for six sliders: level, HP and power for enemies and for bosses. **AP: Instant scene skip** (on by default) skips a scene on one press of the skip button (1, or the pad's View button) instead of a hold.
-- Scaling is not a gate. With it on, enemies follow your party's level, so no area is out of reach; the **Seed** tab of the same page says whether it is on. What gates you is continent unlocks, key items, and bosses that logic wants you to be able to beat.
+- Scaling is not a gate. With it on, enemies follow your party's level, so no area is out of reach; the **Seed** tab of the same page says whether it is on. What gates you is continent unlocks, key items, and bosses that logic wants you to be able to beat. Bosses also wait for your progress. Each boss has a tier: tier B needs 3 party members, 2 open continents and 3 Visions; tier C needs 4, 4 and 4; tier D needs 5, 6 and 5, and the Airship. Your starting party counts. A boss that acts twice a turn asks for one more party member and Vision, up to 5. Behemoth and the top of the Crystal Tower are tier D.
 
 Feel free to play with whatever YAML settings look fun to you. Testing different combinations (`final_boss` vs. `tablet_shards`, starting with or without the Airship or Chocobo, different starting continents and party sizes, solo or multiworld) helps catch issues we have not hit yet.
 
@@ -53,6 +55,7 @@ Enemy levels and stats scale to your party level by default, with bosses scaling
 - How did fights feel early on (around levels 1 to 15 with a small party and limited gear), in the mid-game (around levels 20 to 35), and near the end?
 - Did any specific boss or regular enemy feel unfair, overly spongy, or trivial for the point where logic expected you to fight it?
 - From world 0.25.0, logic puts a boss in reach only when your party can hit its weakness and heal, and for some bosses get through their worst attack (cleanse a status, resist an element). A skill counts once a character would have learned it by the boss's own level. A Vision skill counts once you have the Magicite for that awakening: two of each tier up to it (from world 0.28.0; before, opened continents stood in for Magicite). Places behind a boss wait for that boss. Gear counts only when a shop you can reach sells it, never from a chest. If a boss was in logic and you could not beat it, tell us your party (members and levels), your Visions, your Magicite and your gear.
+- From world 0.33.7 every boss from tier B needs a Vision for each party member its tier asks for, and Behemoth is tier D. With `shuffle_visions` on you start with no Visions, so the first tier B bosses wait for three. Did the early bosses come at a fair pace?
 - Did turning scaling off or adjusting the multipliers behave as expected?
 
 ### 2. Crashes, freezes, and softlocks

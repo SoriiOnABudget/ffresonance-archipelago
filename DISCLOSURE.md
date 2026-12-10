@@ -11,15 +11,16 @@ Claude Code (Anthropic), using Claude Opus models, in the Claude desktop app.
 ## What was it used for?
 
 **Written by Claude:**
-- The UE4SS Lua mod: `FFRArchipelago/Scripts/main.lua`, `game.lua` and `bridge.lua`.
+- The UE4SS Lua mod: every file in `FFRArchipelago/Scripts`.
 - The Archipelago world and client: everything in `apworld/ff_resonance`, including its tests and docs.
-- The tools in `tools/`: the fake server, the data generator, the apworld builder, and the game data dump (`tools/dump_game`, built on the CUE4Parse library, and `tools/gen_from_dump.py`).
-- Most of the text in `README.md`, `IDEAS.md` and the files in `docs/` (`progression.md`, `logic.md`, `open_world.md`, and the release notes in `docs/releases/`), with notes from me reworded and checked against the game data.
+- The tools in `tools/`: among them the fake server, the data generators, the apworld builder, the release packager, the data explorer page (`docs/explorer.html`), and the game data dump (`tools/dump_game`, built on the CUE4Parse library, and `tools/gen_from_dump.py`).
+- Most of the text in `README.md`, `IDEAS.md` and the files in `docs/` (the design docs, the test plans and their archive, and the release notes in `docs/releases/`), with notes from me reworded and checked against the game data.
 - Research: reading the installed mods (FFR Modding Tools / FFRSLib, FFRS_QoL) and FFR-Randomizer to find out which engine calls and data tables to use.
 
 **Done by me:**
 - The project's direction and design: a separate project, the game mod as a proof of concept before the apworld, the location types, and the ideas in `IDEAS.md` (Tablet Shards, skipping the prologue, an open-world mode, vehicle gates).
 - The game knowledge in `docs/progression.md`.
+- The yaml's option text (the docstrings in `options.py`), rewritten by me for v0.34.0.
 - All in-game testing. Each test round's logs, dumps and `seen.tsv` files came from my play sessions. They are how we found out how the game really behaves, and several bugs were found this way that the off-line tests had missed.
 - The game data in `data/chests.tsv` and `data/shinies.tsv`, which I exported or recorded in game with the mod's commands.
 - Deciding what to keep, and approving each commit.
@@ -30,7 +31,7 @@ Claude wrote nearly all of the code and most of the documentation. My part was d
 
 ## How much human review?
 
-Every change was tested in the real game, apart from the items marked "not tested in game yet" in `README.md`. Code review:
+Every change was tested in the real game, apart from the checks still open in `docs/playtesting.md`. Code review:
 
 | Part | Files | Reviewed by me |
 |---|---|---|

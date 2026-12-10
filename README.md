@@ -9,6 +9,7 @@ This project is in active playtesting. If you are helping test a seed, see the [
 - Choosing **New Game (Archipelago)** on the title screen skips the main story and drops you directly into an open world on your starting continent with your chosen starting party.
 - Consumable, equipment, gil, and magicite chests, world-map shinies, Tablet Shard shinies, Sanctum crystals, every boss (story bosses, cave masters and optional bosses), the one-time NPC gifts, the Research Center Ruins' key card spots, and airship radar treasures are shuffled into the multiworld. Continent unlocks, the Airship, the Chocobo, party members, visions, key items, and Progressive Radars can all be placed in the item pool.
 - Locked continents block airship landings, bridges, and ferry routes until you receive their Unlock item.
+- Logic puts a boss in reach only when your party can handle it: its weakness, a heal, and for some its worst attack. It also waits for your progress by the boss's tier: party members, open continents, Visions (one per party member asked for) and, for the last tier, the Airship.
 - Two goals are supported: `final_boss` (collect the required party members, visions, and Crystal Fragments (every boss gives one) to unseal the top of the Crystal Tower and defeat the final boss) and `tablet_shards` (receive the required number of Tablet Shards).
 - With side quests on, the Quests screen's Rewards name the Archipelago item each quest holds.
 - Item names show in Archipelago's colours, in bold: purple for progression, dark blue for useful, light blue for filler, red for traps. In the item feed, the chest and reward pop-ups and the Quests screen's Rewards.
@@ -22,7 +23,7 @@ This project is in active playtesting. If you are helping test a seed, see the [
 
 ## Requirements
 
-- *Final Fantasy Resonance* (Steam, Windows)
+- *Final Fantasy Resonance* (Steam, Windows), as updated on 2026-12-10 (the game's first patch)
 - [UE4SS](https://github.com/UE4SS-RE/RE-UE4SS) (Unreal Engine 5.6 build), installed in `FINAL FANTASY RESONANCE\FFRS\Binaries\Win64\`
 - [Archipelago](https://archipelago.gg/) 0.6.7 or later
 - Optional: FFR Modding Tools' `ModSettings` Blueprint mod (`Content/Paks/LogicMods`) for fallback toast messages on the title screen. In-game notifications appear in the mod's own bottom-right HUD feed without `ModSettings`.
@@ -45,7 +46,7 @@ Download the latest `FFRArchipelago` mod zip and `ff_resonance.apworld` from the
 
 Skip this step if you already have a UE 5.6 build of UE4SS installed (for example, through FFR Modding Tools or another FFRS mod).
 
-1. Download a UE4SS build that supports Unreal Engine 5.6 from [RE-UE4SS releases](https://github.com/UE4SS-RE/RE-UE4SS/releases). Take a `zDEV-UE4SS_v3.0.1-...` zip from the "Experimental Release Archive 2" release, such as `zDEV-UE4SS_v3.0.1-1212-gd4aebbf0.zip`, not the older non-beta `v3.0.1`. UE4SS `v4.0.0` is not tested yet.
+1. Download a UE4SS build that supports Unreal Engine 5.6 from [RE-UE4SS releases](https://github.com/UE4SS-RE/RE-UE4SS/releases). Take a `zDEV-UE4SS_v3.0.1-...` zip from the "Experimental Release Archive 2" release, such as `zDEV-UE4SS_v3.0.1-1212-gd4aebbf0.zip`, not the older non-beta `v3.0.1`. UE4SS `v4.0.0` works too.
 2. Extract the archive into your game's `Win64` folder:
    `...\FINAL FANTASY RESONANCE\FFRS\Binaries\Win64\`
    When extracted correctly, `dwmapi.dll` and the `ue4ss` folder sit right next to `FFRS-Win64-Shipping.exe`.

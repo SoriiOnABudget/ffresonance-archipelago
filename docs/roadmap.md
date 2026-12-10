@@ -1,6 +1,6 @@
 # Roadmap
 
-What to build next, in order, and what goes together. The ideas themselves, with what is known, are in [IDEAS.md](../IDEAS.md); numbers below are its idea numbers (done ones are in [ideas_archive.md](ideas_archive.md)). This file says only the order and the reasons. Updated 2026-12-07, after the v0.33.3 tester release.
+What to build next, in order, and what goes together. The ideas themselves, with what is known, are in [IDEAS.md](../IDEAS.md); numbers below are its idea numbers (done ones are in [ideas_archive.md](ideas_archive.md)). This file says only the order and the reasons. Updated 2026-12-10, before the v0.34.0 public release.
 
 ## Where we are
 
@@ -19,7 +19,7 @@ What they said: fun and well-rounded; early and mid game fast, late game fine; s
 
 In **v0.32.0** (`2026-11-27`, world `0.32.0`, mod `0.63.0`), we shipped the item pool pass (2 Ribbons, 13 enemy-only accessories, `extra_magicite`, `early_healing_vision`, Proofs of Victory out, Lid's airship line gone), `include_aileens_forge` (8 airship-deck forge locations), and the rounds 106 to 119 stabilization wave: the direct open start with no prologue or slot reload (52), held move input and the `ap_alive.txt` client heartbeat on the title screen (54), the key-item audit and logic fixes (51), lift/raft/Kolobos floor resets after fast travel out (53), walked-in fast travel (57), and the main-loop stutter pass (55).
 
-So the core loop and the opening are solid. **v0.33.0** (2026-11-30) followed up v0.32.0, finished the core logic with side quests on by default, and added the in-game UX and scaling controls. Three tester builds followed: v0.33.1 (2026-12-02), the v0.33.2 hotfix for the new-game crash on a slow load (idea 61, 2026-12-06), v0.33.3 (2026-12-06), which carries most of v0.34.0's Stages A to C, and v0.33.4 (2026-12-07), with the bosses and espers always in, `shuffle_summons`, and Bahamut, Ignis, Leviathan and Lazarov. The next public release (v0.34.0) adds the rest of the bosses, the Mechabo quests and shops as locations.
+So the core loop and the opening are solid. **v0.33.0** (2026-11-30) followed up v0.32.0, finished the core logic with side quests on by default, and added the in-game UX and scaling controls. Three tester builds followed: v0.33.1 (2026-12-02), the v0.33.2 hotfix for the new-game crash on a slow load (idea 61, 2026-12-06), v0.33.3 (2026-12-06), which carries most of v0.34.0's Stages A to C, and v0.33.4 (2026-12-07), with the bosses and espers always in, `shuffle_summons`, and Bahamut, Ignis, Leviathan and Lazarov. v0.33.5 and v0.33.6 (2026-12-08 and 2026-12-09) brought the scaling to where testers like it, and the new yaml defaults. The next public release (v0.34.0) adds the rest of the bosses, the Mechabo quests and shops as locations, a Vision per party member in the boss tiers, and support for the game's first update (2026-12-10).
 
 ## The order
 
@@ -60,6 +60,8 @@ Ideas 49, 56, 58, 11, and 22, plus documentation updates. Most solve the same pr
 
 ### 2. Next: v0.34.0 (world 0.34.0, mod 0.65.0) - the rest of the bosses, Mechabo, shops
 
+**Status 2026-12-10 (round 168): built, and all but the last two rounds passed in game.** Left before the release, in [playtesting.md](playtesting.md): UE4SS v3 on the updated game, the Colosseum's compensation spot hidden, the Vision pacing in play (the off-line numbers are in [boss_logic.md](boss_logic.md), section 7), Behemoth in tier D, and the airship call. Then the release steps: the version bump in its own commit, the template yaml, packaging, and the release notes since v0.33.0.
+
 Planned 2026-11-30 with the user. Three stages, with a tester build after each (world 0.33.x, mod 0.64.x). Two rules for the whole cycle:
 
 - **Batch the in-game probes.** Do the off-line surveys for Stages B and C together at the start, so one test plan carries several probes.
@@ -67,7 +69,7 @@ Planned 2026-11-30 with the user. Three stages, with a tester build after each (
 
 #### Stage A: carry-overs and small wins
 
-Done except the UE4SS v4 play-through (item 8).
+Done. Item 8: UE4SS v4 has been the main test build since round 150; v3 needs a short check on the updated game before the release.
 
 1. ~~Round 132's welcome window spacing (C.4 of v0.33.0).~~ Passed (the user, 2026-11-30).
 2. ~~The late boss rules of v0.33.0's Stage B, seen in game.~~ Passed in round 143.
@@ -111,7 +113,13 @@ Round 151 renamed `include_shops` to `shopsanity`, in a new **Sanities** option 
 
 #### Also for v0.34.0 (the scratchpad)
 
-- YAML: `"random"` as a choice and the default for the starting continent and each starting roster slot. (The story boss priority option already sits beside `priority_bosses`, since v0.33.1.)
+- ~~YAML: `"random"` as a choice and the default for the starting continent and each starting roster slot.~~ Done in round 166. (The story boss priority option already sits beside `priority_bosses`, since v0.33.1.)
+
+#### Added in rounds 167 and 168
+
+- Every boss tier from B needs a Vision per party member it asks for, and Behemoth is tier D (67).
+- The game's first update (2026-12-10): the dump tool reads the patch pak, and the Colosseum's new compensation spot is hidden on seed saves (69).
+- The option text is the user's, and `shop_price_max` defaults to 5,000.
 
 #### Deferred to v0.35.0
 

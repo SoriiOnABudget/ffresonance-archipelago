@@ -270,3 +270,22 @@ For future side-quest location checks (and `Q06`, which gates `Amelia` `Q22`), t
 | `Q05` (`ChrEv_0060`) | Last Respite | Archwitch Fina (`12056` Moonlight Ring) | `ChrEv_0060_008_01` (`{progress:6}>=70`) | `2017` Grandshelt Capital (`Grandshelt`) | `2015`/`2016`/`2012` Grandshelt -> `20002` Airship Deck | `Grandshelt` + `HasAirship` |
 | `Q06` (`ChrEv_0070`) | Token Legacy | Jake (`12047` Trick Coin) | `ChrEv_0070_008_01` (`{progress:7}>=60`) | `2110` Zoldaad Capital (`Zoldaad`) | `2110-2114` Zoldaad Capital, `2101`/`2102` Downtown Zoldaad, `3160` Zoldaad Castle (battle `9096`) | `Zoldaad` |
 | `Q07` (`ChrEv_0080`) | Mysidia, Ever Blooming | Sakura (`12055` Amulet of Magic Absorption) | `ChrEv_0080_006_01` (`{progress:8}>=60`) | `2130` Mysidia (`Mysidia`) | `2130` Mysidia, `3190` Arcane Library, `3200` Tower of Mysidia (battle `9097`) | `Mysidia` |
+
+## 7. Pacing of default seeds (round 168)
+
+60 default seeds (random continent, two random starting members, on foot, `shuffle_visions` on), filled and played through by spheres, the same 60 again without round 167's Vision rule. "Done" is how many of the seed's locations (about 620) the player can have taken before the boss comes into logic. Medians, with the middle half of the seeds in brackets:
+
+| | Without the Vision rule | With it |
+|---|---|---|
+| First tier B boss | 11% done (9 to 23%) | 16% done (9 to 24%) |
+| Visions held then | 4 (2 to 6), as few as 1 | 5 (3 to 7), never under 3 |
+| First tier C boss | 36% done (26 to 46%) | the same |
+| First tier D boss, Behemoth and the goal | 50% done (46 to 62%) | the same |
+| Visions held at tier D | 14 (11 to 17), as few as 3 | 14 (11 to 17), as few as 6 |
+
+- The rule moved the first tier B boss later in 9 of the 60 seeds, by up to 17 points, and earlier in none. Before it, 16 of the 60 seeds had a tier B boss in logic with fewer than 3 Visions.
+- Tiers C and D did not move: party members and continents come later than the Visions those tiers ask for.
+- The third Vision comes at a median 9% done, the fifth at 19%.
+- The first tier B bosses are most often Alluvion (Water Shrine), Liquid Thunder, Guardian and Gogmagog Cave. The first tier D is most often Dante, or a cave master (Tartarosaurus, Catacumba, Titanoraidos). Behemoth comes into logic with the rest of tier D, at the same point.
+
+Made with a test run in the scratch Archipelago copy (`get_spheres`, round 168). The two runs fill differently, so a seed is not the same seed in both.
