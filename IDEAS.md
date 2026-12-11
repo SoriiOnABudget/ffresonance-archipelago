@@ -126,7 +126,7 @@ Boss fights as checks (all 72 bosses, including story bosses, cave masters, opti
 
 **Idea:** party member abilities (Fire, Provoke, etc.) are locked until found in the multiworld. When characters level up and would normal get one or more abilities on that level, instead we would send checks to the server.
 
-**Deferred to the 1.1 line (was v0.35.0) (the user, 2026-11-30),** with 30 and 45: hundreds of locations need a filler design first ([docs/roadmap.md](docs/roadmap.md)).
+**Deferred to the 1.1 line (was v0.35.0) (the user, 2026-11-30),** with 30 and 45, for want of a filler design. The 2026-12-10 survey below shows party skills need none: each level location brings its own skill item. Party skills, vanilla, are planned for 1.1 ([docs/roadmap.md](docs/roadmap.md)).
 
 **The user, round 133:** when abilities are shuffled, Lid's six Mechabo skills (from the Mechabo quests' rows' `AbilitySettings`) go in the pool too.
 
@@ -156,6 +156,12 @@ Vision awakening. `DT_VisionAwakeningMasteryData` has 4 rows per Vision (levels 
 
 Per-character synchro (the "Clive, Lasswell, MRP 2" layer). Each `visionList` entry has `synchroPoints`, keyed by party member (`G.VISION_SYNCHRO_KEYS`). `DT_VisionSynchroMasteryData` has 10 levels per Vision (0 to 9). The usual thresholds are 10, 35, 95, 195, 395, 695 and 1195 points, and some Visions differ. Over the 26 Visions the levels give 130 stat bonuses, 92 passives, 38 actives and 26 Master Skills. All of it per member would be about 1,870 locations, most of them grinding. Scope it down: only the 26 Master Skill levels, or the first member to reach each level. To find out: whether a Master Skill stays on the member when the Vision is taken off.
 
+**Decided with the user (2026-12-11), for the 1.1 line:**
+- Limit Bursts are never shuffled, in either mode: each member keeps their own. Every other skill is shuffled, the level 1 spells too.
+- A yaml option sets a level cutoff. A skill learned past it is not a location, and the member learns it as in the base game. The highest useful cutoff is the highest level any member learns a skill at (61), which shuffles them all.
+- A yaml option picks one item per skill or progressive skills (each member's next skill in level order), as other Archipelago worlds do.
+- With Limit Bursts out, chaos mode loses its biggest animation risk. Other member-named skills (Fina's Pray, `フィーナ_AB小_いのり`) still need the animation probe, or chaos leaves them with their member.
+
 **Suggested order:**
 1. Party skills, vanilla.
 2. The animation probe, then chaos.
@@ -184,6 +190,22 @@ Along the same lines, I would also want an option for players to start with all 
   * what happens if you enter a battle with all party members in death status?
 * What happens if the player is in a cutscene or shopping?
 
+**A contributor's pull request (2026-12-11, [wrjones104/ffresonance-archipelago#1](https://github.com/wrjones104/ffresonance-archipelago/pull/1)), under review.** A `death_link` option and protocol 3 of the bridge (`cfg deathlink`, `death` lines, `ap_death_in.txt`). A wipe in a battle sends one. One received in a battle sets every party member's HP to 0, and the game ends the battle with its game over screen (Retry, Load, Return to Title). One received outside a battle is ignored. The game has no setter for battle HP that they found, so the PR scans `CPP_BtlUnitParameter` for ints equal to each member's HP and writes 0 at every match (three copies, `0x10C`, `0x434`, `0x5AC`). A lowered HP came back on the next action, so only 0 is used. Review points: the scan also matches max HP when everyone is at full HP; `G.BattleParty()` runs twice a tick in battle; it ignores the user's field design; it branched before 1.0.0.
+
+**Off-line survey (2026-12-11):**
+- The save keeps each member's field HP: `SaveData_UnitParameter.HitPoint`, a reflected int in `unitParameterList`, which the mod already writes at the new start (`game.lua`, the `HitPoint` 200 row). There is no KO field; a KO is HP 0. Rows with `IsRecover` (recovery points) refill it, so field HP carries from battle to battle.
+- The exe has setters that are not debug calls: `SetPlayableUnitHitPoint`, `AddPlayableUnitHitPoint`, `SetSaveDataUnitHitPoint`, `GetSaveDataUnitHitPoint`, `SetGuestUnitHitPoint`. Likely on `CPP_BFL_Unit`, beside `SetPlayableUnitExperience` (`G.SetUnitLevel`). Signatures to take with `ffrap_functions CPP_BFL_Unit`.
+- The debug battle calls are in the exe too: `DBG_ForceDeathInUnitDM`, `DBG_ForceRevivalInUnitDM`, `DBG_SetUnitHitPointSelectedInUnitDM`. They work on the unit selected in the debug menu, and a shipping build may have emptied them.
+- **The game has a field game over.** Talk rows have `IsGameOver` (and `IsEndBattle`, `IsRecover`). `C02_CountDown_GameOver_02` (`DT_TalkEventData_Chapter02`, the Mobliz countdown failure) sets it, and the mod can play a row with `CPP_BFL_TalkEvent:PlayEvent`, as it does for Lazarov. A copy of that row with no scene of its own would be the game's own game over, on any map.
+- The game over menu (`DT_Btl_Gameover_Command`) has Retry (`RestartBattle`), Load and Return to Title. `EGameoverFunctionType` also has `ContinueBattle` and `Continue`, not in the table.
+
+**Ways to apply a received DeathLink outside a battle (to choose after the probe):**
+1. The party falls on the field (the user's idea): each party member's field HP to 0, by `SetPlayableUnitHitPoint` or the save row. The player has to heal or reach a recovery point before the next fight. To find out: what the field menus show, whether the next battle starts with the party down and loses at once, and what Retry then restores.
+2. A field game over: a mod row copied from `C02_CountDown_GameOver_02`. The game's own screen, but the autosave on each map change makes it cheap (the contributor found the same).
+3. Bank it and lose the next battle, with the PR's battle path.
+
+**The probe (off by default, behind `ffrap_deathlink`, each step logged before it runs):** the `CPP_BFL_Unit` signatures; set one member's field HP, then all; open the menu; walk into a battle; play the copied game over row on the field. In a battle: whether `SetPlayableUnitHitPoint` or the save row reaches the battle unit, and whether a debug call does anything, as a way around the memory scan.
+
 ## 45. Quest second rewards, and stat bonuses as items
 
 **From the user, 2026-11-19 (round 97).** A quest with two rewards gives both as Archipelago items, to make quests worth doing. Leave out the stat bonuses, unless they can be items too.
@@ -201,7 +223,7 @@ Along the same lines, I would also want an option for players to start with all 
 **Research:** I believe most custom visions are created with https://github.com/FFBE-JP-Translation/FFR-Vision-Studio, though I'm sure there are other methods. An example of a custom vision mod: https://www.nexusmods.com/finalfantasyresonance/mods/321
 ## 47. A PopTracker pack
 
-**From the user and a tester, 2026-11-22.** [PopTracker](http://poptracker.github.io/) is a map-based tracker with Archipelago auto-tracking. Players like it for the overview a map gives. On the list, not a priority ([docs/roadmap.md](docs/roadmap.md), milestone 4).
+**From the user and a tester, 2026-11-22.** [PopTracker](http://poptracker.github.io/) is a map-based tracker with Archipelago auto-tracking. Players like it for the overview a map gives. On the list, not a priority ([docs/roadmap.md](docs/roadmap.md), milestone 5).
 
 **Known so far (PopTracker's PACKS.md and AUTOTRACKING.md):**
 - A pack is a folder or zip: `manifest.json`, `scripts/init.lua`, JSON for items, locations, maps and layouts, and the images.
@@ -313,4 +335,10 @@ Along the same lines, I would also want an option for players to start with all 
 
 **What we know (round 135's survey, round 136's build):** `include_merchant_ships` makes ships 1 to 4 locations. Ship 5 (`GimEv_MerchantShip_05`, actor 207) sells a radar part, the High-Power Generator (27008), for 60,000 gil. Its flag is 949. It shows at story 8000, and only once the radar quest's counter (51) is at 23 or more, since it is a step of that quest (`quest_steps.tsv`). It was left out because of that radar step.
 
-**To do:** make it a location with the radar treasures, as the Magi-tenna's gift is. Logic would need the Airship and whatever brings the radar counter to 23. Check that the ship still shows on a seed's save when the counter is reached through received radar items, and that the stand-in sale does not hold the radar quest back.
+**To do:** make it a location with the radar treasures, as the Magi-tenna's gift is.
+
+## 71. Gear shuffled or progressive
+
+**Idea (the user, 2026-12-11):** as with skills (idea 28), a yaml option for gear: fully shuffled (today), or progressive, so a first chest cannot hold end-game gear. Progressive gear would come in tiers per slot or weapon type, each copy giving the next tier.
+
+**To find out:** how to group the gear into lines (weapon types, armor slots) and order each line (`data/game/` item stats), what to do with unique gear outside any line (Ribbons, quest rewards, Chamber of Arms awakenings), and how the boss tiers' gear needs change when gear comes in order. Logic would need the Airship and whatever brings the radar counter to 23. Check that the ship still shows on a seed's save when the counter is reached through received radar items, and that the stand-in sale does not hold the radar quest back.

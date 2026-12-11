@@ -16,7 +16,7 @@ An Archipelago implementation for Final Fantasy Resonance (UE 5.6, game module `
   - `docs/playtesting.md`: open in-game checks that still need testing, in `- [ ]` tick-box format.
   - `docs/playtesting_archive.md`: completed round results and past test plans.
   - `IDEAS.md`: numbered ideas and findings, with what is known and what to find out.
-  - `docs/roadmap.md`: the order to build the ideas in, and which go together.
+  - `docs/roadmap.md`: the order to build the ideas in, and which go together. Shipped milestones move to `docs/roadmap_archive.md`.
   - `docs/progression.md`: the game's chapters and gates.
   - `docs/logic.md`: the progression logic design (in progress).
   - `docs/open_world.md`: the open world design (the main direction since round 30): the cleared state, gates, enemy scaling.
