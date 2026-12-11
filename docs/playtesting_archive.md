@@ -2800,6 +2800,16 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 
 **Results (the user, 2026-12-11, mod 0d3c9a47):** passed. Talking to the receptionist, the menu's first battle shows the Archipelago item from the first frame, and every battle after it too. Nothing is left open for v0.34.0.
 
+## Round 175 (the user, 2026-12-11: end the battle after a DeathLink, idea 41; no build, mod 1.1.0 build 7d868546)
+
+**Results (the user, 2026-12-11, UE4SS v4.0.0, Jake and Rain against Mu, Basilisks and Diresaurs):**
+- Doom to a full wipe (`eai1 ActivateSkill 500710 unit1,unit2 true true`): ticked with no note, so the battle ended in defeat. A first try typed without the targets raised `UFunction expected 4 parameters, received 1`, and nothing ran.
+- Execution in the turn order (`... 503140 unit1,unit2 false false`): the enemy used it on its own turn and both members died, but the next turn opened the command menu for dead Rain (screenshot: Jake and Rain at 0 HP, both down, Rain's Attack/Skills/Defend/Items/Escape list up). `true false` did the same. So the timing was not the cause: the battle does not see these deaths as a wipe at all.
+- `ffrap_functions` on the battle classes: only `CPP_BFL_Battle` (46 functions, among them `IsUnitDead`, `GetBattleUnitListByRelation`, `EndBattle`, `SpawnUnitGroupDuringBattle`), `CPP_BtlInput` (input handlers: skip skill, pause menu, timeline, game speed, auto battle), `CPP_BtlCmdStack.GetCurrentCommand`, `CPP_BtlDelEventGameOver.OnExecuteGameOverEnd(pValue)` and `CPP_BtlManager.IsBonusAchieved` have any. The task classes (`CPP_BtlTaskCommand`, `CPP_BtlTaskBeginTurn`, `CPP_BtlTaskLose`, `CPP_BtlTaskEnd`), `CPP_BtlJobManager`, `CPP_BtlJobSkipAction` and `CPP_BtlUnitManager` have none. The checklist's markdown came along in the copied command (stray backticks and dashes read as class names): commands in a checklist now go in code blocks.
+- `ffrap_inspect CPP_BtlTaskCommand` with the menu open: the task lives under the game instance's `CPP_TaskManager`. It holds `m_pActionUnit`, `m_pPrevActionUnit`, a task state, and `m_UnitDeadStateList`, a map of unit unique id to dead (5 entries for 2 members and 3 enemies, all false). The dump gives its type: `TMap<int32, bool>`.
+
+**What it means:** the command step keeps its own record of who is dead, fed by events (`CPP_BtlDelEventUnit.OnExecuteUpdateDeadState`, most likely). A death by damage, or Doom's death during the doomed member's own action, sends that event. Execution's instant death on a member who is not acting apparently does not, so the battle hands the next turn to a dead member. Next: watch those events for a normal death, a Doom death and an Execution death, and compare.
+
 ## Round 174 (the user, 2026-12-11: death skills in a battle, idea 41; built: mod 1.1.0 build 7d868546)
 
 **Built:** `ffrap_dlprobe call` with the enemies (`enemyN`, `eparamN`, `eaiN`), each unit's AI (`aiN`) and lists (`unit1,unit2`); `party` lists the enemies; signatures name array elements and object classes.
