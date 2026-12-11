@@ -10374,7 +10374,9 @@ function G.DLProbeUids(out)
         local unit, dead
         pcall(function() unit = Int(lib:GetUnitIdByUniqueId(uid)) end)
         pcall(function() dead = lib:IsUnitDead(uid) end)
-        if unit and unit > 0 then out(string.format("uid %d: unit %d, dead %s", uid, unit, tostring(dead))) end
+        if (unit and unit > 0) or dead == true then
+            out(string.format("uid %d: unit %s, dead %s", uid, tostring(unit), tostring(dead)))
+        end
     end
     local sel
     pcall(function() sel = Int(lib:GetUnitUniqueIdInCommandSselect()) end)
@@ -10442,6 +10444,143 @@ function G.DLProbeSendDead(uids, say)
             lines[#lines + 1] = "uid " .. uid .. ": " .. (ok and "sent" or ("raised: " .. tostring(r)))
         end
     end
+    return lines
+end
+
+-- Round 178. Sending the dead state update did nothing: the battle had sent it itself, for both
+-- members, after Execution (round 177). Defend picked on the dead member's menu ends the battle
+-- (round 176), so the next try decides a command in code. A decided command goes to
+-- CPP_BtlDelEventCmd.OnExecuteDecideCommand as a CPP_BtlCmdDecideDelegateVal; the handler keeps the
+-- last one in m_pCmdValue. The watch copies each into Lua, and decide sends the last player's one
+-- again for another unit.
+P.decideWatch = { on = false, hooked = false, lines = 0, max = 100, last = nil, ours = false }
+
+function P.IntList(arr)
+    local list = {}
+    pcall(function() arr:ForEach(function(_, e) list[#list + 1] = Int(e:get()) end) end)
+    return list
+end
+
+-- A Lua copy of a CPP_BtlCmdDecideDelegateVal: its fields, each decide data and each action key.
+function P.ReadDecide(v)
+    local c = { data = {}, keys = {} }
+    pcall(function() c.cmdType = Int(v.CmdType) end)
+    pcall(function() c.notConsume = v.isNotConsume end)
+    pcall(function() c.calcOrder = v.doCalcOrder end)
+    pcall(function() c.command = Int(v.CommandId) end)
+    pcall(function() c.tag = v.m_Tag.TagName:ToString() end)
+    pcall(function()
+        v.cmdDecideDataList:ForEach(function(_, e)
+            local d, x = {}, e:get()
+            pcall(function() d.action = Int(x.actionId) end)
+            pcall(function() d.actor = Int(x.actionUnitUniqueId) end)
+            d.targets = P.IntList(x.targetUnitUniqueIdList)
+            d.params = P.IntList(x.ParameterList)
+            pcall(function() d.item = x.isUseItem end)
+            pcall(function() d.all = x.IsAll end)
+            pcall(function() d.parent = { cat = Int(x.ParentActionKey.Category), id = Int(x.ParentActionKey.ID) } end)
+            c.data[#c.data + 1] = d
+        end)
+    end)
+    pcall(function()
+        v.actionKeys:ForEach(function(_, e)
+            local k = e:get()
+            c.keys[#c.keys + 1] = { cat = Int(k.Category), id = Int(k.ID) }
+        end)
+    end)
+    return c
+end
+
+function P.DecideText(c)
+    local data, keys = {}, {}
+    for _, d in ipairs(c.data) do
+        data[#data + 1] = string.format("action %s by %s on [%s] params [%s] item %s all %s parent %s",
+            tostring(d.action), tostring(d.actor), table.concat(d.targets, ","), table.concat(d.params, ","),
+            tostring(d.item), tostring(d.all), d.parent and (tostring(d.parent.cat) .. ":" .. tostring(d.parent.id)) or "nil")
+    end
+    for _, k in ipairs(c.keys) do keys[#keys + 1] = tostring(k.cat) .. ":" .. tostring(k.id) end
+    return string.format("type %s, command %s, notConsume %s, calcOrder %s, tag %s; data: %s; keys [%s]",
+        tostring(c.cmdType), tostring(c.command), tostring(c.notConsume), tostring(c.calcOrder), tostring(c.tag),
+        #data > 0 and table.concat(data, " | ") or "none", table.concat(keys, ","))
+end
+
+-- Logs each decided command through say and keeps the last one the player decided (not ours).
+function G.DLProbeWatchDecide(on, say)
+    local w = P.decideWatch
+    w.on, w.lines, w.say = on, 0, say
+    if not on or w.hooked then return on and "decide watch on" or "decide watch off" end
+    local ok, err = pcall(function()
+        RegisterHook("/Script/mucha.CPP_BtlDelEventCmd:OnExecuteDecideCommand", function(_, value)
+            if not w.on then return end
+            local v
+            pcall(function() v = value:get() end)
+            if not v then return end
+            local c = P.ReadDecide(v)
+            if not w.ours then w.last = c end
+            if w.lines < w.max then
+                w.lines = w.lines + 1
+                w.say((w.ours and "decide (ours) " or "decide ") .. P.DecideText(c))
+            end
+        end)
+    end)
+    w.hooked = ok
+    return ok and "decide watch on" or ("could not hook: " .. tostring(err))
+end
+
+-- The last decided command again, for unit `uid` (the command select uid when nil): each decide
+-- data's actor becomes uid, and a target list that held only the old actor holds uid. Uses the
+-- handler's own m_pCmdValue, else a new value. Each step is logged before it runs.
+function G.DLProbeDecide(uid, say)
+    local last = P.decideWatch.last
+    if not last then return { "no decided command seen yet: turn decidewatch on and pick a command" } end
+    local lib = Lib("CPP_BFL_Battle")
+    if uid == nil and lib then pcall(function() uid = Int(lib:GetUnitUniqueIdInCommandSselect()) end) end
+    if uid == nil then return { "no unit: give a unique id" } end
+    local target = G.DLProbeLive("CPP_BtlDelEventCmd")
+    if not target then return { "no live CPP_BtlDelEventCmd (not in a battle?)" } end
+    local val
+    pcall(function() val = target.m_pCmdValue end)
+    if val and Alive(val) then
+        say("reuse m_pCmdValue " .. tostring(G.PathOf(val)) .. ": " .. P.DecideText(P.ReadDecide(val)))
+    else
+        local cls = StaticFindObject("/Script/mucha.CPP_BtlCmdDecideDelegateVal")
+        if not (cls and cls:IsValid()) then return { "no class CPP_BtlCmdDecideDelegateVal" } end
+        P.decideMade = (P.decideMade or 0) + 1
+        say("make CPP_BtlCmdDecideDelegateVal")
+        local okNew, err = pcall(function()
+            val = StaticConstructObject(cls, target, FName("FFRAP_DecideVal_" .. P.decideMade))
+        end)
+        if not (okNew and val and Alive(val)) then return { "could not make the value: " .. tostring(err) } end
+    end
+    local lines = {}
+    local function step(name, f)
+        say("write " .. name)
+        local ok, err = pcall(f)
+        if not ok then lines[#lines + 1] = name .. " raised: " .. tostring(err) end
+    end
+    step("CmdType", function() val.CmdType = last.cmdType end)
+    step("isNotConsume", function() val.isNotConsume = last.notConsume end)
+    step("doCalcOrder", function() val.doCalcOrder = last.calcOrder end)
+    step("CommandId", function() val.CommandId = last.command end)
+    if last.tag and last.tag ~= "None" then step("m_Tag", function() val.m_Tag.TagName = FName(last.tag) end) end
+    local data = {}
+    for _, d in ipairs(last.data) do
+        local targets = d.targets
+        if #targets == 1 and targets[1] == d.actor then targets = { uid } end
+        data[#data + 1] = { actionId = d.action, actionUnitUniqueId = uid, targetUnitUniqueIdList = targets,
+            ParameterList = d.params, isUseItem = d.item, IsAll = d.all,
+            ParentActionKey = d.parent and { Category = d.parent.cat, ID = d.parent.id } or nil }
+    end
+    local keys = {}
+    for _, k in ipairs(last.keys) do keys[#keys + 1] = { Category = k.cat, ID = k.id } end
+    step("cmdDecideDataList", function() val.cmdDecideDataList = data end)
+    step("actionKeys", function() val.actionKeys = keys end)
+    say("now " .. P.DecideText(P.ReadDecide(val)))
+    say("OnExecuteDecideCommand for uid " .. uid)
+    P.decideWatch.ours = true
+    local ok, r = pcall(function() target:OnExecuteDecideCommand(val) end)
+    P.decideWatch.ours = false
+    lines[#lines + 1] = "uid " .. uid .. ": " .. (ok and "decided" or ("raised: " .. tostring(r)))
     return lines
 end
 end

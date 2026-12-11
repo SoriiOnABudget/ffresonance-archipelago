@@ -2800,6 +2800,19 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 
 **Results (the user, 2026-12-11, mod 0d3c9a47):** passed. Talking to the receptionist, the menu's first battle shows the Archipelago item from the first frame, and every battle after it too. Nothing is left open for v0.34.0.
 
+## Round 177 (the user, 2026-12-11: tell the battle the party is dead, idea 41; built: mod 1.1.0 build 6c308307)
+
+**Built:** `ffrap_dlprobe uids`, `deadwatch [off]` and `dead <uid,uid>` (round 177 in IDEAS.md idea 41).
+
+**Results (the user, 2026-12-11, UE4SS v4.0.0, a seed's save on map 1000, Jake and Rain against Sea Scorpions and Hornets, then Green Souls and Basilisks):**
+- The ids: uid 0 is Jake (1007), uid 1 is Rain (1001), and the enemies follow from 2. A dead unit drops out of `GetUnitIdByUniqueId`: an enemy killed in the first battle, and both members after Execution, no longer printed.
+- `deadwatch`: the battle sends a dead state update for every unit (0 to 5) as it starts, then after each action one for the actor and one for each unit it hit, all with the tag `Delegate.Battle.Unit.State.Update.Dead`.
+- Execution from enemy 1's AI on Jake's menu (`eai1 ActivateSkill 503140 unit1,unit2 true true`) ran at once: the enemy (uid 2) acted and the battle sent the update for uid 2, then for 0 and 1. So Execution's deaths do send the update. The menu still came up for dead Rain (command select uid 1).
+- `dead 0,1` made both values and sent them (the hook saw them, `uid 0: sent`, `uid 1: sent`), with no crash. The command select uid stayed 1, and the next line in the log is one more update for uid 1 seven seconds later, the Defend picked as before. Nothing in the log shows the update itself ending the battle.
+- The command task's dead list read all false throughout, even for the dead enemy and the dead members, and its `m_pActionUnit` read nil: the `CPP_BtlTaskCommand` the probe finds is not the one the battle is running.
+
+**What it means:** the dead state update is not what ends the battle: the battle sent it itself for both dead members, and then still asked the dead member for a command. The wipe check runs once a command is decided. Next: copy a real Defend as the game decides it (`OnExecuteDecideCommand`), and send it again for the dead member whose menu is up.
+
 ## Round 176 (the user, 2026-12-11: the battle's death events, idea 41; no build, mod 1.1.0 build 7d868546)
 
 **Results (the user, 2026-12-11, UE4SS v4.0.0, Jake and Rain against Sea Scorpions and Hornets):**

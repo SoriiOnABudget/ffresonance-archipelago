@@ -32,7 +32,7 @@
 --   ffrap_apmenu split on|off  the page's two tabs, Settings and Seed (on), or one (off)
 --   ffrap_apmenu seedrows command|heading  the Seed tab's lines as rows the cursor can take (the default) or headings
 --   ffrap_welcome              round 130: the welcome window, now (it opens by itself after a new start)
---   ffrap_dlprobe find|party|uids|deadwatch|dead <uids>|hp <n>|bfind|call <target> <fn> [args]  rounds 172-177: DeathLink probe (idea 41)
+--   ffrap_dlprobe find|party|uids|deadwatch|dead <uids>|decidewatch|decide [uid]|hp <n>|bfind|call <target> <fn> [args]  rounds 172-178: DeathLink probe (idea 41)
 --   ffrap_summonpopup on|off  round 148: close "You can now summon" with the espers as items (on)
 --   ffrap_shop [on|off|trace|instant [on|off]]  round 138: shop names (on); trace next; instant UI hooks (off)
 --   ffrap_cards [on|off]      round 128: the save cards' records, or their Archipelago line on or off
@@ -3418,6 +3418,8 @@ end)
 -- enemyN, eparamN, eaiN; round 174) or a class's live object. a,b is a list.
 -- Round 177: uids (each unique id, the command task's actor and dead list), deadwatch [off] (log
 -- each dead state update), dead <uid,uid> (send that update for those units).
+-- Round 178: decidewatch [off] (log each decided command), decide [uid] (the last one again, for
+-- that unit or the one whose menu is up).
 command("ffrap_dlprobe", function(p)
     local what = tostring(p and p[1] or ""):lower()
     local say = function(step) log("dlprobe: " .. step) end
@@ -3456,13 +3458,18 @@ command("ffrap_dlprobe", function(p)
         end
         report(game.DLProbeSendDead(uids, say))
         game.DLProbeUids(say)
+    elseif what == "decidewatch" then
+        say(game.DLProbeWatchDecide(tostring(p[2] or "on"):lower() ~= "off", say))
+    elseif what == "decide" then
+        report(game.DLProbeDecide(tonumber(p[2]), say))
+        game.DLProbeUids(say)
     elseif what == "call" and p[2] and p[3] then
         local words = {}
         for i = 4, #p do words[#words + 1] = tostring(p[i]) end
         say(game.DLProbeCall(tostring(p[2]), tostring(p[3]), words, say))
         game.DLProbeParty(say)
     else
-        notify("Usage: ffrap_dlprobe find | bfind | party | uids | deadwatch [off] | dead <uid,uid> | hp <n> [all|<unit id>] [save] | call <unitN|aiN|enemyN|eaiN|class> <function> [args]")
+        notify("Usage: ffrap_dlprobe find | bfind | party | uids | deadwatch [off] | dead <uid,uid> | decidewatch [off] | decide [uid] | hp <n> [all|<unit id>] [save] | call <unitN|aiN|enemyN|eaiN|class> <function> [args]")
         return
     end
     notify("DeathLink probe " .. what .. ": see the log")

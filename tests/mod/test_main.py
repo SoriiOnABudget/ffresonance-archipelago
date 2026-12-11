@@ -4356,4 +4356,19 @@ assert list(L.eval("G.dlDead").values()) == [0, 1], list(L.eval("G.dlDead").valu
 assert any("dlprobe: dead stub" in m for m in logged()), logged()
 L.execute('commands["ffrap_dlprobe"]("ffrap_dlprobe", {"dead", "x"})')
 assert len(L.eval("G.dlDead")) == 2, "no unique id: nothing is sent"
+# Round 178: `decide` takes an optional unique id; `decidewatch off` turns the watch off
+L.execute('''
+  G.dlDecide = {}
+  function G.DLProbeDecide(uid, say)
+    G.dlDecide[#G.dlDecide + 1] = tostring(uid)
+    return { "decide stub" }
+  end
+  function G.DLProbeWatchDecide(on, say) G.dlDecide[#G.dlDecide + 1] = "watch " .. tostring(on); return "watch stub" end
+''')
+L.execute('commands["ffrap_dlprobe"]("ffrap_dlprobe", {"decide"})')
+L.execute('commands["ffrap_dlprobe"]("ffrap_dlprobe", {"decide", "1"})')
+L.execute('commands["ffrap_dlprobe"]("ffrap_dlprobe", {"decidewatch"})')
+L.execute('commands["ffrap_dlprobe"]("ffrap_dlprobe", {"decidewatch", "OFF"})')
+assert list(L.eval("G.dlDecide").values()) == ["nil", "1", "watch true", "watch false"], list(L.eval("G.dlDecide").values())
+assert any("dlprobe: decide stub" in m for m in logged()), logged()
 print("dlprobe command: ok")
