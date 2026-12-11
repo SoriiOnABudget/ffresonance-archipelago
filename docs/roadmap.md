@@ -17,8 +17,7 @@ A contributor opened the first outside pull request on 2026-12-11: DeathLink ([w
 Planned 2026-12-11 with the user. The two do not touch each other, so they can be built and tested in the same tester builds.
 
 **DeathLink (41).** Built by a contributor in PR #1, under review. What the review settles:
-- How a received DeathLink is applied. The PR finds the HP by scanning memory and writes 0 there. We look for a game call first (the off-line survey in idea 41, and round 172's probe, `ffrap_dlprobe`).
-- What a DeathLink does outside a battle. The PR ignores it. The user wants the whole party to fall on the field. If the game cannot take that, the fallback is to bank it and lose the next battle, on the same queue as traps (20).
+- How a received DeathLink is applied. Round 172's probe found the game's own field HP setter (`SetPlayableUnitHitPoint`): the party can fall on the field, as the user wants, with no memory scan. In a battle the same call hangs the battle, so one received in a battle waits until it is over (idea 41's proposed design).
 - The rebase onto 1.0.0, and the 1.1.0 version bump.
 
 **Party skills, vanilla (28, step 1).** Each skill's level is a location, and the skill is an item. Decided with the user (2026-12-11): Limit Bursts stay with their member and are never shuffled; a yaml option sets a level cutoff (skills past it are learned as in the base game); a yaml option picks one item per skill or progressive skills. The logic work: level locations by tier, and boss capabilities counted from skill items, with a healing guarantee like `early_healing_vision`.

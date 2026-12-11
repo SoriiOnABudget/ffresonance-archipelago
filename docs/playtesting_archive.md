@@ -2799,3 +2799,16 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 - Nothing holds a class the mod loads, so it could be unloaded and loaded again, with a new `SetItemData` that has no hook. Once a second on the map, the class's address is checked; a class at another address, or one gone, is loaded and hooked again (`G.ArenaColorHook`).
 
 **Results (the user, 2026-12-11, mod 0d3c9a47):** passed. Talking to the receptionist, the menu's first battle shows the Archipelago item from the first frame, and every battle after it too. Nothing is left open for v0.34.0.
+
+## Round 172 (the user, 2026-12-11: the DeathLink probe, idea 41; built: mod 1.1.0 build f386c208, apworld unchanged but for the version)
+
+**Built:** `ffrap_dlprobe` (find, party, hp, debug, gameover), each step logged before it runs, to learn how a received DeathLink could put the party down without the PR's memory scan (IDEAS.md idea 41, PR #1).
+
+**Results (the user, 2026-12-11, on UE4SS v4.0.0, a seed's save on map 1000, party Jake 1007 and Rain 1001):**
+- `find`: `CPP_BFL_Unit.SetPlayableUnitHitPoint(UnitId, hp)` and `AddPlayableUnitHitPoint(UnitId, addHp)`; `CPP_BFL_SaveDataUnit.SetSaveDataUnitHitPoint(UnitId, HitPoint)` and `GetSaveDataUnitHitPoint(UnitId)`; the debug calls are on `CPP_DBG_BFL_Unit` (`DBG_SetUnitIdSelectedInUnitDM(UnitId)`, `DBG_ForceDeathInUnitDM()`, `DBG_ForceRevivalInUnitDM(hpRatio)`, `DBG_SetUnitHitPointSelectedInUnitDM(HitPoint)`).
+- `hp 1` on the field: the setter took for both, and the save row and the getter read 1 after it. The menu showed 1 HP.
+- `hp 0` on the field: the party is dead in the menu at once. Potions cannot be used on them; a Phoenix Down brings one back. A battle then starts with the party down and goes straight to "The party has fallen..." with Retry, Load and Return to Title. **Retry starts the same fight with the party still down**; Load is the way out.
+- `hp 0 1001` (Rain only): Rain started the next battle knocked out (`battle unit Rain: HP 0/270, dead true`).
+- **In a battle**, `hp 0` reached the battle units (`Jake: HP 0/190, dead true`), but the HP bars did not move, the command menu went away, and the battle never ended: a soft lock, left by loading a save from the system menu. The battle runs its defeat check only through its own damage.
+- `debug`: both calls returned with no error and nothing happened (HP unchanged in the save and the battle). The release build's debug calls are empty.
+- `gameover`: `C02_CountDown_GameOver_02` played its whole scene (the robots and guardians chase the party, then a "captured" line), the screen went blank, and the game loaded the last autosave. A talk row's `IsGameOver` is a reload of the autosave.

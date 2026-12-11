@@ -204,7 +204,16 @@ Along the same lines, I would also want an option for players to start with all 
 2. A field game over: a mod row copied from `C02_CountDown_GameOver_02`. The game's own screen, but the autosave on each map change makes it cheap (the contributor found the same).
 3. Bank it and lose the next battle, with the PR's battle path.
 
-**The probe (built in round 172, mod 1.1.0 build f386c208, to test; `ffrap_dlprobe`, each step logged before it runs):** the `CPP_BFL_Unit` signatures; set one member's field HP, then all; open the menu; walk into a battle; play the copied game over row on the field. In a battle: whether `SetPlayableUnitHitPoint` or the save row reaches the battle unit, and whether a debug call does anything, as a way around the memory scan.
+**Round 172's results (the user, mod build f386c208; full notes in the playtesting archive):**
+- `CPP_BFL_Unit:SetPlayableUnitHitPoint(UnitId, hp)` sets a member's field HP. At 0 the member is dead in the menu: Potions do nothing, a Phoenix Down brings them back.
+- A battle entered with the whole party at 0 goes straight to "The party has fallen..." (Retry, Load, Return to Title). Retry starts the same fight with the party still down; Load is the way out. One member at 0 starts the battle knocked out.
+- In a battle the setter reaches the battle units (HP 0, dead), but the bars stay, the command menu goes, and the battle never ends: a soft lock. Never set HP in a battle this way.
+- The debug calls (`CPP_DBG_BFL_Unit`) are empty in the release build.
+- `C02_CountDown_GameOver_02` plays its whole Mobliz scene, then loads the last autosave. Not usable.
+
+**Proposed design (to settle with the user):** a received DeathLink kills the party on the field with `SetPlayableUnitHitPoint`, at once when not in a battle (field, town, menu, shop, scene: it is only data). One received in a battle waits until the battle is over, then applies, so there is no memory scan and no battle soft lock. The player revives with Phoenix Downs, a recovery point or an inn, or fast travels to one; walking into a battle first is a game over. A wipe sends one DeathLink only when the party went into the battle alive, so a battle lost to a DeathLink sends nothing back (the PR already does this). Open: the battle party only, or every joined member, so swapping in a reserve is not a free way out.
+
+**The probe (built in round 172, mod 1.1.0 build f386c208, tested in round 172; `ffrap_dlprobe`, each step logged before it runs):** the `CPP_BFL_Unit` signatures; set one member's field HP, then all; open the menu; walk into a battle; play the copied game over row on the field. In a battle: whether `SetPlayableUnitHitPoint` or the save row reaches the battle unit, and whether a debug call does anything, as a way around the memory scan.
 
 ## 45. Quest second rewards, and stat bonuses as items
 
