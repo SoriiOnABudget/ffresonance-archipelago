@@ -4307,7 +4307,7 @@ assert any("fastskip: hold stub" in m for m in logged()), logged()
 print("fast skip: ok")
 
 
-# Round 172 (idea 41): ffrap_dlprobe. `hp` sets the party's field HP through game.lua and reads it
+# Rounds 172 and 173 (idea 41): ffrap_dlprobe. `hp` sets the party's field HP through game.lua and reads it
 # back; a unit id sets only that unit, and `save` picks the save row; a bad word prints the usage.
 L.execute(CAPTURE)
 L.execute('''
@@ -4329,4 +4329,17 @@ L.execute('G.dlSet = {}; commands["ffrap_dlprobe"]("ffrap_dlprobe", {"hp", "5", 
 assert list(L.eval("G.dlSet").values()) == ["1001 5 save", "1002 5 save"], list(L.eval("G.dlSet").values())
 L.execute('G.dlSet = {}; commands["ffrap_dlprobe"]("ffrap_dlprobe", {"hp"})')
 assert len(L.eval("G.dlSet")) == 0, "no value: nothing is set"
+# Round 173: `call` hands the target, the function and the rest of the words to game.lua
+L.execute('''
+  G.dlCalls = {}
+  function G.DLProbeCall(target, fn, words, say)
+    G.dlCalls[#G.dlCalls + 1] = target .. " " .. fn .. " " .. table.concat(words, ",")
+    return "call stub"
+  end
+''')
+L.execute('commands["ffrap_dlprobe"]("ffrap_dlprobe", {"call", "unit2", "AddContEffect", "1071", "unit1"})')
+assert list(L.eval("G.dlCalls").values()) == ["unit2 AddContEffect 1071,unit1"], list(L.eval("G.dlCalls").values())
+assert any("dlprobe: call stub" in m for m in logged()), logged()
+L.execute('commands["ffrap_dlprobe"]("ffrap_dlprobe", {"call", "unit2"})')
+assert len(L.eval("G.dlCalls")) == 1, "no function: nothing is called"
 print("dlprobe command: ok")

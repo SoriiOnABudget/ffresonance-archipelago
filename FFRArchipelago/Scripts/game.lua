@@ -10092,43 +10092,51 @@ function G.SkipHoldReport()
 end
 
 -- -------------------------------------------------------------------------------------------
--- DeathLink probe (idea 41, round 172): ffrap_dlprobe in main.lua. Nothing runs unless typed.
+-- DeathLink probe (idea 41, rounds 172 and 173): ffrap_dlprobe in main.lua. Nothing runs unless typed.
 -- -------------------------------------------------------------------------------------------
--- The off-line survey found HP setters in the exe, debug death calls, and a talk row that gives a
--- game over on the field (IsGameOver). The probe finds which class holds each call, reads the
--- party's HP from the save and from the battle units, and tries each way of setting it.
+-- Round 172 found the field HP setter (SetPlayableUnitHitPoint); in a battle it hangs the battle.
+-- Round 173 looks for a battle call that kills through the game's own path (a continuous effect
+-- such as Doom or instant death, damage, a skill, the dead state update, the game over): bfind
+-- names each call's classes and signatures, and call runs one on a party unit or a live object.
 do
 G.DL_PROBE = {
     calls = { "SetPlayableUnitHitPoint", "AddPlayableUnitHitPoint", "SetSaveDataUnitHitPoint",
-        "GetSaveDataUnitHitPoint", "DBG_SetUnitIdSelectedInUnitDM", "DBG_ForceDeathInUnitDM",
-        "DBG_ForceRevivalInUnitDM", "DBG_SetUnitHitPointSelectedInUnitDM" },
-    gameOverRow = "C02_CountDown_GameOver_02",
-    owners = nil,   -- call name -> the /Script/mucha class that has it, from one walk
+        "GetSaveDataUnitHitPoint" },
+    battleCalls = { "AddContEffect", "AddContEffectRandom", "CreateContEffect", "AddEffect",
+        "AddStatusConditionRegist", "AddRandStatusCondition", "CureStatusCondition", "DealDamage",
+        "DealRegistDamage", "AppendDamage", "ActivateSkill", "SetCounterSkillId", "OnExecuteUpdateDeadState",
+        "UnitDead", "IsUnitDead", "OnDefeat", "PlayDeathAnim", "HandleBeginGameOver", "GameOver",
+        "IsGameOver", "BattleEnd", "EndBattle", "ForceEnd", "Lose" },
+    found = {},     -- a call list -> { call name -> { { name = class, path = class path }, ... } }, one walk each
 }
 local P = G.DL_PROBE
 
-local function Owners()
-    if P.owners then return P.owners end
+-- Every game class (/Script/mucha, or a Blueprint under /Game) that has a function named in `names`.
+local function OwnersOf(names)
+    if P.found[names] then return P.found[names] end
     local want, owners = {}, {}
-    for _, name in ipairs(P.calls) do want[name] = true end
+    for _, name in ipairs(names) do want[name] = true end
     pcall(function()
         ForEachUObject(function(obj)
             if not Alive(obj) then return end
             local kind, full
             pcall(function() kind = obj:GetClass():GetFName():ToString() end)
-            if kind ~= "Class" then return end
+            if kind ~= "Class" and kind ~= "BlueprintGeneratedClass" then return end
             pcall(function() full = obj:GetFullName() end)
-            if not (full and full:find(" /Script/mucha.", 1, true)) then return end
-            local owner = obj:GetFName():ToString()
+            if not (full and (full:find(" /Script/mucha.", 1, true) or full:find(" /Game/", 1, true))) then return end
+            local owner = { name = obj:GetFName():ToString(), path = full:match("^%S+ (.+)$") }
             pcall(function()
                 obj:ForEachFunction(function(fn)
                     local name = fn:GetFName():ToString()
-                    if want[name] and not owners[name] then owners[name] = owner end
+                    if want[name] then
+                        owners[name] = owners[name] or {}
+                        table.insert(owners[name], owner)
+                    end
                 end)
             end)
         end)
     end)
-    P.owners = owners
+    P.found[names] = owners
     return owners
 end
 
@@ -10138,37 +10146,78 @@ local function ArgText(args)
     return table.concat(parts, ", ")
 end
 
+-- A value a call handed back, as text: a number, a flag, or an object's path.
+local function ResultText(r)
+    local n = Int(r)
+    if n then return tostring(n) end
+    if r == nil or type(r) == "boolean" or type(r) == "string" then return tostring(r) end
+    return G.PathOf(r) or tostring(r)
+end
+
 -- Calls a library function on its owner's default object. say(step) runs before the call.
 local function CallLib(name, args, say)
-    local owner = Owners()[name]
+    local owner = (OwnersOf(P.calls)[name] or {})[1]
     if not owner then return false, name .. ": no class has it" end
-    local lib = Lib(owner)
-    if not lib then return false, name .. ": no default object of " .. owner end
-    say("call " .. owner .. ":" .. name .. "(" .. ArgText(args) .. ")")
+    local lib = Lib(owner.name)
+    if not lib then return false, name .. ": no default object of " .. owner.name end
+    say("call " .. owner.name .. ":" .. name .. "(" .. ArgText(args) .. ")")
     local ok, r = pcall(function() return lib[name](lib, table.unpack(args)) end)
     if not ok then return false, name .. " raised: " .. tostring(r) end
     return true, Int(r) or r
 end
 
--- Each call's class and signature, through out(line).
-function G.DLProbeFind(out)
-    local owners = Owners()
-    for _, name in ipairs(P.calls) do
-        local owner = owners[name]
-        local cls = owner and StaticFindObject("/Script/mucha." .. owner)
-        if cls and cls:IsValid() then
+-- Each call's classes and signatures, through out(line). With `live`, whether each class has an
+-- object in the level now (a function library's default object does not count).
+local function ListOwners(names, out, live)
+    local owners = OwnersOf(names)
+    for _, name in ipairs(names) do
+        if not owners[name] then out(name .. ": no class has it") end
+        for _, owner in ipairs(owners[name] or {}) do
+            local cls = StaticFindObject(owner.path)
             local wrote = false
-            FunctionLines(cls, owner, function(line)
-                if line:find("." .. name .. "(", 1, true) then
-                    out(line)
-                    wrote = true
-                end
-            end)
-            if not wrote then out(name .. ": in " .. owner .. ", no signature read") end
-        else
-            out(name .. ": no class has it")
+            if cls and cls:IsValid() then
+                FunctionLines(cls, owner.name, function(line)
+                    if line:find("." .. name .. "(", 1, true) then
+                        out(line)
+                        wrote = true
+                    end
+                end)
+            end
+            if not wrote then out(name .. ": in " .. owner.path .. ", no signature read") end
+            if live then
+                local obj = G.DLProbeLive(owner.name)
+                out("  " .. owner.name .. " now: " .. (obj and G.PathOf(obj) or "no live object"))
+            end
         end
     end
+end
+
+function G.DLProbeFind(out) ListOwners(P.calls, out, false) end
+function G.DLProbeBattleFind(out) ListOwners(P.battleCalls, out, true) end
+
+-- The first live object of a class that is not its default object or template, or nil.
+function G.DLProbeLive(className)
+    local ok, all = pcall(FindAllOf, className)
+    for _, o in ipairs(ok and all or {}) do
+        local template = false
+        pcall(function() template = o:HasAnyFlags(0x30) == true end)
+        if Alive(o) and not template then return o end
+    end
+    return nil
+end
+
+-- The party's units in the battle: { { unit = CPP_BtlUnit, param = its CPP_BtlUnitParameter }, ... }.
+function G.DLProbeBattleUnits()
+    local list = {}
+    local okAll, all = pcall(FindAllOf, "CPP_BtlUnit")
+    for _, u in ipairs(okAll and all or {}) do
+        local ai, aiClass, param
+        if Alive(u) then pcall(function() ai = u.m_pAI end) end
+        if ai and Alive(ai) then pcall(function() aiClass = ai:GetClass():GetFName():ToString() end) end
+        if aiClass == "CPP_BtlUnitAIFriendlies" then pcall(function() param = u.m_pUnitParameter end) end
+        if param and Alive(param) then list[#list + 1] = { unit = u, param = param } end
+    end
+    return list
 end
 
 -- The party's unit ids, from the save's party list.
@@ -10189,7 +10238,7 @@ function G.DLProbeParty(out)
         out("no save data")
         return
     end
-    local hasGetter = Owners().GetSaveDataUnitHitPoint ~= nil
+    local hasGetter = OwnersOf(P.calls).GetSaveDataUnitHitPoint ~= nil
     for _, id in ipairs(G.DLProbePartyIds()) do
         local entry, hp = UnitEntry(sd, id), nil
         if entry then pcall(function() hp = Int(entry.HitPoint) end) end
@@ -10204,24 +10253,16 @@ function G.DLProbeParty(out)
         out("on the field: no battle units read")
         return
     end
-    local okAll, all = pcall(FindAllOf, "CPP_BtlUnit")
-    local n = 0
-    for _, u in ipairs(okAll and all or {}) do
-        local ai, aiClass, param
-        if Alive(u) then pcall(function() ai = u.m_pAI end) end
-        if ai and Alive(ai) then pcall(function() aiClass = ai:GetClass():GetFName():ToString() end) end
-        if aiClass == "CPP_BtlUnitAIFriendlies" then pcall(function() param = u.m_pUnitParameter end) end
-        if param and Alive(param) then
-            local hp, max, dead, name
-            pcall(function() hp = Int(param:GetHitPoint()) end)
-            pcall(function() max = Int(param:GetMaxHitPoint()) end)
-            pcall(function() dead = param:IsDead() end)
-            pcall(function() name = param.UnitName:ToString() end)
-            n = n + 1
-            out(string.format("battle unit %s: HP %s/%s, dead %s", tostring(name), tostring(hp), tostring(max), tostring(dead)))
-        end
+    local units = G.DLProbeBattleUnits()
+    for i, m in ipairs(units) do
+        local hp, max, dead, name
+        pcall(function() hp = Int(m.param:GetHitPoint()) end)
+        pcall(function() max = Int(m.param:GetMaxHitPoint()) end)
+        pcall(function() dead = m.param:IsDead() end)
+        pcall(function() name = m.param.UnitName:ToString() end)
+        out(string.format("battle unit%d %s: HP %s/%s, dead %s", i, tostring(name), tostring(hp), tostring(max), tostring(dead)))
     end
-    if n == 0 then out("off the field, but no party battle units found") end
+    if #units == 0 then out("off the field, but no party battle units found") end
 end
 
 -- Sets field HP for `ids` to `hp`: by the game's setter, or with `how` "save" by the save row.
@@ -10235,34 +10276,53 @@ function G.DLProbeSetHp(ids, hp, how, say)
             lines[#lines + 1] = "unit " .. id .. ": save row " .. (entry and Put(entry, "HitPoint", hp) and "written" or "not written")
         else
             local ok, r = CallLib("SetPlayableUnitHitPoint", { id, hp }, say)
-            if not ok then ok, r = CallLib("SetPlayableUnitHitPoint", { id, hp, false }, say) end
             lines[#lines + 1] = "unit " .. id .. ": SetPlayableUnitHitPoint " .. (ok and ("ok, returned " .. tostring(r)) or tostring(r))
         end
     end
     return lines
 end
 
--- The debug menu's death call on one unit: select it, then force its death. Returns result lines.
-function G.DLProbeDebugDeath(id, say)
-    local lines = {}
-    local ok, r = CallLib("DBG_SetUnitIdSelectedInUnitDM", { id }, say)
-    lines[#lines + 1] = "select " .. id .. ": " .. (ok and ("ok, returned " .. tostring(r)) or tostring(r))
-    ok, r = CallLib("DBG_ForceDeathInUnitDM", {}, say)
-    if not ok then ok, r = CallLib("DBG_ForceDeathInUnitDM", { id }, say) end
-    lines[#lines + 1] = "force death: " .. (ok and ("ok, returned " .. tostring(r)) or tostring(r))
-    return lines
+-- A word of `ffrap_dlprobe call` as a value: unitN and paramN are the Nth party battle unit and its
+-- parameters, true and false are flags, name:X is an FName, a number is a number, else the text.
+local function ProbeValue(word, units)
+    local kind, n = word:match("^(%a+)(%d+)$")
+    n = tonumber(n)
+    if (kind == "unit" or kind == "param") and n then
+        local m = units[n]
+        if not m then return nil, "no party battle unit " .. n end
+        return m[kind]
+    end
+    if word == "true" or word == "false" then return word == "true" end
+    if word:sub(1, 5) == "name:" then return FName(word:sub(6)) end
+    return tonumber(word) or word
 end
 
--- Plays the Mobliz countdown's game over row as it is. Returns a result line.
-function G.DLProbeGameOver(say)
-    local lib = Lib("CPP_BFL_TalkEvent")
-    if not (lib and lib.PlayEvent) then return "no CPP_BFL_TalkEvent:PlayEvent" end
-    local playing = false
-    if lib.IsPlayingEvent then pcall(function() playing = lib:IsPlayingEvent() == true end) end
-    if playing then return "an event is playing; try again on the open field" end
-    say("PlayEvent " .. P.gameOverRow)
-    local ok, err = pcall(function() lib:PlayEvent(FName(P.gameOverRow), 0) end)
-    return ok and ("played " .. P.gameOverRow) or ("PlayEvent failed: " .. tostring(err))
+-- Calls `fn` on `target` with `words` as its arguments. The target is unitN or paramN, or a class
+-- name: its first live object, else its default object (for a function library). Returns a line.
+function G.DLProbeCall(target, fn, words, say)
+    local units = G.DLProbeBattleUnits()
+    local obj, why
+    if target:match("^%a+%d+$") then
+        obj, why = ProbeValue(target, units)
+    else
+        obj = G.DLProbeLive(target)
+        if not obj then
+            obj = Lib(target)
+            why = obj == nil and ("no live object or default object of " .. target) or nil
+            if obj then say(target .. ": no live object, using its default object") end
+        end
+    end
+    if not obj then return tostring(why) end
+    local args = {}
+    for i, word in ipairs(words) do
+        local v, bad = ProbeValue(word, units)
+        if bad then return bad end
+        args[i] = v
+    end
+    say("call " .. tostring(G.PathOf(obj) or target) .. ":" .. fn .. "(" .. table.concat(words, ", ") .. ")")
+    local ok, r = pcall(function() return obj[fn](obj, table.unpack(args)) end)
+    if not ok then return fn .. " raised: " .. tostring(r) end
+    return fn .. " returned " .. ResultText(r)
 end
 end
 

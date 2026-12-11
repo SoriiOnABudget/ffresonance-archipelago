@@ -32,7 +32,7 @@
 --   ffrap_apmenu split on|off  the page's two tabs, Settings and Seed (on), or one (off)
 --   ffrap_apmenu seedrows command|heading  the Seed tab's lines as rows the cursor can take (the default) or headings
 --   ffrap_welcome              round 130: the welcome window, now (it opens by itself after a new start)
---   ffrap_dlprobe find|party|hp <n> [all|<unit>] [save]|debug [unit]|gameover  round 172: DeathLink probe (idea 41)
+--   ffrap_dlprobe find|party|hp <n> [all|<unit>] [save]|bfind|call <target> <fn> [args]  rounds 172-173: DeathLink probe (idea 41)
 --   ffrap_summonpopup on|off  round 148: close "You can now summon" with the espers as items (on)
 --   ffrap_shop [on|off|trace|instant [on|off]]  round 138: shop names (on); trace next; instant UI hooks (off)
 --   ffrap_cards [on|off]      round 128: the save cards' records, or their Archipelago line on or off
@@ -3410,11 +3410,11 @@ command("ffrap_summonpopup", function(p)
     if what == "on" or what == "off" then game.SUMMON_POPUP.on = what == "on" end
     notify("Summon pop-ups and the arms note closed: " .. (game.SUMMON_POPUP.on and "on" or "off"))
 end)
--- Round 172 probe (idea 41): how a received DeathLink could put the party down. Each step is logged
--- before it runs. find: the HP and death calls' classes and signatures. party: the party's HP from the
--- save, the game's getter and the battle units. hp <n> [all|<unit>] [save]: set field HP by the
--- game's setter (or the save row). debug [unit]: the debug menu's death call. gameover: play the
--- Mobliz countdown's game over row.
+-- Rounds 172 and 173 probe (idea 41): how a received DeathLink could put the party down. Each step
+-- is logged before it runs. find: the HP calls' classes and signatures. party: the party's HP from
+-- the save, the game's getter and the battle units (unit1, unit2, ...). hp <n> [all|<unit>] [save]:
+-- set field HP by the game's setter (or the save row). bfind: the battle calls' classes, signatures
+-- and live objects. call <target> <fn> [args]: one call on unitN, paramN or a class's live object.
 command("ffrap_dlprobe", function(p)
     local what = tostring(p and p[1] or ""):lower()
     local say = function(step) log("dlprobe: " .. step) end
@@ -3425,6 +3425,8 @@ command("ffrap_dlprobe", function(p)
         .. ", map " .. tostring(game.CurrentMap()) .. (game.OnField() and ", on the field" or ", off the field"))
     if what == "find" then
         game.DLProbeFind(say)
+    elseif what == "bfind" then
+        game.DLProbeBattleFind(say)
     elseif what == "party" then
         game.DLProbeParty(say)
     elseif what == "hp" and tonumber(p[2]) then
@@ -3438,18 +3440,13 @@ command("ffrap_dlprobe", function(p)
         end
         report(game.DLProbeSetHp(ids, hp, how, say))
         game.DLProbeParty(say)
-    elseif what == "debug" then
-        local id = tonumber(p[2]) or game.DLProbePartyIds()[1]
-        if not id then
-            notify("DeathLink probe: no party unit")
-            return
-        end
-        report(game.DLProbeDebugDeath(id, say))
+    elseif what == "call" and p[2] and p[3] then
+        local words = {}
+        for i = 4, #p do words[#words + 1] = tostring(p[i]) end
+        say(game.DLProbeCall(tostring(p[2]), tostring(p[3]), words, say))
         game.DLProbeParty(say)
-    elseif what == "gameover" then
-        say(game.DLProbeGameOver(say))
     else
-        notify("Usage: ffrap_dlprobe find | party | hp <n> [all|<unit id>] [save] | debug [unit id] | gameover")
+        notify("Usage: ffrap_dlprobe find | bfind | party | hp <n> [all|<unit id>] [save] | call <unitN|paramN|class> <function> [args]")
         return
     end
     notify("DeathLink probe " .. what .. ": see the log")
