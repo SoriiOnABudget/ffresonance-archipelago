@@ -3410,11 +3410,12 @@ command("ffrap_summonpopup", function(p)
     if what == "on" or what == "off" then game.SUMMON_POPUP.on = what == "on" end
     notify("Summon pop-ups and the arms note closed: " .. (game.SUMMON_POPUP.on and "on" or "off"))
 end)
--- Rounds 172 and 173 probe (idea 41): how a received DeathLink could put the party down. Each step
+-- Rounds 172 to 174 probe (idea 41): how a received DeathLink could put the party down. Each step
 -- is logged before it runs. find: the HP calls' classes and signatures. party: the party's HP from
 -- the save, the game's getter and the battle units (unit1, unit2, ...). hp <n> [all|<unit>] [save]:
 -- set field HP by the game's setter (or the save row). bfind: the battle calls' classes, signatures
--- and live objects. call <target> <fn> [args]: one call on unitN, paramN or a class's live object.
+-- and live objects. call <target> <fn> [args]: one call on a battle unit (unitN, paramN, aiN, and
+-- enemyN, eparamN, eaiN; round 174) or a class's live object. a,b is a list.
 command("ffrap_dlprobe", function(p)
     local what = tostring(p and p[1] or ""):lower()
     local say = function(step) log("dlprobe: " .. step) end
@@ -3446,7 +3447,7 @@ command("ffrap_dlprobe", function(p)
         say(game.DLProbeCall(tostring(p[2]), tostring(p[3]), words, say))
         game.DLProbeParty(say)
     else
-        notify("Usage: ffrap_dlprobe find | bfind | party | hp <n> [all|<unit id>] [save] | call <unitN|paramN|class> <function> [args]")
+        notify("Usage: ffrap_dlprobe find | bfind | party | hp <n> [all|<unit id>] [save] | call <unitN|aiN|enemyN|eaiN|class> <function> [args]")
         return
     end
     notify("DeathLink probe " .. what .. ": see the log")

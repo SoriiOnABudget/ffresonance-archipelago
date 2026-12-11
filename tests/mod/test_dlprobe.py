@@ -1,7 +1,7 @@
-"""Rounds 172 and 173 (IDEAS.md idea 41): the DeathLink probe in game.lua against fake game classes.
+"""Rounds 172 to 174 (IDEAS.md idea 41): the DeathLink probe in game.lua against fake game classes.
 It finds which classes hold the HP calls and the battle calls, reads the party's HP from the save and
-the battle, sets field HP by the game's setter or the save row, and calls a function on a party
-battle unit or a live object with words turned into values."""
+the battle, sets field HP by the game's setter or the save row, and calls a function on a battle
+unit, its AI or a live object with words turned into values, lists among them."""
 import sys
 from pathlib import Path
 
@@ -14,6 +14,7 @@ SCRIPTS = str(paths.SCRIPTS).replace("\\", "/")
 RAIN, FINA, SAKURA = 1001, 1002, 1005
 RAIN_HP, FINA_HP, SAKURA_HP = 812, 640, 977
 DOOM_EFFECT = 1071
+VANISH = 501090   # kills its own user, ignoring resistance (effect 1357)
 BATTLE_MANAGER = "/Game/Battle/BP_BattleManager.Default__BP_BattleManager_C:Live"
 
 L = lua54.LuaRuntime(unpack_returned_tuples=True)
@@ -40,9 +41,12 @@ local function unit(id) for _, u in ipairs(units) do if u.UnitId == id then retu
 -- The game's classes: CPP_BFL_Unit has the HP setter and getter, CPP_BtlUnit and a Blueprint battle
 -- manager the battle calls (DealDamage on both).
 calls = {{}}
-local function param(name, kind)
-  return {{ GetFName = function() return fname(name) end,
-           GetClass = function() return {{ GetFName = function() return fname(kind) end }} end }}
+local function param(name, kind, inner)
+  local p = {{ GetFName = function() return fname(name) end,
+              GetClass = function() return {{ GetFName = function() return fname(kind) end }} end }}
+  if kind == "ObjectProperty" then function p:GetPropertyClass() return {{ GetFName = function() return fname(inner) end }} end end
+  if kind == "ArrayProperty" then function p:GetInner() return inner end end
+  return p
 end
 local function fn(name, params)
   return {{ GetFName = function() return fname(name) end,
@@ -60,7 +64,12 @@ local unitClass = class("Class", "/Script/mucha.CPP_BFL_Unit", "CPP_BFL_Unit", {
 }})
 local btlClass = class("Class", "/Script/mucha.CPP_BtlUnit", "CPP_BtlUnit", {{
   fn("DealDamage", {{ param("Damage", "IntProperty") }}),
-  fn("AddContEffect", {{ param("EffectId", "IntProperty"), param("Source", "ObjectProperty") }}),
+  fn("AddContEffect", {{ param("EffectId", "IntProperty"), param("Source", "ObjectProperty", "CPP_BtlUnit") }}),
+}})
+local aiClass = class("Class", "/Script/mucha.CPP_BtlUnitAI", "CPP_BtlUnitAI", {{
+  fn("ActivateSkill", {{ param("SkillId", "IntProperty"),
+    param("Targets", "ArrayProperty", param("Targets", "ObjectProperty", "CPP_BtlUnit")),
+    param("doCalcOrder", "BoolProperty"), param("isAddHead", "BoolProperty") }}),
 }})
 local bpClass = class("BlueprintGeneratedClass", "/Game/Battle/BP_BattleManager.BP_BattleManager_C",
   "BP_BattleManager_C", {{ fn("DealDamage", {{}}), fn("HandleBeginGameOver", {{}}) }})
@@ -75,11 +84,11 @@ local unitLib = live({{
 local battleLib = live({{ GetBattleState = function() return 7 end }})
 local objects = {{
   ["/Script/mucha.CPP_BFL_Unit"] = unitClass, ["/Script/mucha.CPP_BtlUnit"] = btlClass,
-  ["/Game/Battle/BP_BattleManager.BP_BattleManager_C"] = bpClass,
+  ["/Game/Battle/BP_BattleManager.BP_BattleManager_C"] = bpClass, ["/Script/mucha.CPP_BtlUnitAI"] = aiClass,
   ["/Script/mucha.Default__CPP_BFL_Unit"] = unitLib, ["/Script/mucha.Default__CPP_BFL_Battle"] = battleLib,
 }}
 walks = 0
-function ForEachUObject(f) walks = walks + 1 f(unitClass) f(btlClass) f(bpClass) f(engineClass) end
+function ForEachUObject(f) walks = walks + 1 f(unitClass) f(btlClass) f(bpClass) f(aiClass) f(engineClass) end
 function StaticFindObject(path) return objects[path] end
 
 -- The battle: Rain at full HP, Fina down, and an enemy that must not be listed.
@@ -88,8 +97,13 @@ local function btlUnit(ai, name, hp, max, dead)
   function p:GetHitPoint() return hp end
   function p:GetMaxHitPoint() return max end
   function p:IsDead() return dead end
-  local u = live({{ m_pAI = live({{ GetClass = function() return {{ GetFName = function() return fname(ai) end }} end }}),
-                   m_pUnitParameter = p }}, "/Battle/Unit_" .. name)
+  local brain = live({{ GetClass = function() return {{ GetFName = function() return fname(ai) end }} end }}, "/Battle/AI_" .. name)
+  function brain:ActivateSkill(id, targets, calcOrder, addHead)
+    local names = {{}}
+    for i, t in ipairs(targets) do names[i] = t:GetFullName():match("Unit_(%a+)") end
+    calls[#calls + 1] = name .. " uses " .. id .. " on " .. table.concat(names, "+") .. " " .. tostring(calcOrder) .. " " .. tostring(addHead)
+  end
+  local u = live({{ m_pAI = brain, m_pUnitParameter = p }}, "/Battle/Unit_" .. name)
   function u:AddContEffect(id, source)
     calls[#calls + 1] = "effect " .. id .. " on " .. name .. " from " .. source:GetFullName()
     return p
@@ -130,6 +144,8 @@ assert not any(line.startswith("Actor.") for line in found), "engine classes are
 assert "  BP_BattleManager_C now: " + BATTLE_MANAGER in found, "the live object, not the template"
 assert "  CPP_BtlUnit now: /Battle/Unit_Rain" in found, found
 assert "ForceEnd: no class has it" in found, found
+assert ("CPP_BtlUnitAI.ActivateSkill(SkillId: IntProperty, Targets: ArrayProperty<ObjectProperty<CPP_BtlUnit>>, "
+        "doCalcOrder: BoolProperty, isAddHead: BoolProperty)") in found, "arrays name their element, objects their class"
 assert L.eval("walks") == 2, "the battle calls take one walk of their own"
 print("ok  bfind: every class with a battle call, Blueprints too, and its live object")
 
@@ -141,8 +157,8 @@ L.execute("onField = false")
 party = lines("collect(G.DLProbeParty)")
 assert f"battle unit1 Rain: HP {RAIN_HP}/{RAIN_HP}, dead false" in party, party
 assert f"battle unit2 Fina: HP 0/{FINA_HP}, dead true" in party, party
-assert not any("Goblin" in line for line in party), "an enemy is not a party member"
-print("ok  party: the save's HP, the getter's, and the party's battle units only, numbered")
+assert party[-1] == "battle enemy1 Goblin: HP 90/90, dead false", "enemies are numbered apart from the party"
+print("ok  party: the save's HP, the getter's, and the battle's units, party and enemies numbered apart")
 
 result = lines(f"G.DLProbeSetHp({{ {RAIN}, {FINA} }}, 0, 'setter', say)")
 assert lines("calls") == [f"set {RAIN} 0", f"set {FINA} 0"], lines("calls")
@@ -160,6 +176,7 @@ assert line == "AddContEffect returned /Battle/Param_Fina", line
 assert lines("steps")[-1] == f"call /Battle/Unit_Fina:AddContEffect({DOOM_EFFECT}, unit1)", lines("steps")
 assert L.eval('G.DLProbeCall("unit1", "DealDamage", { "999" }, say)').startswith("DealDamage raised: ")
 assert L.eval('G.DLProbeCall("unit3", "DealDamage", {}, say)') == "no party battle unit 3"
+assert L.eval('G.DLProbeCall("eai2", "ActivateSkill", {}, say)') == "no enemy battle unit 2"
 assert L.eval('G.DLProbeCall("unit1", "AddContEffect", { "param9" }, say)') == "no party battle unit 9"
 print("ok  call: on a party unit, with numbers and other units as arguments; errors are reported")
 
@@ -169,3 +186,11 @@ assert L.eval('G.DLProbeCall("CPP_BFL_Battle", "GetBattleState", {}, say)') == "
 assert lines("steps")[-2] == "CPP_BFL_Battle: no live object, using its default object", lines("steps")
 assert L.eval('G.DLProbeCall("CPP_Nothing", "Foo", {}, say)') == "no live object or default object of CPP_Nothing"
 print("ok  call: on a class's live object, else its default object")
+
+L.execute("calls = {}")
+line = L.eval(f'G.DLProbeCall("ai1", "ActivateSkill", {{ "{VANISH}", "unit1,", "true", "true" }}, say)')
+assert line == "ActivateSkill returned nil" and lines("calls") == [f"Rain uses {VANISH} on Rain true true"], lines("calls")
+L.eval('G.DLProbeCall("eai1", "ActivateSkill", { "501620", "unit1,unit2", "false", "true" }, say)')
+assert lines("calls")[-1] == "Goblin uses 501620 on Rain+Fina false true", lines("calls")
+assert L.eval('G.DLProbeCall("eai1", "ActivateSkill", { "1", "unit1,unit7" }, say)') == "no party battle unit 7"
+print("ok  call: a unit's AI or an enemy's, with a list of targets")

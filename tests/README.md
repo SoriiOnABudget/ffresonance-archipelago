@@ -12,7 +12,7 @@ The runner runs every test and prints `ok`, `FAIL` (with the last lines of outpu
 |---|---|
 | `mod/test_main.py` | `main.lua` against a stub game module. Covers the item queue, checks, sessions, save linking, the per-save item count, the skip command, the title entry, the Archipelago new game, the item feed, the chest pop-up, the `ffrap_scale` options and the `ffrap_noland` commands. Each numbered section is one feature. |
 | `mod/test_game.py` | `game.lua` against fake UE4SS objects. Covers the save snapshot and `tools/snapdiff.py`, the probes, the title entry and its order, the version line and the logo, the item feed, the chest pop-up, enemy scaling and the no-landing boxes. |
-| `mod/test_dlprobe.py` | The DeathLink probe of rounds 172 and 173 (`ffrap_dlprobe`) against fake game classes: each HP and battle call's classes and signatures, the party's HP from the save and the battle, setting field HP, and `call` on a party unit or a live object. |
+| `mod/test_dlprobe.py` | The DeathLink probe of rounds 172 to 174 (`ffrap_dlprobe`) against fake game classes: each HP and battle call's classes and signatures (array elements and object classes too), the party's and enemies' HP, setting field HP, and `call` on a battle unit, its AI or a live object, with lists of targets. |
 | `mod/test_skip.py` | The prologue skip against a fake new-game save, and the new start against a fake start setting and `NewGame` row. |
 | `tools/test_gen_from_dump.py` | `tools/gen_from_dump.py` against a small fake dump: names, class defaults, map ids, and the `--check` report. |
 | `tools/test_crashstack.py` | `tools/crashstack.py`: a minidump read without the game, and the PDB chosen by the crashed UE4SS.dll's timestamp and size, or none. |

@@ -970,21 +970,28 @@ function G.Snapshot(out)
 end
 
 -- The functions of a /Script/mucha class, as "Class.Function(param: Kind, ...)" lines through
--- out(line). Struct parameters name their struct. Returns the number of functions, or nil when
--- the class is not found.
+-- out(line). Struct parameters name their struct, object parameters their class, and arrays their
+-- element (round 174). Returns the number of functions, or nil when the class is not found.
 local function FunctionLines(cls, label, out)
     local n = 0
+    local function kindOf(p)
+        local kind, inner = PropKind(p), nil
+        if kind == "StructProperty" then
+            pcall(function() inner = p:GetStruct():GetFName():ToString() end)
+        elseif kind == "ObjectProperty" then
+            pcall(function() inner = p:GetPropertyClass():GetFName():ToString() end)
+        elseif kind == "ArrayProperty" then
+            pcall(function() inner = kindOf(p:GetInner()) end)
+        end
+        return inner and (kind .. "<" .. inner .. ">") or kind
+    end
     pcall(function()
         cls:ForEachFunction(function(fn)
             n = n + 1
             local params = {}
             pcall(function()
                 fn:ForEachProperty(function(p)
-                    local kind = PropKind(p)
-                    if kind == "StructProperty" then
-                        pcall(function() kind = kind .. "<" .. p:GetStruct():GetFName():ToString() .. ">" end)
-                    end
-                    params[#params + 1] = p:GetFName():ToString() .. ": " .. kind
+                    params[#params + 1] = p:GetFName():ToString() .. ": " .. kindOf(p)
                 end)
             end)
             local name = "?"
@@ -10092,12 +10099,14 @@ function G.SkipHoldReport()
 end
 
 -- -------------------------------------------------------------------------------------------
--- DeathLink probe (idea 41, rounds 172 and 173): ffrap_dlprobe in main.lua. Nothing runs unless typed.
+-- DeathLink probe (idea 41, rounds 172 to 174): ffrap_dlprobe in main.lua. Nothing runs unless typed.
 -- -------------------------------------------------------------------------------------------
 -- Round 172 found the field HP setter (SetPlayableUnitHitPoint); in a battle it hangs the battle.
 -- Round 173 looks for a battle call that kills through the game's own path (a continuous effect
 -- such as Doom or instant death, damage, a skill, the dead state update, the game over): bfind
 -- names each call's classes and signatures, and call runs one on a party unit or a live object.
+-- Round 174: ActivateSkill is on each battle unit's AI (CPP_BtlUnitAI), so call also takes the
+-- enemies, each unit's AI and lists (a Targets array).
 do
 G.DL_PROBE = {
     calls = { "SetPlayableUnitHitPoint", "AddPlayableUnitHitPoint", "SetSaveDataUnitHitPoint",
@@ -10206,18 +10215,22 @@ function G.DLProbeLive(className)
     return nil
 end
 
--- The party's units in the battle: { { unit = CPP_BtlUnit, param = its CPP_BtlUnitParameter }, ... }.
+-- The battle's units: party and enemies, each a list of { unit = CPP_BtlUnit, param = its
+-- CPP_BtlUnitParameter, ai = its CPP_BtlUnitAI }. The party's AI is CPP_BtlUnitAIFriendlies.
 function G.DLProbeBattleUnits()
-    local list = {}
+    local party, enemies = {}, {}
     local okAll, all = pcall(FindAllOf, "CPP_BtlUnit")
     for _, u in ipairs(okAll and all or {}) do
         local ai, aiClass, param
         if Alive(u) then pcall(function() ai = u.m_pAI end) end
         if ai and Alive(ai) then pcall(function() aiClass = ai:GetClass():GetFName():ToString() end) end
-        if aiClass == "CPP_BtlUnitAIFriendlies" then pcall(function() param = u.m_pUnitParameter end) end
-        if param and Alive(param) then list[#list + 1] = { unit = u, param = param } end
+        if aiClass then pcall(function() param = u.m_pUnitParameter end) end
+        if param and Alive(param) then
+            local side = aiClass == "CPP_BtlUnitAIFriendlies" and party or enemies
+            side[#side + 1] = { unit = u, param = param, ai = ai }
+        end
     end
-    return list
+    return party, enemies
 end
 
 -- The party's unit ids, from the save's party list.
@@ -10253,16 +10266,18 @@ function G.DLProbeParty(out)
         out("on the field: no battle units read")
         return
     end
-    local units = G.DLProbeBattleUnits()
-    for i, m in ipairs(units) do
-        local hp, max, dead, name
-        pcall(function() hp = Int(m.param:GetHitPoint()) end)
-        pcall(function() max = Int(m.param:GetMaxHitPoint()) end)
-        pcall(function() dead = m.param:IsDead() end)
-        pcall(function() name = m.param.UnitName:ToString() end)
-        out(string.format("battle unit%d %s: HP %s/%s, dead %s", i, tostring(name), tostring(hp), tostring(max), tostring(dead)))
+    local party, enemies = G.DLProbeBattleUnits()
+    for _, side in ipairs({ { "unit", party }, { "enemy", enemies } }) do
+        for i, m in ipairs(side[2]) do
+            local hp, max, dead, name
+            pcall(function() hp = Int(m.param:GetHitPoint()) end)
+            pcall(function() max = Int(m.param:GetMaxHitPoint()) end)
+            pcall(function() dead = m.param:IsDead() end)
+            pcall(function() name = m.param.UnitName:ToString() end)
+            out(string.format("battle %s%d %s: HP %s/%s, dead %s", side[1], i, tostring(name), tostring(hp), tostring(max), tostring(dead)))
+        end
     end
-    if #units == 0 then out("off the field, but no party battle units found") end
+    if #party == 0 then out("off the field, but no party battle units found") end
 end
 
 -- Sets field HP for `ids` to `hp`: by the game's setter, or with `how` "save" by the save row.
@@ -10282,27 +10297,43 @@ function G.DLProbeSetHp(ids, hp, how, say)
     return lines
 end
 
--- A word of `ffrap_dlprobe call` as a value: unitN and paramN are the Nth party battle unit and its
--- parameters, true and false are flags, name:X is an FName, a number is a number, else the text.
+-- A word of `ffrap_dlprobe call` as a value. unitN, paramN and aiN are the Nth party battle unit,
+-- its parameters and its AI; enemyN, eparamN and eaiN the same for the Nth enemy. Words joined by
+-- commas are a list (an array argument; "unit1," is a list of one). true and false are flags,
+-- name:X is an FName, a number is a number, else the text.
+local UNIT_WORDS = { unit = { "party", "unit" }, param = { "party", "param" }, ai = { "party", "ai" },
+    enemy = { "enemies", "unit" }, eparam = { "enemies", "param" }, eai = { "enemies", "ai" } }
 local function ProbeValue(word, units)
+    if word:find(",", 1, true) then
+        local list = {}
+        for part in word:gmatch("[^,]+") do
+            local v, bad = ProbeValue(part, units)
+            if bad then return nil, bad end
+            list[#list + 1] = v
+        end
+        return list
+    end
     local kind, n = word:match("^(%a+)(%d+)$")
     n = tonumber(n)
-    if (kind == "unit" or kind == "param") and n then
-        local m = units[n]
-        if not m then return nil, "no party battle unit " .. n end
-        return m[kind]
+    local pick = kind and UNIT_WORDS[kind]
+    if pick and n then
+        local m = units[pick[1]][n]
+        if not m then return nil, "no " .. (pick[1] == "party" and "party" or "enemy") .. " battle unit " .. n end
+        return m[pick[2]]
     end
     if word == "true" or word == "false" then return word == "true" end
     if word:sub(1, 5) == "name:" then return FName(word:sub(6)) end
     return tonumber(word) or word
 end
 
--- Calls `fn` on `target` with `words` as its arguments. The target is unitN or paramN, or a class
--- name: its first live object, else its default object (for a function library). Returns a line.
+-- Calls `fn` on `target` with `words` as its arguments. The target is a unit word (unitN, eaiN, ...)
+-- or a class name: its first live object, else its default object (for a function library).
+-- Returns a line.
 function G.DLProbeCall(target, fn, words, say)
-    local units = G.DLProbeBattleUnits()
+    local units = {}
+    units.party, units.enemies = G.DLProbeBattleUnits()
     local obj, why
-    if target:match("^%a+%d+$") then
+    if UNIT_WORDS[target:match("^(%a+)%d+$") or ""] then
         obj, why = ProbeValue(target, units)
     else
         obj = G.DLProbeLive(target)

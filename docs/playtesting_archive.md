@@ -2800,6 +2800,22 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 
 **Results (the user, 2026-12-11, mod 0d3c9a47):** passed. Talking to the receptionist, the menu's first battle shows the Archipelago item from the first frame, and every battle after it too. Nothing is left open for v0.34.0.
 
+## Round 173 (the user, 2026-12-11: the DeathLink probe in a battle, idea 41; built: mod 1.1.0 build 80310583)
+
+**Built:** `ffrap_dlprobe bfind` (every class with one of the battle calls the exe names, its signature and its live object) and `ffrap_dlprobe call <target> <function> [args]`. `debug` and `gameover` were taken out.
+
+**Results (the user, 2026-12-11, on UE4SS v4.0.0, a seed's save on map 1000, in a battle with Jake and Rain):**
+- `bfind` found six of the 24 calls:
+  - `CPP_BtlUnitAI.ActivateSkill(SkillId, Targets: ArrayProperty, doCalcOrder, isAddHead)` and `SetCounterSkillId(skillIds)`. Each battle unit has its AI: the first live one was Jake's or Rain's `CPP_BtlUnitAIFriendlies`.
+  - `CPP_BFL_Skill.CreateContEffect(pActionParameter, pTargetParameter, EffectData: SKILL_EFFECT_DATA, SkillId, isPassive, isSchedule)`, a function library. It needs a whole effect row as a struct.
+  - `CPP_BtlDelEventUnit.OnExecuteUpdateDeadState(pValue: ObjectProperty)`, live under the battle manager (`CPP_BtlManager_...CPP_BtlDelEventUnit_...`).
+  - `CPP_BFL_Battle.IsUnitDead(UniqueID)` and `EndBattle()`.
+  - `CPP_UI_BattleSubsystem.HandleBeginGameOver(InValue: ObjectProperty)`, the battle UI's game over.
+- `AddContEffect`, `DealDamage`, `DealRegistDamage`, `AppendDamage`, `UnitDead`, `OnDefeat`, `PlayDeathAnim`, `GameOver` and the rest are names in the exe but not functions Lua can call.
+- `party` in the battle: Jake 181/190, Rain 152/270, as `unit1` and `unit2`.
+
+**What it means:** the way in is a skill. `ActivateSkill` is how a unit's AI acts, so the probe can have a unit (or an enemy) use one of the game's own death skills. The game has a skill made for this: 501090 "Vanish" (使用者即死) kills its own user through effect 1357, certain instant death that ignores resistance. 501620 is the same death on a target (Doom's countdown ends with it), 503140 "Execution" on a group, and 500710 is Doom. `Targets` is an array, so `call` needed lists, the enemies and each unit's AI: round 174.
+
 ## Round 172 (the user, 2026-12-11: the DeathLink probe, idea 41; built: mod 1.1.0 build f386c208, apworld unchanged but for the version)
 
 **Built:** `ffrap_dlprobe` (find, party, hp, debug, gameover), each step logged before it runs, to learn how a received DeathLink could put the party down without the PR's memory scan (IDEAS.md idea 41, PR #1).
