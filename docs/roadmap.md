@@ -17,7 +17,7 @@ A contributor opened the first outside pull request on 2026-12-11: DeathLink ([w
 Planned 2026-12-11 with the user. The two do not touch each other, so they can be built and tested in the same tester builds.
 
 **DeathLink (41).** Built by a contributor in PR #1, under review. What the review settles:
-- How a received DeathLink is applied. The PR finds the HP by scanning memory and writes 0 there. We look for a game call first (the off-line survey in idea 41).
+- How a received DeathLink is applied. The PR finds the HP by scanning memory and writes 0 there. We look for a game call first (the off-line survey in idea 41, and round 172's probe, `ffrap_dlprobe`).
 - What a DeathLink does outside a battle. The PR ignores it. The user wants the whole party to fall on the field. If the game cannot take that, the fallback is to bank it and lose the next battle, on the same queue as traps (20).
 - The rebase onto 1.0.0, and the 1.1.0 version bump.
 

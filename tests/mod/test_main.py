@@ -4305,3 +4305,28 @@ assert list(L.eval("G.skipWrites").values()) == [True, True, False, True, False]
 L.execute('G.ready = true; commands["ffrap_fastskip"]("ffrap_fastskip", {})')
 assert any("fastskip: hold stub" in m for m in logged()), logged()
 print("fast skip: ok")
+
+
+# Round 172 (idea 41): ffrap_dlprobe. `hp` sets the party's field HP through game.lua and reads it
+# back; a unit id sets only that unit, and `save` picks the save row; a bad word prints the usage.
+L.execute(CAPTURE)
+L.execute('''
+  G.dlSet = {}
+  function G.DLProbePartyIds() return { 1001, 1002 } end
+  function G.DLProbeSetHp(ids, hp, how, say)
+    for _, id in ipairs(ids) do G.dlSet[#G.dlSet + 1] = id .. " " .. hp .. " " .. how end
+    return { "set stub" }
+  end
+  function G.DLProbeParty(say) say("party stub") end
+''')
+L.execute('commands["ffrap_dlprobe"]("ffrap_dlprobe", {"hp", "0"})')
+assert list(L.eval("G.dlSet").values()) == ["1001 0 setter", "1002 0 setter"], list(L.eval("G.dlSet").values())
+assert any("dlprobe: hp on the seed's save" in m for m in logged()), logged()
+assert any("dlprobe: set stub" in m for m in logged()) and any("dlprobe: party stub" in m for m in logged())
+L.execute('G.dlSet = {}; commands["ffrap_dlprobe"]("ffrap_dlprobe", {"hp", "1", "1002", "save"})')
+assert list(L.eval("G.dlSet").values()) == ["1002 1 save"], list(L.eval("G.dlSet").values())
+L.execute('G.dlSet = {}; commands["ffrap_dlprobe"]("ffrap_dlprobe", {"hp", "5", "save"})')
+assert list(L.eval("G.dlSet").values()) == ["1001 5 save", "1002 5 save"], list(L.eval("G.dlSet").values())
+L.execute('G.dlSet = {}; commands["ffrap_dlprobe"]("ffrap_dlprobe", {"hp"})')
+assert len(L.eval("G.dlSet")) == 0, "no value: nothing is set"
+print("dlprobe command: ok")

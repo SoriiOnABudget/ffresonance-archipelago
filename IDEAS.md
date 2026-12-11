@@ -204,7 +204,7 @@ Along the same lines, I would also want an option for players to start with all 
 2. A field game over: a mod row copied from `C02_CountDown_GameOver_02`. The game's own screen, but the autosave on each map change makes it cheap (the contributor found the same).
 3. Bank it and lose the next battle, with the PR's battle path.
 
-**The probe (off by default, behind `ffrap_deathlink`, each step logged before it runs):** the `CPP_BFL_Unit` signatures; set one member's field HP, then all; open the menu; walk into a battle; play the copied game over row on the field. In a battle: whether `SetPlayableUnitHitPoint` or the save row reaches the battle unit, and whether a debug call does anything, as a way around the memory scan.
+**The probe (built in round 172, mod 1.1.0 build f386c208, to test; `ffrap_dlprobe`, each step logged before it runs):** the `CPP_BFL_Unit` signatures; set one member's field HP, then all; open the menu; walk into a battle; play the copied game over row on the field. In a battle: whether `SetPlayableUnitHitPoint` or the save row reaches the battle unit, and whether a debug call does anything, as a way around the memory scan.
 
 ## 45. Quest second rewards, and stat bonuses as items
 

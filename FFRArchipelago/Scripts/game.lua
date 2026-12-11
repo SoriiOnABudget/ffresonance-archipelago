@@ -10091,4 +10091,179 @@ function G.SkipHoldReport()
     return out
 end
 
+-- -------------------------------------------------------------------------------------------
+-- DeathLink probe (idea 41, round 172): ffrap_dlprobe in main.lua. Nothing runs unless typed.
+-- -------------------------------------------------------------------------------------------
+-- The off-line survey found HP setters in the exe, debug death calls, and a talk row that gives a
+-- game over on the field (IsGameOver). The probe finds which class holds each call, reads the
+-- party's HP from the save and from the battle units, and tries each way of setting it.
+do
+G.DL_PROBE = {
+    calls = { "SetPlayableUnitHitPoint", "AddPlayableUnitHitPoint", "SetSaveDataUnitHitPoint",
+        "GetSaveDataUnitHitPoint", "DBG_SetUnitIdSelectedInUnitDM", "DBG_ForceDeathInUnitDM",
+        "DBG_ForceRevivalInUnitDM", "DBG_SetUnitHitPointSelectedInUnitDM" },
+    gameOverRow = "C02_CountDown_GameOver_02",
+    owners = nil,   -- call name -> the /Script/mucha class that has it, from one walk
+}
+local P = G.DL_PROBE
+
+local function Owners()
+    if P.owners then return P.owners end
+    local want, owners = {}, {}
+    for _, name in ipairs(P.calls) do want[name] = true end
+    pcall(function()
+        ForEachUObject(function(obj)
+            if not Alive(obj) then return end
+            local kind, full
+            pcall(function() kind = obj:GetClass():GetFName():ToString() end)
+            if kind ~= "Class" then return end
+            pcall(function() full = obj:GetFullName() end)
+            if not (full and full:find(" /Script/mucha.", 1, true)) then return end
+            local owner = obj:GetFName():ToString()
+            pcall(function()
+                obj:ForEachFunction(function(fn)
+                    local name = fn:GetFName():ToString()
+                    if want[name] and not owners[name] then owners[name] = owner end
+                end)
+            end)
+        end)
+    end)
+    P.owners = owners
+    return owners
+end
+
+local function ArgText(args)
+    local parts = {}
+    for i, a in ipairs(args) do parts[i] = tostring(a) end
+    return table.concat(parts, ", ")
+end
+
+-- Calls a library function on its owner's default object. say(step) runs before the call.
+local function CallLib(name, args, say)
+    local owner = Owners()[name]
+    if not owner then return false, name .. ": no class has it" end
+    local lib = Lib(owner)
+    if not lib then return false, name .. ": no default object of " .. owner end
+    say("call " .. owner .. ":" .. name .. "(" .. ArgText(args) .. ")")
+    local ok, r = pcall(function() return lib[name](lib, table.unpack(args)) end)
+    if not ok then return false, name .. " raised: " .. tostring(r) end
+    return true, Int(r) or r
+end
+
+-- Each call's class and signature, through out(line).
+function G.DLProbeFind(out)
+    local owners = Owners()
+    for _, name in ipairs(P.calls) do
+        local owner = owners[name]
+        local cls = owner and StaticFindObject("/Script/mucha." .. owner)
+        if cls and cls:IsValid() then
+            local wrote = false
+            FunctionLines(cls, owner, function(line)
+                if line:find("." .. name .. "(", 1, true) then
+                    out(line)
+                    wrote = true
+                end
+            end)
+            if not wrote then out(name .. ": in " .. owner .. ", no signature read") end
+        else
+            out(name .. ": no class has it")
+        end
+    end
+end
+
+-- The party's unit ids, from the save's party list.
+function G.DLProbePartyIds()
+    local ids, sd = {}, G.SaveData()
+    if not sd then return ids end
+    pcall(function()
+        local list = sd.Party.partyList
+        for i = 1, #list do ids[#ids + 1] = Int(list[i]) end
+    end)
+    return ids
+end
+
+-- The party's HP: the save row, the game's getter, and in a battle each party unit, through out(line).
+function G.DLProbeParty(out)
+    local sd = G.SaveData()
+    if not sd then
+        out("no save data")
+        return
+    end
+    local hasGetter = Owners().GetSaveDataUnitHitPoint ~= nil
+    for _, id in ipairs(G.DLProbePartyIds()) do
+        local entry, hp = UnitEntry(sd, id), nil
+        if entry then pcall(function() hp = Int(entry.HitPoint) end) end
+        local line = "unit " .. tostring(id) .. ": save HitPoint " .. tostring(hp)
+        if hasGetter then
+            local ok, r = CallLib("GetSaveDataUnitHitPoint", { id }, function() end)
+            line = line .. ", GetSaveDataUnitHitPoint " .. tostring(ok and r or ("failed: " .. tostring(r)))
+        end
+        out(line)
+    end
+    if G.OnField() then
+        out("on the field: no battle units read")
+        return
+    end
+    local okAll, all = pcall(FindAllOf, "CPP_BtlUnit")
+    local n = 0
+    for _, u in ipairs(okAll and all or {}) do
+        local ai, aiClass, param
+        if Alive(u) then pcall(function() ai = u.m_pAI end) end
+        if ai and Alive(ai) then pcall(function() aiClass = ai:GetClass():GetFName():ToString() end) end
+        if aiClass == "CPP_BtlUnitAIFriendlies" then pcall(function() param = u.m_pUnitParameter end) end
+        if param and Alive(param) then
+            local hp, max, dead, name
+            pcall(function() hp = Int(param:GetHitPoint()) end)
+            pcall(function() max = Int(param:GetMaxHitPoint()) end)
+            pcall(function() dead = param:IsDead() end)
+            pcall(function() name = param.UnitName:ToString() end)
+            n = n + 1
+            out(string.format("battle unit %s: HP %s/%s, dead %s", tostring(name), tostring(hp), tostring(max), tostring(dead)))
+        end
+    end
+    if n == 0 then out("off the field, but no party battle units found") end
+end
+
+-- Sets field HP for `ids` to `hp`: by the game's setter, or with `how` "save" by the save row.
+-- Each step goes through say() before it runs; returns one result line per unit.
+function G.DLProbeSetHp(ids, hp, how, say)
+    local lines, sd = {}, G.SaveData()
+    for _, id in ipairs(ids) do
+        if how == "save" then
+            local entry = sd and UnitEntry(sd, id)
+            say("save row HitPoint " .. id .. " -> " .. hp)
+            lines[#lines + 1] = "unit " .. id .. ": save row " .. (entry and Put(entry, "HitPoint", hp) and "written" or "not written")
+        else
+            local ok, r = CallLib("SetPlayableUnitHitPoint", { id, hp }, say)
+            if not ok then ok, r = CallLib("SetPlayableUnitHitPoint", { id, hp, false }, say) end
+            lines[#lines + 1] = "unit " .. id .. ": SetPlayableUnitHitPoint " .. (ok and ("ok, returned " .. tostring(r)) or tostring(r))
+        end
+    end
+    return lines
+end
+
+-- The debug menu's death call on one unit: select it, then force its death. Returns result lines.
+function G.DLProbeDebugDeath(id, say)
+    local lines = {}
+    local ok, r = CallLib("DBG_SetUnitIdSelectedInUnitDM", { id }, say)
+    lines[#lines + 1] = "select " .. id .. ": " .. (ok and ("ok, returned " .. tostring(r)) or tostring(r))
+    ok, r = CallLib("DBG_ForceDeathInUnitDM", {}, say)
+    if not ok then ok, r = CallLib("DBG_ForceDeathInUnitDM", { id }, say) end
+    lines[#lines + 1] = "force death: " .. (ok and ("ok, returned " .. tostring(r)) or tostring(r))
+    return lines
+end
+
+-- Plays the Mobliz countdown's game over row as it is. Returns a result line.
+function G.DLProbeGameOver(say)
+    local lib = Lib("CPP_BFL_TalkEvent")
+    if not (lib and lib.PlayEvent) then return "no CPP_BFL_TalkEvent:PlayEvent" end
+    local playing = false
+    if lib.IsPlayingEvent then pcall(function() playing = lib:IsPlayingEvent() == true end) end
+    if playing then return "an event is playing; try again on the open field" end
+    say("PlayEvent " .. P.gameOverRow)
+    local ok, err = pcall(function() lib:PlayEvent(FName(P.gameOverRow), 0) end)
+    return ok and ("played " .. P.gameOverRow) or ("PlayEvent failed: " .. tostring(err))
+end
+end
+
 return G

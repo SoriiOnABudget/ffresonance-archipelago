@@ -32,6 +32,7 @@
 --   ffrap_apmenu split on|off  the page's two tabs, Settings and Seed (on), or one (off)
 --   ffrap_apmenu seedrows command|heading  the Seed tab's lines as rows the cursor can take (the default) or headings
 --   ffrap_welcome              round 130: the welcome window, now (it opens by itself after a new start)
+--   ffrap_dlprobe find|party|hp <n> [all|<unit>] [save]|debug [unit]|gameover  round 172: DeathLink probe (idea 41)
 --   ffrap_summonpopup on|off  round 148: close "You can now summon" with the espers as items (on)
 --   ffrap_shop [on|off|trace|instant [on|off]]  round 138: shop names (on); trace next; instant UI hooks (off)
 --   ffrap_cards [on|off]      round 128: the save cards' records, or their Archipelago line on or off
@@ -59,7 +60,7 @@
 -- follows the save slots the linked game is saved to. While any other save is loaded, the mod
 -- grants nothing, reports nothing and leaves the chests vanilla.
 
-local VERSION = "1.0.0"
+local VERSION = "1.1.0"
 local PROTOCOL = 2        -- the bridge protocol; the apworld's MOD_PROTOCOL
 
 local MOD_DIR = (debug.getinfo(1, "S").source:gsub("^@", ""):gsub("\\", "/"):match("^(.*/)Scripts/[^/]+$"))
@@ -3408,6 +3409,50 @@ command("ffrap_summonpopup", function(p)
     local what = tostring(p and p[1] or ""):lower()
     if what == "on" or what == "off" then game.SUMMON_POPUP.on = what == "on" end
     notify("Summon pop-ups and the arms note closed: " .. (game.SUMMON_POPUP.on and "on" or "off"))
+end)
+-- Round 172 probe (idea 41): how a received DeathLink could put the party down. Each step is logged
+-- before it runs. find: the HP and death calls' classes and signatures. party: the party's HP from the
+-- save, the game's getter and the battle units. hp <n> [all|<unit>] [save]: set field HP by the
+-- game's setter (or the save row). debug [unit]: the debug menu's death call. gameover: play the
+-- Mobliz countdown's game over row.
+command("ffrap_dlprobe", function(p)
+    local what = tostring(p and p[1] or ""):lower()
+    local say = function(step) log("dlprobe: " .. step) end
+    local report = function(lines)
+        for _, line in ipairs(lines) do log("dlprobe: " .. line) end
+    end
+    say(what .. " on " .. (sessionSave() and "the seed's save" or "a save not linked to the seed")
+        .. ", map " .. tostring(game.CurrentMap()) .. (game.OnField() and ", on the field" or ", off the field"))
+    if what == "find" then
+        game.DLProbeFind(say)
+    elseif what == "party" then
+        game.DLProbeParty(say)
+    elseif what == "hp" and tonumber(p[2]) then
+        local hp, who = math.floor(tonumber(p[2])), tostring(p[3] or "all")
+        local how = (p[3] == "save" or p[4] == "save") and "save" or "setter"
+        local ids = game.DLProbePartyIds()
+        if who ~= "all" and who ~= "save" then ids = { tonumber(who) } end
+        if #ids == 0 or not ids[1] then
+            notify("DeathLink probe: no party unit to set")
+            return
+        end
+        report(game.DLProbeSetHp(ids, hp, how, say))
+        game.DLProbeParty(say)
+    elseif what == "debug" then
+        local id = tonumber(p[2]) or game.DLProbePartyIds()[1]
+        if not id then
+            notify("DeathLink probe: no party unit")
+            return
+        end
+        report(game.DLProbeDebugDeath(id, say))
+        game.DLProbeParty(say)
+    elseif what == "gameover" then
+        say(game.DLProbeGameOver(say))
+    else
+        notify("Usage: ffrap_dlprobe find | party | hp <n> [all|<unit id>] [save] | debug [unit id] | gameover")
+        return
+    end
+    notify("DeathLink probe " .. what .. ": see the log")
 end)
 -- Round 130: the welcome window now, on the loaded Archipelago save (ffrap_welcome).
 command("ffrap_welcome", function()
