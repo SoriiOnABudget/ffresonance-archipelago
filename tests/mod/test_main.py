@@ -4381,16 +4381,16 @@ L.execute('commands["ffrap_dlprobe"]("ffrap_dlprobe", {"decidewatch"})')
 L.execute('commands["ffrap_dlprobe"]("ffrap_dlprobe", {"decidewatch", "OFF"})')
 assert list(L.eval("G.dlDecide").values()) == ["nil", "1", "watch true", "watch false"], list(L.eval("G.dlDecide").values())
 assert any("dlprobe: decide stub" in m for m in logged()), logged()
-# Round 180: `values`, `arrays`, and `defend` with no mode, `keep` or `skill`; another word is refused
+# Round 180: `values`, `arrays`, and `defend` (DeathLink's own Defend, no mode since round 181)
 L.execute('''
   G.dlRound180, G.realDefend = {}, G.DeathLinkDefend
   function G.DLProbeValues(out) G.dlRound180[#G.dlRound180 + 1] = "values"; out("values stub") end
   function G.DLProbeArrays(say) G.dlRound180[#G.dlRound180 + 1] = "arrays"; return { "arrays stub" } end
   function G.DeathLinkDefend(say, mode) G.dlRound180[#G.dlRound180 + 1] = "defend " .. tostring(mode); return "decided" end
 ''')
-for words in (["values"], ["arrays"], ["defend"], ["defend", "KEEP"], ["defend", "skill"], ["defend", "other"]):
+for words in (["values"], ["arrays"], ["defend"], ["defend", "skill"]):
     L.execute(f'commands["ffrap_dlprobe"]("ffrap_dlprobe", {{{", ".join(repr(w).replace(chr(39), chr(34)) for w in words)}}})')
-assert list(L.eval("G.dlRound180").values()) == ["values", "arrays", "defend nil", "defend keep", "defend skill"], \
+assert list(L.eval("G.dlRound180").values()) == ["values", "arrays", "defend nil", "defend nil"], \
     list(L.eval("G.dlRound180").values())
 assert any("dlprobe: defend: decided" in m for m in logged()) and any("dlprobe: arrays stub" in m for m in logged())
 L.execute("G.DeathLinkDefend = G.realDefend")

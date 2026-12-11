@@ -1603,15 +1603,20 @@ do
 --    the next dead member's command menu and waits (rounds 174 to 177).
 -- 2. Defend is decided for that dead member, and the battle runs its own defeat check ("The party
 --    has fallen", round 179). A decided command goes to CPP_BtlDelEventCmd.OnExecuteDecideCommand
---    as a CPP_BtlCmdDecideDelegateVal, and the handler keeps the last one in m_pCmdValue. That
---    value is rewritten in place, one field at a time: writing a Lua table over its array of
---    structs crashed the game in UE4SS (round 178), and UE4SS cannot resize the arrays. Attack,
---    Defend and Escape have one decide data, one target and one action key, so any of them can
---    become a Defend; Skills and Items have two keys and cannot.
+--    as a CPP_BtlCmdDecideDelegateVal, and the battle's handler keeps the last one in m_pCmdValue.
+--    Writing a Lua table over a whole array of structs crashed the game in UE4SS (round 178), so
+--    the value is rewritten one field at a time. Attack, Defend and Escape (one target, one action
+--    key) become Defend's own shape; a Skill or an Item on one target (two keys) becomes Defend
+--    under the Skills command (round 180, both ended the battle). The handler is new each battle,
+--    so a battle where no command was decided yet has no value: a DeathLink held for the next
+--    battle always lands there. Then, and for any other shape, the mod makes a new value and
+--    adds Defend's data, target and key to its empty arrays: adding one element from a Lua table
+--    works (round 180).
 G.BATTLE_FRIEND_AI = "CPP_BtlUnitAIFriendlies"
 G.DL_EXECUTION = 503140
 G.DL_DEFEND = 400010
 local DEFEND_KEY_CATEGORY = 1     -- an action key's category for a skill
+G.DL_DECIDE_TAG = "Delegate.Battle.Cmd.Decide"   -- the tag on the game's own decided values
 
 local function Template(o)
     local t = false
@@ -1745,14 +1750,33 @@ function G.DecideText(c)
         #data > 0 and table.concat(data, " | ") or "none", table.concat(keys, ","))
 end
 
--- Step 2: Defend for the dead member whose command menu is up, through the handler's own value.
--- Returns "decided", or "wait: <why>" while the battle is not there yet, or "no: <why>" when the
--- value cannot become a Defend. `say` gets each write before it runs.
--- `twoKeys` is round 180's probe of a last command with two action keys (Skills, Items): nil
--- leaves such a value alone; "keep" writes only the decide data (Defend by and on the member, no
--- item) and keeps the command and keys; "skill" also makes it Defend under the Skills command
--- (CommandId 1, parent 1:1, keys [1:1, 1:400010]).
-function G.DeathLinkDefend(say, twoKeys)
+-- A new value with one decide data, one target and one action key (Defend's), for a battle with
+-- no command to rewrite. The actor and target are filled in by DeathLinkDefend's writes.
+local function NewDecideValue(handler, say)
+    local cls = StaticFindObject("/Script/mucha.CPP_BtlCmdDecideDelegateVal")
+    if not (cls and cls:IsValid()) then return nil, "no class CPP_BtlCmdDecideDelegateVal" end
+    G.dlValuesMade = (G.dlValuesMade or 0) + 1
+    say("make a new value")
+    local val
+    local ok, err = pcall(function()
+        val = StaticConstructObject(cls, handler, FName("FFRAP_Defend_" .. os.time() .. "_" .. G.dlValuesMade))
+    end)
+    if not (ok and val and Alive(val)) then return nil, "could not make a value: " .. tostring(err) end
+    say("add the decide data, its target and the action key")
+    ok, err = pcall(function()
+        val.cmdDecideDataList[1] = { actionId = G.DL_DEFEND, actionUnitUniqueId = -1, isUseItem = false, IsAll = false }
+        val.cmdDecideDataList[1].targetUnitUniqueIdList[1] = -1
+        val.actionKeys[1] = { Category = DEFEND_KEY_CATEGORY, ID = G.DL_DEFEND }
+    end)
+    if not ok then return nil, "adding to the new value raised: " .. tostring(err) end
+    say("write the tag " .. G.DL_DECIDE_TAG)
+    if not pcall(function() val.m_Tag.TagName = FName(G.DL_DECIDE_TAG) end) then say("the tag write raised; sent without it") end
+    return val
+end
+
+-- Step 2: Defend for the dead member whose command menu is up. Returns "decided", or "wait: <why>"
+-- while the battle is not there yet, or "no: <why>". `say` gets each step before it runs.
+function G.DeathLinkDefend(say)
     local lib = Lib("CPP_BFL_Battle")
     if not lib then return "wait: no CPP_BFL_Battle" end
     local uid, dead
@@ -1762,15 +1786,22 @@ function G.DeathLinkDefend(say, twoKeys)
     if not dead then return "wait: the menu's member (uid " .. uid .. ") is alive" end
     local handler = G.LiveObject("CPP_BtlDelEventCmd")
     if not handler then return "wait: no command handler" end
-    local val
+    local val, shape
     pcall(function() val = handler.m_pCmdValue end)
-    if not (val and Alive(val)) then return "no: no command decided in this game yet" end
-    local now = G.ReadDecide(val)
-    local d = now.data[1]
-    local oneKey = #now.keys == 1 and #d.targets == 1 and #d.params == 0
-    local asSkill = twoKeys ~= nil and #now.keys == 2 and #d.targets >= 1
-    if #now.data ~= 1 or not (oneKey or asSkill) then
-        return "no: the last command cannot become a Defend (" .. G.DecideText(now) .. ")"
+    local now = val and Alive(val) and G.ReadDecide(val)
+    local d = now and now.data[1]
+    if d and #now.data == 1 and #d.targets == 1 and #d.params == 0 then
+        shape = (#now.keys == 1 and "defend") or (#now.keys == 2 and "skill") or nil
+    end
+    if not shape then
+        say(now and ("the last command has another shape (" .. G.DecideText(now) .. "): a new value")
+            or "no command decided in this battle yet: a new value")
+        local err
+        val, err = NewDecideValue(handler, say)
+        if not val then return "no: " .. err end
+        shape = "defend"
+        now = G.ReadDecide(val)
+        d = now.data[1]
     end
     local function write(name, have, want, f)
         if have == want then return end
@@ -1781,14 +1812,9 @@ function G.DeathLinkDefend(say, twoKeys)
     -- command a skill has command 1, parent 1:1 and keys [1:1, 1:<skill>].
     local command, parentCat, parentId = -1, 0, -1
     local keys = { { DEFEND_KEY_CATEGORY, G.DL_DEFEND } }
-    if asSkill then
-        if twoKeys == "skill" then
-            command, parentCat, parentId = 1, 1, 1
-            keys = { { 1, 1 }, { DEFEND_KEY_CATEGORY, G.DL_DEFEND } }
-        else
-            command, parentCat, parentId = now.command, d.parent and d.parent.cat, d.parent and d.parent.id
-            keys = { { now.keys[1].cat, now.keys[1].id }, { now.keys[2].cat, now.keys[2].id } }
-        end
+    if shape == "skill" then
+        command, parentCat, parentId = 1, 1, 1
+        keys = { { 1, 1 }, { DEFEND_KEY_CATEGORY, G.DL_DEFEND } }
     end
     local ok, err = pcall(function()
         write("CmdType", now.cmdType, 0, function() val.CmdType = 0 end)
@@ -1797,9 +1823,7 @@ function G.DeathLinkDefend(say, twoKeys)
         write("CommandId", now.command, command, function() val.CommandId = command end)
         write("actionId", d.action, G.DL_DEFEND, function() val.cmdDecideDataList[1].actionId = G.DL_DEFEND end)
         write("actor", d.actor, uid, function() val.cmdDecideDataList[1].actionUnitUniqueId = uid end)
-        for j, t in ipairs(d.targets) do
-            write("target " .. j, t, uid, function() val.cmdDecideDataList[1].targetUnitUniqueIdList[j] = uid end)
-        end
+        write("target 1", d.targets[1], uid, function() val.cmdDecideDataList[1].targetUnitUniqueIdList[1] = uid end)
         write("isUseItem", d.item, false, function() val.cmdDecideDataList[1].isUseItem = false end)
         write("IsAll", d.all, false, function() val.cmdDecideDataList[1].IsAll = false end)
         write("parent category", d.parent and d.parent.cat, parentCat,

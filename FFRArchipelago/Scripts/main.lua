@@ -32,7 +32,7 @@
 --   ffrap_apmenu split on|off  the page's two tabs, Settings and Seed (on), or one (off)
 --   ffrap_apmenu seedrows command|heading  the Seed tab's lines as rows the cursor can take (the default) or headings
 --   ffrap_welcome              round 130: the welcome window, now (it opens by itself after a new start)
---   ffrap_dlprobe find|party|uids|deadwatch|dead <uids>|decidewatch|decide [uid]|values|defend [keep|skill]|arrays|hp <n>|bfind|call <target> <fn> [args]  rounds 172-180: DeathLink probe (idea 41)
+--   ffrap_dlprobe find|party|uids|deadwatch|dead <uids>|decidewatch|decide [uid]|values|defend|arrays|hp <n>|bfind|call <target> <fn> [args]  rounds 172-180: DeathLink probe (idea 41)
 --   ffrap_summonpopup on|off  round 148: close "You can now summon" with the espers as items (on)
 --   ffrap_shop [on|off|trace|instant [on|off]]  round 138: shop names (on); trace next; instant UI hooks (off)
 --   ffrap_cards [on|off]      round 128: the save cards' records, or their Archipelago line on or off
@@ -3428,9 +3428,9 @@ end)
 -- each dead state update), dead <uid,uid> (send that update for those units).
 -- Round 178: decidewatch [off] (log each decided command), decide [uid] (the last one again, for
 -- that unit or the one whose menu is up).
--- Round 180: values (the handler's command values, and every live one), defend [keep|skill]
--- (DeathLink's Defend, trying a Skills or Items command as `keep` or `skill`), arrays (whether a
--- value's arrays can grow, on a value never sent).
+-- Round 180: values (the handler's command values, and every live one), defend (DeathLink's
+-- Defend for the dead member whose menu is up), arrays (whether a value's arrays can grow, on a
+-- value never sent).
 command("ffrap_dlprobe", function(p)
     local what = tostring(p and p[1] or ""):lower()
     local say = function(step) log("dlprobe: " .. step) end
@@ -3477,12 +3477,7 @@ command("ffrap_dlprobe", function(p)
     elseif what == "values" then
         game.DLProbeValues(say)
     elseif what == "defend" then
-        local mode = p[2] and tostring(p[2]):lower() or nil
-        if mode ~= nil and mode ~= "keep" and mode ~= "skill" then
-            notify("Usage: ffrap_dlprobe defend [keep|skill]")
-            return
-        end
-        say("defend: " .. game.DeathLinkDefend(say, mode))
+        say("defend: " .. game.DeathLinkDefend(say))
         game.DLProbeUids(say)
     elseif what == "arrays" then
         report(game.DLProbeArrays(say))
@@ -3492,7 +3487,7 @@ command("ffrap_dlprobe", function(p)
         say(game.DLProbeCall(tostring(p[2]), tostring(p[3]), words, say))
         game.DLProbeParty(say)
     else
-        notify("Usage: ffrap_dlprobe find | bfind | party | uids | deadwatch [off] | dead <uid,uid> | decidewatch [off] | decide [uid] | values | defend [keep|skill] | arrays | hp <n> [all|<unit id>] [save] | call <unitN|aiN|enemyN|eaiN|class> <function> [args]")
+        notify("Usage: ffrap_dlprobe find | bfind | party | uids | deadwatch [off] | dead <uid,uid> | decidewatch [off] | decide [uid] | values | defend | arrays | hp <n> [all|<unit id>] [save] | call <unitN|aiN|enemyN|eaiN|class> <function> [args]")
         return
     end
     notify("DeathLink probe " .. what .. ": see the log")

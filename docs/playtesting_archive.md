@@ -2800,6 +2800,24 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 
 **Results (the user, 2026-12-11, mod 0d3c9a47):** passed. Talking to the receptionist, the menu's first battle shows the Archipelago item from the first frame, and every battle after it too. Nothing is left open for v0.34.0.
 
+## Round 180 (the user, 2026-12-11: the DeathLink build, and a probe of a Defend after a Skill or Item, idea 41; built: mod 1.1.0 build b5c6e8f6, apworld build 03d8d770)
+
+**Built:** the PR's DeathLink with the game's own kill (Execution, then Defend through `m_pCmdValue`), DeathLinks off a battle held for the next one, and the review fixes. The probe added `ffrap_dlprobe values`, `defend keep|skill` and `arrays` (round 180 in IDEAS.md idea 41).
+
+**Results (the user, 2026-12-11, UE4SS v4.0.0, a new seed's game on map 1000, Fina and Lasswell against Earth and Red Elementals, enemies at level 1 by `ffrap_scale`):**
+- Builds b5c6e8f6 and 03d8d770 in the logs; `deathlink: on`.
+- After an Attack (Rain's `402010` on uid 2): Execution, then `Defend: decided` with four writes (action, actor, target, key), and "The party has fallen". Retry was seen as a new battle.
+- Held off a battle: the screen said the party falls in the next battle. In it, Execution came about 2 s in, then `Defend: no: no command decided in this game yet`. The user: "Execution yes, but then nothing happens" (the player is left to pick a command). The handler is new each battle (its path changes: `CPP_BtlDelEventCmd_2147447200`, then `_2147443735`), and so is `m_pCmdValue`, so a held DeathLink always lands before any command of its battle.
+- The first test of the first game was refused too: its last value had no action key (`action 403010 by 0 on [3] ... parent 0:-1; keys []`).
+- `values`: in each battle, `m_pCmdValue` is the last decided command (a value under `/Engine/Transient`), and `m_pMimicCommand` an empty value of the handler's own; `m_MimicRepeatCmds` is empty, and those two are the only live values. No older value is left to reuse. In a battle before any command, `m_pCmdValue` is none.
+- After a Skill (Rain's `220050` on uid 2, keys `[1:1,1:220050]`): `defend keep` (data only) and `defend skill` (also command 1, parent 1:1, keys `[1:1,1:400010]`) each ended the battle at once on "The party has fallen" (the user: "yes it comes up immediately"). The same for Jake's `403530` on uid 2.
+- After an Item (a Potion, `action 1 ... item true ... parent 1:7; keys [1:7,2:1]`): `keep` and `skill` both worked (the user: "both the defend keep and defend skill commands worked"). A Skill on all enemies was not tried.
+- `functions.txt`: 30 functions in 8 classes. `CPP_UI_BtlCmdManager.DecideCommand(UIBtlCmdExecuteData)`, `CPP_VM_BtlCmd.DecideActionKey` and `DecideTarget`, and `CPP_BtlAutoCmdManager.OnPushCommand` are there if the field writes ever stop working.
+- A wipe at enemy level 99 sent "The party was wiped out"; after a Retry, a second wipe sent again. One member down in a won battle sent nothing. `/deathlink` off and on showed in the log.
+- `arrays`, on a value made with `StaticConstructObject` (outer: the handler) and never sent: adding key 1 and key 2 from Lua tables, `actionKeys:Empty()`, adding a key again, adding a decide data from a Lua table (no arrays in it) and adding a target to it all worked, with no crash. The added data read `parent 0:-1` (the struct's default). Only a whole-array write crashed in round 178.
+
+**What it means:** the Skill and Item case is done by field writes (Defend under the Skills command). The case with no value, which every held DeathLink hits, needs a value the mod makes, and `arrays` shows it can fill one. Round 181 builds both.
+
 ## Round 179 (the user, 2026-12-11: send the game's own Defend for the dead member, idea 41; built: mod 1.1.0 build 354c60ac)
 
 **Built:** `ffrap_dlprobe decide` writes single fields of the handler's own `m_pCmdValue` in place, only where they differ (round 179 in IDEAS.md idea 41).

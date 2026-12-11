@@ -33,14 +33,19 @@ The mod never reports a battle a received DeathLink lost, so the client needs no
 
 - **The party:** the `CPP_BtlUnit` actors whose `m_pAI` is `CPP_BtlUnitAIFriendlies`. An enemy's AI is its own class, such as `BP_BtlUnitAI_005Goblin_C`. `m_pUnitParameter` (`CPP_BtlUnitParameter`) has `GetHitPoint`, `GetMaxHitPoint` and `IsDead`. `G.BattleSides()` reads them once per tick.
 - **Step 1, Execution:** the first living enemy's AI runs `ActivateSkill(503140, party, true, true)`. Skill 503140 is a certain death on every target that ignores resistance, and the two `true`s put it at the head of the order. The battle kills the party itself, so it runs its own dead state updates.
-- **Step 2, Defend:** with the whole party down, the battle opens the next dead member's command menu and waits (rounds 174 to 177). Once the party has been down about 1.5 s, the mod decides Defend for that member. A decided command goes to `CPP_BtlDelEventCmd.OnExecuteDecideCommand` as a `CPP_BtlCmdDecideDelegateVal`, and the handler keeps the last one in `m_pCmdValue`. The mod rewrites that value in place, one field at a time (skill 400010, actor and target the menu's uid, key `1:400010`), and sends it. The battle then runs its defeat check (round 179).
+- **Step 2, Defend:** with the whole party down, the battle opens the next dead member's command menu and waits (rounds 174 to 177). Once the party has been down about 1.5 s, the mod decides Defend (skill 400010) for that member, by and on the menu's uid. A decided command goes to `CPP_BtlDelEventCmd.OnExecuteDecideCommand` as a `CPP_BtlCmdDecideDelegateVal`, and the battle's handler keeps the last one in `m_pCmdValue`. The battle then runs its defeat check (round 179).
 
-Two limits of step 2:
+Which value the mod sends depends on the last command of the battle:
 
-- Writing a Lua table over an array of structs crashed the game in UE4SS (round 178), and UE4SS cannot resize the arrays. Attack, Defend and Escape have one decide data, one target and one action key, so the value can become a Defend. Skills and Items have two keys, and the mod leaves them alone.
-- A game with no command decided yet has no `m_pCmdValue`.
+| Last command | Shape | What the mod sends |
+|---|---|---|
+| Attack, Defend, Escape | one target, key `1:<skill>` | that value as Defend's own shape: command -1, parent `0:-1`, key `1:400010` (round 179) |
+| A Skill or an Item on one target | one target, keys `1:1, 1:<skill>` or `1:7, 2:<item>` | that value as Defend under the Skills command: command 1, parent `1:1`, keys `1:1, 1:400010`, no item (round 180) |
+| none yet in this battle, or anything else (a Skill on all enemies, no key) | | a new value of Defend's own shape (round 181) |
 
-In both cases the mod says "pick any command to end the battle": any command on the dead member's menu ends it the same way (round 176).
+The game's own value is changed one field at a time: writing a Lua table over a whole array of structs crashed the game in UE4SS (round 178). Adding one element to an array from a Lua table works (round 180), so a new value made with `StaticConstructObject` (outer: the handler) gets Defend's decide data, its target and its key added, and the tag `Delegate.Battle.Cmd.Decide` that the game's values carry. The handler and its `m_pCmdValue` are new each battle, so a DeathLink held for the next battle always gets a new value.
+
+If no value can be sent, the mod says "pick any command to end the battle": any command on the dead member's menu ends it the same way (round 176).
 
 Setting HP was dropped. The PR scanned `CPP_BtlUnitParameter` for the HP's offsets and wrote 0 there; the game's own `SetPlayableUnitHitPoint(id, 0)` hangs a battle (round 172). On the field it puts the party down, but the next battle starts with it down and Retry starts it down again, so Load is the only way out. That is why a DeathLink off a battle waits for the next one.
 
@@ -51,7 +56,7 @@ Setting HP was dropped. The PR scanned `CPP_BtlUnitParameter` for the HP's offse
 - `status`: whether DeathLink is on, whether one is held, and in a battle the party's HP.
 - `test`: a DeathLink now, as if another player had died. In a battle it loses the battle; elsewhere it waits for the next one.
 
-`ffrap_dlprobe decide [uid]` and `decidewatch` (the round 178 and 179 probe) are still there for troubleshooting step 2. Round 180 adds `ffrap_dlprobe defend [keep|skill]`, `values` and `arrays`, to find a way past the two limits above.
+`ffrap_dlprobe defend` runs step 2 on its own, with each write in the log. `values` lists the handler's values, `arrays` tests on a value never sent whether its arrays can grow, and `decide [uid]` and `decidewatch` are the round 178 and 179 probe. `CPP_UI_BtlCmdManager.DecideCommand` and `CPP_VM_BtlCmd.DecideActionKey` (from `ffrap_functions`, round 180) are the menu's own way in, if the field writes ever stop working.
 
 On the contributor's install, UE4SS could not hook the game console (UE4SS.log: `[.ProcessConsoleExec.] Failed to add hook`), so no `ffrap_` command reached the mod. Testing there used temporary key bindings, left out of the mod because `RegisterKeyBind` callbacks run Lua off the game thread.
 

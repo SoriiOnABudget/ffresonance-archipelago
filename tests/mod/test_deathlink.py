@@ -9,7 +9,9 @@ received while DeathLink is off are not applied.
 
 game.lua: the party is the units whose AI is CPP_BtlUnitAIFriendlies, and the first living enemy
 casts Execution on all of them. Defend is written into the handler's own value one field at a time
-(a whole array write crashed UE4SS, round 178), and only into a value of Defend's shape."""
+(a whole array write crashed UE4SS, round 178) when it has one target: Attack and Escape become
+Defend's shape, a Skill or an Item becomes Defend under the Skills command (round 180). With no
+value, or any other shape, a new value gets Defend's data, target and key added (round 181)."""
 import sys
 from pathlib import Path
 
@@ -122,7 +124,7 @@ ticks(D, SETTLE + 12)
 assert w["defends"] == 3, w["defends"]
 D, w = fresh()
 in_battle(D, w)
-w["defend"] = ["no: no command decided in this game yet"]
+w["defend"] = ["no: no class CPP_BtlCmdDecideDelegateVal"]
 received(w)
 ticks(D, SETTLE + 12)
 assert w["defends"] == 1 and any("pick any command" in m for m in w["msgs"]), (w["defends"], w["msgs"])
@@ -272,12 +274,30 @@ end
 units = {{ unit("Rain", "CPP_BtlUnitAIFriendlies", 300, 300), unit("DeadGoblin", "BP_BtlUnitAI_005Goblin_C", 0, 90),
           unit("Jake", "CPP_BtlUnitAIFriendlies", 200, 250), unit("Goblin", "BP_BtlUnitAI_005Goblin_C", 90, 90) }}
 
--- A TArray: ForEach, and index reads and writes of the elements already there.
-function tarray(list)
+-- A TArray: ForEach, index reads and writes of the elements already there, and Empty. With `grow`,
+-- an element can be added at the end (round 180: from a Lua table, made into an element by `grow`).
+function tarray(list, grow)
   return setmetatable({{ ForEach = function(self, f)
-    for i, e in ipairs(list) do f(i, {{ get = function() return e end }}) end end }}, {{
+    for i, e in ipairs(list) do f(i, {{ get = function() return e end }}) end end,
+    Empty = function() for i = #list, 1, -1 do list[i] = nil end end }}, {{
     __index = function(_, i) return list[i] end,
-    __newindex = function(_, i, x) assert(list[i] ~= nil, "index out of range"); list[i] = x end }})
+    __newindex = function(_, i, x)
+      if list[i] == nil then
+        assert(grow and i == #list + 1, "index out of range")
+        x = grow(x)
+      end
+      list[i] = x
+    end }})
+end
+local function same(x) return x end
+local function newKey(x) return {{ Category = x.Category, ID = x.ID }} end
+local function newData(x)
+  for _, f in ipairs({{ "targetUnitUniqueIdList", "ParameterList", "ParentActionKey" }}) do
+    assert(x[f] == nil, "a nested array or struct in an added element: " .. f)
+  end
+  return {{ actionId = x.actionId, actionUnitUniqueId = x.actionUnitUniqueId, isUseItem = x.isUseItem,
+    IsAll = x.IsAll, targetUnitUniqueIdList = tarray({{}}, same), ParameterList = tarray({{}}, same),
+    ParentActionKey = {{ Category = 0, ID = -1 }} }}
 end
 -- A decided command; writing a whole array field raises, as a stand-in for the round 178 crash.
 function decideValue(cmd, action, actor, targets, keys, parent)
@@ -295,6 +315,23 @@ function decideValue(cmd, action, actor, targets, keys, parent)
       raw[k] = x
     end }}), "/Engine/Transient.CPP_BtlCmdDecideDelegateVal_1")
 end
+-- A value the mod makes: empty arrays that can grow, and no tag yet, as the game's own new value.
+made, noClass = {{}}, false
+local valueClass = live({{}}, "/Script/mucha.CPP_BtlCmdDecideDelegateVal")
+function StaticConstructObject(cls, outer, name)
+  assert(cls == valueClass, "the value's class")
+  local dataList, keyList = {{}}, {{}}
+  local raw = {{ CmdType = 0, isNotConsume = false, doCalcOrder = true, CommandId = -1,
+    m_Tag = {{ TagName = fname("None") }}, cmdDecideDataList = tarray(dataList, newData),
+    actionKeys = tarray(keyList, newKey) }}
+  local v = live(setmetatable({{ raw = raw, dataList = dataList, keyList = keyList, outer = outer,
+    name = name:ToString() }}, {{ __index = raw, __newindex = function(_, k, x)
+      if k == "cmdDecideDataList" or k == "actionKeys" then error("whole array write") end
+      raw[k] = x
+    end }}), "/Battle/CPP_BtlDelEventCmd_1." .. name:ToString())
+  made[#made + 1] = v
+  return v
+end
 decided = {{}}
 handler = live({{}}, "/Battle/CPP_BtlDelEventCmd_1")
 function handler:OnExecuteDecideCommand(v) decided[#decided + 1] = v end
@@ -302,7 +339,10 @@ menuUid, dead = {RAIN_UID}, {{ [{JAKE_UID}] = true, [{RAIN_UID}] = true }}
 local battleLib = live({{}}, "/Script/mucha.Default__CPP_BFL_Battle")
 function battleLib:GetUnitUniqueIdInCommandSselect() return menuUid end
 function battleLib:IsUnitDead(uid) return dead[uid] == true end
-function StaticFindObject(p) if p == "/Script/mucha.Default__CPP_BFL_Battle" then return battleLib end end
+function StaticFindObject(p)
+  if p == "/Script/mucha.Default__CPP_BFL_Battle" then return battleLib end
+  if p == "/Script/mucha.CPP_BtlCmdDecideDelegateVal" and not noClass then return valueClass end
+end
 function FindAllOf(c)
   if c == "CPP_BtlUnit" then return units end
   if c == "CPP_BtlDelEventCmd" then return {{ handler }} end
@@ -320,7 +360,7 @@ G = L.globals().G
 def defend_value(cmd, action, actor, targets, keys, parent=(0, -1)):
     keys_lua = ", ".join(f"{{ {c}, {i} }}" for c, i in keys)
     L.execute(f"handler.m_pCmdValue = decideValue({cmd}, {action}, {actor}, {{ {', '.join(map(str, targets))} }}, "
-              f"{{ {keys_lua} }}, {{ {parent[0]}, {parent[1]} }}); decided = {{}}; steps = {{}}")
+              f"{{ {keys_lua} }}, {{ {parent[0]}, {parent[1]} }}); decided = {{}}; steps = {{}}; made = {{}}")
 
 
 def value():
@@ -356,43 +396,77 @@ defend_value(-1, DEFEND, RAIN_UID, [RAIN_UID], [(SKILL_CATEGORY, DEFEND)])
 assert L.eval("G.DeathLinkDefend(say)") == "decided"
 assert not any(s.startswith("write") for s in L.eval("steps").values())
 
-# a Potion (two action keys) cannot become a Defend: nothing written or sent
-defend_value(ITEM_CMD, POTION, RAIN_UID, [RAIN_UID], [(SKILL_CATEGORY, ITEM_CMD), (ITEM_CATEGORY, POTION)],
-             parent=(SKILL_CATEGORY, ITEM_CMD))
-r = L.eval("G.DeathLinkDefend(say)")
-assert r.startswith("no: the last command cannot become a Defend"), r
-assert len(L.eval("decided")) == 0 and L.eval("handler.m_pCmdValue.data.actionId") == POTION
-print("ok  Defend: Escape and Defend take it, an Item command is left alone")
+def sent():
+    """The value sent, as (made by the mod, command, action, actor, targets, keys, parent, tag)."""
+    c = L.eval("G.ReadDecide(decided[1])")
+    d = c.data[1]
+    targets = [d.targets[j] for j in range(1, len(d.targets) + 1)]
+    keys = [(c["keys"][i].cat, c["keys"][i].id) for i in range(1, len(c["keys"]) + 1)]
+    return (L.eval("decided[1] ~= handler.m_pCmdValue"), c.command, d.action, d.actor, targets, keys,
+            (d.parent.cat, d.parent.id), c.tag, d.item, d.all)
 
-# the probe's two-key modes (round 180): `keep` writes the decide data only; `skill` makes it a
-# Defend under the Skills command. A multi-target Fira on all enemies gets every target written.
+
+DEFEND_SHAPE = (-1, DEFEND, RAIN_UID, [RAIN_UID], [(SKILL_CATEGORY, DEFEND)], (0, -1))
+UNDER_SKILLS = (1, DEFEND, RAIN_UID, [RAIN_UID], [(SKILL_CATEGORY, 1), (SKILL_CATEGORY, DEFEND)], (1, 1))
 FIRA = 102030
+
+# a Potion and a Fira on one enemy (two action keys) become Defend under the Skills command, in place
 defend_value(ITEM_CMD, POTION, RAIN_UID, [RAIN_UID], [(SKILL_CATEGORY, ITEM_CMD), (ITEM_CATEGORY, POTION)],
              parent=(SKILL_CATEGORY, ITEM_CMD))
-assert L.eval('G.DeathLinkDefend(say, "keep")') == "decided"
-assert L.eval("handler.m_pCmdValue.data.isUseItem") is False and value()[2] == DEFEND, value()
-assert value()[1] == ITEM_CMD and value()[5:] == (SKILL_CATEGORY, ITEM_CMD), "keep: command and keys stay"
+assert L.eval("G.DeathLinkDefend(say)") == "decided", list(L.eval("steps").values())
+got = sent()
+assert got[0] is False and got[1:7] == UNDER_SKILLS and got[8] is False, got
+defend_value(1, FIRA, JAKE_UID, [GOBLIN_UID], [(SKILL_CATEGORY, 1), (SKILL_CATEGORY, FIRA)], parent=(SKILL_CATEGORY, 1))
+assert L.eval("G.DeathLinkDefend(say)") == "decided"
+got = sent()
+assert got[0] is False and got[1:7] == UNDER_SKILLS, got
+writes = [x for x in L.eval("steps").values() if x.startswith("write")]
+assert writes == ["write actionId 102030 -> 400010", "write actor 0 -> 1", "write target 1 2 -> 1",
+                  "write key 2 id 102030 -> 400010"], writes
+assert len(L.eval("made")) == 0
+print("ok  Defend: an Item and a one-target Skill become Defend under the Skills command, in place")
+
+# a Fira on all enemies (three targets) and a command with no action key get a new value of
+# Defend's shape; the game's own value is left as it was
 defend_value(1, FIRA, JAKE_UID, [GOBLIN_UID, 3, 4], [(SKILL_CATEGORY, 1), (SKILL_CATEGORY, FIRA)],
              parent=(SKILL_CATEGORY, 1))
 L.execute("handler.m_pCmdValue.data.IsAll = true")
-assert L.eval('G.DeathLinkDefend(say, "skill")') == "decided", list(L.eval("steps").values())
-targets = [L.eval(f"handler.m_pCmdValue.data.targetUnitUniqueIdList[{j}]") for j in (1, 2, 3)]
-assert targets == [RAIN_UID] * 3 and L.eval("handler.m_pCmdValue.data.IsAll") is False, targets
-assert L.eval("handler.m_pCmdValue.keys[2].ID") == DEFEND and value()[1] == 1, value()
-defend_value(ITEM_CMD, POTION, RAIN_UID, [RAIN_UID], [(SKILL_CATEGORY, ITEM_CMD), (ITEM_CATEGORY, POTION)],
-             parent=(SKILL_CATEGORY, ITEM_CMD))
-assert L.eval('G.DeathLinkDefend(say, "skill")') == "decided"
-assert (value()[1], L.eval("handler.m_pCmdValue.keys[1].ID"), L.eval("handler.m_pCmdValue.keys[2].Category"),
-        L.eval("handler.m_pCmdValue.data.ParentActionKey.ID")) == (1, 1, SKILL_CATEGORY, 1), value()
-print("ok  Defend, probe modes: a Potion and a Fira on all become Defend, keeping or replacing the keys")
+assert L.eval("G.DeathLinkDefend(say)") == "decided", list(L.eval("steps").values())
+got = sent()
+assert got[0] is True and got[1:7] == DEFEND_SHAPE and got[7] == "Delegate.Battle.Cmd.Decide", got
+assert got[8] is False and got[9] is False, got
+assert L.eval("handler.m_pCmdValue.data.actionId") == FIRA, "the game's value untouched"
+assert L.eval("made[1].outer == handler") and L.eval("made[1].name").startswith("FFRAP_Defend_")
+assert any(x.startswith("the last command has another shape") for x in L.eval("steps").values())
+defend_value(-1, 403010, JAKE_UID, [3], [])
+assert L.eval("G.DeathLinkDefend(say)") == "decided"
+assert sent()[0] is True and sent()[1:7] == DEFEND_SHAPE, sent()
+print("ok  Defend: a Skill on all and a command with no key get a new value of Defend's shape")
 
-# not there yet: no menu, or the menu's member alive; and no command decided yet
+# no command decided in this battle yet (a held DeathLink always lands here): a new value
+L.execute("handler.m_pCmdValue = nil; decided = {}; steps = {}; made = {}")
+assert L.eval("G.DeathLinkDefend(say)") == "decided", list(L.eval("steps").values())
+assert sent()[1:7] == DEFEND_SHAPE, sent()
+assert list(L.eval("steps").values())[:4] == ["no command decided in this battle yet: a new value", "make a new value",
+    "add the decide data, its target and the action key", "write the tag Delegate.Battle.Cmd.Decide"], \
+    list(L.eval("steps").values())
+# a second one gets its own name
+L.execute("decided = {}")
+assert L.eval("G.DeathLinkDefend(say)") == "decided"
+assert L.eval("made[1].name") != L.eval("made[2].name")
+# no class to make one from: nothing sent
+L.execute("noClass = true; decided = {}")
+assert L.eval("G.DeathLinkDefend(say)") == "no: no class CPP_BtlCmdDecideDelegateVal"
+assert len(L.eval("decided")) == 0
+L.execute("noClass = false")
+print("ok  Defend: with no command decided yet, a new value; without its class, nothing is sent")
+
+# not there yet: no menu, or the menu's member alive
 L.execute("menuUid = -1")
 assert L.eval("G.DeathLinkDefend(say)") == "wait: no command menu"
 L.execute(f"menuUid = {RAIN_UID}; dead[{RAIN_UID}] = false")
 assert L.eval("G.DeathLinkDefend(say)").startswith("wait: the menu's member")
-L.execute(f"dead[{RAIN_UID}] = true; handler.m_pCmdValue = nil")
-assert L.eval("G.DeathLinkDefend(say)") == "no: no command decided in this game yet"
+L.execute(f"dead[{RAIN_UID}] = true")
 
 # on the field there is no battle, and no Execution
 L.execute("onField = true; casts = {}")
