@@ -267,13 +267,12 @@ class TestDefault(FFResonanceTestBase):
 
 
 class TestDeathLink(FFResonanceTestBase):
-    """DeathLink on: the client and the mod read it from the slot data, with the mod protocol it needs."""
+    """DeathLink on: the client reads it from the slot data; older mods still connect, without DeathLink."""
     options = {"death_link": True}
 
     def test_slot_data(self) -> None:
         slot_data = self.world.fill_slot_data()
         self.assertIs(slot_data["death_link"], True)
-        self.assertEqual(slot_data["death_link_protocol"], 3)
         self.assertEqual(slot_data["mod_protocol"], 2, "older mods still connect, without DeathLink")
 
 

@@ -66,7 +66,6 @@ OUT_HEAD_BYTES = 256  # the mod's hello and seed lines open the file, well insid
 DEATH_IN_FILE = "ap_death_in.txt"   # client -> mod: the last DeathLink received (one line, rewritten)
 DEATH_PROTOCOL = 3    # the mod protocol (third field of `hello`) that reports and applies DeathLinks
 DEATH_SEND_GAP = 5.0  # seconds: at most one DeathLink sent this often
-DEATH_ECHO_WINDOW = 20.0   # seconds after a received DeathLink in which a reported death is its echo
 DEATH_STALE = 10.0    # a death line older than this when the client connected is from an earlier run
 DEATH_QUEUE_SECONDS = 10.0  # a received DeathLink that cannot be written this long is dropped
 
@@ -131,7 +130,7 @@ class FFResonanceCommandProcessor(BaseCommandProcessor):
             self.output("Connect to the server first.")
             return False
         self.ctx.death_link = not self.ctx.death_link
-        asyncio.create_task(self.ctx.update_death_link(self.ctx.death_link))
+        Utils.async_start(self.ctx.update_death_link(self.ctx.death_link), name="DeathLink tag")
         self.ctx.write_death_config()
         self.output(f"DeathLink is {'on' if self.ctx.death_link else 'off'}.")
         return True
@@ -187,7 +186,6 @@ class FFResonanceContext(BaseContext):
         self.death_seen: set[str] = set()     # death lines already handled, so a resync sends none twice
         self.death_to_apply: tuple[str, str, float] | None = None   # (source, cause, queued at)
         self.last_death_sent = 0.0
-        self.last_death_applied = 0.0
         self.death_warned = False
 
     # -- files ------------------------------------------------------------------------------------
@@ -274,7 +272,6 @@ class FFResonanceContext(BaseContext):
         with open(self.death_path, "w", encoding="utf-8", newline="\n") as f:
             f.write(line)
         self.death_to_apply = None
-        self.last_death_applied = now
 
     def note_mod_death(self, fields: list[str]) -> None:
         """A `death` line of ap_out.txt: death <sequence> TAB <unix time> TAB <cause>."""
@@ -290,14 +287,12 @@ class FFResonanceContext(BaseContext):
         self.mod_deaths.append((when, clean(fields[3]) if len(fields) > 3 else ""))
 
     async def send_mod_deaths(self) -> None:
-        """Sends the party wipes the mod reported, less the ones a received DeathLink caused."""
+        """Sends the party wipes the mod reported. The mod reports none from a battle that a received
+        DeathLink lost, which can be minutes after the client wrote it (a held one waits for a battle)."""
         deaths, self.mod_deaths = self.mod_deaths, []
         if not deaths or not self.death_link or self.slot is None:
             return
-        when, cause = deaths[0]
-        # The mod should not report a death it caused. If it does, it falls in this window.
-        if -1 <= when - self.last_death_applied < DEATH_ECHO_WINDOW:
-            return
+        _, cause = deaths[0]
         now = time.time()
         if now - self.last_death_sent < DEATH_SEND_GAP:
             return
@@ -644,7 +639,7 @@ class FFResonanceContext(BaseContext):
             self.start_session()
             self.write_config(slot_data)
             self.write_death_config()
-            asyncio.create_task(self.update_death_link(self.death_link))
+            Utils.async_start(self.update_death_link(self.death_link), name="DeathLink tag")
             self.scout_locations()
             logger.info(f"Goal: {self.goal_text()}. Mod folder: {self.mod_folder}")
         elif cmd == "LocationInfo":

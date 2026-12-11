@@ -378,16 +378,15 @@ function G.ChatState() return "56 rows" end
 function G.VisionKeys() return "1 visions" end
 G.lockSyncs, G.lockOpens = 0, {}
 function G.OnField() return true end
--- DeathLink's battle hooks (deathlink.lua): no battle unless a test sets G.battleParty.
-G.BATTLE_KEYS, G.hpScanNote = { "hpOffset" }, "not scanned yet"
-function G.BattleMapped() return true end
-function G.BattleMapText(key) return "-" end
-function G.SetBattleMap(key, text) return key == "hpOffset" end
-function G.LoadBattleMap(path) return 0 end
-function G.SaveBattleMap(path) return true end
+-- DeathLink's battle hooks (deathlink.lua): no battle unless a test sets G.battleParty. Execution
+-- takes the party down; Defend is counted.
 function G.BattleParty() return G.battleParty end
-function G.InBattle() return G.battleParty ~= nil end
-function G.SetBattleHp(m, hp) m.hp = hp; G.hpSets = (G.hpSets or 0) + 1; return true end
+function G.DeathLinkKill()
+  G.kills = (G.kills or 0) + 1
+  for _, m in ipairs(G.battleParty) do m.hp, m.dead = 0, true end
+  return true, "Goblin"
+end
+function G.DeathLinkDefend(say) G.defends = (G.defends or 0) + 1; say("Defend for uid 1"); return "decided" end
 function G.ContinentSync() G.lockSyncs = G.lockSyncs + 1; return {"pharm"}, {} end
 function G.ContinentClear() G.lockCleared = true end
 function G.ContinentMapLoaded(world, place) G.hookWorld, G.hookPlace = world, place; return place and {"pharm"} or nil, "locks off" end
@@ -4385,8 +4384,8 @@ assert any("dlprobe: decide stub" in m for m in logged()), logged()
 print("dlprobe command: ok")
 
 # DeathLink: `cfg deathlink 1` turns it on. In the seed's save, a party wiped out in a battle sends
-# one death line, and a DeathLink received in a battle takes every member's HP to 0 with nothing
-# sent back. One received outside a battle is ignored. `cfg deathlink 0` turns it off again.
+# one death line. A DeathLink received in a battle has an enemy cast Execution, then Defend is decided,
+# with nothing sent back; one received off a battle waits for the next. `cfg deathlink 0` turns it off.
 L.execute(CAPTURE)
 inbox("cfg\tdeathlink\t1\n")
 tick(1)
@@ -4410,25 +4409,35 @@ def received(seq):
         f"{session}\t{seq}\t{now}\tFriend\tFriend fell\n")
 
 
-L.execute("G.battleParty = { { name = 'Rain', hp = 120, max = 300 }, { name = 'Lid', hp = 90, max = 222 } }; G.hpSets = 0")
+L.execute("G.battleParty = nil")
+tick(1)
+L.execute("G.battleParty = { { name = 'Rain', hp = 120, max = 300 }, { name = 'Lid', hp = 90, max = 222 } }")
+tick(5)
 received(1001)
 tick(1)
-assert L.eval("G.battleParty[1].hp") == 0 and L.eval("G.battleParty[2].hp") == 0, "the battle is lost"
-assert any("deathlink: from Friend: the battle is lost" in m for m in logged()), logged()
-tick(2)
+assert L.eval("G.kills") == 1 and L.eval("G.battleParty[1].hp") == 0, "Execution in the battle"
+assert any("deathlink: from Friend: Goblin casts Execution" in m for m in logged()), logged()
+tick(5)
+assert L.eval("G.defends") == 1, "then Defend for the dead member"
+assert any("deathlink: Defend for uid 1" in m for m in logged()), logged()
 assert len(deaths()) == 1, "a battle lost to a DeathLink sends nothing back"
 L.execute("G.battleParty = nil")
 tick(1)
 received(1002)
 tick(1)
+assert any("deathlink: from Friend: held for the next battle" in m for m in logged()), logged()
+L.execute('commands["ffrap_deathlink"]("ffrap_deathlink", {"status"})')
+assert any("waits for the next battle" in m for m in logged()), logged()
 L.execute("G.battleParty = { { name = 'Rain', hp = 120, max = 300 } }")
-assert L.eval("G.hpSets") == 2, "outside a battle: no HP written"
-assert any("deathlink: from Friend: ignored, not in a battle" in m for m in logged()), logged()
-tick(1)
-assert L.eval("G.battleParty[1].hp") == 120, "and not applied when the next battle comes"
 L.execute('commands["ffrap_deathlink"]("ffrap_deathlink", {"status"})')
 assert any("deathlink: party Rain 120/300" in m for m in logged()), logged()
+tick(5)
+assert L.eval("G.kills") == 2 and L.eval("G.battleParty[1].hp") == 0, "applied in the next battle"
+L.execute("G.battleParty = nil")
+tick(1)
 inbox("cfg\tdeathlink\t0\n")
+tick(1)
+L.execute("G.battleParty = { { name = 'Rain', hp = 120, max = 300 } }")
 tick(1)
 L.execute("G.battleParty[1].hp = 0")
 tick(2)

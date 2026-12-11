@@ -359,12 +359,12 @@ class EarlyHealingVision(DefaultOnToggle):
     display_name = "Early Healing Vision"
 
 
-class DeathLink(DeathLink):
+class FFRDeathLink(DeathLink):
     """
-    When your whole party is knocked out in a battle, every other player with death_link on dies
-    too. When one of them dies while you are in a battle, you lose that battle: the game ends it
-    with its own game over and retry screen. A DeathLink that arrives on the field, in a town, a
-    menu or a scene is ignored. At most one is sent per battle.
+    When your whole party falls in a battle, every other player with death_link on dies too. When
+    one of them dies, you lose a battle: an enemy casts Execution on your party. If you are in a
+    battle, it happens at once. Anywhere else (the field, a town, a menu or a scene), it waits for
+    your next battle. Your game sends at most one DeathLink per battle.
     """
     display_name = "Death Link"
 
@@ -410,7 +410,7 @@ class FFResonanceOptions(PerGameCommonOptions):
     shuffle_summons: ShuffleSummons
     extra_magicite: ExtraMagicite
     early_healing_vision: EarlyHealingVision
-    death_link: DeathLink
+    death_link: FFRDeathLink
 
 
 option_groups = [
@@ -423,5 +423,5 @@ option_groups = [
                               ExcludedRegions]),
     OptionGroup("Sanities", [Shopsanity, ShopPriceMin, ShopPriceMax, RestockShop]),
     OptionGroup("Items", [ShufflePartyMembers, ShuffleVisions, ShuffleKeyItems, ShuffleSummons, ExtraMagicite, EarlyHealingVision]),
-    OptionGroup("Death Link", [DeathLink]),
+    OptionGroup("Death Link", [FFRDeathLink]),
 ]

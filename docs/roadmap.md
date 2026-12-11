@@ -16,15 +16,13 @@ A contributor opened the first outside pull request on 2026-12-11: DeathLink ([w
 
 Planned 2026-12-11 with the user. The two do not touch each other, so they can be built and tested in the same tester builds.
 
-**DeathLink (41).** Built by a contributor in PR #1, under review. What the review settles:
-- How a received DeathLink is applied. Round 172's probe found the game's own field HP setter (`SetPlayableUnitHitPoint`): the party can fall on the field, as the user wants, with no memory scan. In a battle the same call hangs the battle, so one received in a battle waits until it is over (idea 41's proposed design).
-- The rebase onto 1.0.0, and the 1.1.0 version bump.
+**DeathLink (41).** A contributor's PR #1, merged in round 180 with the probe's kill in place of its memory scan: in a battle an enemy casts Execution and the mod decides Defend for the dead member (rounds 172 to 179); off a battle the DeathLink waits for the next one. Round 180 tests it in game.
 
 **Party skills, vanilla (28, step 1).** Each skill's level is a location, and the skill is an item. Decided with the user (2026-12-11): Limit Bursts stay with their member and are never shuffled; a yaml option sets a level cutoff (skills past it are learned as in the base game); a yaml option picks one item per skill or progressive skills. The logic work: level locations by tier, and boss capabilities counted from skill items, with a healing guarantee like `early_healing_vision`.
 
 ### 2. Traps (20)
 
-On DeathLink's banked queue if that is built, or the same battle-start hook. Bad Breath and stat downs, banked until the next battle starts, with a `trap_chance` option.
+On DeathLink's held queue (round 180), or the same battle-start hook. Bad Breath and stat downs, banked until the next battle starts, with a `trap_chance` option.
 
 ### 3. The rest of shuffled skills (28)
 

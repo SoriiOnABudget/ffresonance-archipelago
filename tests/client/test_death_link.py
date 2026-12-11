@@ -16,7 +16,7 @@ paths.install_world()
 sys.path.insert(0, AP)
 os.chdir(AP)
 
-from worlds.ff_resonance.client import (DEATH_ECHO_WINDOW, DEATH_IN_FILE, DEATH_PROTOCOL,  # noqa: E402
+from worlds.ff_resonance.client import (DEATH_IN_FILE, DEATH_PROTOCOL,  # noqa: E402
                                         FFResonanceContext)
 
 SESSION = "S:0:1"
@@ -130,19 +130,13 @@ async def main():
         await poll(ctx)
         check(f"not sent: {name}", ctx.sent_deaths == [], ctx.sent_deaths)
 
-    # a wipe right after a DeathLink was passed on is its echo; a later one is real
+    # a wipe soon after a DeathLink was passed on is sent: the mod never reports the battle it lost
     ctx = await context()
     ctx.on_deathlink({"time": time.time(), "source": "Friend", "cause": "x"})
     ctx.flush_death()
-    write_out(ctx, HELLO, f"seed\t{SESSION}", f"death\t1\t{int(time.time()) + 2}\tx")
+    write_out(ctx, HELLO, f"seed\t{SESSION}", f"death\t1\t{int(time.time()) + 2}\treal")
     await poll(ctx)
-    check("no echo", ctx.sent_deaths == [], ctx.sent_deaths)
-    ctx = await context()
-    ctx.on_deathlink({"time": time.time(), "source": "Friend", "cause": "x"})
-    ctx.flush_death()
-    write_out(ctx, HELLO, f"seed\t{SESSION}", f"death\t1\t{int(time.time() + DEATH_ECHO_WINDOW + 5)}\treal")
-    await poll(ctx)
-    check("a later wipe is sent", ctx.sent_deaths == ["real"], ctx.sent_deaths)
+    check("a wipe after a received DeathLink is sent", ctx.sent_deaths == ["real"], ctx.sent_deaths)
 
     # two wipes in one poll send one DeathLink, and the next soon after waits
     ctx = await context()

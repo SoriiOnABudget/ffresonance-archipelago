@@ -386,10 +386,10 @@ Final Fantasy Resonance:
   # Death Link #
   ##############
   death_link:
-    # When your whole party is knocked out in a battle, every other player with death_link on dies
-    # too. When one of them dies while you are in a battle, you lose that battle: the game ends it
-    # with its own game over and retry screen. A DeathLink that arrives on the field, in a town, a
-    # menu or a scene is ignored. At most one is sent per battle.
+    # When your whole party falls in a battle, every other player with death_link on dies too. When
+    # one of them dies, you lose a battle: an enemy casts Execution on your party. If you are in a
+    # battle, it happens at once. Anywhere else (the field, a town, a menu or a scene), it waits for
+    # your next battle. Your game sends at most one DeathLink per battle.
     'false': 50
     'true': 0
 

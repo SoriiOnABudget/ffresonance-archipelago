@@ -1592,91 +1592,26 @@ function G.EndRun() G.run = nil end
 -- Battle (DeathLink)
 -- -------------------------------------------------------------------------------------------
 do
--- What DeathLink needs of a battle: whether one is running, the party's HP, and a way to set it.
--- The battle's units are CPP_BtlUnit actors; a party member's AI is CPP_BtlUnitAIFriendlies (an
--- enemy's is its own, e.g. BP_BtlUnitAI_005Goblin_C). Its m_pUnitParameter (CPP_BtlUnitParameter)
--- has GetHitPoint, GetMaxHitPoint and IsDead, but no function or reflected field sets HP. So the
--- HP's byte offsets in CPP_BtlUnitParameter are found by a scan (RegisterCustomProperty at each
--- offset, compared with GetHitPoint for every party member). All of them are written together,
--- and the write counts only if GetHitPoint then returns the new value; if not, the old values go
--- back. The offsets found are kept in deathlink_map.txt (hpOffset). The HP bar is a display model
--- (CPP_VM_BtlUnitParam.HitPointVM, a CPP_VM_Point), set to the new value with SetCurrentPoint.
--- In testing, three copies held the HP (0x10C, 0x434, 0x5AC). A lowered HP still came back on the
--- next action, so the damage code keeps another copy out of reach; only HP 0 is used, which the
--- end-of-turn defeat check reads and turns into the game over.
-G.BATTLE = { hpOffset = nil }   -- a list of offsets, written together
-G.BATTLE_KEYS = { "hpOffset" }
+-- What DeathLink needs of a battle (round 180, from the probe of rounds 172 to 179, IDEAS.md idea
+-- 41). The battle's units are CPP_BtlUnit actors; a party member's AI is CPP_BtlUnitAIFriendlies,
+-- an enemy's its own class (BP_BtlUnitAI_005Goblin_C). Each m_pUnitParameter (CPP_BtlUnitParameter)
+-- has GetHitPoint, GetMaxHitPoint and IsDead.
+-- A received DeathLink kills the party in two steps, both the game's own:
+-- 1. An enemy's AI casts Execution (503140: certain death on the whole party, ignoring resistance)
+--    at the head of the order (ActivateSkill, doCalcOrder and isAddHead true). Setting HP to 0
+--    hangs the battle (round 172), and so does a death the battle did not cause itself: it opens
+--    the next dead member's command menu and waits (rounds 174 to 177).
+-- 2. Defend is decided for that dead member, and the battle runs its own defeat check ("The party
+--    has fallen", round 179). A decided command goes to CPP_BtlDelEventCmd.OnExecuteDecideCommand
+--    as a CPP_BtlCmdDecideDelegateVal, and the handler keeps the last one in m_pCmdValue. That
+--    value is rewritten in place, one field at a time: writing a Lua table over its array of
+--    structs crashed the game in UE4SS (round 178), and UE4SS cannot resize the arrays. Attack,
+--    Defend and Escape have one decide data, one target and one action key, so any of them can
+--    become a Defend; Skills and Items have two keys and cannot.
 G.BATTLE_FRIEND_AI = "CPP_BtlUnitAIFriendlies"
-local SCAN_FROM, SCAN_TO = 0x28, 0x800
-local scanned = {}        -- class path -> true once its scan properties are registered
-local badOffset = {}      -- offsets a write did not take at
-local hpProps = {}        -- offset -> the custom property's name
--- The copy at 0x5AC did not always hold the HP when the scan ran, so it goes with 0x10C.
-local KNOWN_WITH = { [0x10C] = { 0x434, 0x5AC } }
-G.hpScanNote = "not scanned yet"
-
-function G.BattleMapped() return true end
-
-function G.BattleMapText(key)
-    local v = G.BATTLE[key]
-    if key == "hpOffset" and v then
-        local parts = {}
-        for i, off in ipairs(v) do parts[i] = string.format("0x%X", off) end
-        return table.concat(parts, ",")
-    end
-    return v and tostring(v) or "-"
-end
-
-function G.SetBattleMap(key, text)
-    if key ~= "hpOffset" then return false end
-    if text == nil or text == "" or text == "-" then
-        G.BATTLE.hpOffset = nil
-        return true
-    end
-    local list = {}
-    for part in text:gmatch("[^,%s]+") do
-        local n = tonumber(part)
-        if not n or n < SCAN_FROM or n > SCAN_TO or n % 4 ~= 0 then return false end
-        list[#list + 1] = n
-    end
-    if #list == 0 then return false end
-    G.BATTLE.hpOffset = list
-    return true
-end
-
-function G.LoadBattleMap(path)
-    local f = io.open(path, "r")
-    if not f then return 0 end
-    local n = 0
-    for line in f:lines() do
-        local key, value = line:gsub("\r$", ""):match("^(%w+)\t(.+)$")
-        if key and G.SetBattleMap(key, value) then n = n + 1 end
-    end
-    f:close()
-    return n
-end
-
-function G.SaveBattleMap(path)
-    local f = io.open(path, "w")
-    if not f then return false end
-    for _, k in ipairs(G.BATTLE_KEYS) do
-        if G.BATTLE[k] ~= nil then f:write(k, "\t", G.BattleMapText(k), "\n") end
-    end
-    f:close()
-    return true
-end
-G.BattleMapPath = nil     -- main.lua sets it, so a verified offset is kept
-
-local function Value(o, field)
-    local ok, v = pcall(function() return o[field] end)
-    if not ok then return nil end
-    if type(v) == "number" or type(v) == "boolean" or type(v) == "string" then return v end
-    local n = Int(v)
-    if n then return n end
-    local okText, s = pcall(function() return v:ToString() end)
-    if okText and type(s) == "string" then return s end
-    return nil
-end
+G.DL_EXECUTION = 503140
+G.DL_DEFEND = 400010
+local DEFEND_KEY_CATEGORY = 1     -- an action key's category for a skill
 
 local function Template(o)
     local t = false
@@ -1685,208 +1620,178 @@ local function Template(o)
     return t
 end
 
-local function BRef(o, field)
-    local r
-    pcall(function()
-        local v = o[field]
-        if v and v:IsValid() then r = v end
-    end)
-    return r
+local function UnitEntry(u)
+    local ai, aiClass, param
+    if not Alive(u) or Template(u) then return nil end
+    pcall(function() ai = u.m_pAI end)
+    if not (ai and Alive(ai)) then return nil end
+    pcall(function() aiClass = ai:GetClass():GetFName():ToString() end)
+    pcall(function() param = u.m_pUnitParameter end)
+    if not (aiClass and param and Alive(param)) then return nil end
+    local hp, max, dead, name
+    pcall(function() hp = tonumber(param:GetHitPoint()) end)
+    pcall(function() max = tonumber(param:GetMaxHitPoint()) end)
+    pcall(function() dead = param:IsDead() == true end)
+    pcall(function() name = param.UnitName:ToString() end)
+    if not (hp and max) then return nil end
+    return { unit = u, ai = ai, param = param, friend = aiClass == G.BATTLE_FRIEND_AI, hp = dead and 0 or hp,
+        max = max, dead = dead == true, name = name or "?", path = G.PathOf(u) }
 end
 
-local function Call(o, fn)
-    local ok, v = pcall(function() return o[fn](o) end)
-    if ok then return v end
+-- The battle's units: party and enemies, each a list of { unit, ai, param, hp, max, dead, name, path }
+-- in a fixed order, or nil off a battle. One FindAllOf per run (G.run), however many callers.
+function G.BattleSides()
+    if G.OnField() then return nil end
+    local run = G.run
+    if run and run.battleSides then return run.battleSides.party, run.battleSides.enemies end
+    local party, enemies = {}, {}
+    local ok, all = pcall(FindAllOf, "CPP_BtlUnit")
+    for _, u in ipairs(ok and all or {}) do
+        local e = UnitEntry(u)
+        if e then
+            local side = e.friend and party or enemies
+            side[#side + 1] = e
+        end
+    end
+    local byPath = function(x, y) return (x.path or "") < (y.path or "") end
+    table.sort(party, byPath)
+    table.sort(enemies, byPath)
+    if #party == 0 then party, enemies = nil, nil end
+    if run then run.battleSides = { party = party, enemies = enemies } end
+    return party, enemies
+end
+
+-- The battle's party, or nil off a battle.
+function G.BattleParty()
+    return (G.BattleSides())
+end
+
+-- Step 1: the first living enemy casts Execution on the party. Returns true and the caster's name,
+-- or false and why.
+function G.DeathLinkKill()
+    local party, enemies = G.BattleSides()
+    if not party then return false, "not in a battle" end
+    local caster
+    for _, e in ipairs(enemies or {}) do
+        if not e.dead then
+            caster = e
+            break
+        end
+    end
+    if not caster then return false, "no living enemy" end
+    local targets = {}
+    for i, m in ipairs(party) do targets[i] = m.unit end
+    local ok, err = pcall(function() caster.ai:ActivateSkill(G.DL_EXECUTION, targets, true, true) end)
+    if not ok then return false, "ActivateSkill raised: " .. tostring(err) end
+    return true, caster.name
+end
+
+-- The first live object of a class, skipping default objects and archetypes.
+function G.LiveObject(className)
+    local ok, all = pcall(FindAllOf, className)
+    for _, o in ipairs(ok and all or {}) do
+        if Alive(o) and not Template(o) then return o end
+    end
     return nil
 end
 
-local function ClassOf(o)
-    local n
-    pcall(function() n = o:GetClass():GetFName():ToString() end)
-    return n
+local function IntList(arr)
+    local list = {}
+    pcall(function() arr:ForEach(function(_, e) list[#list + 1] = Int(e:get()) end) end)
+    return list
 end
 
-local function ClassPath(o)
-    local full
-    pcall(function() full = o:GetClass():GetFullName() end)
-    return full and full:match("^%S+%s+(.+)$") or nil
+-- A Lua copy of a CPP_BtlCmdDecideDelegateVal: its fields, each decide data and each action key.
+function G.ReadDecide(v)
+    local c = { data = {}, keys = {} }
+    pcall(function() c.cmdType = Int(v.CmdType) end)
+    pcall(function() c.notConsume = v.isNotConsume end)
+    pcall(function() c.calcOrder = v.doCalcOrder end)
+    pcall(function() c.command = Int(v.CommandId) end)
+    pcall(function() c.tag = v.m_Tag.TagName:ToString() end)
+    pcall(function()
+        v.cmdDecideDataList:ForEach(function(_, e)
+            local d, x = {}, e:get()
+            pcall(function() d.action = Int(x.actionId) end)
+            pcall(function() d.actor = Int(x.actionUnitUniqueId) end)
+            d.targets = IntList(x.targetUnitUniqueIdList)
+            d.params = IntList(x.ParameterList)
+            pcall(function() d.item = x.isUseItem end)
+            pcall(function() d.all = x.IsAll end)
+            pcall(function() d.parent = { cat = Int(x.ParentActionKey.Category), id = Int(x.ParentActionKey.ID) } end)
+            c.data[#c.data + 1] = d
+        end)
+    end)
+    pcall(function()
+        v.actionKeys:ForEach(function(_, e)
+            local k = e:get()
+            c.keys[#c.keys + 1] = { cat = Int(k.Category), id = Int(k.ID) }
+        end)
+    end)
+    return c
 end
 
-local function Address(o)
-    local a
-    pcall(function() a = o:GetAddress() end)
-    return a
+function G.DecideText(c)
+    local data, keys = {}, {}
+    for _, d in ipairs(c.data) do
+        data[#data + 1] = string.format("action %s by %s on [%s] params [%s] item %s all %s parent %s",
+            tostring(d.action), tostring(d.actor), table.concat(d.targets, ","), table.concat(d.params, ","),
+            tostring(d.item), tostring(d.all),
+            d.parent and (tostring(d.parent.cat) .. ":" .. tostring(d.parent.id)) or "nil")
+    end
+    for _, k in ipairs(c.keys) do keys[#keys + 1] = tostring(k.cat) .. ":" .. tostring(k.id) end
+    return string.format("type %s, command %s, notConsume %s, calcOrder %s, tag %s; data: %s; keys [%s]",
+        tostring(c.cmdType), tostring(c.command), tostring(c.notConsume), tostring(c.calcOrder), tostring(c.tag),
+        #data > 0 and table.concat(data, " | ") or "none", table.concat(keys, ","))
 end
 
--- The battle's party: { { name, hp, max, dead, param, path }, ... } in a fixed order, or nil.
-function G.BattleParty()
-    if G.OnField() then return nil end
-    local ok, all = pcall(FindAllOf, "CPP_BtlUnit")
-    if not (ok and all) then return nil end
-    local party = {}
-    for _, u in ipairs(all) do
-        if Alive(u) and not Template(u) then
-            local ai = BRef(u, "m_pAI")
-            local param = ai and ClassOf(ai) == G.BATTLE_FRIEND_AI and BRef(u, "m_pUnitParameter")
-            if param then
-                local hp, max = tonumber(Call(param, "GetHitPoint")), tonumber(Call(param, "GetMaxHitPoint"))
-                if hp and max then
-                    local dead = Call(param, "IsDead") == true
-                    party[#party + 1] = { hp = dead and 0 or hp, max = max, dead = dead, param = param,
-                        path = G.PathOf(u), name = tostring(Value(param, "UnitName") or "?") }
-                end
-            end
-        end
+-- Step 2: Defend for the dead member whose command menu is up, through the handler's own value.
+-- Returns "decided", or "wait: <why>" while the battle is not there yet, or "no: <why>" when the
+-- value cannot become a Defend. `say` gets each write before it runs.
+function G.DeathLinkDefend(say)
+    local lib = Lib("CPP_BFL_Battle")
+    if not lib then return "wait: no CPP_BFL_Battle" end
+    local uid, dead
+    pcall(function() uid = Int(lib:GetUnitUniqueIdInCommandSselect()) end)
+    if uid == nil or uid < 0 then return "wait: no command menu" end
+    pcall(function() dead = lib:IsUnitDead(uid) == true end)
+    if not dead then return "wait: the menu's member (uid " .. uid .. ") is alive" end
+    local handler = G.LiveObject("CPP_BtlDelEventCmd")
+    if not handler then return "wait: no command handler" end
+    local val
+    pcall(function() val = handler.m_pCmdValue end)
+    if not (val and Alive(val)) then return "no: no command decided in this game yet" end
+    local now = G.ReadDecide(val)
+    local d, k = now.data[1], now.keys[1]
+    if #now.data ~= 1 or #now.keys ~= 1 or #d.targets ~= 1 or #d.params ~= 0 then
+        return "no: the last command cannot become a Defend (" .. G.DecideText(now) .. ")"
     end
-    if #party == 0 then return nil end
-    table.sort(party, function(x, y) return (x.path or "") < (y.path or "") end)
-    return party
-end
-
--- True during a battle: off the field with party units alive in the level.
-function G.InBattle()
-    return G.BattleParty() ~= nil
-end
-
--- Registers int properties at every scan offset of `path`'s class. True when they are there.
-local function ScanProps(path)
-    if scanned[path] then return true end
-    for off = SCAN_FROM, SCAN_TO, 4 do
-        local ok = pcall(RegisterCustomProperty, { Name = string.format("ffrapScan%X", off),
-            Type = PropertyTypes.IntProperty, BelongsToClass = path, OffsetInternal = off })
-        if not ok then return false end
+    local function write(name, have, want, f)
+        if have == want then return end
+        say("write " .. name .. " " .. tostring(have) .. " -> " .. tostring(want))
+        f()
     end
-    scanned[path] = true
-    return true
-end
-
--- The offsets whose int equals GetHitPoint for every party member, or nil and why. It needs two
--- members with different HP, so one offset cannot match by chance.
-function G.ScanHpOffset(party)
-    party = party or G.BattleParty()
-    if not party then return nil, "not in a battle" end
-    local values = {}
-    for _, m in ipairs(party) do values[m.hp] = true end
-    local distinct = 0
-    for _ in pairs(values) do distinct = distinct + 1 end
-    if distinct < 2 then return nil, "every party member has the same HP" end
-    local path = ClassPath(party[1].param)
-    if not path then return nil, "no class path for " .. tostring(ClassOf(party[1].param)) end
-    if not ScanProps(path) then return nil, "RegisterCustomProperty failed for " .. path end
-    local found = {}
-    for off = SCAN_FROM, SCAN_TO, 4 do
-        if not badOffset[off] then
-            local name, all = string.format("ffrapScan%X", off), true
-            for _, m in ipairs(party) do
-                local okRead, v = pcall(function() return m.param[name] end)
-                if not okRead or v ~= m.hp then all = false break end
-            end
-            if all then found[#found + 1] = off end
-        end
-    end
-    if #found == 0 then return nil, "no offset holds every member's HP (" .. path .. ")" end
-    return found
-end
-
-local function HpProp(path, off)
-    if hpProps[off] then return hpProps[off] end
-    local name = string.format("ffrapHp%X", off)
-    local ok = pcall(RegisterCustomProperty, { Name = name, Type = PropertyTypes.IntProperty,
-        BelongsToClass = path, OffsetInternal = off })
-    if not ok then return nil end
-    hpProps[off] = name
-    return name
-end
-
--- `offs` with the offsets known for this layout, each once.
-local function WithExtras(offs)
-    local out, seen = {}, {}
-    local function add(off)
-        if off and not seen[off] and not badOffset[off] then seen[off] = true out[#out + 1] = off end
-    end
-    for _, off in ipairs(offs) do add(off) end
-    for _, off in ipairs(offs) do
-        for _, extra in ipairs(KNOWN_WITH[off] or {}) do add(extra) end
-    end
-    table.sort(out)
-    return out
-end
-
--- Writes `hp` at every offset in `offs`; keeps it only if GetHitPoint then agrees, else puts every
--- old value back. True if it took.
-local function TryWrite(m, offs, hp)
-    local path = ClassPath(m.param)
-    local old = {}
-    for i, off in ipairs(offs) do
-        local name = HpProp(path, off)
-        if not name then return false end
-        pcall(function() old[i] = m.param[name] end)
-        if type(old[i]) ~= "number" then return false end
-    end
-    for _, off in ipairs(offs) do
-        pcall(function() m.param[hpProps[off]] = hp end)
-    end
-    if tonumber(Call(m.param, "GetHitPoint")) == hp then return true end
-    for i, off in ipairs(offs) do
-        pcall(function() m.param[hpProps[off]] = old[i] end)
-    end
-    return false
-end
-
--- The HP bar of the member with this parameter object, set to `hp`.
-local function SyncBar(param, hp)
-    local addr = Address(param)
-    local ok, vms = pcall(FindAllOf, "CPP_VM_BtlUnitParam")
-    for _, vm in ipairs(ok and vms or {}) do
-        local p = BRef(vm, "BtlUnitParam") or BRef(vm, "UnitParam")
-        if p and addr and Address(p) == addr then
-            local bar = BRef(vm, "HitPointVM")
-            if bar then pcall(function() bar:SetCurrentPoint(hp) end) end
-            return
-        end
-    end
-end
-
--- Sets a party member's battle HP (a member from G.BattleParty). True if it took.
-function G.SetBattleHp(m, hp)
-    if not (m and m.param and m.param:IsValid()) then return false end
-    hp = math.max(0, math.floor(hp))
-    local oldHp = tonumber(Call(m.param, "GetHitPoint"))
-    -- Once per session the offsets are scanned again before the first write, so a list saved by
-    -- another game build is replaced.
-    if not G.hpScannedOnce then
-        G.hpScannedOnce = true
-        local found = G.ScanHpOffset()
-        if found then G.BATTLE.hpOffset = found end
-    end
-    local offs = G.BATTLE.hpOffset and WithExtras(G.BATTLE.hpOffset)
-    if offs and #offs > 0 then
-        G.BATTLE.hpOffset = offs
-        if TryWrite(m, offs, hp) then
-            G.hpScanNote = G.BattleMapText("hpOffset") .. " (" .. #offs .. " offset(s), written together)"
-            if G.BattleMapPath then G.SaveBattleMap(G.BattleMapPath) end
-            SyncBar(m.param, hp)
-            return true
-        end
-        G.BATTLE.hpOffset = nil
-        G.hpScanNote = G.BattleMapText("hpOffset") .. " did not take; scanning again"
-    end
-    local found, why = G.ScanHpOffset()
-    if not found then
-        G.hpScanNote = why
-        return false
-    end
-    found = WithExtras(found)
-    if TryWrite(m, found, hp) then
-        G.BATTLE.hpOffset = found
-        G.hpScanNote = G.BattleMapText("hpOffset") .. " (" .. #found .. " offset(s), written together)"
-        if G.BattleMapPath then G.SaveBattleMap(G.BattleMapPath) end
-        SyncBar(m.param, hp)
-        return true
-    end
-    for _, off in ipairs(found) do badOffset[off] = true end
-    G.hpScanNote = #found .. " offset(s), the write did not take"
-    return false
+    local ok, err = pcall(function()
+        write("CmdType", now.cmdType, 0, function() val.CmdType = 0 end)
+        write("isNotConsume", now.notConsume, false, function() val.isNotConsume = false end)
+        write("doCalcOrder", now.calcOrder, true, function() val.doCalcOrder = true end)
+        write("CommandId", now.command, -1, function() val.CommandId = -1 end)
+        write("actionId", d.action, G.DL_DEFEND, function() val.cmdDecideDataList[1].actionId = G.DL_DEFEND end)
+        write("actor", d.actor, uid, function() val.cmdDecideDataList[1].actionUnitUniqueId = uid end)
+        write("target", d.targets[1], uid, function() val.cmdDecideDataList[1].targetUnitUniqueIdList[1] = uid end)
+        write("isUseItem", d.item, false, function() val.cmdDecideDataList[1].isUseItem = false end)
+        write("IsAll", d.all, false, function() val.cmdDecideDataList[1].IsAll = false end)
+        write("parent category", d.parent and d.parent.cat, 0,
+            function() val.cmdDecideDataList[1].ParentActionKey.Category = 0 end)
+        write("parent id", d.parent and d.parent.id, -1, function() val.cmdDecideDataList[1].ParentActionKey.ID = -1 end)
+        write("key category", k.cat, DEFEND_KEY_CATEGORY, function() val.actionKeys[1].Category = DEFEND_KEY_CATEGORY end)
+        write("key id", k.id, G.DL_DEFEND, function() val.actionKeys[1].ID = G.DL_DEFEND end)
+    end)
+    if not ok then return "no: a write raised: " .. tostring(err) end
+    say("Defend for uid " .. uid .. ": " .. G.DecideText(G.ReadDecide(val)))
+    local okCall, r = pcall(function() handler:OnExecuteDecideCommand(val) end)
+    if not okCall then return "no: OnExecuteDecideCommand raised: " .. tostring(r) end
+    return "decided"
 end
 end
 
@@ -10507,15 +10412,7 @@ function G.DLProbeFind(out) ListOwners(P.calls, out, false) end
 function G.DLProbeBattleFind(out) ListOwners(P.battleCalls, out, true) end
 
 -- The first live object of a class that is not its default object or template, or nil.
-function G.DLProbeLive(className)
-    local ok, all = pcall(FindAllOf, className)
-    for _, o in ipairs(ok and all or {}) do
-        local template = false
-        pcall(function() template = o:HasAnyFlags(0x30) == true end)
-        if Alive(o) and not template then return o end
-    end
-    return nil
-end
+function G.DLProbeLive(className) return G.LiveObject(className) end
 
 -- The battle's units: party and enemies, each a list of { unit = CPP_BtlUnit, param = its
 -- CPP_BtlUnitParameter, ai = its CPP_BtlUnitAI }. The party's AI is CPP_BtlUnitAIFriendlies.
@@ -10757,55 +10654,6 @@ end
 -- again for another unit.
 P.decideWatch = { on = false, hooked = false, lines = 0, max = 100, last = nil, ours = false }
 
-function P.IntList(arr)
-    local list = {}
-    pcall(function() arr:ForEach(function(_, e) list[#list + 1] = Int(e:get()) end) end)
-    return list
-end
-
--- A Lua copy of a CPP_BtlCmdDecideDelegateVal: its fields, each decide data and each action key.
-function P.ReadDecide(v)
-    local c = { data = {}, keys = {} }
-    pcall(function() c.cmdType = Int(v.CmdType) end)
-    pcall(function() c.notConsume = v.isNotConsume end)
-    pcall(function() c.calcOrder = v.doCalcOrder end)
-    pcall(function() c.command = Int(v.CommandId) end)
-    pcall(function() c.tag = v.m_Tag.TagName:ToString() end)
-    pcall(function()
-        v.cmdDecideDataList:ForEach(function(_, e)
-            local d, x = {}, e:get()
-            pcall(function() d.action = Int(x.actionId) end)
-            pcall(function() d.actor = Int(x.actionUnitUniqueId) end)
-            d.targets = P.IntList(x.targetUnitUniqueIdList)
-            d.params = P.IntList(x.ParameterList)
-            pcall(function() d.item = x.isUseItem end)
-            pcall(function() d.all = x.IsAll end)
-            pcall(function() d.parent = { cat = Int(x.ParentActionKey.Category), id = Int(x.ParentActionKey.ID) } end)
-            c.data[#c.data + 1] = d
-        end)
-    end)
-    pcall(function()
-        v.actionKeys:ForEach(function(_, e)
-            local k = e:get()
-            c.keys[#c.keys + 1] = { cat = Int(k.Category), id = Int(k.ID) }
-        end)
-    end)
-    return c
-end
-
-function P.DecideText(c)
-    local data, keys = {}, {}
-    for _, d in ipairs(c.data) do
-        data[#data + 1] = string.format("action %s by %s on [%s] params [%s] item %s all %s parent %s",
-            tostring(d.action), tostring(d.actor), table.concat(d.targets, ","), table.concat(d.params, ","),
-            tostring(d.item), tostring(d.all), d.parent and (tostring(d.parent.cat) .. ":" .. tostring(d.parent.id)) or "nil")
-    end
-    for _, k in ipairs(c.keys) do keys[#keys + 1] = tostring(k.cat) .. ":" .. tostring(k.id) end
-    return string.format("type %s, command %s, notConsume %s, calcOrder %s, tag %s; data: %s; keys [%s]",
-        tostring(c.cmdType), tostring(c.command), tostring(c.notConsume), tostring(c.calcOrder), tostring(c.tag),
-        #data > 0 and table.concat(data, " | ") or "none", table.concat(keys, ","))
-end
-
 -- Logs each decided command through say and keeps the last one the player decided (not ours).
 function G.DLProbeWatchDecide(on, say)
     local w = P.decideWatch
@@ -10817,11 +10665,11 @@ function G.DLProbeWatchDecide(on, say)
             local v
             pcall(function() v = value:get() end)
             if not v then return end
-            local c = P.ReadDecide(v)
+            local c = G.ReadDecide(v)
             if not w.ours then w.last = c end
             if w.lines < w.max then
                 w.lines = w.lines + 1
-                w.say((w.ours and "decide (ours) " or "decide ") .. P.DecideText(c))
+                w.say((w.ours and "decide (ours) " or "decide ") .. G.DecideText(c))
             end
         end)
     end)
@@ -10846,8 +10694,8 @@ function G.DLProbeDecide(uid, say)
     local val
     pcall(function() val = target.m_pCmdValue end)
     if not (val and Alive(val)) then return { "the handler holds no m_pCmdValue" } end
-    local now = P.ReadDecide(val)
-    say("m_pCmdValue " .. tostring(G.PathOf(val)) .. ": " .. P.DecideText(now))
+    local now = G.ReadDecide(val)
+    say("m_pCmdValue " .. tostring(G.PathOf(val)) .. ": " .. G.DecideText(now))
     if #now.data ~= #last.data or #now.keys ~= #last.keys then
         return { string.format("m_pCmdValue has %d data and %d keys, the copy %d and %d: not written",
             #now.data, #now.keys, #last.data, #last.keys) }
@@ -10889,7 +10737,7 @@ function G.DLProbeDecide(uid, say)
         if have.cat ~= k.cat then write("key " .. i .. " Category", function() val.actionKeys[i].Category = k.cat end) end
         if have.id ~= k.id then write("key " .. i .. " ID", function() val.actionKeys[i].ID = k.id end) end
     end
-    if writes > 0 then say("now " .. P.DecideText(P.ReadDecide(val))) else say("no field to write") end
+    if writes > 0 then say("now " .. G.DecideText(G.ReadDecide(val))) else say("no field to write") end
     say("OnExecuteDecideCommand for uid " .. uid)
     P.decideWatch.ours = true
     local ok, r = pcall(function() target:OnExecuteDecideCommand(val) end)
