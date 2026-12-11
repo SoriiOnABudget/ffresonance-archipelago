@@ -1,0 +1,427 @@
+from dataclasses import dataclass
+
+from Options import (Choice, DeathLink, DefaultOnToggle, OptionGroup, OptionSet, PerGameCommonOptions, Range, Toggle,
+                     Visibility)
+
+from .data import BOSSES, CHESTS, CRYSTALS, FORGE, RADAR, SHINIES, SIDE_QUESTS, TABLET_SHINIES, SHOPS
+
+
+class Goal(Choice):
+    """
+    Win condition.
+    final_boss: beat the final boss atop Crystal Tower. You need the number of characters, visions
+    and fragments set by the other options.
+    tablet_shards: collect the required number of Tablet Shards.
+    """
+    display_name = "Goal"
+    option_tablet_shards = 0
+    option_final_boss = 1
+    alias_story_checkpoint = 1
+    default = 1
+
+
+FRAGMENT_BOSSES = len(BOSSES)   # every boss gives one (round 97)
+
+
+class TabletShardsRequired(Range):
+    """Tablet Shards needed for the tablet_shards goal (out of 99)."""
+    display_name = "Tablet Shards Required"
+    range_start = 1
+    range_end = 99
+    default = 50
+
+
+class FinalBossCharacters(Range):
+    """
+    Party members needed to unlock the top of Crystal Tower (including your starting party).
+    """
+    display_name = "Final Boss Characters"
+    range_start = 0
+    range_end = 8
+    default = 6
+
+
+class FinalBossVisions(Range):
+    """Visions needed to unlock the top of Crystal Tower."""
+    display_name = "Final Boss Visions"
+    range_start = 0
+    range_end = 26
+    default = 14
+
+
+class FinalBossFragments(Range):
+    """
+    Crystal Fragments needed to unlock the top of Crystal Tower. Awarded by story bosses, cave
+    masters, optional bosses, espers, and enabled Arena/Chamber of Arms fights. If your options
+    make it impossible to get enough fragments, the generator will cap the number at what's available.
+    """
+    display_name = "Final Boss Fragments"
+    range_start = 0
+    range_end = FRAGMENT_BOSSES
+    default = 34
+
+
+class StartingContinent(Choice):
+    """
+    Starting continent; others unlock via continent Unlock items.
+    """
+    display_name = "Starting Continent"
+    option_grandshelt = 0
+    option_lanzelt = 1
+    option_kolobos = 2
+    option_dirnado = 3
+    option_olderion = 4
+    option_zoldaad = 5
+    option_mysidia = 6
+    option_gronoa = 7
+    option_pharm = 8
+    default = "random"
+
+
+class StartingRoster(Range):
+    """
+    Starting party size. Remaining members are items when shuffle_party_members is on.
+    """
+    display_name = "Starting Roster"
+    range_start = 1
+    range_end = 4
+    default = 2
+
+
+class StartingCharacter(Choice):
+    """A party member at the start. Only the first starting_roster of these four count."""
+    option_rain = 1001
+    option_lasswell = 1002
+    option_fina = 1003
+    option_lid = 1004
+    option_nichol = 1005
+    option_archwitch_fina = 1006
+    option_jake = 1007
+    option_sakura = 1008
+
+    @classmethod
+    def from_text(cls, text: str) -> "StartingCharacter":
+        # So a yaml can say "Archwitch Fina" as well as "archwitch_fina".
+        return super().from_text(text.strip().replace(" ", "_"))
+
+
+class StartingCharacter1(StartingCharacter):
+    """Slot 1 member."""
+    display_name = "Starting Character 1"
+    default = "random"
+
+
+class StartingCharacter2(StartingCharacter):
+    """Slot 2 member (if starting_roster >= 2); duplicates handled automatically."""
+    display_name = "Starting Character 2"
+    default = "random"
+
+
+class StartingCharacter3(StartingCharacter):
+    """Slot 3 member (if starting_roster >= 3); duplicates handled automatically."""
+    display_name = "Starting Character 3"
+    default = "random"
+
+
+class StartingCharacter4(StartingCharacter):
+    """Slot 4 member (if starting_roster is 4); duplicates handled automatically."""
+    display_name = "Starting Character 4"
+    default = "random"
+
+
+# The location options are always on for players; they stay settable for test seeds.
+class IncludeShinies(DefaultOnToggle):
+    """The shining spots on the world map are locations."""
+    display_name = "Include Shinies"
+    visibility = Visibility.none
+
+
+class IncludeTabletShards(DefaultOnToggle):
+    """The shinies that hold a Tablet Shard are locations, and the 99 shards are items."""
+    display_name = "Include Tablet Shards"
+    visibility = Visibility.none
+
+
+class IncludeCrystals(DefaultOnToggle):
+    """The crystals in the Sanctums of Light are locations."""
+    display_name = "Include Crystals"
+    visibility = Visibility.none
+
+
+class IncludeBosses(DefaultOnToggle):
+    """
+    Boss fights are locations. Every story boss, cave master, optional boss and esper holds a
+    shuffled item, and gives a Crystal Fragment too.
+    """
+    display_name = "Include Bosses"
+    visibility = Visibility.none
+
+
+class IncludeRadarTreasures(DefaultOnToggle):
+    """
+    Adds the 13 sea radar treasures as checks, and 3 Progressive Radars to the pool to find them.
+    Requires Airship.
+    """
+    display_name = "Include Radar Treasures"
+
+
+class IncludeSideQuests(DefaultOnToggle):
+    """
+    Adds 28 quest-log rewards (character, vision, town, and Mog Tag) as checks, plus bonus
+    rewards as extra checks.
+    """
+    display_name = "Include Side Quests"
+
+
+class ArenaRanks(Range):
+    """
+    Number of Colosseum Arena ranks (from rank 1) turned into checks (first-clear item + Fragment
+    plus all 5 first-time battle rewards).
+    """
+    display_name = "Arena Ranks"
+    range_start = 0
+    range_end = 4
+    default = 2
+
+
+class IncludeChamberOfArms(Toggle):
+    """
+    Adds first-awakening checks + Crystal Fragments for pedestals whose base weapon is a check.
+    Base weapons become progression items; awakened weapons are added to the pool.
+    """
+    display_name = "Include Chamber of Arms"
+
+
+class IncludeMerchantShips(Toggle):
+    """
+    Adds the 4 one-time merchant ship purchases as checks. Requires Airship; costs 35k-60k gil
+    (untracked by logic).
+    """
+    display_name = "Include Merchant Ships"
+
+
+class Shopsanity(Toggle):
+    """
+    Turns ~430 reachable shop slots (towns, airship, Colosseum) into checks showing their AP item
+    for shop_price_min..shop_price_max gil; original items move to the pool and restock afterward
+    unless restock_shop is off. Logic ignores gil. Colosseum slots need Arena ranks cleared for
+    Proofs of Victory; slots past arena_ranks are filler.
+    """
+    display_name = "Shopsanity"
+
+
+class ShopPriceMin(Range):
+    """
+    Min price for shopsanity slots (rounded to 10 gil); swaps with max if higher.
+    """
+    display_name = "Shop Price Min"
+    range_start = 0
+    range_end = 250000
+    default = 500
+
+
+class ShopPriceMax(Range):
+    """
+    Max price for shopsanity slots. See shop_price_min.
+    """
+    display_name = "Shop Price Max"
+    range_start = 0
+    range_end = 250000
+    default = 5000
+
+
+class RestockShop(DefaultOnToggle):
+    """
+    If true, bought shopsanity slots restock their original item afterward. If false, slots stay
+    gone and logic only counts shop gear once received.
+    """
+    display_name = "Restock Shop"
+
+
+class IncludeAileensForge(Toggle):
+    """
+    Adds 8 checks on Aileen's airship forge.
+    """
+    display_name = "Include Aileen's Forge"
+
+
+class HideQuestRewards(Toggle):
+    """
+    Masks quest rewards as ??? on the Quests screen instead of showing color-coded item names.
+    Only applies when include_side_quests is on.
+    """
+    display_name = "Hide Quest Rewards"
+
+
+class PriorityBosses(DefaultOnToggle):
+    """
+    Marks cave masters and optional bosses (Dragon's Maw x2, Antlion) as priority locations for
+    progression items. Excludes Sephiroth.
+    """
+    display_name = "Priority Cave Masters"
+
+
+class PriorityStoryBosses(DefaultOnToggle):
+    """
+    Marks story bosses as priority locations.
+    """
+    display_name = "Priority Story Bosses"
+
+
+class PriorityEspers(DefaultOnToggle):
+    """
+    Marks the 6 esper fights (Ramuh, Titan, Ifrit, Shiva, Odin's Shadow, Bahamut) as priority
+    locations.
+    """
+    display_name = "Priority Espers"
+
+
+class ExcludedRegions(OptionSet):
+    """
+    Regions where you only find your own filler items, never anything another player needs. Use
+    this for areas you do not want to play.
+    """
+    display_name = "Excluded Regions"
+    valid_keys = sorted({loc["region"] for loc in CHESTS + SHINIES + CRYSTALS + TABLET_SHINIES + BOSSES + RADAR
+                          + SIDE_QUESTS + FORGE + SHOPS})
+
+
+class ShufflePartyMembers(DefaultOnToggle):
+    """
+    Non-starting party members become items and join at your party's average level. False = stuck
+    with your starting crew.
+    """
+    display_name = "Shuffle Party Members"
+
+
+class ShuffleVisions(DefaultOnToggle):
+    """
+    All 26 visions become items. False = start with Tronn and Leah; others stay in Sanctums/world.
+    """
+    display_name = "Shuffle Visions"
+
+
+class ShuffleKeyItems(DefaultOnToggle):
+    """
+    Shuffles key items (keys, key cards, quest items, Colosseum proofs) into the pool.
+    """
+    display_name = "Shuffle Key Items"
+
+
+class ShuffleSummons(DefaultOnToggle):
+    """
+    All 9 espers (Siren, Ramuh, Titan, Ifrit, Shiva, Odin, Carbuncle, Leviathan, Bahamut) become
+    items, and Carbuncle's Ruby Fragments quest becomes a check. False = vanilla fights/quests.
+    """
+    display_name = "Shuffle Summons"
+
+
+class StartWithChocobo(DefaultOnToggle):
+    """
+    Start with the Chocobo.
+    """
+    display_name = "Start With Chocobo"
+
+
+class StartingGil(Range):
+    """
+    The amount of gil you start with.
+    """
+    display_name = "Starting Gil"
+    range_start = 0
+    range_end = 999999
+    default = 5000
+
+
+class StartWithAirship(Toggle):
+    """
+    Start with the Airship. If false, the Airship is an item, and until you find it you gotta use
+    the ferries and bridges.
+    """
+    display_name = "Start With Airship"
+
+
+class ExtraMagicite(Range):
+    """
+    Adds extra Magicite (even split of Shards, Magicite, Crysts) in place of cheap consumables.
+    """
+    display_name = "Extra Magicite"
+    range_start = 0
+    range_end = 30
+    default = 9
+
+
+class EarlyHealingVision(DefaultOnToggle):
+    """
+    Places a vision that can cast Cure or Esuna early in your own world. Only with
+    shuffle_visions on.
+    """
+    display_name = "Early Healing Vision"
+
+
+class DeathLink(DeathLink):
+    """
+    When your whole party is knocked out in a battle, every other player with death_link on dies
+    too. When one of them dies while you are in a battle, you lose that battle: the game ends it
+    with its own game over and retry screen. A DeathLink that arrives on the field, in a town, a
+    menu or a scene is ignored. At most one is sent per battle.
+    """
+    display_name = "Death Link"
+
+
+@dataclass
+class FFResonanceOptions(PerGameCommonOptions):
+    goal: Goal
+    tablet_shards_required: TabletShardsRequired
+    final_boss_characters: FinalBossCharacters
+    final_boss_visions: FinalBossVisions
+    final_boss_fragments: FinalBossFragments
+    starting_continent: StartingContinent
+    starting_roster: StartingRoster
+    starting_character_1: StartingCharacter1
+    starting_character_2: StartingCharacter2
+    starting_character_3: StartingCharacter3
+    starting_character_4: StartingCharacter4
+    start_with_chocobo: StartWithChocobo
+    start_with_airship: StartWithAirship
+    starting_gil: StartingGil
+    include_shinies: IncludeShinies
+    include_crystals: IncludeCrystals
+    include_tablet_shards: IncludeTabletShards
+    include_bosses: IncludeBosses
+    include_radar_treasures: IncludeRadarTreasures
+    include_side_quests: IncludeSideQuests
+    hide_quest_rewards: HideQuestRewards
+    include_aileens_forge: IncludeAileensForge
+    arena_ranks: ArenaRanks
+    include_chamber_of_arms: IncludeChamberOfArms
+    include_merchant_ships: IncludeMerchantShips
+    shopsanity: Shopsanity
+    shop_price_min: ShopPriceMin
+    shop_price_max: ShopPriceMax
+    restock_shop: RestockShop
+    priority_bosses: PriorityBosses
+    priority_story_bosses: PriorityStoryBosses
+    priority_espers: PriorityEspers
+    excluded_regions: ExcludedRegions
+    shuffle_party_members: ShufflePartyMembers
+    shuffle_visions: ShuffleVisions
+    shuffle_key_items: ShuffleKeyItems
+    shuffle_summons: ShuffleSummons
+    extra_magicite: ExtraMagicite
+    early_healing_vision: EarlyHealingVision
+    death_link: DeathLink
+
+
+option_groups = [
+    OptionGroup("Goal", [Goal, TabletShardsRequired, FinalBossCharacters, FinalBossVisions, FinalBossFragments]),
+    OptionGroup("Start", [StartingContinent, StartingRoster, StartingCharacter1, StartingCharacter2,
+                          StartingCharacter3, StartingCharacter4, StartWithChocobo,
+                          StartWithAirship, StartingGil]),
+    OptionGroup("Locations", [IncludeRadarTreasures, IncludeSideQuests, HideQuestRewards, IncludeAileensForge, ArenaRanks, IncludeChamberOfArms,
+                              IncludeMerchantShips, PriorityBosses, PriorityStoryBosses, PriorityEspers,
+                              ExcludedRegions]),
+    OptionGroup("Sanities", [Shopsanity, ShopPriceMin, ShopPriceMax, RestockShop]),
+    OptionGroup("Items", [ShufflePartyMembers, ShuffleVisions, ShuffleKeyItems, ShuffleSummons, ExtraMagicite, EarlyHealingVision]),
+    OptionGroup("Death Link", [DeathLink]),
+]

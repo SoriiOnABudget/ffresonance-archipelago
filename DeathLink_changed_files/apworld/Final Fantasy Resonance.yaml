@@ -1,0 +1,433 @@
+﻿# Q. What is this file?
+# A. This file contains options which allow you to configure your multiworld experience while allowing
+#    others to play how they want as well.
+#
+# Q. How do I use it?
+# A. The options in this file are weighted. This means the higher number you assign to a value, the
+#    more chances you have for that option to be chosen. For example, an option like this:
+#
+#    map_shuffle:
+#      on: 5
+#      off: 15
+#
+#    Means you have 5 chances for map shuffle to occur, and 15 chances for map shuffle to be turned
+#    off.
+#
+# Q. I've never seen a file like this before. What characters am I allowed to use?
+# A. This is a .yaml file. You are allowed to use most characters.
+#    To test if your yaml is valid or not, you can use this website:
+#        http://www.yamllint.com/
+#    You can also verify that your Archipelago options are valid at this site:
+#        https://archipelago.gg/check
+
+# Your name in-game, limited to 16 characters.
+#     {player} will be replaced with the player's slot number.
+#     {PLAYER} will be replaced with the player's slot number, if that slot number is greater than 1.
+#     {number} will be replaced with the counter value of the name.
+#     {NUMBER} will be replaced with the counter value of the name, if the counter value is greater than 1.
+name: Player{number}
+
+# Used to describe your yaml. Useful if you have multiple files.
+description: Default Final Fantasy Resonance Template
+
+game: Final Fantasy Resonance
+requires:
+  version: 0.6.7 # Version of Archipelago required for this yaml to work as expected.
+  game:
+    Final Fantasy Resonance: 0.33.7 # Version of the world required for this yaml to work as expected.
+
+Final Fantasy Resonance:
+  ################
+  # Game Options #
+  ################
+  progression_balancing:
+    # A system that can move progression earlier, to try and prevent the player from getting stuck and bored early.
+    # 
+    # A lower setting means more getting stuck. A higher setting means less getting stuck.
+    #
+    # You can define additional values between the minimum and maximum values.
+    # Minimum value is 0
+    # Maximum value is 99
+    random: 0
+    random-low: 0 # random value weighted towards lower values
+    random-high: 0 # random value weighted towards higher values
+    random-range-0-99: 0 # random value between 0 and 99
+    disabled: 0 # equivalent to 0
+    normal: 50 # equivalent to 50
+    extreme: 0 # equivalent to 99
+
+  accessibility:
+    # Set rules for reachability of your items/locations.
+    # 
+    # **Full:** ensure everything can be reached and acquired.
+    # 
+    # **Minimal:** ensure what is needed to reach your goal can be acquired.
+    full: 50
+    minimal: 0
+
+  ########
+  # Goal #
+  ########
+  goal:
+    # Win condition.
+    # final_boss: beat the final boss atop Crystal Tower. You need the number of characters, visions
+    # and fragments set by the other options.
+    # tablet_shards: collect the required number of Tablet Shards.
+    tablet_shards: 0
+    final_boss: 50
+
+  tablet_shards_required:
+    # Tablet Shards needed for the tablet_shards goal (out of 99).
+    #
+    # You can define additional values between the minimum and maximum values.
+    # Minimum value is 1
+    # Maximum value is 99
+    50: 50
+    random: 0
+    random-low: 0 # random value weighted towards lower values
+    random-high: 0 # random value weighted towards higher values
+    random-range-1-99: 0 # random value between 1 and 99
+
+  final_boss_characters:
+    # Party members needed to unlock the top of Crystal Tower (including your starting party).
+    #
+    # You can define additional values between the minimum and maximum values.
+    # Minimum value is 0
+    # Maximum value is 8
+    6: 50
+    random: 0
+    random-low: 0 # random value weighted towards lower values
+    random-high: 0 # random value weighted towards higher values
+    random-range-0-8: 0 # random value between 0 and 8
+
+  final_boss_visions:
+    # Visions needed to unlock the top of Crystal Tower.
+    #
+    # You can define additional values between the minimum and maximum values.
+    # Minimum value is 0
+    # Maximum value is 26
+    14: 50
+    random: 0
+    random-low: 0 # random value weighted towards lower values
+    random-high: 0 # random value weighted towards higher values
+    random-range-0-26: 0 # random value between 0 and 26
+
+  final_boss_fragments:
+    # Crystal Fragments needed to unlock the top of Crystal Tower. Awarded by story bosses, cave
+    # masters, optional bosses, espers, and enabled Arena/Chamber of Arms fights. If your options
+    # make it impossible to get enough fragments, the generator will cap the number at what's available.
+    #
+    # You can define additional values between the minimum and maximum values.
+    # Minimum value is 0
+    # Maximum value is 73
+    34: 50
+    random: 0
+    random-low: 0 # random value weighted towards lower values
+    random-high: 0 # random value weighted towards higher values
+    random-range-0-73: 0 # random value between 0 and 73
+
+  #########
+  # Start #
+  #########
+  starting_continent:
+    # Starting continent; others unlock via continent Unlock items.
+    grandshelt: 0
+    lanzelt: 0
+    kolobos: 0
+    dirnado: 0
+    olderion: 0
+    zoldaad: 0
+    mysidia: 0
+    gronoa: 0
+    pharm: 0
+    random: 50
+
+  starting_roster:
+    # Starting party size. Remaining members are items when shuffle_party_members is on.
+    #
+    # You can define additional values between the minimum and maximum values.
+    # Minimum value is 1
+    # Maximum value is 4
+    2: 50
+    random: 0
+    random-low: 0 # random value weighted towards lower values
+    random-high: 0 # random value weighted towards higher values
+    random-range-1-4: 0 # random value between 1 and 4
+
+  starting_character_1:
+    # Slot 1 member.
+    rain: 0
+    lasswell: 0
+    fina: 0
+    lid: 0
+    nichol: 0
+    archwitch_fina: 0
+    jake: 0
+    sakura: 0
+    random: 50
+
+  starting_character_2:
+    # Slot 2 member (if starting_roster >= 2); duplicates handled automatically.
+    rain: 0
+    lasswell: 0
+    fina: 0
+    lid: 0
+    nichol: 0
+    archwitch_fina: 0
+    jake: 0
+    sakura: 0
+    random: 50
+
+  starting_character_3:
+    # Slot 3 member (if starting_roster >= 3); duplicates handled automatically.
+    rain: 0
+    lasswell: 0
+    fina: 0
+    lid: 0
+    nichol: 0
+    archwitch_fina: 0
+    jake: 0
+    sakura: 0
+    random: 50
+
+  starting_character_4:
+    # Slot 4 member (if starting_roster is 4); duplicates handled automatically.
+    rain: 0
+    lasswell: 0
+    fina: 0
+    lid: 0
+    nichol: 0
+    archwitch_fina: 0
+    jake: 0
+    sakura: 0
+    random: 50
+
+  start_with_chocobo:
+    # Start with the Chocobo.
+    'false': 0
+    'true': 50
+
+  start_with_airship:
+    # Start with the Airship. If false, the Airship is an item, and until you find it you gotta use
+    # the ferries and bridges.
+    'false': 50
+    'true': 0
+
+  starting_gil:
+    # The amount of gil you start with.
+    #
+    # You can define additional values between the minimum and maximum values.
+    # Minimum value is 0
+    # Maximum value is 999999
+    5000: 50
+    random: 0
+    random-low: 0 # random value weighted towards lower values
+    random-high: 0 # random value weighted towards higher values
+    random-range-0-999999: 0 # random value between 0 and 999999
+
+  #############
+  # Locations #
+  #############
+  include_radar_treasures:
+    # Adds the 13 sea radar treasures as checks, and 3 Progressive Radars to the pool to find them.
+    # Requires Airship.
+    'false': 0
+    'true': 50
+
+  include_side_quests:
+    # Adds 28 quest-log rewards (character, vision, town, and Mog Tag) as checks, plus bonus
+    # rewards as extra checks.
+    'false': 0
+    'true': 50
+
+  hide_quest_rewards:
+    # Masks quest rewards as ??? on the Quests screen instead of showing color-coded item names.
+    # Only applies when include_side_quests is on.
+    'false': 50
+    'true': 0
+
+  include_aileens_forge:
+    # Adds 8 checks on Aileen's airship forge.
+    'false': 50
+    'true': 0
+
+  arena_ranks:
+    # Number of Colosseum Arena ranks (from rank 1) turned into checks (first-clear item + Fragment
+    # plus all 5 first-time battle rewards).
+    #
+    # You can define additional values between the minimum and maximum values.
+    # Minimum value is 0
+    # Maximum value is 4
+    2: 50
+    random: 0
+    random-low: 0 # random value weighted towards lower values
+    random-high: 0 # random value weighted towards higher values
+    random-range-0-4: 0 # random value between 0 and 4
+
+  include_chamber_of_arms:
+    # Adds first-awakening checks + Crystal Fragments for pedestals whose base weapon is a check.
+    # Base weapons become progression items; awakened weapons are added to the pool.
+    'false': 50
+    'true': 0
+
+  include_merchant_ships:
+    # Adds the 4 one-time merchant ship purchases as checks. Requires Airship; costs 35k-60k gil
+    # (untracked by logic).
+    'false': 50
+    'true': 0
+
+  priority_bosses:
+    # Marks cave masters and optional bosses (Dragon's Maw x2, Antlion) as priority locations for
+    # progression items. Excludes Sephiroth.
+    'false': 0
+    'true': 50
+
+  priority_story_bosses:
+    # Marks story bosses as priority locations.
+    'false': 0
+    'true': 50
+
+  priority_espers:
+    # Marks the 6 esper fights (Ramuh, Titan, Ifrit, Shiva, Odin's Shadow, Bahamut) as priority
+    # locations.
+    'false': 0
+    'true': 50
+
+  excluded_regions:
+    # Regions where you only find your own filler items, never anything another player needs. Use
+    # this for areas you do not want to play.
+    []
+
+  ############
+  # Sanities #
+  ############
+  shopsanity:
+    # Turns ~430 reachable shop slots (towns, airship, Colosseum) into checks showing their AP item
+    # for shop_price_min..shop_price_max gil; original items move to the pool and restock afterward
+    # unless restock_shop is off. Logic ignores gil. Colosseum slots need Arena ranks cleared for
+    # Proofs of Victory; slots past arena_ranks are filler.
+    'false': 50
+    'true': 0
+
+  shop_price_min:
+    # Min price for shopsanity slots (rounded to 10 gil); swaps with max if higher.
+    #
+    # You can define additional values between the minimum and maximum values.
+    # Minimum value is 0
+    # Maximum value is 250000
+    500: 50
+    random: 0
+    random-low: 0 # random value weighted towards lower values
+    random-high: 0 # random value weighted towards higher values
+    random-range-0-250000: 0 # random value between 0 and 250000
+
+  shop_price_max:
+    # Max price for shopsanity slots. See shop_price_min.
+    #
+    # You can define additional values between the minimum and maximum values.
+    # Minimum value is 0
+    # Maximum value is 250000
+    5000: 50
+    random: 0
+    random-low: 0 # random value weighted towards lower values
+    random-high: 0 # random value weighted towards higher values
+    random-range-0-250000: 0 # random value between 0 and 250000
+
+  restock_shop:
+    # If true, bought shopsanity slots restock their original item afterward. If false, slots stay
+    # gone and logic only counts shop gear once received.
+    'false': 0
+    'true': 50
+
+  #########
+  # Items #
+  #########
+  shuffle_party_members:
+    # Non-starting party members become items and join at your party's average level. False = stuck
+    # with your starting crew.
+    'false': 0
+    'true': 50
+
+  shuffle_visions:
+    # All 26 visions become items. False = start with Tronn and Leah; others stay in Sanctums/world.
+    'false': 0
+    'true': 50
+
+  shuffle_key_items:
+    # Shuffles key items (keys, key cards, quest items, Colosseum proofs) into the pool.
+    'false': 0
+    'true': 50
+
+  shuffle_summons:
+    # All 9 espers (Siren, Ramuh, Titan, Ifrit, Shiva, Odin, Carbuncle, Leviathan, Bahamut) become
+    # items, and Carbuncle's Ruby Fragments quest becomes a check. False = vanilla fights/quests.
+    'false': 0
+    'true': 50
+
+  extra_magicite:
+    # Adds extra Magicite (even split of Shards, Magicite, Crysts) in place of cheap consumables.
+    #
+    # You can define additional values between the minimum and maximum values.
+    # Minimum value is 0
+    # Maximum value is 30
+    9: 50
+    random: 0
+    random-low: 0 # random value weighted towards lower values
+    random-high: 0 # random value weighted towards higher values
+    random-range-0-30: 0 # random value between 0 and 30
+
+  early_healing_vision:
+    # Places a vision that can cast Cure or Esuna early in your own world. Only with
+    # shuffle_visions on.
+    'false': 0
+    'true': 50
+
+  ##############
+  # Death Link #
+  ##############
+  death_link:
+    # When your whole party is knocked out in a battle, every other player with death_link on dies
+    # too. When one of them dies while you are in a battle, you lose that battle: the game ends it
+    # with its own game over and retry screen. A DeathLink that arrives on the field, in a town, a
+    # menu or a scene is ignored. At most one is sent per battle.
+    'false': 50
+    'true': 0
+
+  ###########################
+  # Item & Location Options #
+  ###########################
+  local_items:
+    # Forces these items to be in their native world.
+    []
+
+  non_local_items:
+    # Forces these items to be outside their native world.
+    []
+
+  start_inventory:
+    # Start with the specified amount of these items. Example: {Bomb: 1, Arrow: 3}
+    {}
+
+  start_hints:
+    # Start with these item's locations prefilled into the ``!hint`` command.
+    []
+
+  start_location_hints:
+    # Start with these locations and their item prefilled into the ``!hint`` command.
+    []
+
+  exclude_locations:
+    # Prevent these locations from having an important item.
+    []
+
+  priority_locations:
+    # Prevent these locations from having an unimportant item.
+    []
+
+  item_links:
+    # Share part of your item pool with other players.
+    []
+
+  plando_items:
+    # Generic items plando.
+    []
