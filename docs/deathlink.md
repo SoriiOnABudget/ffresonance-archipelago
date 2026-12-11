@@ -51,7 +51,7 @@ Setting HP was dropped. The PR scanned `CPP_BtlUnitParameter` for the HP's offse
 - `status`: whether DeathLink is on, whether one is held, and in a battle the party's HP.
 - `test`: a DeathLink now, as if another player had died. In a battle it loses the battle; elsewhere it waits for the next one.
 
-`ffrap_dlprobe decide [uid]` and `decidewatch` (the round 178 and 179 probe) are still there for troubleshooting step 2.
+`ffrap_dlprobe decide [uid]` and `decidewatch` (the round 178 and 179 probe) are still there for troubleshooting step 2. Round 180 adds `ffrap_dlprobe defend [keep|skill]`, `values` and `arrays`, to find a way past the two limits above.
 
 On the contributor's install, UE4SS could not hook the game console (UE4SS.log: `[.ProcessConsoleExec.] Failed to add hook`), so no `ffrap_` command reached the mod. Testing there used temporary key bindings, left out of the mod because `RegisterKeyBind` callbacks run Lua off the game thread.
 

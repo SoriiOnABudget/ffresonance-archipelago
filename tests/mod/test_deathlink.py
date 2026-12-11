@@ -344,8 +344,8 @@ assert L.eval("G.DeathLinkDefend(say)") == "decided", list(L.eval("steps").value
 assert value() == (0, -1, DEFEND, RAIN_UID, RAIN_UID, SKILL_CATEGORY, DEFEND), value()
 assert L.eval("decided[1] == handler.m_pCmdValue")
 writes = [s for s in L.eval("steps").values() if s.startswith("write")]
-assert writes == ["write actionId 406010 -> 400010", "write actor 0 -> 1", "write target 2 -> 1",
-                  "write key id 406010 -> 400010"], writes
+assert writes == ["write actionId 406010 -> 400010", "write actor 0 -> 1", "write target 1 2 -> 1",
+                  "write key 1 id 406010 -> 400010"], writes
 print("ok  Defend: another member's Attack rewritten in place for the menu's member, and sent")
 
 # Escape and a Defend already right need little or nothing written
@@ -363,6 +363,28 @@ r = L.eval("G.DeathLinkDefend(say)")
 assert r.startswith("no: the last command cannot become a Defend"), r
 assert len(L.eval("decided")) == 0 and L.eval("handler.m_pCmdValue.data.actionId") == POTION
 print("ok  Defend: Escape and Defend take it, an Item command is left alone")
+
+# the probe's two-key modes (round 180): `keep` writes the decide data only; `skill` makes it a
+# Defend under the Skills command. A multi-target Fira on all enemies gets every target written.
+FIRA = 102030
+defend_value(ITEM_CMD, POTION, RAIN_UID, [RAIN_UID], [(SKILL_CATEGORY, ITEM_CMD), (ITEM_CATEGORY, POTION)],
+             parent=(SKILL_CATEGORY, ITEM_CMD))
+assert L.eval('G.DeathLinkDefend(say, "keep")') == "decided"
+assert L.eval("handler.m_pCmdValue.data.isUseItem") is False and value()[2] == DEFEND, value()
+assert value()[1] == ITEM_CMD and value()[5:] == (SKILL_CATEGORY, ITEM_CMD), "keep: command and keys stay"
+defend_value(1, FIRA, JAKE_UID, [GOBLIN_UID, 3, 4], [(SKILL_CATEGORY, 1), (SKILL_CATEGORY, FIRA)],
+             parent=(SKILL_CATEGORY, 1))
+L.execute("handler.m_pCmdValue.data.IsAll = true")
+assert L.eval('G.DeathLinkDefend(say, "skill")') == "decided", list(L.eval("steps").values())
+targets = [L.eval(f"handler.m_pCmdValue.data.targetUnitUniqueIdList[{j}]") for j in (1, 2, 3)]
+assert targets == [RAIN_UID] * 3 and L.eval("handler.m_pCmdValue.data.IsAll") is False, targets
+assert L.eval("handler.m_pCmdValue.keys[2].ID") == DEFEND and value()[1] == 1, value()
+defend_value(ITEM_CMD, POTION, RAIN_UID, [RAIN_UID], [(SKILL_CATEGORY, ITEM_CMD), (ITEM_CATEGORY, POTION)],
+             parent=(SKILL_CATEGORY, ITEM_CMD))
+assert L.eval('G.DeathLinkDefend(say, "skill")') == "decided"
+assert (value()[1], L.eval("handler.m_pCmdValue.keys[1].ID"), L.eval("handler.m_pCmdValue.keys[2].Category"),
+        L.eval("handler.m_pCmdValue.data.ParentActionKey.ID")) == (1, 1, SKILL_CATEGORY, 1), value()
+print("ok  Defend, probe modes: a Potion and a Fira on all become Defend, keeping or replacing the keys")
 
 # not there yet: no menu, or the menu's member alive; and no command decided yet
 L.execute("menuUid = -1")

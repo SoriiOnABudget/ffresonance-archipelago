@@ -333,3 +333,51 @@ L.execute("cmdEvent.m_pCmdValue = nil")
 assert lines("G.DLProbeDecide(nil, say)") == ["the handler holds no m_pCmdValue"]
 assert "uid 3: unit 0, dead true" in lines("collect(G.DLProbeUids)"), "a dead unit with no unit id still shows"
 print("ok  decide: nothing sent for a value of another shape or no value; uids shows dead units with no unit id")
+
+# Round 180: values lists the handler's values and every live one; arrays tries growing and emptying
+# a new value's arrays, step by step, and never sends it.
+L.execute(f"""
+cmdEvent.m_pCmdValue = rainDefend
+cmdEvent.m_pMimicCommand = nil
+cmdEvent.m_MimicRepeatCmds = tarray({{ rainDefend }})
+function rainDefend:GetClass() return {{ GetFName = function() return fname("CPP_BtlCmdDecideDelegateVal") end }} end
+local findAll180 = FindAllOf
+function FindAllOf(name)
+  if name == "CPP_BtlCmdDecideDelegateVal" then return {{ rainDefend }} end
+  return findAll180(name)
+end
+-- A TArray that grows by one past its end and empties, as the probe hopes UE4SS's does.
+function growable()
+  local list = {{}}
+  return setmetatable({{ ForEach = function(self, f)
+      for i, e in ipairs(list) do f(i, {{ get = function() return e end }}) end end,
+    Empty = function() for i = #list, 1, -1 do list[i] = nil end end }}, {{
+    __index = function(_, i) return list[i] end,
+    __newindex = function(_, i, x)
+      assert(i <= #list + 1, "index out of range")
+      if type(x) == "table" and x.targetUnitUniqueIdList == nil and x.actionId then x.targetUnitUniqueIdList = growable() end
+      list[i] = x
+    end }})
+end
+objects["/Script/mucha.CPP_BtlCmdDecideDelegateVal"] = live({{}})
+function StaticConstructObject(cls, outer, name)
+  made = made + 1
+  return live({{ CmdType = 0, isNotConsume = false, doCalcOrder = false, CommandId = 0,
+    m_Tag = {{ TagName = fname("None") }}, cmdDecideDataList = growable(), actionKeys = growable() }}, "/Battle/" .. name:ToString())
+end
+decided = {{}}
+""")
+found = lines("collect(G.DLProbeValues)")
+assert found[0].startswith("m_pCmdValue: CPP_BtlCmdDecideDelegateVal /Engine/Transient.CPP_BtlCmdDecideDelegateVal_1: "), found
+assert "m_pMimicCommand: none" in found and "m_MimicRepeatCmds: 1" in found, found
+assert found[-1] == "live CPP_BtlCmdDecideDelegateVal objects: 1", found
+print("ok  values: the handler's command values and every live one")
+
+result = lines("G.DLProbeArrays(say)")
+assert result[0].startswith("new value: ") and result[0].endswith("data: none; keys []"), result[0]
+assert result[1:3] == ["append key 1 from a Lua table: ok", "  now type 0, command 0, notConsume false, calcOrder false, "
+                       "tag None; data: none; keys [1:400010]"], result[1:3]
+assert result[5] == "actionKeys:Empty(): ok" and result[6].endswith("keys []"), result[5:7]
+assert result[-1].endswith(f"data: action {DEFEND} by 1 on [1] params [] item false all false parent nil; keys [1:400010]"), result[-1]
+assert len(L.eval("decided")) == 0, "the test value is never sent"
+print("ok  arrays: each step logged with what the value holds after it, and the value never sent")

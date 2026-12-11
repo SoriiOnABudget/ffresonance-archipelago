@@ -1748,7 +1748,11 @@ end
 -- Step 2: Defend for the dead member whose command menu is up, through the handler's own value.
 -- Returns "decided", or "wait: <why>" while the battle is not there yet, or "no: <why>" when the
 -- value cannot become a Defend. `say` gets each write before it runs.
-function G.DeathLinkDefend(say)
+-- `twoKeys` is round 180's probe of a last command with two action keys (Skills, Items): nil
+-- leaves such a value alone; "keep" writes only the decide data (Defend by and on the member, no
+-- item) and keeps the command and keys; "skill" also makes it Defend under the Skills command
+-- (CommandId 1, parent 1:1, keys [1:1, 1:400010]).
+function G.DeathLinkDefend(say, twoKeys)
     local lib = Lib("CPP_BFL_Battle")
     if not lib then return "wait: no CPP_BFL_Battle" end
     local uid, dead
@@ -1762,8 +1766,10 @@ function G.DeathLinkDefend(say)
     pcall(function() val = handler.m_pCmdValue end)
     if not (val and Alive(val)) then return "no: no command decided in this game yet" end
     local now = G.ReadDecide(val)
-    local d, k = now.data[1], now.keys[1]
-    if #now.data ~= 1 or #now.keys ~= 1 or #d.targets ~= 1 or #d.params ~= 0 then
+    local d = now.data[1]
+    local oneKey = #now.keys == 1 and #d.targets == 1 and #d.params == 0
+    local asSkill = twoKeys ~= nil and #now.keys == 2 and #d.targets >= 1
+    if #now.data ~= 1 or not (oneKey or asSkill) then
         return "no: the last command cannot become a Defend (" .. G.DecideText(now) .. ")"
     end
     local function write(name, have, want, f)
@@ -1771,21 +1777,39 @@ function G.DeathLinkDefend(say)
         say("write " .. name .. " " .. tostring(have) .. " -> " .. tostring(want))
         f()
     end
+    -- Defend's own shape (round 178): command -1, parent 0:-1, key [1:400010]. Under the Skills
+    -- command a skill has command 1, parent 1:1 and keys [1:1, 1:<skill>].
+    local command, parentCat, parentId = -1, 0, -1
+    local keys = { { DEFEND_KEY_CATEGORY, G.DL_DEFEND } }
+    if asSkill then
+        if twoKeys == "skill" then
+            command, parentCat, parentId = 1, 1, 1
+            keys = { { 1, 1 }, { DEFEND_KEY_CATEGORY, G.DL_DEFEND } }
+        else
+            command, parentCat, parentId = now.command, d.parent and d.parent.cat, d.parent and d.parent.id
+            keys = { { now.keys[1].cat, now.keys[1].id }, { now.keys[2].cat, now.keys[2].id } }
+        end
+    end
     local ok, err = pcall(function()
         write("CmdType", now.cmdType, 0, function() val.CmdType = 0 end)
         write("isNotConsume", now.notConsume, false, function() val.isNotConsume = false end)
         write("doCalcOrder", now.calcOrder, true, function() val.doCalcOrder = true end)
-        write("CommandId", now.command, -1, function() val.CommandId = -1 end)
+        write("CommandId", now.command, command, function() val.CommandId = command end)
         write("actionId", d.action, G.DL_DEFEND, function() val.cmdDecideDataList[1].actionId = G.DL_DEFEND end)
         write("actor", d.actor, uid, function() val.cmdDecideDataList[1].actionUnitUniqueId = uid end)
-        write("target", d.targets[1], uid, function() val.cmdDecideDataList[1].targetUnitUniqueIdList[1] = uid end)
+        for j, t in ipairs(d.targets) do
+            write("target " .. j, t, uid, function() val.cmdDecideDataList[1].targetUnitUniqueIdList[j] = uid end)
+        end
         write("isUseItem", d.item, false, function() val.cmdDecideDataList[1].isUseItem = false end)
         write("IsAll", d.all, false, function() val.cmdDecideDataList[1].IsAll = false end)
-        write("parent category", d.parent and d.parent.cat, 0,
-            function() val.cmdDecideDataList[1].ParentActionKey.Category = 0 end)
-        write("parent id", d.parent and d.parent.id, -1, function() val.cmdDecideDataList[1].ParentActionKey.ID = -1 end)
-        write("key category", k.cat, DEFEND_KEY_CATEGORY, function() val.actionKeys[1].Category = DEFEND_KEY_CATEGORY end)
-        write("key id", k.id, G.DL_DEFEND, function() val.actionKeys[1].ID = G.DL_DEFEND end)
+        write("parent category", d.parent and d.parent.cat, parentCat,
+            function() val.cmdDecideDataList[1].ParentActionKey.Category = parentCat end)
+        write("parent id", d.parent and d.parent.id, parentId,
+            function() val.cmdDecideDataList[1].ParentActionKey.ID = parentId end)
+        for i, k in ipairs(keys) do
+            write("key " .. i .. " category", now.keys[i].cat, k[1], function() val.actionKeys[i].Category = k[1] end)
+            write("key " .. i .. " id", now.keys[i].id, k[2], function() val.actionKeys[i].ID = k[2] end)
+        end
     end)
     if not ok then return "no: a write raised: " .. tostring(err) end
     say("Defend for uid " .. uid .. ": " .. G.DecideText(G.ReadDecide(val)))
@@ -10743,6 +10767,75 @@ function G.DLProbeDecide(uid, say)
     local ok, r = pcall(function() target:OnExecuteDecideCommand(val) end)
     P.decideWatch.ours = false
     lines[#lines + 1] = "uid " .. uid .. ": " .. (ok and "decided" or ("raised: " .. tostring(r)))
+    return lines
+end
+
+-- Round 180, for a last command with two action keys (Skills, Items) and a game with no command
+-- decided yet. values: the handler's m_pCmdValue, m_pMimicCommand and m_MimicRepeatCmds, and every
+-- live CPP_BtlCmdDecideDelegateVal (are older ones of Defend's shape still there to reuse?).
+function G.DLProbeValues(out)
+    local h = G.LiveObject("CPP_BtlDelEventCmd")
+    if not h then
+        out("no live CPP_BtlDelEventCmd (not in a battle?)")
+        return
+    end
+    local function show(label, v)
+        if not (v and Alive(v)) then
+            out(label .. ": none")
+            return
+        end
+        local cls = "?"
+        pcall(function() cls = v:GetClass():GetFName():ToString() end)
+        out(label .. ": " .. cls .. " " .. tostring(G.PathOf(v)) .. ": " .. G.DecideText(G.ReadDecide(v)))
+    end
+    pcall(function() show("m_pCmdValue", h.m_pCmdValue) end)
+    pcall(function() show("m_pMimicCommand", h.m_pMimicCommand) end)
+    local n = 0
+    pcall(function()
+        h.m_MimicRepeatCmds:ForEach(function(i, e)
+            n = n + 1
+            show("m_MimicRepeatCmds " .. i, e:get())
+        end)
+    end)
+    out("m_MimicRepeatCmds: " .. n)
+    local ok, all = pcall(FindAllOf, "CPP_BtlCmdDecideDelegateVal")
+    local count = 0
+    for _, v in ipairs(ok and all or {}) do
+        count = count + 1
+        if count <= 20 then show("live value " .. count, v) end
+    end
+    out("live CPP_BtlCmdDecideDelegateVal objects: " .. count)
+end
+
+-- arrays: whether UE4SS can grow and empty the value's arrays, on a new value that is never sent.
+-- If it can, a Defend can be built from nothing. Each step is logged before it runs: a step can
+-- crash the game, as a whole array write did in round 178.
+function G.DLProbeArrays(say)
+    local h = G.LiveObject("CPP_BtlDelEventCmd")
+    local cls = StaticFindObject("/Script/mucha.CPP_BtlCmdDecideDelegateVal")
+    if not h then return { "no live CPP_BtlDelEventCmd (not in a battle?)" } end
+    if not (cls and cls:IsValid()) then return { "no class CPP_BtlCmdDecideDelegateVal" } end
+    P.arrayTests = (P.arrayTests or 0) + 1
+    local val
+    say("make a CPP_BtlCmdDecideDelegateVal (never sent)")
+    local okNew, err = pcall(function() val = StaticConstructObject(cls, h, FName("FFRAP_DecideTest_" .. P.arrayTests)) end)
+    if not (okNew and val and Alive(val)) then return { "could not make the value: " .. tostring(err) } end
+    local lines = {}
+    local function step(name, f)
+        say(name)
+        local ok, e = pcall(f)
+        lines[#lines + 1] = name .. ": " .. (ok and "ok" or ("raised: " .. tostring(e)))
+        lines[#lines + 1] = "  now " .. G.DecideText(G.ReadDecide(val))
+    end
+    lines[#lines + 1] = "new value: " .. G.DecideText(G.ReadDecide(val))
+    step("append key 1 from a Lua table", function() val.actionKeys[1] = { Category = 1, ID = G.DL_DEFEND } end)
+    step("append key 2 from a Lua table", function() val.actionKeys[2] = { Category = 1, ID = 1 } end)
+    step("actionKeys:Empty()", function() val.actionKeys:Empty() end)
+    step("append key 1 again", function() val.actionKeys[1] = { Category = 1, ID = G.DL_DEFEND } end)
+    step("append data 1 from a Lua table (no arrays in it)", function()
+        val.cmdDecideDataList[1] = { actionId = G.DL_DEFEND, actionUnitUniqueId = 1, isUseItem = false, IsAll = false }
+    end)
+    step("append target 1 to data 1", function() val.cmdDecideDataList[1].targetUnitUniqueIdList[1] = 1 end)
     return lines
 end
 end
