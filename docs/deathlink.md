@@ -1,12 +1,21 @@
 # DeathLink
 
-Idea 41. The `death_link` option (off by default). `/deathlink` in the client turns it on or off for a session.
+Idea 41. The `death_link` option (off by default). `/deathlink` in the client turns it on or off for a session. `death_link_mode` (round 182, from testers' feedback) picks what a received one does, and `death_link_hp_loss` sets the hp_loss mode's share of max HP (1 to 99, 30 by default).
+
+| Mode | The enemy casts | What it costs |
+|---|---|---|
+| `death` (default) | Execution (503140) | the battle, at once |
+| `doom` | Doom (500710) | each member falls after three of their own actions, unless the battle is won first; Nullify Doom blocks it |
+| `hp_loss` | Knockdown (571040) at the seed's percent | that share of each member's max HP; a member with less is knocked out |
 
 ## What it does
 
 - **Sending:** when the whole party falls in a battle, a DeathLink goes to every other player with DeathLink on. At most one is sent per battle. A member who starts a battle knocked out does not count, and neither does one member down. A Retry starts the battle again with the party up, and counts as a new battle.
-- **Receiving in a battle:** an enemy casts Execution on the party, and the game ends the battle with its own "The party has fallen" screen. Retry is greyed out there (round 181), so the player loads a save or returns to the title. With Retry, a DeathLink would cost only the battle's time (the user and a contributor, 2026-12-11). A battle lost this way sends nothing back.
-- **Receiving anywhere else** (field, town, menu, scene, shop): the DeathLink is held, and the mod says so on screen. It applies a couple of seconds into the next battle. A second one in a battle already lost is dropped.
+- **Receiving in a battle:** an enemy casts the mode's skill on the party. When the party is all down after it, the game ends the battle with its own "The party has fallen" screen. Retry is greyed out there (round 181), so the player loads a save or returns to the title. With Retry, a DeathLink would cost only the battle's time (the user and a contributor, 2026-12-11). A battle lost this way sends nothing back.
+  - `death`: the party falls at once.
+  - `doom`: the battle stays the DeathLink's to its end. A wipe in it is the DeathLink's: nothing is sent, and Retry is greyed out from the cast. A battle won before the countdown ends costs nothing more.
+  - `hp_loss`: a party that lives through the hit (about 20 s after the cast) gets the battle back. A later wipe is the player's own: it is sent, and Retry stays. Retry is greyed out only when the hit wiped the party.
+- **Receiving anywhere else** (field, town, menu, scene, shop): the DeathLink is held, and the mod says so on screen. It applies a couple of seconds into the next battle. A second one in a battle that already has one is dropped (`hp_loss`: until the party has lived through the first).
 
 A lost battle ends on the game over screen, so a reserve member is no way out.
 
@@ -14,7 +23,7 @@ A lost battle ends on the game over screen, so a reserve member is no way out.
 
 The mod's `hello` line carries the protocol: `hello <version> 3`. The apworld's `MOD_PROTOCOL` stays 2, so an older mod still connects. With `death_link` on and an older mod, the client logs a warning, and DeathLink does nothing in game.
 
-**Config, `ap_in.txt`:** `cfg deathlink 1|0`. Written with the seed's other `cfg` lines when the seed has `death_link` on, and again when `/deathlink` turns it on or off. The mod uses the last such line. A seed without DeathLink writes none, so the mod treats it as off.
+**Config, `ap_in.txt`:** `cfg deathlink 1|0`, `cfg deathlink_mode death|doom|hp` and `cfg deathlink_hp <percent>`. Written with the seed's other `cfg` lines when the seed has `death_link` on, and again when `/deathlink` turns it on or off. The mod uses the last line of each. A seed without DeathLink writes none, so the mod treats it as off. A seed from before round 182 has no mode in its slot data, and the client writes `death` and 30.
 
 **A wipe, `ap_out.txt`:** `death <sequence> <unix time> <cause>`, after the mod's `seed` line. `sequence` starts at 1 for each new `ap_out.txt`. The client sends a DeathLink for each new line, but not for:
 
@@ -32,7 +41,7 @@ The mod never reports a battle a received DeathLink lost, so the client needs no
 `Scripts/deathlink.lua` does the above. It runs in the main tick, with the seed's save only (`sessionSave()`). Its battle hooks are in `game.lua` ("Battle (DeathLink)"), from the probe of rounds 172 to 179 (IDEAS.md idea 41):
 
 - **The party:** the `CPP_BtlUnit` actors whose `m_pAI` is `CPP_BtlUnitAIFriendlies`. An enemy's AI is its own class, such as `BP_BtlUnitAI_005Goblin_C`. `m_pUnitParameter` (`CPP_BtlUnitParameter`) has `GetHitPoint`, `GetMaxHitPoint` and `IsDead`. `G.BattleSides()` reads them once per tick.
-- **Step 1, Execution:** the first living enemy's AI runs `ActivateSkill(503140, party, true, true)`. Skill 503140 is a certain death on every target that ignores resistance, and the two `true`s put it at the head of the order. The battle kills the party itself, so it runs its own dead state updates.
+- **Step 1, the strike:** the first living enemy's AI runs `ActivateSkill(<skill>, party, true, true)` with the living members as targets (`G.DeathLinkStrike`). The two `true`s put it at the head of the order. Execution (503140) is a certain death on every target that ignores resistance. Doom (500710) has a single target in its row (accuracy 100), so whether one cast with the whole party as targets dooms each member is for round 182 to show. Its effect (1071) ends after the member's third action and casts 501620, certain death. Knockdown (571040) is group damage as a share of each target's max HP (`TargetMaxHPRatio`, 20 in its row, accuracy 100). Just before the cast the mod writes the seed's percent into its row's `magnification`, and 500 (Regurgitate's) into its `accuracy`; whether the battle reads the row at that moment is also for round 182. The battle does the damage itself, so it runs its own dead state updates.
 - **Step 2, Defend:** with the whole party down, the battle opens the next dead member's command menu and waits (rounds 174 to 177). Once the party has been down about 1.5 s, the mod decides Defend (skill 400010) for that member, by and on the menu's uid. A decided command goes to `CPP_BtlDelEventCmd.OnExecuteDecideCommand` as a `CPP_BtlCmdDecideDelegateVal`, and the battle's handler keeps the last one in `m_pCmdValue`. The battle then runs its defeat check (round 179).
 
 Which value the mod sends depends on the last command of the battle:
@@ -47,7 +56,7 @@ The game's own value is changed one field at a time: writing a Lua table over a 
 
 If no value can be sent, the mod says "pick any command to end the battle": any command on the dead member's menu ends it the same way (round 176).
 
-**Retry greyed out:** the game over menu is built from `DT_Btl_Gameover_Command` each time it opens (`WBP_Btl_Gameover_Dialog.InitCommand`). An entry is enabled when its row's `ItemId` is 0 or less, or when the player holds that item. While a DeathLink's battle lasts, the mod gives the Retry row (`Type` RestartBattle) the `ItemId` 99999, which no item has, so the game greys Retry out itself and the menu keeps its order (`G.RetryLock`). The lock is a lease: `deathlink.lua` renews it each tick from Execution to the battle's end, and the main tick gives the row its own `ItemId` (-1) back on the first tick with no renewal. A title screen, another save or DeathLink switched off all stop the renewals, so no other loss loses Retry. A player's own wipe keeps Retry.
+**Retry greyed out:** the game over menu is built from `DT_Btl_Gameover_Command` each time it opens (`WBP_Btl_Gameover_Dialog.InitCommand`). An entry is enabled when its row's `ItemId` is 0 or less, or when the player holds that item. While a DeathLink's battle lasts, the mod gives the Retry row (`Type` RestartBattle) the `ItemId` 99999, which no item has, so the game greys Retry out itself and the menu keeps its order (`G.RetryLock`). The lock is a lease (`G.DeathLinkLease`), which also keeps Knockdown's row at the seed's percent: `deathlink.lua` renews it each tick from the strike to the battle's end (to the end of the hit, for an `hp_loss` the party lives through), and the main tick (`G.DeathLinkLeaseTick`) gives Retry's row its own `ItemId` (-1) and Knockdown's row its own values back on the first tick with no renewal. A title screen, another save or DeathLink switched off all stop the renewals, so no other loss loses Retry. A player's own wipe keeps Retry.
 
 A Load does not apply the same DeathLink again: the mod keeps the last sequence it handled while the game runs. After a game restart it skips a line more than a minute old.
 
@@ -55,10 +64,11 @@ Setting HP was dropped. The PR scanned `CPP_BtlUnitParameter` for the HP's offse
 
 ## Console
 
-`ffrap_deathlink [status | test [name]]`:
+`ffrap_deathlink [status | test [name] | mode <death|doom|hp> [percent]]`:
 
-- `status`: whether DeathLink is on, whether one is held, and in a battle the party's HP.
-- `test`: a DeathLink now, as if another player had died. In a battle it loses the battle; elsewhere it waits for the next one.
+- `status`: whether DeathLink is on, its mode, whether one is held, and in a battle the party's HP.
+- `test`: a DeathLink now, as if another player had died. In a battle it strikes at once; elsewhere it waits for the next one.
+- `mode`: the strike to use, and for `hp` its percent, until the client writes the seed's own lines again (on connecting, or `/deathlink`).
 
 `ffrap_dlprobe defend` runs step 2 on its own, with each write in the log. `values` lists the handler's values, `arrays` tests on a value never sent whether its arrays can grow, and `decide [uid]` and `decidewatch` are the round 178 and 179 probe. `CPP_UI_BtlCmdManager.DecideCommand` and `CPP_VM_BtlCmd.DecideActionKey` (from `ffrap_functions`, round 180) are the menu's own way in, if the field writes ever stop working.
 
@@ -66,4 +76,4 @@ On the contributor's install, UE4SS could not hook the game console (UE4SS.log: 
 
 ## Tests
 
-`tests/mod/test_deathlink.py` (`deathlink.lua`, and the party, Execution and Defend in `game.lua`), the DeathLink section of `tests/mod/test_main.py` (the wiring in `main.lua`), `tests/client/test_death_link.py`, and `TestDeathLink` in the world's generation tests.
+`tests/mod/test_deathlink.py` (`deathlink.lua` with each mode, and the party, the strike, Knockdown's row, the lease and Defend in `game.lua`), the DeathLink section of `tests/mod/test_main.py` (the wiring in `main.lua`), `tests/client/test_death_link.py` (the `cfg` lines), and `TestDeathLink` and `TestDeathLinkHpLoss` in the world's generation tests.

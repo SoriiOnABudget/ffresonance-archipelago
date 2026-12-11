@@ -2800,6 +2800,14 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 
 **Results (the user, 2026-12-11, mod 0d3c9a47):** passed. Talking to the receptionist, the menu's first battle shows the Archipelago item from the first frame, and every battle after it too. Nothing is left open for v0.34.0.
 
+## Round 181 (the user, 2026-12-11: DeathLink's Defend after any command, and Retry greyed out after a DeathLink loss, idea 41; built: mod 1.1.0 build c19079ed, apworld build c8ad7e20)
+
+**Built:** Defend after any command (a new decided value when the battle's last one has another shape, or none), and the Retry row's `ItemId` set to 99999 while a DeathLink's battle lasts, so the game over menu greys Retry out (after the user's talk with a contributor: with Retry, a DeathLink cost only the battle's time).
+
+**Results (the user, 2026-12-11, mod c19079ed, apworld c8ad7e20):** "now battles don't trigger". The log is a new game at the foot of Dirnado (17:06:21) and about a minute of walking on the world map, then the game closed. The settings applied as usual (`encounters on, encounterrate x3.0`, 84 map rows), with no Lua error, no battle, no `deathlink:` line after the start, and no console command. Nothing in the build touches encounters, so the cause is open: round 182 asks for `ffrap_encounters` where no battle comes. None of the DeathLink checks ran; they move to round 182.
+
+**Then (the user, from testers' feedback):** three DeathLink modes with yaml options: death (Execution, the round 180 build), Doom, and a loss of a share of HP (30% by default). Built in round 182.
+
 ## Round 180 (the user, 2026-12-11: the DeathLink build, and a probe of a Defend after a Skill or Item, idea 41; built: mod 1.1.0 build b5c6e8f6, apworld build 03d8d770)
 
 **Built:** the PR's DeathLink with the game's own kill (Execution, then Defend through `m_pCmdValue`), DeathLinks off a battle held for the next one, and the review fixes. The probe added `ffrap_dlprobe values`, `defend keep|skill` and `arrays` (round 180 in IDEAS.md idea 41).

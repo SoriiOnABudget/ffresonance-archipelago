@@ -381,8 +381,8 @@ function G.OnField() return true end
 -- DeathLink's battle hooks (deathlink.lua): no battle unless a test sets G.battleParty. Execution
 -- takes the party down; Defend is counted.
 function G.BattleParty() return G.battleParty end
-function G.DeathLinkKill()
-  G.kills = (G.kills or 0) + 1
+function G.DeathLinkStrike(mode, pct)
+  G.kills, G.strikeMode = (G.kills or 0) + 1, mode .. " " .. tostring(pct)
   for _, m in ipairs(G.battleParty) do m.hp, m.dead = 0, true end
   return true, "Goblin"
 end
@@ -390,13 +390,13 @@ function G.DeathLinkDefend(say) G.defends = (G.defends or 0) + 1; say("Defend fo
 -- Retry on the game over menu (the lease itself is tested in test_deathlink.py): renewals and
 -- main ticks are counted, and Retry comes back on the first main tick after one with no renewal.
 G.RETRY_LOCK, G.retryWrites = { held = false, wanted = false }, 0
-function G.RetryLockRenew()
+function G.DeathLinkLease(grey)
   G.RETRY_LOCK.wanted = true
-  if G.RETRY_LOCK.held then return nil end
+  if G.RETRY_LOCK.held or not grey then return nil end
   G.RETRY_LOCK.held, G.retryWrites = true, G.retryWrites + 1
   return "Retry greyed out (stub)"
 end
-function G.RetryLockTick()
+function G.DeathLinkLeaseTick()
   local renewed = G.RETRY_LOCK.wanted
   G.RETRY_LOCK.wanted = false
   if not G.RETRY_LOCK.held or renewed then return nil end
@@ -4466,6 +4466,20 @@ L.execute('commands["ffrap_deathlink"]("ffrap_deathlink", {"status"})')
 assert any("deathlink: party Rain 120/300" in m for m in logged()), logged()
 tick(5)
 assert L.eval("G.kills") == 2 and L.eval("G.battleParty[1].hp") == 0, "applied in the next battle"
+L.execute("G.battleParty = nil")
+tick(1)
+assert L.eval("G.strikeMode") == "death 30", L.eval("G.strikeMode")
+# Round 182: the seed's mode and HP loss from the client, and `ffrap_deathlink mode` for a test
+inbox("cfg\tdeathlink_mode\thp\ncfg\tdeathlink_hp\t45\n")
+tick(1)
+assert any("deathlink: mode hp" in m for m in logged()) and any("deathlink: HP loss 45%" in m for m in logged()), logged()
+L.execute('commands["ffrap_deathlink"]("ffrap_deathlink", {"mode", "doom"})')
+received(1003)
+tick(1)
+L.execute("G.battleParty = { { name = 'Rain', hp = 120, max = 300 } }")
+tick(5)
+assert L.eval("G.strikeMode") == "doom 45", L.eval("G.strikeMode")
+assert any("deathlink: from Friend: Goblin casts Doom" in m for m in logged()), logged()
 L.execute("G.battleParty = nil")
 tick(1)
 inbox("cfg\tdeathlink\t0\n")

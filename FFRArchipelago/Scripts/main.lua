@@ -2683,9 +2683,9 @@ local function tick()
         if okSync and wrote then log("airship: spawn condition " .. wrote) end
         state.bossStagesTick("tick")
     end
-    -- Round 181: Retry, greyed out for a battle a DeathLink lost, comes back once deathlink.lua
-    -- stops renewing it, whatever is loaded.
-    local okBack, retryBack = pcall(game.RetryLockTick)
+    -- Rounds 181 and 182: Retry, greyed out for a battle a DeathLink lost, and Knockdown's row come
+    -- back once deathlink.lua stops renewing them, whatever is loaded.
+    local okBack, retryBack = pcall(game.DeathLinkLeaseTick)
     if okBack and retryBack then log("deathlink: " .. retryBack) end
     if not game.InGame() then
         if state.inGameTicks > 0 then log("left the game (title screen or loading)") end
@@ -3835,9 +3835,10 @@ command("ffrap_find", function(p)
     notify("find_" .. name .. ".txt: " .. n .. " matches")
 end)
 
--- DeathLink: ffrap_deathlink [status | test [name]]. status: whether DeathLink is on, one held for
--- the next battle, and in a battle the party's HP. test: a DeathLink now, as if from `name` (in a
--- battle it loses the battle; elsewhere it waits for the next one).
+-- DeathLink: ffrap_deathlink [status | test [name] | mode <death|doom|hp> [percent]]. status: whether
+-- DeathLink is on, its mode, one held for the next battle, and in a battle the party's HP. test: a
+-- DeathLink now, as if from `name` (in a battle it strikes at once; elsewhere it waits for the next
+-- one). mode: the strike to use until the client writes the seed's own again.
 state.dlRun = function(p)
     local what = p[1] or "status"
     if what == "status" then
@@ -3854,8 +3855,13 @@ state.dlRun = function(p)
         notify(state.deathlink.status())
     elseif what == "test" then
         state.deathlink.receive(p[2] or "a test")
+    elseif what == "mode" and p[2] then
+        -- Round 182: try a mode without a new seed. Until the client writes the seed's lines again.
+        state.deathlink.config("deathlink_mode", tostring(p[2]):lower())
+        if p[3] then state.deathlink.config("deathlink_hp", p[3]) end
+        notify(state.deathlink.status())
     else
-        notify("Usage: ffrap_deathlink [status | test [name]]")
+        notify("Usage: ffrap_deathlink [status | test [name] | mode <death|doom|hp> [percent]]")
     end
 end
 command("ffrap_deathlink", function(p) state.dlRun(p) end)
@@ -5349,8 +5355,9 @@ end)
 -- -------------------------------------------------------------------------------------------
 
 bridge.init(MOD_DIR)
--- DeathLink (deathlink.lua). Its battle hooks are game.lua's: the party, Execution, Defend for the
--- dead member whose menu is up (round 180), and Retry greyed out on the game over menu (round 181).
+-- DeathLink (deathlink.lua). Its battle hooks are game.lua's: the party, the strike (Execution,
+-- Doom or Knockdown, round 182), Defend for the dead member whose menu is up (round 180), and the
+-- lease on Retry greyed out and Knockdown's row (rounds 181 and 182).
 state.deathlink.setup({
     folder = MOD_DIR,
     session = function() return (sessionSave() and state.seed) or nil end,
@@ -5358,9 +5365,9 @@ state.deathlink.setup({
     message = function(text) notify(text) end,
     log = log,
     party = function() return game.InGame() and game.BattleParty() or nil end,
-    kill = function() return game.DeathLinkKill() end,
+    strike = function(mode, pct) return game.DeathLinkStrike(mode, pct) end,
     defend = function() return game.DeathLinkDefend(function(step) log("deathlink: " .. step) end) end,
-    retry = function() return game.RetryLockRenew() end,
+    lease = function(grey) return game.DeathLinkLease(grey) end,
 })
 loadState()
 state.cards.load(MOD_DIR .. "ap_saves.txt")

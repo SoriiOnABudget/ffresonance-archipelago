@@ -1612,8 +1612,21 @@ do
 --    battle always lands there. Then, and for any other shape, the mod makes a new value and
 --    adds Defend's data, target and key to its empty arrays: adding one element from a Lua table
 --    works (round 180).
+-- Round 182 (the user, from testers' feedback): three modes, each an enemy casting one of the
+-- game's skills on the party (DT_SkillData). death is Execution. doom is Doom (500710, one target
+-- in its row; it is cast with the whole party as targets): effect 1071 ends after the member's
+-- third action with 501620, certain death. hp is Knockdown (571040, the whole party, damage as a
+-- share of each target's max HP): its row's magnification becomes the seed's percent and its
+-- accuracy 500 (Regurgitate's) just before the cast, and goes back when the lease ends.
 G.BATTLE_FRIEND_AI = "CPP_BtlUnitAIFriendlies"
 G.DL_EXECUTION = 503140
+G.DL_STRIKES = {
+    death = { skill = 503140, name = "Execution" },
+    doom = { skill = 500710, name = "Doom" },
+    hp = { skill = 571040, name = "Knockdown" },
+}
+G.DL_SKILL_TABLE = "/Game/Datatable/Skill/DT_SkillData.DT_SkillData"
+G.DL_SURE_ACCURACY = 500
 G.DL_DEFEND = 400010
 local DEFEND_KEY_CATEGORY = 1     -- an action key's category for a skill
 G.DL_DECIDE_TAG = "Delegate.Battle.Cmd.Decide"   -- the tag on the game's own decided values
@@ -1671,9 +1684,52 @@ function G.BattleParty()
     return (G.BattleSides())
 end
 
--- Step 1: the first living enemy casts Execution on the party. Returns true and the caster's name,
--- or false and why.
-function G.DeathLinkKill()
+-- Knockdown's row: its magnification `pct` and a sure hit, the row's own values kept for
+-- G.DeathLinkSkillBack. Returns nil, or why it could not.
+local function WriteStrikeRow(skill, pct)
+    local dt = G.LoadObject(G.DL_SKILL_TABLE)
+    if not dt then return "no table " .. G.DL_SKILL_TABLE end
+    local found = false
+    local ok, err = pcall(function()
+        dt:ForEachRow(function(_, row)
+            if Int(row.ID) ~= skill then return end
+            found = true
+            local edit = G.DL_SKILL_EDIT
+            if not (edit and edit.skill == skill) then
+                G.DL_SKILL_EDIT = { skill = skill, magnification = Int(row.magnification), accuracy = Int(row.accuracy) }
+            end
+            row.magnification = pct
+            row.accuracy = G.DL_SURE_ACCURACY
+        end)
+    end)
+    if not ok then return "the row write raised: " .. tostring(err) end
+    if not found then return "no row with ID " .. skill end
+    return nil
+end
+
+-- Puts Knockdown's row back. Returns a line for the log, or nil when nothing was changed.
+function G.DeathLinkSkillBack()
+    local edit = G.DL_SKILL_EDIT
+    if not edit then return nil end
+    G.DL_SKILL_EDIT = nil
+    local dt = G.LoadObject(G.DL_SKILL_TABLE)
+    if not dt then return "no table to put skill " .. edit.skill .. " back in" end
+    pcall(function()
+        dt:ForEachRow(function(_, row)
+            if Int(row.ID) == edit.skill then
+                row.magnification, row.accuracy = edit.magnification, edit.accuracy
+            end
+        end)
+    end)
+    return string.format("skill %d back to magnification %s, accuracy %s", edit.skill,
+        tostring(edit.magnification), tostring(edit.accuracy))
+end
+
+-- Step 1: the first living enemy casts the mode's skill (G.DL_STRIKES) on the party; for hp,
+-- Knockdown at `pct` percent. Returns true and the caster's name, or false and why.
+function G.DeathLinkStrike(mode, pct)
+    local strike = G.DL_STRIKES[mode]
+    if not strike then return false, "no mode " .. tostring(mode) end
     local party, enemies = G.BattleSides()
     if not party then return false, "not in a battle" end
     local caster
@@ -1685,8 +1741,14 @@ function G.DeathLinkKill()
     end
     if not caster then return false, "no living enemy" end
     local targets = {}
-    for i, m in ipairs(party) do targets[i] = m.unit end
-    local ok, err = pcall(function() caster.ai:ActivateSkill(G.DL_EXECUTION, targets, true, true) end)
+    for _, m in ipairs(party) do
+        if not m.dead then targets[#targets + 1] = m.unit end
+    end
+    if mode == "hp" then
+        local why = WriteStrikeRow(strike.skill, pct)
+        if why then return false, "Knockdown's row: " .. why end
+    end
+    local ok, err = pcall(function() caster.ai:ActivateSkill(strike.skill, targets, true, true) end)
     if not ok then return false, "ActivateSkill raised: " .. tostring(err) end
     return true, caster.name
 end
@@ -1847,21 +1909,19 @@ end
 -- DT_Btl_Gameover_Command each time it opens (WBP_Btl_Gameover_Dialog.InitCommand): an entry is
 -- enabled when its row's ItemId is 0 or less, or when the player holds that item. Retry's row
 -- (Type RestartBattle) gets an ItemId no item has, so the game greys it out itself, in its place.
--- The lock is a lease: deathlink.lua renews it each tick while its battle lasts, and the main tick
--- gives Retry back once a tick passes with no renewal (the battle gone, a title screen, another
--- save), so no other loss loses Retry.
 G.RETRY_LOCK = {
     table = "/Game/UI/Battle/Gameover/DT_Btl_Gameover_Command.DT_Btl_Gameover_Command",
     restart = 2,              -- EGameoverFunctionType::RestartBattle
     item = 99999,             -- no item has this ID (items.tsv), so no one holds it
     held = false,             -- Retry's row holds our ItemId
-    wanted = false,           -- renewed since the last RetryLockTick
+    wanted = false,           -- the lease was renewed since the last DeathLinkLeaseTick
     original = nil,           -- the row's own ItemId (-1)
 }
 
 -- Writes Retry's ItemId: ours with `on`, the row's own without. Returns what it did, for the log.
 function G.RetryLock(on)
     local L = G.RETRY_LOCK
+    if not on and not L.held then return nil end
     local dt = G.LoadObject(L.table)
     if not dt then return "no table " .. L.table end
     local found, report = false, nil
@@ -1887,20 +1947,26 @@ function G.RetryLock(on)
     return report
 end
 
--- deathlink.lua, each tick of a battle a DeathLink is losing: keep Retry greyed out. Returns a
--- line for the log when something changed.
-function G.RetryLockRenew()
+-- The lease on what a DeathLink changed for its battle: Retry greyed out (`grey`), and Knockdown's
+-- row in the hp mode. deathlink.lua renews it each tick while its strike lasts; the main tick puts
+-- both back once a tick passes with no renewal (the battle gone, a title screen, another save,
+-- DeathLink off), so no other battle sees them. Returns a line for the log when something changed.
+function G.DeathLinkLease(grey)
     G.RETRY_LOCK.wanted = true
-    return G.RetryLock(true)
+    return G.RetryLock(grey)
 end
 
--- The main tick, every tick: Retry comes back once a tick passed with no renewal.
-function G.RetryLockTick()
+-- The main tick, every tick. Returns a line for the log when something was put back.
+function G.DeathLinkLeaseTick()
     local L = G.RETRY_LOCK
     local renewed = L.wanted
     L.wanted = false
-    if L.held and not renewed then return G.RetryLock(false) end
-    return nil
+    if renewed then return nil end
+    local lines = {}
+    lines[#lines + 1] = G.RetryLock(false)
+    lines[#lines + 1] = G.DeathLinkSkillBack()
+    if #lines == 0 then return nil end
+    return table.concat(lines, "; ")
 end
 end
 

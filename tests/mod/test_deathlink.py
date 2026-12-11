@@ -1,5 +1,10 @@
-"""DeathLink (round 180, IDEAS.md idea 41): deathlink.lua against fake battle hooks, and game.lua's
-battle side against fake battle units, AIs and a fake command handler.
+"""DeathLink (rounds 180 to 182, IDEAS.md idea 41): deathlink.lua against fake battle hooks, and
+game.lua's battle side against fake battle units, AIs, tables and a fake command handler.
+
+Round 182: three modes. death casts Execution, doom casts Doom (the party falls later, or never if
+the battle is won), hp casts Knockdown for the seed's percent (a party that lives through it gets
+the battle back: a later wipe is the player's). Retry is greyed out from the cast for death and
+doom, and for hp only when the hit wiped the party.
 
 deathlink.lua: a wipe in a battle sends one death line (none for one member down, none from a battle
 a received DeathLink lost; a Retry is a new battle). A DeathLink received in a battle has an enemy
@@ -27,7 +32,9 @@ SCRIPTS = str(paths.SCRIPTS).replace("\\", "/")
 EXECUTION, DEFEND, ESCAPE = 503140, 400010, 400020
 SKILL_CATEGORY, ITEM_CATEGORY, ITEM_CMD, POTION = 1, 2, 7, 1
 JAKE_UID, RAIN_UID, GOBLIN_UID = 0, 1, 2
-START, SETTLE = 4, 3     # deathlink.lua's START_TICKS and SETTLE_TICKS
+START, SETTLE, GIVE_UP = 4, 3, 40     # deathlink.lua's START_TICKS, SETTLE_TICKS and GIVE_UP_TICKS
+DOOM, KNOCKDOWN = 500710, 571040
+SKILL_TABLE = "/Game/Datatable/Skill/DT_SkillData.DT_SkillData"
 RETRY_TABLE = "/Game/UI/Battle/Gameover/DT_Btl_Gameover_Command.DT_Btl_Gameover_Command"
 RETRY_ITEM = 99999       # G.RETRY_LOCK.item: no item has it
 
@@ -41,7 +48,7 @@ def fresh():
     D = L.eval('(require("deathlink"))')
     w = {"battle": False, "party": [[100, 200], [80, 300], [60, 150]], "out": [], "msgs": [], "folder": folder,
          "seq": 0, "session": "S:0:1", "kills": 0, "kill": (True, "Goblin"), "defends": 0, "defend": [],
-         "retries": 0}
+         "retries": 0, "strikes": [], "leases": []}
 
     def party():
         if not w["battle"]:
@@ -49,25 +56,30 @@ def fresh():
         return L.table_from([L.table_from({"name": f"M{i + 1}", "hp": hp, "max": mx, "dead": hp <= 0})
                              for i, (hp, mx) in enumerate(w["party"])])
 
-    def kill():
+    def strike(mode, pct):
         w["kills"] += 1
+        w["strikes"].append((mode, pct))
         ok, why = w["kill"]
-        if ok:
+        if ok and mode == "death":
             for m in w["party"]:
                 m[0] = 0
+        elif ok and mode == "hp":
+            for m in w["party"]:
+                m[0] = max(0, m[0] - m[1] * pct // 100)
         return ok, why
 
     def defend():
         w["defends"] += 1
         return w["defend"].pop(0) if w["defend"] else "decided"
 
-    def retry():
+    def lease(grey):
         w["retries"] += 1
+        w["leases"].append(grey)
 
     D.setup(L.table_from({"folder": folder, "session": lambda: w["session"],
                           "write_out": lambda *f: w["out"].append(list(f)), "message": lambda t: w["msgs"].append(t),
-                          "log": lambda t: None, "party": party, "kill": kill, "defend": defend,
-                          "retry": retry}))
+                          "log": lambda t: None, "party": party, "strike": strike, "defend": defend,
+                          "lease": lease}))
     D.config("deathlink", "1")
     return D, w
 
@@ -255,7 +267,91 @@ D, w = fresh()
 D.receive("a test")
 assert "waits for the next battle" in D.status(), D.status()
 assert not D.config("dleffect", "x")
-assert "DeathLink on" in D.status()
+assert "DeathLink on (Execution)" in D.status(), D.status()
+print("ok  the console test, and unknown cfg keys")
+
+# the modes: an unknown one is death; the HP loss is a whole percent from 1 to 99
+D, w = fresh()
+D.config("deathlink_mode", "doom")
+assert D.mode == "doom" and "(Doom)" in D.status(), D.status()
+D.config("deathlink_mode", "banana")
+assert D.mode == "death"
+for given, want in (("45", 45), ("0", 1), ("150", 99), ("x", 30), ("12.7", 12)):
+    D.config("deathlink_hp", given)
+    assert D.hp == want, (given, D.hp)
+D.config("deathlink_mode", "hp")
+assert "Knockdown for 12% of max HP" in D.status(), D.status()
+print("ok  modes: death by default, HP loss kept from 1 to 99")
+
+# doom: Doom is cast and the party stays up; Retry is greyed out from the cast for the rest of the
+# battle, a second DeathLink is dropped, and the party falling later ends the battle with Defend
+D, w = fresh()
+D.config("deathlink_mode", "doom")
+received(w)
+ticks(D)
+assert any("Doom falls on your party in the next battle" in m for m in w["msgs"]), w["msgs"]
+in_battle(D, w, START + 1)
+assert w["strikes"] == [("doom", 30)] and hps(w) == [100, 80, 60], (w["strikes"], hps(w))
+ticks(D, GIVE_UP + 10)
+assert w["defends"] == 0 and all(w["leases"]) and len(w["leases"]) == GIVE_UP + 12, (w["defends"], len(w["leases"]))
+received(w)
+ticks(D, 2)
+assert w["kills"] == 1, "one Doom a battle"
+for m in w["party"]:
+    m[0] = 0
+ticks(D, SETTLE + 2)
+assert w["defends"] == 1 and w["out"] == [], (w["defends"], w["out"])
+print("ok  doom: cast once, Retry greyed out from the cast, Defend once the party falls, nothing sent")
+
+# doom: a battle won before the countdown ends stops the lease; the next battle is the player's
+D, w = fresh()
+D.config("deathlink_mode", "doom")
+in_battle(D, w)
+received(w)
+ticks(D, 5)
+n = len(w["leases"])
+w["battle"] = False
+ticks(D, 3)
+assert len(w["leases"]) == n, "no lease off the battle"
+in_battle(D, w, 1)
+for m in w["party"]:
+    m[0] = 0
+ticks(D)
+assert len(w["out"]) == 1 and w["kills"] == 1, (w["out"], w["kills"])
+print("ok  doom: won in time, the next battle's wipe is the player's own")
+
+# hp: Knockdown at the seed's percent; the party lives, so Retry stays, and once the hit is past
+# the battle is the player's again: a later wipe is sent
+D, w = fresh()
+D.config("deathlink_mode", "hp")
+D.config("deathlink_hp", "45")
+received(w)
+ticks(D)
+assert any("your party loses 45% HP in the next battle" in m for m in w["msgs"]), w["msgs"]
+in_battle(D, w, START + 1)
+assert w["strikes"] == [("hp", 45)] and hps(w) == [10, 0, 0], (w["strikes"], hps(w))
+ticks(D, GIVE_UP + 2)
+assert not any(w["leases"]) and w["defends"] == 0, (w["leases"], w["defends"])
+n = len(w["leases"])
+ticks(D, 3)
+assert len(w["leases"]) == n, "the lease ends with the strike"
+w["party"][0][0] = 0
+ticks(D)
+assert len(w["out"]) == 1, "a wipe after the hit is the player's own: sent"
+print("ok  hp: Knockdown at the seed's percent; lived through, the battle is the player's again")
+
+# hp: a hit that wipes the party greys out Retry and ends the battle with Defend, nothing sent
+D, w = fresh()
+D.config("deathlink_mode", "hp")
+w["party"] = [[20, 200], [10, 300]]
+in_battle(D, w)
+received(w)
+ticks(D, SETTLE + 2)
+assert hps(w) == [0, 0] and w["defends"] == 1 and w["out"] == [], (hps(w), w["defends"], w["out"])
+assert w["leases"][0] is False and all(w["leases"][1:]), "greyed out from the first tick the party is seen down"
+ticks(D, GIVE_UP + 5)
+assert all(w["leases"][1:]) and w["out"] == [], "still this DeathLink's battle"
+print("ok  hp: a hit that wipes the party ends the battle with Defend and no Retry")
 print("deathlink.lua: ok")
 
 
@@ -392,9 +488,14 @@ def value():
 party = G.BattleParty()
 names = [party[i].name for i in range(1, len(party) + 1)]
 assert names == ["Jake", "Rain"], "only the party, in path order: " + str(names)
-assert L.eval("G.DeathLinkKill()") == (True, "Goblin")
+assert L.eval('G.DeathLinkStrike("death", 30)') == (True, "Goblin")
 assert list(L.eval("casts").values()) == [f"Goblin {EXECUTION} Jake+Rain true true"], list(L.eval("casts").values())
-print("ok  the party is the friendly AIs' units, and the first living enemy casts Execution on all of them")
+L.execute("casts = {}")
+assert L.eval('G.DeathLinkStrike("doom", 30)') == (True, "Goblin")
+assert list(L.eval("casts").values()) == [f"Goblin {DOOM} Jake+Rain true true"], list(L.eval("casts").values())
+L.execute("casts = {}")
+assert L.eval('G.DeathLinkStrike("banana", 30)') == (False, "no mode banana") and len(L.eval("casts")) == 0
+print("ok  the party is the friendly AIs' units, and the first living enemy casts Execution or Doom on them")
 
 # Jake's Attack on the Goblin becomes Rain's Defend, field by field, and is sent
 defend_value(-1, 406010, JAKE_UID, [GOBLIN_UID], [(SKILL_CATEGORY, 406010)])
@@ -486,31 +587,54 @@ L.execute(f"menuUid = {RAIN_UID}; dead[{RAIN_UID}] = false")
 assert L.eval("G.DeathLinkDefend(say)").startswith("wait: the menu's member")
 L.execute(f"dead[{RAIN_UID}] = true")
 
-# Retry's row (Type RestartBattle) gets an ItemId no item has while the lock is renewed, and its own
-# back a tick after the renewals stop; the other rows are left alone
+# Retry's row (Type RestartBattle) gets an ItemId no item has while the lease is renewed with
+# `grey`, and its own back a tick after the renewals stop; the other rows are left alone
 L.execute(f"""
   gameoverRows = {{ Retry = {{ Type = 2, ItemId = -1 }}, Load = {{ Type = 4, ItemId = -1 }}, Title = {{ Type = 5, ItemId = -1 }} }}
   gameoverTable = live({{}}, "{RETRY_TABLE}")
   function gameoverTable:ForEachRow(f) for _, n in ipairs({{ "Retry", "Load", "Title" }}) do f(n, gameoverRows[n]) end end
-  G.LoadObject = function(p) if p == "{RETRY_TABLE}" then return gameoverTable end end
+  skillRows = {{ Knockdown = {{ ID = {KNOCKDOWN}, magnification = 20, accuracy = 100 }}, Doom = {{ ID = {DOOM}, magnification = 0, accuracy = 100 }} }}
+  skillTable = live({{}}, "{SKILL_TABLE}")
+  function skillTable:ForEachRow(f) for _, n in ipairs({{ "Doom", "Knockdown" }}) do f(n, skillRows[n]) end end
+  G.LoadObject = function(p)
+    if p == "{RETRY_TABLE}" then return gameoverTable end
+    if p == "{SKILL_TABLE}" then return skillTable end
+  end
 """)
-assert L.eval("G.RetryLockTick()") is None, "nothing held, nothing to give back"
-assert L.eval("G.RetryLockRenew()") == f"Retry greyed out (ItemId -1 -> {RETRY_ITEM})"
+assert L.eval("G.DeathLinkLeaseTick()") is None, "nothing held, nothing to give back"
+assert L.eval("G.DeathLinkLease(false)") is None, "not greyed: nothing written"
+assert L.eval("G.DeathLinkLease(true)") == f"Retry greyed out (ItemId -1 -> {RETRY_ITEM})"
 assert L.eval("gameoverRows.Retry.ItemId") == RETRY_ITEM and L.eval("gameoverRows.Load.ItemId") == -1
-assert L.eval("G.RetryLockTick()") is None, "renewed this tick: kept"
-assert L.eval("G.RetryLockRenew()") is None, "already greyed out: nothing written"
+assert L.eval("G.DeathLinkLeaseTick()") is None, "renewed this tick: kept"
+assert L.eval("G.DeathLinkLease(true)") is None, "already greyed out: nothing written"
 L.execute("gameoverRows.Retry.ItemId = -1")
-assert L.eval("G.RetryLockRenew()") is not None, "the table loaded again: written again"
-assert L.eval("G.RetryLockTick()") is None
-assert L.eval("G.RetryLockTick()") == f"Retry given back (ItemId {RETRY_ITEM} -> -1)"
-assert L.eval("gameoverRows.Retry.ItemId") == -1 and L.eval("G.RetryLockTick()") is None
-L.execute("G.LoadObject = function() return nil end")
-assert L.eval("G.RetryLockRenew()").startswith("no table"), "no table: said so, nothing held"
-assert L.eval("G.RetryLockTick()") is None
+assert L.eval("G.DeathLinkLease(true)") is not None, "the table loaded again: written again"
+assert L.eval("G.DeathLinkLeaseTick()") is None
+assert L.eval("G.DeathLinkLeaseTick()") == f"Retry given back (ItemId {RETRY_ITEM} -> -1)"
+assert L.eval("gameoverRows.Retry.ItemId") == -1 and L.eval("G.DeathLinkLeaseTick()") is None
 print("ok  Retry lock: greyed out while renewed, given back a tick after, other rows untouched")
+
+# hp: Knockdown's row gets the percent and a sure hit just before the cast, and its own values back
+# when the lease ends; a second strike in the lease keeps the row's own values, not ours
+L.execute("casts = {}")
+assert L.eval('G.DeathLinkStrike("hp", 45)') == (True, "Goblin")
+assert list(L.eval("casts").values()) == [f"Goblin {KNOCKDOWN} Jake+Rain true true"], list(L.eval("casts").values())
+assert (L.eval("skillRows.Knockdown.magnification"), L.eval("skillRows.Knockdown.accuracy")) == (45, 500)
+assert L.eval("skillRows.Doom.magnification") == 0, "only Knockdown's row"
+L.eval('G.DeathLinkStrike("hp", 60)')
+assert L.eval("G.DeathLinkLease(false)") is None
+assert L.eval("G.DeathLinkLeaseTick()") is None, "renewed: the row stays ours"
+assert L.eval("G.DeathLinkLeaseTick()") == f"skill {KNOCKDOWN} back to magnification 20, accuracy 100"
+assert (L.eval("skillRows.Knockdown.magnification"), L.eval("skillRows.Knockdown.accuracy")) == (20, 100)
+L.execute("G.LoadObject = function() return nil end; casts = {}")
+assert L.eval('G.DeathLinkStrike("hp", 45)') == (False, f"Knockdown's row: no table {SKILL_TABLE}")
+assert len(L.eval("casts")) == 0, "no row written, no cast"
+assert L.eval("G.DeathLinkLease(true)").startswith("no table"), "no table: said so, nothing held"
+assert L.eval("G.DeathLinkLeaseTick()") is None
+print("ok  hp: Knockdown's row at the percent for the cast, put back when the lease ends")
 
 # on the field there is no battle, and no Execution
 L.execute("onField = true; casts = {}")
 assert G.BattleParty() is None
-assert L.eval("G.DeathLinkKill()") == (False, "not in a battle") and len(L.eval("casts")) == 0
+assert L.eval('G.DeathLinkStrike("death", 30)') == (False, "not in a battle") and len(L.eval("casts")) == 0
 print("game.lua battle side: ok")

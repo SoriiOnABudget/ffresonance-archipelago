@@ -79,8 +79,23 @@ async def main():
     ctx.write_death_config()
     ctx.death_link = True
     ctx.write_death_config()
-    cfg = [line for line in in_lines(ctx) if line.startswith("cfg\tdeathlink")]
+    cfg = [line for line in in_lines(ctx) if line.startswith("cfg\tdeathlink\t")]
     check("on, off, on: written each time", cfg == ["cfg\tdeathlink\t1", "cfg\tdeathlink\t0", "cfg\tdeathlink\t1"], cfg)
+    modes = [line for line in in_lines(ctx) if line.startswith("cfg\tdeathlink_")]
+    check("a seed with no mode (before round 182): death, 30%, written once",
+          modes == ["cfg\tdeathlink_mode\tdeath", "cfg\tdeathlink_hp\t30"], modes)
+
+    # the seed's mode and HP loss, in the mod's words; a changed one is written again
+    ctx = await context()
+    ctx.slot_data = {"death_link_mode": "hp_loss", "death_link_hp_loss": 45}
+    ctx.write_death_config()
+    ctx.write_death_config()
+    modes = [line for line in in_lines(ctx) if line.startswith("cfg\tdeathlink_")]
+    check("hp_loss 45: the mod's `hp` and 45", modes == ["cfg\tdeathlink_mode\thp", "cfg\tdeathlink_hp\t45"], modes)
+    ctx.slot_data = {"death_link_mode": "doom", "death_link_hp_loss": 45}
+    ctx.write_death_config()
+    modes = [line for line in in_lines(ctx) if line.startswith("cfg\tdeathlink_mode")]
+    check("a new mode is written again", modes == ["cfg\tdeathlink_mode\thp", "cfg\tdeathlink_mode\tdoom"], modes)
 
     # a received DeathLink is written for the mod, tabs cleaned, with a growing sequence
     ctx = await context()

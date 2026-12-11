@@ -362,12 +362,40 @@ class EarlyHealingVision(DefaultOnToggle):
 class FFRDeathLink(DeathLink):
     """
     When your whole party falls in a battle, every other player with death_link on dies too. When
-    one of them dies, you lose a battle: an enemy casts Execution on your party. If you are in a
-    battle, it happens at once. Anywhere else (the field, a town, a menu or a scene), it waits for
-    your next battle. Retry is greyed out on that game over screen, so you load a save or go back
-    to the title. Your game sends at most one DeathLink per battle.
+    one of them dies, an enemy hits your party in a battle, as death_link_mode sets. If you are in
+    a battle, it happens at once. Anywhere else (the field, a town, a menu or a scene), it waits
+    for your next battle. Your game sends at most one DeathLink per battle.
     """
     display_name = "Death Link"
+
+
+class DeathLinkMode(Choice):
+    """
+    What a DeathLink from another player does to your party.
+    death: an enemy casts Execution on your party, and you lose the battle.
+    doom: an enemy casts Doom on your party. Each member falls after three of their own turns
+    unless you win the battle first. Nullify Doom protects a member.
+    hp_loss: an enemy's attack takes death_link_hp_loss percent of each member's max HP. A member
+    with less HP than that is knocked out.
+    When a DeathLink costs you the battle, Retry is greyed out on the game over screen, so you load
+    a save or go back to the title.
+    """
+    display_name = "Death Link Mode"
+    option_death = 0
+    option_doom = 1
+    option_hp_loss = 2
+    default = 0
+
+
+class DeathLinkHpLoss(Range):
+    """
+    With death_link_mode hp_loss: how much of each party member's max HP a DeathLink takes, in
+    percent.
+    """
+    display_name = "Death Link HP Loss"
+    range_start = 1
+    range_end = 99
+    default = 30
 
 
 @dataclass
@@ -412,6 +440,8 @@ class FFResonanceOptions(PerGameCommonOptions):
     extra_magicite: ExtraMagicite
     early_healing_vision: EarlyHealingVision
     death_link: FFRDeathLink
+    death_link_mode: DeathLinkMode
+    death_link_hp_loss: DeathLinkHpLoss
 
 
 option_groups = [
@@ -424,5 +454,5 @@ option_groups = [
                               ExcludedRegions]),
     OptionGroup("Sanities", [Shopsanity, ShopPriceMin, ShopPriceMax, RestockShop]),
     OptionGroup("Items", [ShufflePartyMembers, ShuffleVisions, ShuffleKeyItems, ShuffleSummons, ExtraMagicite, EarlyHealingVision]),
-    OptionGroup("Death Link", [FFRDeathLink]),
+    OptionGroup("Death Link", [FFRDeathLink, DeathLinkMode, DeathLinkHpLoss]),
 ]

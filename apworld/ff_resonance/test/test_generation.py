@@ -256,6 +256,7 @@ class TestDefault(FFResonanceTestBase):
         self.assertEqual(slot_data["start_with_chocobo"], 1)
         self.assertEqual(slot_data["start_with_airship"], 1)
         self.assertIs(slot_data["death_link"], False, "DeathLink is off by default")
+        self.assertEqual((slot_data["death_link_mode"], slot_data["death_link_hp_loss"]), ("death", 30))
 
     def test_the_chocobo_is_not_in_the_pool(self) -> None:
         self.assertNotIn(CHOCOBO_ITEM, [i.code for i in self.multiworld.itempool if i.player == self.player])
@@ -274,6 +275,15 @@ class TestDeathLink(FFResonanceTestBase):
         slot_data = self.world.fill_slot_data()
         self.assertIs(slot_data["death_link"], True)
         self.assertEqual(slot_data["mod_protocol"], 2, "older mods still connect, without DeathLink")
+
+
+class TestDeathLinkHpLoss(FFResonanceTestBase):
+    """Round 182: the mode and the HP loss go to the client by name and number."""
+    options = {"death_link": True, "death_link_mode": "hp_loss", "death_link_hp_loss": 45}
+
+    def test_slot_data(self) -> None:
+        slot_data = self.world.fill_slot_data()
+        self.assertEqual((slot_data["death_link_mode"], slot_data["death_link_hp_loss"]), ("hp_loss", 45))
 
 
 class TestChocoboItem(FFResonanceTestBase):

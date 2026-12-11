@@ -1,10 +1,17 @@
 -- deathlink.lua: DeathLink for FFRArchipelago (bridge protocol 3).
 --
--- Settings, from the seed through the client (ap_in.txt):
---   cfg deathlink <0|1>                      on or off; the last line counts (/deathlink can flip it)
+-- Settings, from the seed through the client (ap_in.txt); the last line of each counts:
+--   cfg deathlink <0|1>                      on or off (/deathlink can flip it)
+--   cfg deathlink_mode <death|doom|hp>       what a received one does (round 182); death by default
+--   cfg deathlink_hp <1..99>                 the hp mode's share of max HP, in percent; 30 by default
 --
--- A received DeathLink loses a battle by the game's own rules (round 180, IDEAS.md idea 41): an
--- enemy casts Execution on the party, then Defend is decided for the dead member whose command menu
+-- A received DeathLink has an enemy cast one of the game's skills on the party (round 180, IDEAS.md
+-- idea 41; the modes from round 182):
+--   death   Execution: the party falls, and the battle is lost.
+--   doom    Doom: each member falls after three of their own actions, unless the battle is won first.
+--   hp      Knockdown: each member loses that share of max HP, and one with less is knocked out.
+-- When the party is all down after the strike (death at once, doom for the rest of the battle, hp
+-- within GIVE_UP_TICKS of the cast), Defend is decided for the dead member whose command menu
 -- comes up, and the battle runs its defeat check ("The party has fallen"). One received in a battle
 -- applies at once; one received anywhere else (field, town, menu, scene) is held and applies when
 -- the next battle starts. Setting the party's HP to 0 on the field was dropped: the next battle's
@@ -28,11 +35,12 @@
 --   log(text)
 --   party()          the battle's party, { { name = , hp = , dead = }, ... } in a fixed order, or nil
 --                    off a battle
---   kill()           an enemy casts Execution on the party: true and the caster's name, or false and why
+--   strike(mode, pct) an enemy casts the mode's skill on the party: true and the caster's name, or
+--                    false and why
 --   defend()         Defend for the dead member whose menu is up: "decided", "wait: ..." or "no: ..."
---   retry()          keep Retry greyed out on the game over menu, renewed each tick of a battle a
---                    DeathLink is losing (main.lua gives it back once a tick passes without one);
---                    returns a line for the log when something changed
+--   lease(grey)      renewed each tick while a strike lasts: Retry greyed out on the game over menu
+--                    with `grey`, and the hp mode's skill row kept; main.lua puts both back once a
+--                    tick passes without a renewal. Returns a line for the log when something changed
 
 local D = {}
 
@@ -47,6 +55,13 @@ local GIVE_UP_TICKS = 40      -- after Execution, how long to wait for the party
 local hooks = nil
 local warnedHooks = false
 D.on = false
+D.mode = "death"
+D.hp = 30
+local MODES = {
+    death = { skill = "Execution", held = "your party falls in the next battle" },
+    doom = { skill = "Doom", held = "Doom falls on your party in the next battle" },
+    hp = { skill = "Knockdown", held = "your party loses %d%% HP in the next battle" },
+}
 
 local outSeq = 0              -- death lines written to this ap_out.txt
 local lastSeq = nil           -- the highest sequence of ap_death_in.txt handled, nil before the first read
@@ -73,7 +88,7 @@ local function call(name, ...)
 end
 
 local function ready()
-    if hooks and hooks.party ~= nil and hooks.kill ~= nil and hooks.defend ~= nil then return true end
+    if hooks and hooks.party ~= nil and hooks.strike ~= nil and hooks.defend ~= nil then return true end
     if not warnedHooks then
         warnedHooks = true
         log("on, but the battle hooks are missing; DeathLink does nothing")
@@ -85,16 +100,28 @@ function D.setup(h)
     hooks = h
 end
 
--- One `cfg` line from ap_in.txt. Returns true if the key was DeathLink's.
+-- One `cfg` line from ap_in.txt (or `ffrap_deathlink mode`). Returns true if the key was DeathLink's.
 function D.config(key, value)
     if key == "deathlink" then
         local on = value == "1"
         if on ~= D.on then log(on and "on" or "off") end
         D.on = on
+    elseif key == "deathlink_mode" then
+        local mode = MODES[value] and value or "death"
+        if mode ~= D.mode then log("mode " .. mode) end
+        D.mode = mode
+    elseif key == "deathlink_hp" then
+        local pct = math.max(1, math.min(99, math.floor(tonumber(value) or 30)))
+        if pct ~= D.hp then log("HP loss " .. pct .. "%") end
+        D.hp = pct
     else
         return false
     end
     return true
+end
+
+local function heldText()
+    return string.format(MODES[D.mode].held, D.hp)
 end
 
 -- A new session: a new ap_out.txt numbers its deaths from 1, and no old DeathLink applies.
@@ -105,8 +132,8 @@ end
 function D.status()
     local where = battle and "in a battle" or "not in a battle"
     if held then where = where .. "; one from " .. held.source .. " waits for the next battle" end
-    return string.format("DeathLink %s: a received one loses a battle, one is sent on a party wipe; %s",
-        D.on and "on" or "off", where)
+    local does = D.mode == "hp" and string.format("Knockdown for %d%% of max HP", D.hp) or MODES[D.mode].skill
+    return string.format("DeathLink %s (%s): one is sent on a party wipe; %s", D.on and "on" or "off", does, where)
 end
 
 local function newBattle()
@@ -174,7 +201,7 @@ end
 
 local function receive(death, party)
     if battle and battle.linked then
-        log("from " .. death.source .. ": this battle is lost already")
+        log("from " .. death.source .. ": this battle has one already")
         return
     end
     held = death
@@ -183,42 +210,57 @@ local function receive(death, party)
         message("DeathLink from " .. death.source)
     else
         log("from " .. death.source .. ": held for the next battle")
-        message("DeathLink from " .. death.source .. ": your party falls in the next battle")
+        message("DeathLink from " .. death.source .. ": " .. heldText())
     end
 end
 
--- Step 1, once the battle is past its opening: Execution. A party already down only marks the
--- battle as this DeathLink's; with no living enemy (a won battle) the DeathLink waits for the next.
+-- Step 1, once the battle is past its opening: the mode's skill. A party already down only marks
+-- the battle as this DeathLink's; with no living enemy (a won battle) the DeathLink waits for the
+-- next.
 local function startKill(party)
     if allDown(party) then
         log("from " .. held.source .. ": the party is down already")
         battle.linked, held = true, nil
         return
     end
-    local ok, why = call("kill")
+    local skill = MODES[D.mode].skill
+    local ok, why = call("strike", D.mode, D.hp)
     if not ok then
-        if battle.killWhy ~= why then log("Execution not cast yet: " .. tostring(why)) end
+        if battle.killWhy ~= why then log(skill .. " not cast yet: " .. tostring(why)) end
         battle.killWhy = why
         return
     end
-    log("from " .. held.source .. ": " .. tostring(why) .. " casts Execution")
-    battle.linked, battle.kill, held = true, { castAt = battle.ticks }, nil
+    log("from " .. held.source .. ": " .. tostring(why) .. " casts " .. skill ..
+        (D.mode == "hp" and (" for " .. D.hp .. "% of max HP") or ""))
+    battle.linked, battle.kill, held = true, { castAt = battle.ticks, mode = D.mode }, nil
 end
 
 -- Step 2: once the party has been down a moment (the dead member's menu is up), Defend for it.
 -- Defend is sent once: a second one while the defeat screen is up was never tried. When it cannot
 -- be sent, the player picks any command on the dead member's menu and the battle ends the same way.
+-- Doom waits for the party for the rest of the battle. An hp strike the party lives through gives
+-- the battle back to the player: a later wipe is theirs, sent, with Retry.
 local function finishKill(party)
     local k = battle.kill
     if k.done then return end
-    if battle.ticks - k.castAt > GIVE_UP_TICKS then
-        k.done = true
-        log(allDown(party) and "no Defend could be sent" or "Execution did not take: the party is up")
-        if allDown(party) then message("DeathLink: pick any command to end the battle") end
+    if not allDown(party) then
+        if k.mode == "doom" or battle.ticks - k.castAt <= GIVE_UP_TICKS then return end
+        if k.mode == "hp" then
+            log("the party lived through Knockdown: the battle is the player's again")
+            battle.linked, battle.kill = false, nil
+        else
+            k.done = true
+            log("Execution did not take: the party is up")
+        end
         return
     end
-    if not allDown(party) then return end
     k.downAt = k.downAt or battle.ticks
+    if battle.ticks - k.downAt > GIVE_UP_TICKS then
+        k.done = true
+        log("no Defend could be sent")
+        if k.last ~= "wait: no command menu" then message("DeathLink: pick any command to end the battle") end
+        return
+    end
     if battle.ticks < (k.nextTry or (k.downAt + SETTLE_TICKS)) then return end
     local r = call("defend") or "no: the hook failed"
     if r ~= k.last then log("Defend: " .. tostring(r)) end
@@ -264,7 +306,8 @@ function D.tick()
     if not battle then return end
     if held and not battle.kill and battle.ticks >= START_TICKS then startKill(party) end
     if battle.kill then
-        local changed = call("retry")
+        -- Retry is greyed out from the cast for death and doom; for hp only once the hit wiped the party.
+        local changed = call("lease", battle.kill.mode ~= "hp" or allDown(party))
         if changed then log(changed) end
         finishKill(party)
     end

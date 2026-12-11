@@ -66,6 +66,7 @@ OUT_HEAD_BYTES = 256  # the mod's hello and seed lines open the file, well insid
 DEATH_IN_FILE = "ap_death_in.txt"   # client -> mod: the last DeathLink received (one line, rewritten)
 DEATH_PROTOCOL = 3    # the mod protocol (third field of `hello`) that reports and applies DeathLinks
 DEATH_SEND_GAP = 5.0  # seconds: at most one DeathLink sent this often
+DEATH_MODES = {"death": "death", "doom": "doom", "hp_loss": "hp"}   # death_link_mode -> the mod's word
 DEATH_STALE = 10.0    # a death line older than this when the client connected is from an earlier run
 DEATH_QUEUE_SECONDS = 10.0  # a received DeathLink that cannot be written this long is dropped
 
@@ -225,21 +226,27 @@ class FFResonanceContext(BaseContext):
         self.death_to_apply = None
 
     def write_death_config(self) -> None:
-        """`cfg deathlink 0|1` for the mod, written again whenever it differs from the last one in
-        the file (write_config skips a line already in the file, which would leave the mod with
-        an older, different value). Nothing is written for a seed that never used DeathLink."""
+        """`cfg deathlink 0|1`, `cfg deathlink_mode death|doom|hp` and `cfg deathlink_hp <percent>`
+        for the mod, each written again whenever it differs from the last one in the file
+        (write_config skips a line already in the file, which would leave the mod with an older,
+        different value). Nothing is written for a seed that never used DeathLink. Seeds from
+        before round 182 have no mode: death."""
         if self.session_key is None or not os.path.isfile(self.in_path):
             return
-        last = None
+        last: dict[str, str] = {}
         with open(self.in_path, encoding="utf-8") as f:
             for line in f.read().splitlines():
-                if line.startswith("cfg\tdeathlink\t"):
-                    last = line
-        wanted = f"cfg\tdeathlink\t{int(self.death_link)}"
-        if last is None and not self.death_link:
+                fields = line.split("\t")
+                if len(fields) >= 3 and fields[0] == "cfg" and fields[1].startswith("deathlink"):
+                    last[fields[1]] = fields[2]
+        if "deathlink" not in last and not self.death_link:
             return
-        if last != wanted:
-            self.write_line("cfg", "deathlink", int(self.death_link))
+        mode = DEATH_MODES.get(str(self.slot_data.get("death_link_mode", "death")), "death")
+        wanted = {"deathlink": str(int(self.death_link)), "deathlink_mode": mode,
+                  "deathlink_hp": str(int(self.slot_data.get("death_link_hp_loss", 30)))}
+        for key, value in wanted.items():
+            if last.get(key) != value:
+                self.write_line("cfg", key, value)
 
     def on_deathlink(self, data: dict[str, Any]) -> None:
         """Another player's DeathLink: queue it for the mod. Our own is filtered by CommonContext."""

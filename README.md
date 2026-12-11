@@ -21,7 +21,7 @@ To report a bug or send feedback, use the template in the [Playtester guide](doc
 - On an open-world seed, Fast Travel works from inside dungeons too, and receiving the Airship adds it as a Fast Travel spot.
 - Universal Tracker works with it, for tracking logic and reachable locations.
 
-DeathLink is optional (`death_link` in the player options): a party wiped out in a battle kills the other DeathLink players, and their deaths make you lose a battle, at once or when your next one starts. A battle lost that way has no Retry: you load a save.
+DeathLink is optional (`death_link` in the player options): a party wiped out in a battle kills the other DeathLink players, and their deaths hit your party in a battle, at once or when your next one starts. `death_link_mode` picks the hit: Execution (you lose the battle), Doom, or a loss of a share of max HP (`death_link_hp_loss`). A battle lost to a DeathLink has no Retry: you load a save.
 
 ## Requirements
 

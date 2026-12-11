@@ -387,12 +387,37 @@ Final Fantasy Resonance:
   ##############
   death_link:
     # When your whole party falls in a battle, every other player with death_link on dies too. When
-    # one of them dies, you lose a battle: an enemy casts Execution on your party. If you are in a
-    # battle, it happens at once. Anywhere else (the field, a town, a menu or a scene), it waits for
-    # your next battle. Retry is greyed out on that game over screen, so you load a save or go back
-    # to the title. Your game sends at most one DeathLink per battle.
+    # one of them dies, an enemy hits your party in a battle, as death_link_mode sets. If you are in
+    # a battle, it happens at once. Anywhere else (the field, a town, a menu or a scene), it waits
+    # for your next battle. Your game sends at most one DeathLink per battle.
     'false': 50
     'true': 0
+
+  death_link_mode:
+    # What a DeathLink from another player does to your party.
+    # death: an enemy casts Execution on your party, and you lose the battle.
+    # doom: an enemy casts Doom on your party. Each member falls after three of their own turns
+    # unless you win the battle first. Nullify Doom protects a member.
+    # hp_loss: an enemy's attack takes death_link_hp_loss percent of each member's max HP. A member
+    # with less HP than that is knocked out.
+    # When a DeathLink costs you the battle, Retry is greyed out on the game over screen, so you load
+    # a save or go back to the title.
+    death: 50
+    doom: 0
+    hp_loss: 0
+
+  death_link_hp_loss:
+    # With death_link_mode hp_loss: how much of each party member's max HP a DeathLink takes, in
+    # percent.
+    #
+    # You can define additional values between the minimum and maximum values.
+    # Minimum value is 1
+    # Maximum value is 99
+    30: 50
+    random: 0
+    random-low: 0 # random value weighted towards lower values
+    random-high: 0 # random value weighted towards higher values
+    random-range-1-99: 0 # random value between 1 and 99
 
   ###########################
   # Item & Location Options #

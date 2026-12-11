@@ -160,6 +160,8 @@ class FFResonanceWorld(World):
             "esper_items": bool(self.options.shuffle_summons),
             "mod_protocol": MOD_PROTOCOL,
             "death_link": bool(self.options.death_link),
+            "death_link_mode": self.options.death_link_mode.current_key,
+            "death_link_hp_loss": self.options.death_link_hp_loss.value,
             "world_build": world_build(),
             "open_world": True,
             "npc_gifts": True,       # round 97: the NPC gifts are locations, always
