@@ -40,6 +40,6 @@ The client finds the mod folder through `ff_resonance_options.mod_folder` in `ho
 
 Set `death_link: true` in your player options. When your whole party falls in a battle, every
 other DeathLink player dies too. When one of them dies, you lose a battle: an enemy casts Execution
-on your party, and the game shows its own game over and retry screen. If you are not in a battle
-at the time, it happens when your next battle starts. Your game sends at most one DeathLink per
-battle.
+on your party, and the game shows its own game over screen. Retry is greyed out there, so you load
+a save or go back to the title. If you are not in a battle at the time, it happens when your next
+battle starts. Your game sends at most one DeathLink per battle.

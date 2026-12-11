@@ -2683,6 +2683,10 @@ local function tick()
         if okSync and wrote then log("airship: spawn condition " .. wrote) end
         state.bossStagesTick("tick")
     end
+    -- Round 181: Retry, greyed out for a battle a DeathLink lost, comes back once deathlink.lua
+    -- stops renewing it, whatever is loaded.
+    local okBack, retryBack = pcall(game.RetryLockTick)
+    if okBack and retryBack then log("deathlink: " .. retryBack) end
     if not game.InGame() then
         if state.inGameTicks > 0 then log("left the game (title screen or loading)") end
         state.inGameTicks = 0
@@ -5345,8 +5349,8 @@ end)
 -- -------------------------------------------------------------------------------------------
 
 bridge.init(MOD_DIR)
--- DeathLink (deathlink.lua). Its battle hooks are game.lua's: the party, Execution, and Defend for
--- the dead member whose menu is up (round 180).
+-- DeathLink (deathlink.lua). Its battle hooks are game.lua's: the party, Execution, Defend for the
+-- dead member whose menu is up (round 180), and Retry greyed out on the game over menu (round 181).
 state.deathlink.setup({
     folder = MOD_DIR,
     session = function() return (sessionSave() and state.seed) or nil end,
@@ -5356,6 +5360,7 @@ state.deathlink.setup({
     party = function() return game.InGame() and game.BattleParty() or nil end,
     kill = function() return game.DeathLinkKill() end,
     defend = function() return game.DeathLinkDefend(function(step) log("deathlink: " .. step) end) end,
+    retry = function() return game.RetryLockRenew() end,
 })
 loadState()
 state.cards.load(MOD_DIR .. "ap_saves.txt")

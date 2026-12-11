@@ -1841,6 +1841,67 @@ function G.DeathLinkDefend(say)
     if not okCall then return "no: OnExecuteDecideCommand raised: " .. tostring(r) end
     return "decided"
 end
+
+-- Round 181 (the user and a contributor, 2026-12-11): a battle a DeathLink lost offers no Retry, or
+-- the DeathLink would cost only the battle's time. The game over menu is built from
+-- DT_Btl_Gameover_Command each time it opens (WBP_Btl_Gameover_Dialog.InitCommand): an entry is
+-- enabled when its row's ItemId is 0 or less, or when the player holds that item. Retry's row
+-- (Type RestartBattle) gets an ItemId no item has, so the game greys it out itself, in its place.
+-- The lock is a lease: deathlink.lua renews it each tick while its battle lasts, and the main tick
+-- gives Retry back once a tick passes with no renewal (the battle gone, a title screen, another
+-- save), so no other loss loses Retry.
+G.RETRY_LOCK = {
+    table = "/Game/UI/Battle/Gameover/DT_Btl_Gameover_Command.DT_Btl_Gameover_Command",
+    restart = 2,              -- EGameoverFunctionType::RestartBattle
+    item = 99999,             -- no item has this ID (items.tsv), so no one holds it
+    held = false,             -- Retry's row holds our ItemId
+    wanted = false,           -- renewed since the last RetryLockTick
+    original = nil,           -- the row's own ItemId (-1)
+}
+
+-- Writes Retry's ItemId: ours with `on`, the row's own without. Returns what it did, for the log.
+function G.RetryLock(on)
+    local L = G.RETRY_LOCK
+    local dt = G.LoadObject(L.table)
+    if not dt then return "no table " .. L.table end
+    local found, report = false, nil
+    local ok, err = pcall(function()
+        dt:ForEachRow(function(_, row)
+            if Int(row.Type) ~= L.restart then return end
+            found = true
+            local have = Int(row.ItemId)
+            if on and have ~= L.item then
+                L.original = have
+                row.ItemId = L.item
+                report = "Retry greyed out (ItemId " .. tostring(have) .. " -> " .. L.item .. ")"
+            elseif not on and have == L.item then
+                local back = L.original or -1
+                row.ItemId = back
+                report = "Retry given back (ItemId " .. L.item .. " -> " .. back .. ")"
+            end
+        end)
+    end)
+    if not ok then return "the row write raised: " .. tostring(err) end
+    if not found then return "no Retry row in " .. L.table end
+    L.held = on
+    return report
+end
+
+-- deathlink.lua, each tick of a battle a DeathLink is losing: keep Retry greyed out. Returns a
+-- line for the log when something changed.
+function G.RetryLockRenew()
+    G.RETRY_LOCK.wanted = true
+    return G.RetryLock(true)
+end
+
+-- The main tick, every tick: Retry comes back once a tick passed with no renewal.
+function G.RetryLockTick()
+    local L = G.RETRY_LOCK
+    local renewed = L.wanted
+    L.wanted = false
+    if L.held and not renewed then return G.RetryLock(false) end
+    return nil
+end
 end
 
 -- Blanks a shiny actor that is an AP location to nothing (matching blanked chests), using the same

@@ -364,7 +364,8 @@ class FFRDeathLink(DeathLink):
     When your whole party falls in a battle, every other player with death_link on dies too. When
     one of them dies, you lose a battle: an enemy casts Execution on your party. If you are in a
     battle, it happens at once. Anywhere else (the field, a town, a menu or a scene), it waits for
-    your next battle. Your game sends at most one DeathLink per battle.
+    your next battle. Retry is greyed out on that game over screen, so you load a save or go back
+    to the title. Your game sends at most one DeathLink per battle.
     """
     display_name = "Death Link"
 

@@ -5,7 +5,7 @@ Idea 41. The `death_link` option (off by default). `/deathlink` in the client tu
 ## What it does
 
 - **Sending:** when the whole party falls in a battle, a DeathLink goes to every other player with DeathLink on. At most one is sent per battle. A member who starts a battle knocked out does not count, and neither does one member down. A Retry starts the battle again with the party up, and counts as a new battle.
-- **Receiving in a battle:** an enemy casts Execution on the party, and the game ends the battle with its own "The party has fallen" screen (Retry, Load, Return to Title). A battle lost this way sends nothing back.
+- **Receiving in a battle:** an enemy casts Execution on the party, and the game ends the battle with its own "The party has fallen" screen. Retry is greyed out there (round 181), so the player loads a save or returns to the title. With Retry, a DeathLink would cost only the battle's time (the user and a contributor, 2026-12-11). A battle lost this way sends nothing back.
 - **Receiving anywhere else** (field, town, menu, scene, shop): the DeathLink is held, and the mod says so on screen. It applies a couple of seconds into the next battle. A second one in a battle already lost is dropped.
 
 A lost battle ends on the game over screen, so a reserve member is no way out.
@@ -46,6 +46,10 @@ Which value the mod sends depends on the last command of the battle:
 The game's own value is changed one field at a time: writing a Lua table over a whole array of structs crashed the game in UE4SS (round 178). Adding one element to an array from a Lua table works (round 180), so a new value made with `StaticConstructObject` (outer: the handler) gets Defend's decide data, its target and its key added, and the tag `Delegate.Battle.Cmd.Decide` that the game's values carry. The handler and its `m_pCmdValue` are new each battle, so a DeathLink held for the next battle always gets a new value.
 
 If no value can be sent, the mod says "pick any command to end the battle": any command on the dead member's menu ends it the same way (round 176).
+
+**Retry greyed out:** the game over menu is built from `DT_Btl_Gameover_Command` each time it opens (`WBP_Btl_Gameover_Dialog.InitCommand`). An entry is enabled when its row's `ItemId` is 0 or less, or when the player holds that item. While a DeathLink's battle lasts, the mod gives the Retry row (`Type` RestartBattle) the `ItemId` 99999, which no item has, so the game greys Retry out itself and the menu keeps its order (`G.RetryLock`). The lock is a lease: `deathlink.lua` renews it each tick from Execution to the battle's end, and the main tick gives the row its own `ItemId` (-1) back on the first tick with no renewal. A title screen, another save or DeathLink switched off all stop the renewals, so no other loss loses Retry. A player's own wipe keeps Retry.
+
+A Load does not apply the same DeathLink again: the mod keeps the last sequence it handled while the game runs. After a game restart it skips a line more than a minute old.
 
 Setting HP was dropped. The PR scanned `CPP_BtlUnitParameter` for the HP's offsets and wrote 0 there; the game's own `SetPlayableUnitHitPoint(id, 0)` hangs a battle (round 172). On the field it puts the party down, but the next battle starts with it down and Retry starts it down again, so Load is the only way out. That is why a DeathLink off a battle waits for the next one.
 

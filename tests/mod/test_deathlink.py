@@ -28,6 +28,8 @@ EXECUTION, DEFEND, ESCAPE = 503140, 400010, 400020
 SKILL_CATEGORY, ITEM_CATEGORY, ITEM_CMD, POTION = 1, 2, 7, 1
 JAKE_UID, RAIN_UID, GOBLIN_UID = 0, 1, 2
 START, SETTLE = 4, 3     # deathlink.lua's START_TICKS and SETTLE_TICKS
+RETRY_TABLE = "/Game/UI/Battle/Gameover/DT_Btl_Gameover_Command.DT_Btl_Gameover_Command"
+RETRY_ITEM = 99999       # G.RETRY_LOCK.item: no item has it
 
 
 # ---------------------------------------------------------------------------------- deathlink.lua
@@ -38,7 +40,8 @@ def fresh():
     L.execute(f'package.path = "{SCRIPTS}/?.lua;" .. package.path')
     D = L.eval('(require("deathlink"))')
     w = {"battle": False, "party": [[100, 200], [80, 300], [60, 150]], "out": [], "msgs": [], "folder": folder,
-         "seq": 0, "session": "S:0:1", "kills": 0, "kill": (True, "Goblin"), "defends": 0, "defend": []}
+         "seq": 0, "session": "S:0:1", "kills": 0, "kill": (True, "Goblin"), "defends": 0, "defend": [],
+         "retries": 0}
 
     def party():
         if not w["battle"]:
@@ -58,9 +61,13 @@ def fresh():
         w["defends"] += 1
         return w["defend"].pop(0) if w["defend"] else "decided"
 
+    def retry():
+        w["retries"] += 1
+
     D.setup(L.table_from({"folder": folder, "session": lambda: w["session"],
                           "write_out": lambda *f: w["out"].append(list(f)), "message": lambda t: w["msgs"].append(t),
-                          "log": lambda t: None, "party": party, "kill": kill, "defend": defend}))
+                          "log": lambda t: None, "party": party, "kill": kill, "defend": defend,
+                          "retry": retry}))
     D.config("deathlink", "1")
     return D, w
 
@@ -99,6 +106,16 @@ assert w["defends"] == 1, w["defends"]
 ticks(D, 20)
 assert w["defends"] == 1 and w["kills"] == 1 and w["out"] == [], (w["defends"], w["kills"], w["out"])
 print("ok  in a battle: Execution, then one Defend, and the loss is not sent back")
+
+# Retry stays greyed out for every tick of that battle, and is no longer renewed once it is gone
+assert w["retries"] == 1 + SETTLE + 1 + 20, w["retries"]
+w["battle"] = False
+ticks(D, 3)
+assert w["retries"] == 1 + SETTLE + 1 + 20, "not renewed off the battle"
+w["battle"], w["party"] = True, [[10, 10], [10, 10]]
+ticks(D, 5)
+assert w["retries"] == 1 + SETTLE + 1 + 20, "nor in the next battle"
+print("ok  Retry is greyed out while a DeathLink's battle lasts, and only then")
 
 # received off a battle: held, then applied a few ticks into the next battle
 D, w = fresh()
@@ -168,6 +185,7 @@ for m in w["party"]:
     m[0] = 0
 ticks(D, 4)
 assert len(w["out"]) == 1 and w["out"][0][0] == "death" and w["out"][0][3] == "The party was wiped out", w["out"]
+assert w["retries"] == 0, "the player's own wipe keeps Retry"
 
 # the next battle sends again, with the next sequence number
 w["battle"] = False
@@ -467,6 +485,29 @@ assert L.eval("G.DeathLinkDefend(say)") == "wait: no command menu"
 L.execute(f"menuUid = {RAIN_UID}; dead[{RAIN_UID}] = false")
 assert L.eval("G.DeathLinkDefend(say)").startswith("wait: the menu's member")
 L.execute(f"dead[{RAIN_UID}] = true")
+
+# Retry's row (Type RestartBattle) gets an ItemId no item has while the lock is renewed, and its own
+# back a tick after the renewals stop; the other rows are left alone
+L.execute(f"""
+  gameoverRows = {{ Retry = {{ Type = 2, ItemId = -1 }}, Load = {{ Type = 4, ItemId = -1 }}, Title = {{ Type = 5, ItemId = -1 }} }}
+  gameoverTable = live({{}}, "{RETRY_TABLE}")
+  function gameoverTable:ForEachRow(f) for _, n in ipairs({{ "Retry", "Load", "Title" }}) do f(n, gameoverRows[n]) end end
+  G.LoadObject = function(p) if p == "{RETRY_TABLE}" then return gameoverTable end end
+""")
+assert L.eval("G.RetryLockTick()") is None, "nothing held, nothing to give back"
+assert L.eval("G.RetryLockRenew()") == f"Retry greyed out (ItemId -1 -> {RETRY_ITEM})"
+assert L.eval("gameoverRows.Retry.ItemId") == RETRY_ITEM and L.eval("gameoverRows.Load.ItemId") == -1
+assert L.eval("G.RetryLockTick()") is None, "renewed this tick: kept"
+assert L.eval("G.RetryLockRenew()") is None, "already greyed out: nothing written"
+L.execute("gameoverRows.Retry.ItemId = -1")
+assert L.eval("G.RetryLockRenew()") is not None, "the table loaded again: written again"
+assert L.eval("G.RetryLockTick()") is None
+assert L.eval("G.RetryLockTick()") == f"Retry given back (ItemId {RETRY_ITEM} -> -1)"
+assert L.eval("gameoverRows.Retry.ItemId") == -1 and L.eval("G.RetryLockTick()") is None
+L.execute("G.LoadObject = function() return nil end")
+assert L.eval("G.RetryLockRenew()").startswith("no table"), "no table: said so, nothing held"
+assert L.eval("G.RetryLockTick()") is None
+print("ok  Retry lock: greyed out while renewed, given back a tick after, other rows untouched")
 
 # on the field there is no battle, and no Execution
 L.execute("onField = true; casts = {}")

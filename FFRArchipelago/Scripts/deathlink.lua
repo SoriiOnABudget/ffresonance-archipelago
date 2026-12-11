@@ -9,7 +9,9 @@
 -- applies at once; one received anywhere else (field, town, menu, scene) is held and applies when
 -- the next battle starts. Setting the party's HP to 0 on the field was dropped: the next battle's
 -- Retry starts it down again, and only Load gets out (round 172). Every joined member is lost with
--- the battle, so a reserve member is no way out.
+-- the battle, so a reserve member is no way out. The game over menu of a battle a DeathLink lost
+-- has Retry greyed out (round 181): Load or Return to Title, so the DeathLink costs what was done
+-- since the last save.
 -- One is sent when the whole party is knocked out in a battle (a single knock-out does not count),
 -- at most once per battle, and none from a battle a received DeathLink ended. A Retry starts the
 -- battle again with the party up, and counts as a new battle.
@@ -28,6 +30,9 @@
 --                    off a battle
 --   kill()           an enemy casts Execution on the party: true and the caster's name, or false and why
 --   defend()         Defend for the dead member whose menu is up: "decided", "wait: ..." or "no: ..."
+--   retry()          keep Retry greyed out on the game over menu, renewed each tick of a battle a
+--                    DeathLink is losing (main.lua gives it back once a tick passes without one);
+--                    returns a line for the log when something changed
 
 local D = {}
 
@@ -258,7 +263,11 @@ function D.tick()
     if death then receive(death, party) end
     if not battle then return end
     if held and not battle.kill and battle.ticks >= START_TICKS then startKill(party) end
-    if battle.kill then finishKill(party) end
+    if battle.kill then
+        local changed = call("retry")
+        if changed then log(changed) end
+        finishKill(party)
+    end
 end
 
 return D

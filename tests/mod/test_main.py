@@ -387,6 +387,22 @@ function G.DeathLinkKill()
   return true, "Goblin"
 end
 function G.DeathLinkDefend(say) G.defends = (G.defends or 0) + 1; say("Defend for uid 1"); return "decided" end
+-- Retry on the game over menu (the lease itself is tested in test_deathlink.py): renewals and
+-- main ticks are counted, and Retry comes back on the first main tick after one with no renewal.
+G.RETRY_LOCK, G.retryWrites = { held = false, wanted = false }, 0
+function G.RetryLockRenew()
+  G.RETRY_LOCK.wanted = true
+  if G.RETRY_LOCK.held then return nil end
+  G.RETRY_LOCK.held, G.retryWrites = true, G.retryWrites + 1
+  return "Retry greyed out (stub)"
+end
+function G.RetryLockTick()
+  local renewed = G.RETRY_LOCK.wanted
+  G.RETRY_LOCK.wanted = false
+  if not G.RETRY_LOCK.held or renewed then return nil end
+  G.RETRY_LOCK.held, G.retryWrites = false, G.retryWrites + 1
+  return "Retry given back (stub)"
+end
 function G.ContinentSync() G.lockSyncs = G.lockSyncs + 1; return {"pharm"}, {} end
 function G.ContinentClear() G.lockCleared = true end
 function G.ContinentMapLoaded(world, place) G.hookWorld, G.hookPlace = world, place; return place and {"pharm"} or nil, "locks off" end
@@ -4434,11 +4450,15 @@ tick(5)
 assert L.eval("G.defends") == 1, "then Defend for the dead member"
 assert any("deathlink: Defend for uid 1" in m for m in logged()), logged()
 assert len(deaths()) == 1, "a battle lost to a DeathLink sends nothing back"
+assert any("deathlink: Retry greyed out (stub)" in m for m in logged()), logged()
+assert L.eval("G.retryWrites") == 1, "written once, renewed each tick"
 L.execute("G.battleParty = nil")
 tick(1)
 received(1002)
 tick(1)
 assert any("deathlink: from Friend: held for the next battle" in m for m in logged()), logged()
+assert any("deathlink: Retry given back (stub)" in m for m in logged()), "given back once the battle is gone"
+assert L.eval("G.RETRY_LOCK.held") is False
 L.execute('commands["ffrap_deathlink"]("ffrap_deathlink", {"status"})')
 assert any("waits for the next battle" in m for m in logged()), logged()
 L.execute("G.battleParty = { { name = 'Rain', hp = 120, max = 300 } }")
