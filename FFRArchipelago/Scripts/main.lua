@@ -32,7 +32,7 @@
 --   ffrap_apmenu split on|off  the page's two tabs, Settings and Seed (on), or one (off)
 --   ffrap_apmenu seedrows command|heading  the Seed tab's lines as rows the cursor can take (the default) or headings
 --   ffrap_welcome              round 130: the welcome window, now (it opens by itself after a new start)
---   ffrap_dlprobe find|party|uids|deadwatch|dead <uids>|decidewatch|decide [uid]|hp <n>|bfind|call <target> <fn> [args]  rounds 172-178: DeathLink probe (idea 41)
+--   ffrap_dlprobe find|party|uids|deadwatch|dead <uids>|decidewatch|decide [uid]|hp <n>|bfind|call <target> <fn> [args]  rounds 172-179: DeathLink probe (idea 41)
 --   ffrap_summonpopup on|off  round 148: close "You can now summon" with the espers as items (on)
 --   ffrap_shop [on|off|trace|instant [on|off]]  round 138: shop names (on); trace next; instant UI hooks (off)
 --   ffrap_cards [on|off]      round 128: the save cards' records, or their Archipelago line on or off

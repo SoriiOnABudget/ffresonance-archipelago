@@ -1,4 +1,4 @@
-"""Rounds 172 to 178 (IDEAS.md idea 41): the DeathLink probe in game.lua against fake game classes.
+"""Rounds 172 to 179 (IDEAS.md idea 41): the DeathLink probe in game.lua against fake game classes.
 It finds which classes hold the HP calls and the battle calls, reads the party's HP from the save and
 the battle, sets field HP by the game's setter or the save row, and calls a function on a battle
 unit, its AI or a live object with words turned into values, lists among them."""
@@ -254,43 +254,37 @@ assert "dead list 0=false 1=true 2=false" in lines("collect(G.DLProbeUids)")[4],
 print("ok  dead: a new update value per uid, with the watched tag, sent to the live handler")
 
 # Round 178: watch each decided command, and send the last one again for the dead member.
-DEFEND_CMD, DEFEND_ACTION, CMD_CATEGORY = 4, 10, 1
-DECIDE_TAG = "Battle.Cmd.Decide"
-L.execute(f'''
+# Round 179: write single fields in place; writing a Lua table over the array crashed UE4SS (round 178).
+DEFEND, DEFEND_CMD, SKILL_CATEGORY = 400010, -1, 1   # Defend as round 178 logged it: self target
+ITEM_CMD, POTION = 7, 1
+DECIDE_TAG = "Delegate.Battle.Cmd.Decide"
+L.execute(f"""
+-- A TArray: ForEach, and index reads and writes of the elements already there.
 function tarray(list)
-  return {{ items = list, ForEach = function(self, f)
-    for i, e in ipairs(list) do f(i, {{ get = function() return e end }}) end end }}
+  return setmetatable({{ items = list, ForEach = function(self, f)
+    for i, e in ipairs(list) do f(i, {{ get = function() return e end }}) end end }}, {{
+    __index = function(_, i) return list[i] end,
+    __newindex = function(_, i, x) assert(list[i] ~= nil, "index out of range"); list[i] = x end }})
 end
-local function decideData(d)
-  return {{ actionId = d.actionId, actionUnitUniqueId = d.actionUnitUniqueId,
-    targetUnitUniqueIdList = tarray(d.targetUnitUniqueIdList), ParameterList = tarray(d.ParameterList),
-    isUseItem = d.isUseItem, IsAll = d.IsAll, ParentActionKey = d.ParentActionKey }}
-end
--- A value whose array fields, written as Lua tables, read back as TArrays (as UE4SS does).
-function decideValue(path)
-  local raw = {{ CmdType = 0, isNotConsume = false, doCalcOrder = false, CommandId = 0,
-    m_Tag = {{ TagName = "None" }}, cmdDecideDataList = tarray({{}}), actionKeys = tarray({{}}) }}
-  local v = live(setmetatable({{}}, {{
-    __index = raw,
+-- A decided command; writing a whole array field raises, as a stand-in for the round 178 crash.
+function decideValue(path, cmd, action, actor, targets, keys)
+  local data = {{ actionId = action, actionUnitUniqueId = actor, targetUnitUniqueIdList = tarray(targets),
+    ParameterList = tarray({{}}), isUseItem = cmd == {ITEM_CMD}, IsAll = false,
+    ParentActionKey = {{ Category = cmd == -1 and 0 or 1, ID = cmd }} }}
+  local keyList = {{}}
+  for i, k in ipairs(keys) do keyList[i] = {{ Category = k[1], ID = k[2] }} end
+  local raw = {{ CmdType = 0, isNotConsume = false, doCalcOrder = true, CommandId = cmd,
+    m_Tag = {{ TagName = fname("{DECIDE_TAG}") }}, cmdDecideDataList = tarray({{ data }}), actionKeys = tarray(keyList) }}
+  return live(setmetatable({{}}, {{ __index = raw,
     __newindex = function(_, k, x)
-      if k == "cmdDecideDataList" then
-        local list = {{}}
-        for i, d in ipairs(x) do list[i] = decideData(d) end
-        x = tarray(list)
-      elseif k == "actionKeys" then x = tarray(x) end
+      if k == "cmdDecideDataList" or k == "actionKeys" then error("whole array write") end
       raw[k] = x
     end }}), path)
-  return v
 end
-defend = decideValue("/Battle/CPP_BtlCmdDecideDelegateVal_1")
-defend.CmdType = 0; defend.doCalcOrder = true; defend.CommandId = {DEFEND_CMD}
-defend.m_Tag = {{ TagName = fname("{DECIDE_TAG}") }}
-defend.cmdDecideDataList = {{ {{ actionId = {DEFEND_ACTION}, actionUnitUniqueId = {JAKE_UID},
-  targetUnitUniqueIdList = {{ {JAKE_UID} }}, ParameterList = {{}}, isUseItem = false, IsAll = false,
-  ParentActionKey = {{ Category = {CMD_CATEGORY}, ID = {DEFEND_CMD} }} }} }}
-defend.actionKeys = {{ {{ Category = {CMD_CATEGORY}, ID = {DEFEND_CMD} }} }}
+rainDefend = decideValue("/Engine/Transient.CPP_BtlCmdDecideDelegateVal_1", {DEFEND_CMD}, {DEFEND}, {RAIN_UID},
+  {{ {RAIN_UID} }}, {{ {{ {SKILL_CATEGORY}, {DEFEND} }} }})
 decided = {{}}
-cmdEvent = live({{ m_pCmdValue = defend }}, "/Battle/CPP_BtlDelEventCmd_1")
+cmdEvent = live({{ m_pCmdValue = rainDefend }}, "/Battle/CPP_BtlDelEventCmd_1")
 function cmdEvent:OnExecuteDecideCommand(v)
   decided[#decided + 1] = v
   hooks["/Script/mucha.CPP_BtlDelEventCmd:OnExecuteDecideCommand"](self, {{ get = function() return v end }})
@@ -300,34 +294,42 @@ function FindAllOf(name)
   if name == "CPP_BtlDelEventCmd" then return {{ cmdEvent }} end
   return findAll178(name)
 end
-uidDead[3] = true
 function FName(s) return fname(s) end
-''')
+uidDead[3] = true
+""")
 assert L.eval("G.DLProbeDecide(nil, say)")[1] == "no decided command seen yet: turn decidewatch on and pick a command"
 assert L.eval("G.DLProbeWatchDecide(true, say)") == "decide watch on"
-L.execute('hooks["/Script/mucha.CPP_BtlDelEventCmd:OnExecuteDecideCommand"](nil, { get = function() return defend end })')
-DEFEND_TEXT = (f"type 0, command {DEFEND_CMD}, notConsume false, calcOrder true, tag {DECIDE_TAG}; "
-               f"data: action {DEFEND_ACTION} by {{uid}} on [{{uid}}] params [] item false all false "
-               f"parent {CMD_CATEGORY}:{DEFEND_CMD}; keys [{CMD_CATEGORY}:{DEFEND_CMD}]")
-assert lines("steps")[-1] == "decide " + DEFEND_TEXT.format(uid=JAKE_UID), lines("steps")[-1]
+L.execute('hooks["/Script/mucha.CPP_BtlDelEventCmd:OnExecuteDecideCommand"](nil, { get = function() return rainDefend end })')
+def defend_text(uid):
+    return (f"type 0, command {DEFEND_CMD}, notConsume false, calcOrder true, tag {DECIDE_TAG}; "
+            f"data: action {DEFEND} by {uid} on [{uid}] params [] item false all false parent 0:{DEFEND_CMD}; "
+            f"keys [{SKILL_CATEGORY}:{DEFEND}]")
+assert lines("steps")[-1] == "decide " + defend_text(RAIN_UID), lines("steps")[-1]
 print("ok  decidewatch: each decided command's fields, data and keys")
 
+L.execute("steps = {}")
 result = lines("G.DLProbeDecide(nil, say)")
 assert result == [f"uid {RAIN_UID}: decided"], result
 steps = lines("steps")
-assert steps[-1] == "decide (ours) " + DEFEND_TEXT.format(uid=RAIN_UID), steps[-1]
-assert f"now {DEFEND_TEXT.format(uid=RAIN_UID)}" in steps, steps
-assert L.eval("decided[1] == defend"), "the handler's own value is sent"
-assert L.eval("G.DL_PROBE.decideWatch.last.data[1].actor") == JAKE_UID, "our own decide is not kept as the player's"
-L.eval(f"G.DLProbeDecide({GOBLIN_UID}, say)")
-assert L.eval("decided[2].cmdDecideDataList.items[1].actionUnitUniqueId") == GOBLIN_UID, "a uid given wins"
-print("ok  decide: the last player command again, for the member whose menu is up, through the handler")
+assert "no field to write" in steps and not any(x.startswith("write") for x in steps), steps
+assert L.eval("decided[1] == rainDefend") and steps[-1] == "decide (ours) " + defend_text(RAIN_UID), steps
+print("ok  decide: the handler's value sent untouched when it already is the command for the menu's member")
 
-L.execute('cmdEvent.m_pCmdValue = nil; made = 0')
-L.execute('function StaticConstructObject(cls, outer, name) made = made + 1; return decideValue("/Battle/" .. name:ToString()) end')
-L.execute('objects["/Script/mucha.CPP_BtlCmdDecideDelegateVal"] = live({})')
-r = lines(f"G.DLProbeDecide({RAIN_UID}, say)")
-assert r == [f"uid {RAIN_UID}: decided"], (r, lines("steps")[-6:])
-assert L.eval("made") == 1 and L.eval(f"decided[3].CommandId") == DEFEND_CMD, "no m_pCmdValue: a new value"
-assert f"uid 3: unit 0, dead true" in lines("collect(G.DLProbeUids)"), "a dead unit with no unit id still shows"
-print("ok  decide: a new value when the handler holds none; uids shows dead units with no unit id")
+L.execute("steps = {}")
+result = lines(f"G.DLProbeDecide({JAKE_UID}, say)")
+assert result == [f"uid {JAKE_UID}: decided"], result
+steps = lines("steps")
+assert [x for x in steps if x.startswith("write")] == ["write data 1 actionUnitUniqueId", "write data 1 target 1"], steps
+assert f"now {defend_text(JAKE_UID)}" in steps, steps
+assert L.eval("G.DL_PROBE.decideWatch.last.data[1].actor") == RAIN_UID, "our own decide is not kept as the player's"
+print("ok  decide: another member's Defend by writing the actor and the self target in place")
+
+L.execute(f"""cmdEvent.m_pCmdValue = decideValue("/Engine/Transient.CPP_BtlCmdDecideDelegateVal_2", {ITEM_CMD}, {POTION},
+  {RAIN_UID}, {{ {RAIN_UID} }}, {{ {{ 1, {ITEM_CMD} }}, {{ 2, {POTION} }} }}); decided = {{}}""")
+result = lines(f"G.DLProbeDecide({JAKE_UID}, say)")
+assert result == ["m_pCmdValue has 1 data and 2 keys, the copy 1 and 1: not written"], result
+assert len(L.eval("decided")) == 0, "a value of another shape is not sent"
+L.execute("cmdEvent.m_pCmdValue = nil")
+assert lines("G.DLProbeDecide(nil, say)") == ["the handler holds no m_pCmdValue"]
+assert "uid 3: unit 0, dead true" in lines("collect(G.DLProbeUids)"), "a dead unit with no unit id still shows"
+print("ok  decide: nothing sent for a value of another shape or no value; uids shows dead units with no unit id")

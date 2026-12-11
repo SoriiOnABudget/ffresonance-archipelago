@@ -10527,9 +10527,12 @@ function G.DLProbeWatchDecide(on, say)
     return ok and "decide watch on" or ("could not hook: " .. tostring(err))
 end
 
--- The last decided command again, for unit `uid` (the command select uid when nil): each decide
--- data's actor becomes uid, and a target list that held only the old actor holds uid. Uses the
--- handler's own m_pCmdValue, else a new value. Each step is logged before it runs.
+-- The last decided command again, for unit `uid` (the command select uid when nil), through the
+-- handler's own m_pCmdValue. Round 178 crashed in UE4SS's push_arrayproperty when a Lua table was
+-- written over the value's array of structs, so this writes single fields in place, only those
+-- that differ from the copy: each decide data's actor becomes uid, and a target list that held
+-- only the old actor holds uid. A value whose arrays are not the copy's length is left alone.
+-- Each write is logged before it runs.
 function G.DLProbeDecide(uid, say)
     local last = P.decideWatch.last
     if not last then return { "no decided command seen yet: turn decidewatch on and pick a command" } end
@@ -10540,42 +10543,51 @@ function G.DLProbeDecide(uid, say)
     if not target then return { "no live CPP_BtlDelEventCmd (not in a battle?)" } end
     local val
     pcall(function() val = target.m_pCmdValue end)
-    if val and Alive(val) then
-        say("reuse m_pCmdValue " .. tostring(G.PathOf(val)) .. ": " .. P.DecideText(P.ReadDecide(val)))
-    else
-        local cls = StaticFindObject("/Script/mucha.CPP_BtlCmdDecideDelegateVal")
-        if not (cls and cls:IsValid()) then return { "no class CPP_BtlCmdDecideDelegateVal" } end
-        P.decideMade = (P.decideMade or 0) + 1
-        say("make CPP_BtlCmdDecideDelegateVal")
-        local okNew, err = pcall(function()
-            val = StaticConstructObject(cls, target, FName("FFRAP_DecideVal_" .. P.decideMade))
-        end)
-        if not (okNew and val and Alive(val)) then return { "could not make the value: " .. tostring(err) } end
+    if not (val and Alive(val)) then return { "the handler holds no m_pCmdValue" } end
+    local now = P.ReadDecide(val)
+    say("m_pCmdValue " .. tostring(G.PathOf(val)) .. ": " .. P.DecideText(now))
+    if #now.data ~= #last.data or #now.keys ~= #last.keys then
+        return { string.format("m_pCmdValue has %d data and %d keys, the copy %d and %d: not written",
+            #now.data, #now.keys, #last.data, #last.keys) }
     end
-    local lines = {}
-    local function step(name, f)
+    local lines, writes = {}, 0
+    local function write(name, f)
+        writes = writes + 1
         say("write " .. name)
         local ok, err = pcall(f)
         if not ok then lines[#lines + 1] = name .. " raised: " .. tostring(err) end
     end
-    step("CmdType", function() val.CmdType = last.cmdType end)
-    step("isNotConsume", function() val.isNotConsume = last.notConsume end)
-    step("doCalcOrder", function() val.doCalcOrder = last.calcOrder end)
-    step("CommandId", function() val.CommandId = last.command end)
-    if last.tag and last.tag ~= "None" then step("m_Tag", function() val.m_Tag.TagName = FName(last.tag) end) end
-    local data = {}
-    for _, d in ipairs(last.data) do
+    if now.cmdType ~= last.cmdType then write("CmdType", function() val.CmdType = last.cmdType end) end
+    if now.notConsume ~= last.notConsume then write("isNotConsume", function() val.isNotConsume = last.notConsume end) end
+    if now.calcOrder ~= last.calcOrder then write("doCalcOrder", function() val.doCalcOrder = last.calcOrder end) end
+    if now.command ~= last.command then write("CommandId", function() val.CommandId = last.command end) end
+    for i, d in ipairs(last.data) do
+        local have = now.data[i]
         local targets = d.targets
         if #targets == 1 and targets[1] == d.actor then targets = { uid } end
-        data[#data + 1] = { actionId = d.action, actionUnitUniqueId = uid, targetUnitUniqueIdList = targets,
-            ParameterList = d.params, isUseItem = d.item, IsAll = d.all,
-            ParentActionKey = d.parent and { Category = d.parent.cat, ID = d.parent.id } or nil }
+        if have.action ~= d.action then
+            write("data " .. i .. " actionId", function() val.cmdDecideDataList[i].actionId = d.action end)
+        end
+        if have.actor ~= uid then
+            write("data " .. i .. " actionUnitUniqueId", function() val.cmdDecideDataList[i].actionUnitUniqueId = uid end)
+        end
+        if #have.targets ~= #targets then
+            lines[#lines + 1] = string.format("data %d has %d targets, want %d: targets not written",
+                i, #have.targets, #targets)
+        else
+            for j, t in ipairs(targets) do
+                if have.targets[j] ~= t then
+                    write("data " .. i .. " target " .. j, function() val.cmdDecideDataList[i].targetUnitUniqueIdList[j] = t end)
+                end
+            end
+        end
     end
-    local keys = {}
-    for _, k in ipairs(last.keys) do keys[#keys + 1] = { Category = k.cat, ID = k.id } end
-    step("cmdDecideDataList", function() val.cmdDecideDataList = data end)
-    step("actionKeys", function() val.actionKeys = keys end)
-    say("now " .. P.DecideText(P.ReadDecide(val)))
+    for i, k in ipairs(last.keys) do
+        local have = now.keys[i]
+        if have.cat ~= k.cat then write("key " .. i .. " Category", function() val.actionKeys[i].Category = k.cat end) end
+        if have.id ~= k.id then write("key " .. i .. " ID", function() val.actionKeys[i].ID = k.id end) end
+    end
+    if writes > 0 then say("now " .. P.DecideText(P.ReadDecide(val))) else say("no field to write") end
     say("OnExecuteDecideCommand for uid " .. uid)
     P.decideWatch.ours = true
     local ok, r = pcall(function() target:OnExecuteDecideCommand(val) end)

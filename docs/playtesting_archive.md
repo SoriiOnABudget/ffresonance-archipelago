@@ -2800,6 +2800,22 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 
 **Results (the user, 2026-12-11, mod 0d3c9a47):** passed. Talking to the receptionist, the menu's first battle shows the Archipelago item from the first frame, and every battle after it too. Nothing is left open for v0.34.0.
 
+## Round 178 (the user, 2026-12-11: decide Defend for the dead member, idea 41; built: mod 1.1.0 build e27ee162)
+
+**Built:** `ffrap_dlprobe decidewatch [off]` and `decide [uid]` (round 178 in IDEAS.md idea 41).
+
+**Results (the user, 2026-12-11, UE4SS v4.0.0, a seed's save on map 1000, Jake and Rain against Sea Scorpions and Hornets):**
+- `decidewatch` read every decided command with no trouble. Each has one decide data and its action keys, with the tag `Delegate.Battle.Cmd.Decide`:
+  - **Defend** is skill 400010 (防御), target the member itself: `type 0, command -1, data: action 400010 by 1 on [1], parent 0:-1; keys [1:400010]`. Escape is 400020 the same way.
+  - **Attack** is each member's own skill (Rain 401010, Jake 406010) on an enemy uid, command -1.
+  - **A spell** (Fire, 220010) has command 1 (Skills), parent 1:1 and keys `[1:1, 1:220010]`.
+  - **An item** (Potion, id 1) has command 7, `isUseItem` true, parent 1:7 and keys `[1:7, 2:1]`.
+  - One Defend of Jake's came with `type 1` (Additional) in place of 0.
+- Execution from a Hornet's AI (`eai1 ActivateSkill 503140 unit1,unit2 true true`), after Rain's Defend: both died, and Rain's menu came up (screenshot: Jake and Rain at 0 HP, Rain's command list up).
+- `decide` found the handler's own value, `m_pCmdValue`, holding that Defend of Rain's (`400010 by 1 on [1]`): the command it was about to send, already. It then wrote the plain fields and, writing a Lua table over `cmdDecideDataList`, crashed the game ("Fatal error!"). The stack: UE4SS's `push_arrayproperty` read address 0xb while walking the Lua table (`for_each_in_table`, `lua_next`). An access violation, so `pcall` could not catch it.
+
+**What it means:** UE4SS cannot take a Lua table of structs with arrays inside as a whole array (on v4.0.0 at least). The value the game keeps is enough: it already has the Defend's shape, and only its actor and self target need to change for another member. Next: write single fields in place, only where they differ, and send the handler's own value.
+
 ## Round 177 (the user, 2026-12-11: tell the battle the party is dead, idea 41; built: mod 1.1.0 build 6c308307)
 
 **Built:** `ffrap_dlprobe uids`, `deadwatch [off]` and `dead <uid,uid>` (round 177 in IDEAS.md idea 41).
