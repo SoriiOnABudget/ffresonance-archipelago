@@ -2800,6 +2800,18 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 
 **Results (the user, 2026-12-11, mod 0d3c9a47):** passed. Talking to the receptionist, the menu's first battle shows the Archipelago item from the first frame, and every battle after it too. Nothing is left open for v0.34.0.
 
+## Round 179 (the user, 2026-12-11: send the game's own Defend for the dead member, idea 41; built: mod 1.1.0 build 354c60ac)
+
+**Built:** `ffrap_dlprobe decide` writes single fields of the handler's own `m_pCmdValue` in place, only where they differ (round 179 in IDEAS.md idea 41).
+
+**Results (the user, 2026-12-11, UE4SS v4.0.0, a seed's save on map 1000, Jake and Rain against Hivesguards and Golden Eagles):**
+- Jake (uid 0) picked Defend (`400010 by 0 on [0]`). Execution from a Hivesguard's AI (`eai1 ActivateSkill 503140 unit1,unit2 true true`) killed both, and dead Rain's menu came up (command select uid 1).
+- `decide` found Jake's Defend in `m_pCmdValue`, wrote `data 1 actionUnitUniqueId` and `data 1 target 1` (now `400010 by 1 on [1]`), and called `OnExecuteDecideCommand`. **"The party has fallen..." came up** (the user: "Yes, the party has fallen menu appears when I do the decide command"). No crash. So the first try already covered the other member's Defend.
+- The second part: Rain's Defend twice, then Execution again; the log ends there with no `decide`, and the line was ticked with no note.
+- `uids` after the wipe: dead units read unit -1 and dead true, and so does every unused uid (6 to 15): `IsUnitDead` answers true for a uid with no unit.
+
+**What it means:** the in-battle DeathLink works with the game's own pieces: an enemy's Execution (503140) at the head of the order kills the party, and a Defend decided for the dead member whose menu is up runs the battle's own defeat check. Still open for the real build: a battle where no one has decided a command yet (is there an `m_pCmdValue`, maybe from an earlier battle?), and a last command of another shape (Skills and Items have two action keys, Defend one).
+
 ## Round 178 (the user, 2026-12-11: decide Defend for the dead member, idea 41; built: mod 1.1.0 build e27ee162)
 
 **Built:** `ffrap_dlprobe decidewatch [off]` and `decide [uid]` (round 178 in IDEAS.md idea 41).
