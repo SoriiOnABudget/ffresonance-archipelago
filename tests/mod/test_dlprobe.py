@@ -1,4 +1,4 @@
-"""Rounds 172 to 174 (IDEAS.md idea 41): the DeathLink probe in game.lua against fake game classes.
+"""Rounds 172 to 177 (IDEAS.md idea 41): the DeathLink probe in game.lua against fake game classes.
 It finds which classes hold the HP calls and the battle calls, reads the party's HP from the save and
 the battle, sets field HP by the game's setter or the save row, and calls a function on a battle
 unit, its AI or a live object with words turned into values, lists among them."""
@@ -22,7 +22,7 @@ L.execute(f'package.path = "{SCRIPTS}/?.lua;" .. package.path')
 L.execute(f'''
 G = require("game")
 function fname(s) return {{ ToString = function() return s end }} end
-local function live(o, path)
+function live(o, path)
   function o:IsValid() return true end
   function o:HasAnyInternalFlags() return false end
   function o:HasAnyFlags() return false end
@@ -81,8 +81,8 @@ local unitLib = live({{
   end,
   GetSaveDataUnitHitPoint = function(self, id) return unit(id).HitPoint end,
 }})
-local battleLib = live({{ GetBattleState = function() return 7 end }})
-local objects = {{
+battleLib = live({{ GetBattleState = function() return 7 end }})
+objects = {{
   ["/Script/mucha.CPP_BFL_Unit"] = unitClass, ["/Script/mucha.CPP_BtlUnit"] = btlClass,
   ["/Game/Battle/BP_BattleManager.BP_BattleManager_C"] = bpClass, ["/Script/mucha.CPP_BtlUnitAI"] = aiClass,
   ["/Script/mucha.Default__CPP_BFL_Unit"] = unitLib, ["/Script/mucha.Default__CPP_BFL_Battle"] = battleLib,
@@ -194,3 +194,61 @@ L.eval('G.DLProbeCall("eai1", "ActivateSkill", { "501620", "unit1,unit2", "false
 assert lines("calls")[-1] == "Goblin uses 501620 on Rain+Fina false true", lines("calls")
 assert L.eval('G.DLProbeCall("eai1", "ActivateSkill", { "1", "unit1,unit7" }, say)') == "no party battle unit 7"
 print("ok  call: a unit's AI or an enemy's, with a list of targets")
+
+# Round 177: the battle's unique ids, the dead state updates, and sending one.
+JAKE_UID, RAIN_UID, GOBLIN_UID = 0, 1, 2
+L.execute(f'''
+uidUnits = {{ [{JAKE_UID}] = 1007, [{RAIN_UID}] = 1001, [{GOBLIN_UID}] = 5001 }}
+uidDead = {{ [{RAIN_UID}] = true }}
+function battleLib:GetUnitIdByUniqueId(uid) return uidUnits[uid] or 0 end
+function battleLib:IsUnitDead(uid) return uidDead[uid] == true end
+function battleLib:GetUnitUniqueIdInCommandSselect() return {RAIN_UID} end
+local function wrap(v) return {{ get = function() return v end }} end
+deadList = {{ {{ {JAKE_UID}, false }}, {{ {RAIN_UID}, false }}, {{ {GOBLIN_UID}, false }} }}
+local task = live({{ m_pActionUnit = battleUnits[2],
+  m_UnitDeadStateList = {{ ForEach = function(self, f) for _, e in ipairs(deadList) do f(wrap(e[1]), wrap(e[2])) end end }} }},
+  "/Engine/Transient.CPP_BtlTaskCommand_1")
+sent = {{}}
+local delEvent = live({{}}, "/Battle/CPP_BtlDelEventUnit_1")
+function delEvent:OnExecuteUpdateDeadState(v)
+  sent[#sent + 1] = v.UniqueID .. " " .. tostring(v.m_Tag.TagName)
+  for _, e in ipairs(deadList) do if e[1] == v.UniqueID and uidDead[e[1]] then e[2] = true end end
+end
+local oldFindAll = FindAllOf
+function FindAllOf(name)
+  if name == "CPP_BtlTaskCommand" then return {{ task }} end
+  if name == "CPP_BtlDelEventUnit" then return {{ delEvent }} end
+  return oldFindAll(name)
+end
+objects["/Script/mucha.CPP_BtlUnitStateUpdateDeadDelVal"] = live({{}})
+made = 0
+function StaticConstructObject(cls, outer, name)
+  made = made + 1
+  return live({{ UniqueID = 0, m_Tag = {{ TagName = "None" }} }}, "/Battle/" .. name)
+end
+hooks = {{}}
+function RegisterHook(path, f) hooks[path] = f end
+''')
+uids = lines("collect(G.DLProbeUids)")
+assert uids[:3] == [f"uid {JAKE_UID}: unit 1007, dead false", f"uid {RAIN_UID}: unit 1001, dead true",
+                    f"uid {GOBLIN_UID}: unit 5001, dead false"], uids
+assert uids[3] == f"command select uid {RAIN_UID}", uids
+assert uids[4] == "command task actor /Battle/Unit_Fina, dead list 0=false 1=false 2=false", uids
+print("ok  uids: each unique id's unit and death, the command select uid, the command task's actor and dead list")
+
+DEAD_TAG = "Battle.Unit.UpdateDead"
+assert L.eval("G.DLProbeWatchDead(true, say)") == "dead watch on"
+hook = "/Script/mucha.CPP_BtlDelEventUnit:OnExecuteUpdateDeadState"
+L.execute(f'hooks["{hook}"](nil, {{ get = function() return {{ UniqueID = {RAIN_UID}, m_Tag = {{ TagName = fname("{DEAD_TAG}") }} }} end }})')
+assert lines("steps")[-1] == f"dead update uid {RAIN_UID}, tag {DEAD_TAG}", lines("steps")
+assert L.eval("G.DLProbeWatchDead(false, say)") == "dead watch off"
+L.execute(f'hooks["{hook}"](nil, {{ get = function() return {{ UniqueID = {JAKE_UID} }} end }})')
+assert lines("steps")[-1] == f"dead update uid {RAIN_UID}, tag {DEAD_TAG}", "off: no more lines"
+print("ok  deadwatch: each update's uid and tag, until turned off")
+
+result = lines(f"G.DLProbeSendDead({{ {JAKE_UID}, {RAIN_UID} }}, say)")
+assert result == [f"uid {JAKE_UID}: sent", f"uid {RAIN_UID}: sent"], result
+assert lines("sent") == [f"{JAKE_UID} FName:{DEAD_TAG}", f"{RAIN_UID} FName:{DEAD_TAG}"], lines("sent")
+assert L.eval("made") == 2 and lines("steps")[-1] == f"OnExecuteUpdateDeadState uid {RAIN_UID}, tag {DEAD_TAG}"
+assert "dead list 0=false 1=true 2=false" in lines("collect(G.DLProbeUids)")[4], "the dead member is now on the list"
+print("ok  dead: a new update value per uid, with the watched tag, sent to the live handler")

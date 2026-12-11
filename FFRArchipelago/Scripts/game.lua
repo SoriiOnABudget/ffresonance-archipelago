@@ -10355,6 +10355,95 @@ function G.DLProbeCall(target, fn, words, say)
     if not ok then return fn .. " raised: " .. tostring(r) end
     return fn .. " returned " .. ResultText(r)
 end
+
+-- Round 177. After each action the battle sends every unit's dead state to
+-- CPP_BtlDelEventUnit.OnExecuteUpdateDeadState (a CPP_BtlUnitStateUpdateDeadDelVal: UniqueID and a
+-- tag), and the command task keeps the result in m_UnitDeadStateList. A death by an injected skill
+-- left the next turn on a dead member until one more command was decided (round 176).
+P.deadWatch = { on = false, hooked = false, lines = 0, max = 300, tag = nil }
+
+-- Each unique id the battle knows, as "uid N: unit U, dead D", the command select unit, and the
+-- command task's actor and dead list, through out(line).
+function G.DLProbeUids(out)
+    local lib = Lib("CPP_BFL_Battle")
+    if not lib then
+        out("no CPP_BFL_Battle")
+        return
+    end
+    for uid = 0, 15 do
+        local unit, dead
+        pcall(function() unit = Int(lib:GetUnitIdByUniqueId(uid)) end)
+        pcall(function() dead = lib:IsUnitDead(uid) end)
+        if unit and unit > 0 then out(string.format("uid %d: unit %d, dead %s", uid, unit, tostring(dead))) end
+    end
+    local sel
+    pcall(function() sel = Int(lib:GetUnitUniqueIdInCommandSselect()) end)
+    out("command select uid " .. tostring(sel))
+    local task = G.DLProbeLive("CPP_BtlTaskCommand")
+    if not task then
+        out("no command task")
+        return
+    end
+    local actor, list = nil, {}
+    pcall(function() actor = G.PathOf(task.m_pActionUnit) end)
+    pcall(function()
+        task.m_UnitDeadStateList:ForEach(function(key, value)
+            list[#list + 1] = tostring(key:get()) .. "=" .. tostring(value:get())
+        end)
+    end)
+    out("command task actor " .. tostring(actor) .. ", dead list " .. table.concat(list, " "))
+end
+
+-- Logs each dead state update (its uid and tag) through say, up to deadWatch.max lines.
+-- The hook stays registered; `off` only stops the lines.
+function G.DLProbeWatchDead(on, say)
+    local w = P.deadWatch
+    w.on, w.lines, w.say = on, 0, say
+    if not on or w.hooked then return on and "dead watch on" or "dead watch off" end
+    local ok, err = pcall(function()
+        RegisterHook("/Script/mucha.CPP_BtlDelEventUnit:OnExecuteUpdateDeadState", function(_, value)
+            if not w.on or w.lines >= w.max then return end
+            local v, uid, tag = nil, nil, nil
+            pcall(function() v = value:get() end)
+            if v then
+                pcall(function() uid = Int(v.UniqueID) end)
+                pcall(function() tag = v.m_Tag.TagName:ToString() end)
+            end
+            if tag and tag ~= "None" then w.tag = tag end
+            w.lines = w.lines + 1
+            w.say("dead update uid " .. tostring(uid) .. ", tag " .. tostring(tag))
+        end)
+    end)
+    w.hooked = ok
+    return ok and "dead watch on" or ("could not hook: " .. tostring(err))
+end
+
+-- Sends OnExecuteUpdateDeadState for each uid in `uids`, as the battle does after an action: a new
+-- CPP_BtlUnitStateUpdateDeadDelVal with the uid and the tag the watch last saw. Returns result lines.
+function G.DLProbeSendDead(uids, say)
+    local lines = {}
+    local target = G.DLProbeLive("CPP_BtlDelEventUnit")
+    local cls = StaticFindObject("/Script/mucha.CPP_BtlUnitStateUpdateDeadDelVal")
+    if not target then return { "no live CPP_BtlDelEventUnit (not in a battle?)" } end
+    if not (cls and cls:IsValid()) then return { "no class CPP_BtlUnitStateUpdateDeadDelVal" } end
+    local tag = P.deadWatch.tag
+    for _, uid in ipairs(uids) do
+        P.deadSent = (P.deadSent or 0) + 1
+        local val
+        say("make CPP_BtlUnitStateUpdateDeadDelVal for uid " .. uid)
+        local okNew, err = pcall(function() val = StaticConstructObject(cls, target, FName("FFRAP_DeadVal_" .. P.deadSent)) end)
+        if not (okNew and val and Alive(val)) then
+            lines[#lines + 1] = "uid " .. uid .. ": could not make the value: " .. tostring(err)
+        else
+            pcall(function() val.UniqueID = uid end)
+            if tag then pcall(function() val.m_Tag.TagName = FName(tag) end) end
+            say("OnExecuteUpdateDeadState uid " .. uid .. ", tag " .. tostring(tag))
+            local ok, r = pcall(function() target:OnExecuteUpdateDeadState(val) end)
+            lines[#lines + 1] = "uid " .. uid .. ": " .. (ok and "sent" or ("raised: " .. tostring(r)))
+        end
+    end
+    return lines
+end
 end
 
 return G

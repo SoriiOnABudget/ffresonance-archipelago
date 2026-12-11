@@ -4342,4 +4342,18 @@ assert list(L.eval("G.dlCalls").values()) == ["unit2 AddContEffect 1071,unit1"],
 assert any("dlprobe: call stub" in m for m in logged()), logged()
 L.execute('commands["ffrap_dlprobe"]("ffrap_dlprobe", {"call", "unit2"})')
 assert len(L.eval("G.dlCalls")) == 1, "no function: nothing is called"
+# Round 177: `dead` sends the update for each unique id in a comma list
+L.execute('''
+  G.dlDead = {}
+  function G.DLProbeSendDead(uids, say)
+    for _, u in ipairs(uids) do G.dlDead[#G.dlDead + 1] = u end
+    return { "dead stub" }
+  end
+  function G.DLProbeUids(say) end
+''')
+L.execute('commands["ffrap_dlprobe"]("ffrap_dlprobe", {"dead", "0,1"})')
+assert list(L.eval("G.dlDead").values()) == [0, 1], list(L.eval("G.dlDead").values())
+assert any("dlprobe: dead stub" in m for m in logged()), logged()
+L.execute('commands["ffrap_dlprobe"]("ffrap_dlprobe", {"dead", "x"})')
+assert len(L.eval("G.dlDead")) == 2, "no unique id: nothing is sent"
 print("dlprobe command: ok")

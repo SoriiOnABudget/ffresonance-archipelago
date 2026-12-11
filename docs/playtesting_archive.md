@@ -2800,6 +2800,18 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 
 **Results (the user, 2026-12-11, mod 0d3c9a47):** passed. Talking to the receptionist, the menu's first battle shows the Archipelago item from the first frame, and every battle after it too. Nothing is left open for v0.34.0.
 
+## Round 176 (the user, 2026-12-11: the battle's death events, idea 41; no build, mod 1.1.0 build 7d868546)
+
+**Results (the user, 2026-12-11, UE4SS v4.0.0, Jake and Rain against Sea Scorpions and Hornets):**
+- `ffrap_bossfight watch` on the five `CPP_BtlDelEvent*` classes hooked 13 handlers: `CPP_BtlDelEventUnit.OnExecuteUpdateDeadState`; `CPP_BtlDelEventCmd` `RegisterCommandBeginCostData`, `OnExecuteStackMimicRepeatCmd`, `OnExecuteDecideCommand`, `OnExecuteCmdStackUpdate`, `OnExcuteBeginEscape`; `CPP_BtlDelEventSystem` `OnExecuteBeginMessage`, `OnExecuteFinishMessage`, `OnExecuteFinishLibra`; `CPP_BtlDelEventGameOver.OnExecuteGameOverEnd`; `CPP_BtlDelEventResult` `OnExecuteResultGetVision`, `OnExecuteResultGetAbility`, `OnExecuteResultEnd`. No crash.
+- A normal death (14:26, a Sea Scorpion's hit on Rain): each action runs BeginMessage, FinishMessage, then `OnExecuteUpdateDeadState` with a `CPP_BtlUnitStateUpdateDeadDelVal` (its fields: `UniqueID` and a tag), several times per action (the call count jumps by 2 to 8): one per unit, it seems. A decided command shows as `OnExecuteDecideCommand` (`CPP_BtlCmdDecideDelegateVal`).
+- The watch logs at most 20 lines per handler, and `OnExecuteUpdateDeadState` reached that before the Execution and Vanish tries, so whether those deaths send it is still open.
+- Doom (`eai1 ActivateSkill 500710 unit1,unit2 true true`), twice: it did not kill. Doom showed on Rain after Rain had already died, and on Jake alone the next time, and Jake did not fall when the count ran out (screenshot: Jake at 6 HP and his menu up, Rain at 0 with Doom 3 on his panel). Round 175's Doom wipe did work, so Doom is not reliable.
+- Execution (`503140`) and then **Defend** on the dead member's menu: "The party has fallen" came up.
+- Vanish from each member's own AI on itself (`ai1 ... 501090 unit1,`, `ai2 ... 501090 unit2,`): both went down as the commands were typed, but the battle went on until one more command (Defend) was decided.
+
+**What it means:** the battle checks for a wipe after a decided command's action, through each unit's dead state update. A death the battle did not cause itself needs one more action before it counts. Next: log every dead state update (uid and tag) with no cap, and send that update for the dead members ourselves while the menu is open.
+
 ## Round 175 (the user, 2026-12-11: end the battle after a DeathLink, idea 41; no build, mod 1.1.0 build 7d868546)
 
 **Results (the user, 2026-12-11, UE4SS v4.0.0, Jake and Rain against Mu, Basilisks and Diresaurs):**
