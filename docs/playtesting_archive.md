@@ -2800,6 +2800,19 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 
 **Results (the user, 2026-12-11, mod 0d3c9a47):** passed. Talking to the receptionist, the menu's first battle shows the Archipelago item from the first frame, and every battle after it too. Nothing is left open for v0.34.0.
 
+## Round 174 (the user, 2026-12-11: death skills in a battle, idea 41; built: mod 1.1.0 build 7d868546)
+
+**Built:** `ffrap_dlprobe call` with the enemies (`enemyN`, `eparamN`, `eaiN`), each unit's AI (`aiN`) and lists (`unit1,unit2`); `party` lists the enemies; signatures name array elements and object classes.
+
+**Results (the user, 2026-12-11, on UE4SS v4.0.0, a seed's save on map 1000, Jake and Rain against Sea Scorpions, Green Souls, Basilisks and Diresaurs):**
+- `bfind` printed `Targets: ArrayProperty<ObjectProperty>`: the element's class did not come through on v4 (`GetPropertyClass` on an array's inner property). The lists of `CPP_BtlUnit`s worked all the same.
+- Vanish (501090) from a party member's AI (`ai1 ... unit1,`), in a battle that opened with an ambush that killed Rain: Jake died, but his command menu stayed up and could be used. Picking a command played his KO. After a reload the same call did nothing visible on screen, four times (with `unit1,` and `unit2,`): a party member's skill waits until that member acts.
+- Vanish on each member in turn: both died, but the command input stayed on a dead member, on screen and not usable (screenshot: Rain at 0 HP, his portrait still in the turn banner, no command list). The battle had to be restarted.
+- An enemy's certain death, `eai1 ActivateSkill 503140 unit1,unit2 true true` (Execution) and then `501620`: the enemy used it at once, the skill's name showed, and the party died. The user likes Execution. The same soft lock followed: the command input waits on a dead member.
+- Doom, `eai1 ActivateSkill 500710 unit1,unit2 true true`: "works fine". The countdown showed and ran out in the game's own turn flow.
+
+**What it means:** the game kills the party with its own skills, but a death while the player's command input is open leaves that input waiting on a dead unit. The battle runs as tasks (`CPP_BtlTaskBeginTurn`, `CPP_BtlTaskCommand`, `CPP_BtlTaskLose`, `CPP_BtlTaskWin`, ...), and the defeat check most likely runs between actions, which the stuck command task never reaches. Doom works because its death comes inside an action. Two ways forward: queue the enemy's skill into the turn order instead of at its head, so it lands on the enemy's own turn; or find the command task's way to give up a dead unit's input.
+
 ## Round 173 (the user, 2026-12-11: the DeathLink probe in a battle, idea 41; built: mod 1.1.0 build 80310583)
 
 **Built:** `ffrap_dlprobe bfind` (every class with one of the battle calls the exe names, its signature and its live object) and `ffrap_dlprobe call <target> <function> [args]`. `debug` and `gameover` were taken out.
