@@ -6,6 +6,10 @@ the battle is won), hp casts Knockdown for the seed's percent (a party that live
 the battle back: a later wipe is the player's). Retry is greyed out from the cast for death and
 doom, and for hp only when the hit wiped the party.
 
+Round 183: Retry's row also gets Type None, as the menu ran a greyed-out Retry anyway; and in the
+hp mode each member still up after the hit gets its new HP written as its field HP too, as the
+battle gave the damage back at each member's turn.
+
 deathlink.lua: a wipe in a battle sends one death line (none for one member down, none from a battle
 a received DeathLink lost; a Retry is a new battle). A DeathLink received in a battle has an enemy
 cast Execution, then Defend is decided once the party has been down a moment; one received off a
@@ -48,7 +52,7 @@ def fresh():
     D = L.eval('(require("deathlink"))')
     w = {"battle": False, "party": [[100, 200], [80, 300], [60, 150]], "out": [], "msgs": [], "folder": folder,
          "seq": 0, "session": "S:0:1", "kills": 0, "kill": (True, "Goblin"), "defends": 0, "defend": [],
-         "retries": 0, "strikes": [], "leases": []}
+         "retries": 0, "strikes": [], "leases": [], "pins": [], "log": []}
 
     def party():
         if not w["battle"]:
@@ -76,10 +80,14 @@ def fresh():
         w["retries"] += 1
         w["leases"].append(grey)
 
+    def pin(name, hp):
+        w["pins"].append((name, hp))
+        return f"field HP -> {hp}"
+
     D.setup(L.table_from({"folder": folder, "session": lambda: w["session"],
                           "write_out": lambda *f: w["out"].append(list(f)), "message": lambda t: w["msgs"].append(t),
-                          "log": lambda t: None, "party": party, "strike": strike, "defend": defend,
-                          "lease": lease}))
+                          "log": lambda t: w["log"].append(t), "party": party, "strike": strike,
+                          "defend": defend, "lease": lease, "pin": pin}))
     D.config("deathlink", "1")
     return D, w
 
@@ -330,6 +338,12 @@ ticks(D)
 assert any("your party loses 45% HP in the next battle" in m for m in w["msgs"]), w["msgs"]
 in_battle(D, w, START + 1)
 assert w["strikes"] == [("hp", 45)] and hps(w) == [10, 0, 0], (w["strikes"], hps(w))
+assert w["pins"] == [("M1", 10)], "only the member still up, once: " + str(w["pins"])
+assert "deathlink: Knockdown hit M1: HP 100 -> 10; field HP -> 10" in w["log"], w["log"]
+w["party"][0][0] = 100
+ticks(D, 2)
+assert w["pins"] == [("M1", 10)] and w["log"].count("deathlink: M1's HP rose again after the hit: 10 -> 100") == 1, w["log"]
+w["party"][0][0] = 10
 ticks(D, GIVE_UP + 2)
 assert not any(w["leases"]) and w["defends"] == 0, (w["leases"], w["defends"])
 n = len(w["leases"])
@@ -348,6 +362,7 @@ in_battle(D, w)
 received(w)
 ticks(D, SETTLE + 2)
 assert hps(w) == [0, 0] and w["defends"] == 1 and w["out"] == [], (hps(w), w["defends"], w["out"])
+assert w["pins"] == [], "no field HP written for a member knocked out"
 assert w["leases"][0] is False and all(w["leases"][1:]), "greyed out from the first tick the party is seen down"
 ticks(D, GIVE_UP + 5)
 assert all(w["leases"][1:]) and w["out"] == [], "still this DeathLink's battle"
@@ -453,8 +468,15 @@ menuUid, dead = {RAIN_UID}, {{ [{JAKE_UID}] = true, [{RAIN_UID}] = true }}
 local battleLib = live({{}}, "/Script/mucha.Default__CPP_BFL_Battle")
 function battleLib:GetUnitUniqueIdInCommandSselect() return menuUid end
 function battleLib:IsUnitDead(uid) return dead[uid] == true end
+fieldHp, setHp = {{ [1001] = 300, [1007] = 200 }}, {{}}
+local unitLib = live({{}}, "/Script/mucha.Default__CPP_BFL_Unit")
+function unitLib:SetPlayableUnitHitPoint(id, hp) setHp[#setHp + 1] = id .. ":" .. hp; fieldHp[id] = hp end
+local savedLib = live({{}}, "/Script/mucha.Default__CPP_BFL_SaveDataUnit")
+function savedLib:GetSaveDataUnitHitPoint(id) return fieldHp[id] end
 function StaticFindObject(p)
   if p == "/Script/mucha.Default__CPP_BFL_Battle" then return battleLib end
+  if p == "/Script/mucha.Default__CPP_BFL_Unit" then return unitLib end
+  if p == "/Script/mucha.Default__CPP_BFL_SaveDataUnit" then return savedLib end
   if p == "/Script/mucha.CPP_BtlCmdDecideDelegateVal" and not noClass then return valueClass end
 end
 function FindAllOf(c)
@@ -587,8 +609,14 @@ L.execute(f"menuUid = {RAIN_UID}; dead[{RAIN_UID}] = false")
 assert L.eval("G.DeathLinkDefend(say)").startswith("wait: the menu's member")
 L.execute(f"dead[{RAIN_UID}] = true")
 
-# Retry's row (Type RestartBattle) gets an ItemId no item has while the lease is renewed with
-# `grey`, and its own back a tick after the renewals stop; the other rows are left alone
+# hp: a member's HP after the hit is written as its field HP, by its unit ID (round 183)
+assert L.eval('G.DeathLinkPinHp("Rain", 120)') == "field HP 300 -> 120"
+assert L.eval('G.DeathLinkPinHp("Goblin", 50)') == "no party member named Goblin"
+assert list(L.eval("setHp").values()) == ["1001:120"], list(L.eval("setHp").values())
+print("ok  hp: the HP after the hit goes to the member's field HP, by its unit ID")
+
+# Retry's row (Type RestartBattle) gets an ItemId no item has and Type None while the lease is
+# renewed with `grey`, and its own back a tick after the renewals stop; the other rows are left alone
 L.execute(f"""
   gameoverRows = {{ Retry = {{ Type = 2, ItemId = -1 }}, Load = {{ Type = 4, ItemId = -1 }}, Title = {{ Type = 5, ItemId = -1 }} }}
   gameoverTable = live({{}}, "{RETRY_TABLE}")
@@ -603,15 +631,17 @@ L.execute(f"""
 """)
 assert L.eval("G.DeathLinkLeaseTick()") is None, "nothing held, nothing to give back"
 assert L.eval("G.DeathLinkLease(false)") is None, "not greyed: nothing written"
-assert L.eval("G.DeathLinkLease(true)") == f"Retry greyed out (ItemId -1 -> {RETRY_ITEM})"
-assert L.eval("gameoverRows.Retry.ItemId") == RETRY_ITEM and L.eval("gameoverRows.Load.ItemId") == -1
+assert L.eval("G.DeathLinkLease(true)") == f"Retry greyed out and switched off (ItemId -1 -> {RETRY_ITEM}, Type 2 -> 0)"
+assert (L.eval("gameoverRows.Retry.ItemId"), L.eval("gameoverRows.Retry.Type")) == (RETRY_ITEM, 0)
+assert (L.eval("gameoverRows.Load.ItemId"), L.eval("gameoverRows.Load.Type")) == (-1, 4)
 assert L.eval("G.DeathLinkLeaseTick()") is None, "renewed this tick: kept"
 assert L.eval("G.DeathLinkLease(true)") is None, "already greyed out: nothing written"
-L.execute("gameoverRows.Retry.ItemId = -1")
+L.execute("gameoverRows.Retry.ItemId = -1; gameoverRows.Retry.Type = 2")
 assert L.eval("G.DeathLinkLease(true)") is not None, "the table loaded again: written again"
 assert L.eval("G.DeathLinkLeaseTick()") is None
-assert L.eval("G.DeathLinkLeaseTick()") == f"Retry given back (ItemId {RETRY_ITEM} -> -1)"
-assert L.eval("gameoverRows.Retry.ItemId") == -1 and L.eval("G.DeathLinkLeaseTick()") is None
+assert L.eval("G.DeathLinkLeaseTick()") == f"Retry given back (ItemId {RETRY_ITEM} -> -1, Type 0 -> 2)"
+assert (L.eval("gameoverRows.Retry.ItemId"), L.eval("gameoverRows.Retry.Type")) == (-1, 2)
+assert L.eval("G.DeathLinkLeaseTick()") is None
 print("ok  Retry lock: greyed out while renewed, given back a tick after, other rows untouched")
 
 # hp: Knockdown's row gets the percent and a sure hit just before the cast, and its own values back

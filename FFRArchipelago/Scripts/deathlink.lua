@@ -38,6 +38,8 @@
 --   strike(mode, pct) an enemy casts the mode's skill on the party: true and the caster's name, or
 --                    false and why
 --   defend()         Defend for the dead member whose menu is up: "decided", "wait: ..." or "no: ..."
+--   pin(name, hp)    the hp mode: the member's field HP set to its HP after the hit (round 183), so
+--                    the battle does not give the damage back at its turn. Returns a line for the log
 --   lease(grey)      renewed each tick while a strike lasts: Retry greyed out on the game over menu
 --                    with `grey`, and the hp mode's skill row kept; main.lua puts both back once a
 --                    tick passes without a renewal. Returns a line for the log when something changed
@@ -232,7 +234,29 @@ local function startKill(party)
     end
     log("from " .. held.source .. ": " .. tostring(why) .. " casts " .. skill ..
         (D.mode == "hp" and (" for " .. D.hp .. "% of max HP") or ""))
-    battle.linked, battle.kill, held = true, { castAt = battle.ticks, mode = D.mode }, nil
+    local before = {}
+    for _, m in ipairs(party) do
+        if not m.dead then before[m.name] = tonumber(m.hp) end
+    end
+    battle.linked, held = true, nil
+    battle.kill = { castAt = battle.ticks, mode = D.mode, before = before, pinned = {}, rose = {} }
+end
+
+-- The hp mode, each tick after the cast: a member whose HP fell below its HP at the cast and who is
+-- still up gets that HP written as its field HP too, once. One whose HP rises past that again is
+-- logged once, as round 183's test of whether the pin holds.
+local function pinHits(party)
+    local k = battle.kill
+    for _, m in ipairs(party) do
+        local before, hp, pinned = k.before[m.name], tonumber(m.hp) or 0, k.pinned[m.name]
+        if not pinned and before and not m.dead and hp > 0 and hp < before then
+            k.pinned[m.name] = hp
+            log("Knockdown hit " .. m.name .. ": HP " .. before .. " -> " .. hp .. "; " .. tostring(call("pin", m.name, hp)))
+        elseif pinned and hp > pinned and not k.rose[m.name] then
+            k.rose[m.name] = true
+            log(m.name .. "'s HP rose again after the hit: " .. pinned .. " -> " .. hp)
+        end
+    end
 end
 
 -- Step 2: once the party has been down a moment (the dead member's menu is up), Defend for it.
@@ -309,6 +333,7 @@ function D.tick()
         -- Retry is greyed out from the cast for death and doom; for hp only once the hit wiped the party.
         local changed = call("lease", battle.kill.mode ~= "hp" or allDown(party))
         if changed then log(changed) end
+        if battle.kill.mode == "hp" then pinHits(party) end
         finishKill(party)
     end
 end

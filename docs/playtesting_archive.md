@@ -2800,6 +2800,20 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 
 **Results (the user, 2026-12-11, mod 0d3c9a47):** passed. Talking to the receptionist, the menu's first battle shows the Archipelago item from the first frame, and every battle after it too. Nothing is left open for v0.34.0.
 
+## Round 182 (the user, 2026-12-12: the three DeathLink modes, idea 41; built: mod 1.1.0 build 12c9a2ee, apworld build c422c9ff)
+
+**Built:** `death_link_mode` (death, doom, hp_loss) and `death_link_hp_loss`, each an enemy casting one of the game's skills (Execution, Doom, Knockdown at the seed's percent), and the Retry lock as a lease that also puts Knockdown's row back.
+
+**Results (the user, 2026-12-12, four logs: death, hp 30, hp 90, and a doom test on a Dirnado start; the full doom test's log was not saved):**
+- Builds 12c9a2ee and c422c9ff in the logs.
+- No random battles happen only on a new game started at the foot of Dirnado (round 181's log was one too), and a map change ends it. In the Dirnado log the start moved the player to 13190, 3210, and the pawn read `BP_MapUnitChocobo_Field_C` after the move; the user went into map 2060 and out again, and battles came. Starts at Lanzelt and Olderion had battles. Off-line (`Wld_04Dir_GD`): the start lies in encounter boxes 3101 and 3102, and each box keeps `m_IsOverlap` from its own overlap events.
+- death: every check passed. Defend was decided after an Attack, a one-target Skill (`write actionId <skill> -> 400010`), a Skill on all enemies (`the last command has another shape`), a Potion (`write CommandId 7 -> 1`, `write isUseItem true -> false`), and with no command yet in the battle (a new value). Loading from the game over screen gave Retry back, and a loss of the user's own kept Retry. **Retry was greyed out but could still be picked** ("It is grayed out but I can choose it still").
+- doom: every check passed. One cast dooms the party, each member falls after three of their own turns, the last one ends the battle on "The party has fallen" with Retry greyed out, and a win before the countdown ends costs nothing more (`Retry given back`). Nothing cures Doom; gear such as the Safety Bit prevents it ("which is okay").
+- hp: Knockdown hit for 30% and 90% of max HP, so the battle reads its row at the cast. **The HP came back when each member's turn came up**, unless the hit knocked them out. A hit on a low party knocked everyone out and ended the battle with Retry greyed out, nothing sent. A party that lived through it got the battle back about 21 s after the cast (`the party lived through Knockdown`, `skill 571040 back to magnification 20, accuracy 100`), and a loss of the user's own after that kept Retry and was sent. Held off a battle, the message said the party loses 90% HP in the next battle, and Knockdown came at its start.
+- A wipe of the user's own was sent once per battle (two sends for two battles with a Retry between).
+
+**What it means:** Retry needs more than the grey: the dialog's `PressCommand` switches on the row's `Type` and never asks whether the entry is enabled. The hp mode's damage comes back like the PR's memory writes did, so something restores HP at a member's turn. The Dirnado start puts the player inside encounter boxes in a way that leaves them unmarked until a map change. Round 183 builds a fix for Retry, a fix to try for the HP, and a probe with a fix to try for the boxes.
+
 ## Round 181 (the user, 2026-12-11: DeathLink's Defend after any command, and Retry greyed out after a DeathLink loss, idea 41; built: mod 1.1.0 build c19079ed, apworld build c8ad7e20)
 
 **Built:** Defend after any command (a new decided value when the battle's last one has another shape, or none), and the Retry row's `ItemId` set to 99999 while a DeathLink's battle lasts, so the game over menu greys Retry out (after the user's talk with a contributor: with Retry, a DeathLink cost only the battle's time).

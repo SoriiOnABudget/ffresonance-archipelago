@@ -1909,16 +1909,22 @@ end
 -- DT_Btl_Gameover_Command each time it opens (WBP_Btl_Gameover_Dialog.InitCommand): an entry is
 -- enabled when its row's ItemId is 0 or less, or when the player holds that item. Retry's row
 -- (Type RestartBattle) gets an ItemId no item has, so the game greys it out itself, in its place.
+-- Round 182 (the user): greyed out, Retry could still be picked. The dialog's PressCommand never
+-- asks whether an entry is enabled: it switches on the row's Type (2 Retry, 4 Load, 5 Title) and
+-- calls ExecuteAction. So the row also gets Type None (0), which has no branch: picking it does
+-- nothing.
 G.RETRY_LOCK = {
     table = "/Game/UI/Battle/Gameover/DT_Btl_Gameover_Command.DT_Btl_Gameover_Command",
     restart = 2,              -- EGameoverFunctionType::RestartBattle
+    none = 0,                 -- EGameoverFunctionType::None
     item = 99999,             -- no item has this ID (items.tsv), so no one holds it
     held = false,             -- Retry's row holds our ItemId
     wanted = false,           -- the lease was renewed since the last DeathLinkLeaseTick
     original = nil,           -- the row's own ItemId (-1)
 }
 
--- Writes Retry's ItemId: ours with `on`, the row's own without. Returns what it did, for the log.
+-- Writes Retry's row: our ItemId and Type None with `on`, the row's own without. The row is the
+-- one of Type RestartBattle, or the one holding our ItemId. Returns what it did, for the log.
 function G.RetryLock(on)
     local L = G.RETRY_LOCK
     if not on and not L.held then return nil end
@@ -1927,17 +1933,18 @@ function G.RetryLock(on)
     local found, report = false, nil
     local ok, err = pcall(function()
         dt:ForEachRow(function(_, row)
-            if Int(row.Type) ~= L.restart then return end
+            local kind, have = Int(row.Type), Int(row.ItemId)
+            if kind ~= L.restart and have ~= L.item then return end
             found = true
-            local have = Int(row.ItemId)
-            if on and have ~= L.item then
-                L.original = have
-                row.ItemId = L.item
-                report = "Retry greyed out (ItemId " .. tostring(have) .. " -> " .. L.item .. ")"
-            elseif not on and have == L.item then
+            if on and (have ~= L.item or kind ~= L.none) then
+                if have ~= L.item then L.original = have end
+                row.ItemId, row.Type = L.item, L.none
+                report = string.format("Retry greyed out and switched off (ItemId %d -> %d, Type %d -> %d)",
+                    have, L.item, kind, L.none)
+            elseif not on and (have == L.item or kind ~= L.restart) then
                 local back = L.original or -1
-                row.ItemId = back
-                report = "Retry given back (ItemId " .. L.item .. " -> " .. back .. ")"
+                row.ItemId, row.Type = back, L.restart
+                report = string.format("Retry given back (ItemId %d -> %d, Type %d -> %d)", have, back, kind, L.restart)
             end
         end)
     end)
@@ -3104,6 +3111,27 @@ local STARTER_GEAR = {
 }
 local UNIT_NAMES = { [1001] = "Rain", [1002] = "Lasswell", [1003] = "Fina", [1004] = "Lid", [1005] = "Nichol",
                      [1006] = "Archwitch Fina", [1007] = "Jake", [1008] = "Sakura" }
+
+-- Round 182 (the user): Knockdown's damage came back at each member's next turn, as the PR's memory
+-- writes did; only a knock-out stayed. The guess (round 183): at a member's turn the battle takes
+-- its HP from the field HP (the playable unit's, which SetPlayableUnitHitPoint writes and which
+-- reached the battle units in round 172), and a skill cast outside the turn order does not write
+-- it. So the hp mode writes each member's HP after the hit there too. Never with 0: in a battle
+-- that hangs it (round 172), and the caller only pins a member still up. Returns a line for the log.
+function G.DeathLinkPinHp(name, hp)
+    local id
+    for uid, n in pairs(UNIT_NAMES) do
+        if n == name then id = uid end
+    end
+    if not id then return "no party member named " .. tostring(name) end
+    local unit, saved = Lib("CPP_BFL_Unit"), Lib("CPP_BFL_SaveDataUnit")
+    if not unit then return "no unit library" end
+    local was
+    pcall(function() was = Int(saved:GetSaveDataUnitHitPoint(id)) end)
+    local ok, err = pcall(function() unit:SetPlayableUnitHitPoint(id, hp) end)
+    if not ok then return "SetPlayableUnitHitPoint raised: " .. tostring(err) end
+    return string.format("field HP %s -> %d", tostring(was), hp)
+end
 local ARCHWITCH_FINA, ARCHWITCH_FIRST_SKILL = 1006, 408010
 local ALL_PARTY_MEMBERS = { 1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008 }
 local SKIP_MAPS = { 5010, 2013, 20000, 3001 }   -- known and visited
@@ -9146,7 +9174,70 @@ function G.EncounterReport()
             pcall(function() parts[#parts + 1] = "storage piles " .. #store.m_MapEncountPileList end)
         end
     end
+    local pose = G.PlayerPose()
+    if pose then
+        local cls = "?"
+        pcall(function() cls = pose.pawn:GetClass():GetFName():ToString() end)
+        parts[#parts + 1] = string.format("player %s at %.0f, %.0f, %.0f", cls, pose.x, pose.y, pose.z)
+        local boxes, flagged, holding = G.EncountCollisions(pose), {}, {}
+        for _, b in ipairs(boxes) do
+            if b.overlap then flagged[#flagged + 1] = b.id end
+            if b.holds then holding[#holding + 1] = b.id end
+        end
+        parts[#parts + 1] = string.format("%d encounter boxes, marked as the player's [%s], holding the player [%s]",
+            #boxes, table.concat(flagged, " "), table.concat(holding, " "))
+    end
     return table.concat(parts, "; ")
+end
+
+-- Round 183: a new game started at the foot of Dirnado had no random battles until a map change
+-- (rounds 181 and 182, the user). Dirnado's start (13190, 3210) lies in its encounter boxes 3101
+-- and 3102 (Wld_04Dir_GD), and each box keeps m_IsOverlap from its own overlap events. The guess:
+-- the start's move puts the player inside them without the event. Each box of the map's encounter
+-- storage: { id, overlap (m_IsOverlap), holds (the player inside its shape, by bounds), path }.
+function G.EncountCollisions(pose)
+    local list = {}
+    local ok, stores = pcall(FindAllOf, "CPP_MapEncountStorage")
+    for _, store in ipairs(ok and stores or {}) do
+        if Alive(store) then
+            pcall(function()
+                store.m_EncountCollisionList:ForEach(function(_, e)
+                    local c = e:get()
+                    if not Alive(c) then return end
+                    local b = { id = Int(c.m_Id), overlap = c.m_IsOverlap == true, holds = false, path = G.PathOf(c) }
+                    pcall(function()
+                        local shape = c.m_pRootShapeComponent
+                        local at = shape:K2_GetComponentLocation()
+                        local dx, dy, dz = pose.x - at.X, pose.y - at.Y, pose.z - at.Z
+                        if shape.GetScaledBoxExtent then
+                            local ext = shape:GetScaledBoxExtent()
+                            b.holds = math.abs(dx) <= ext.X and math.abs(dy) <= ext.Y and math.abs(dz) <= ext.Z
+                        else
+                            local r = shape:GetScaledSphereRadius()
+                            b.holds = dx * dx + dy * dy + dz * dz <= r * r
+                        end
+                    end)
+                    list[#list + 1] = b
+                end)
+            end)
+        end
+    end
+    return list
+end
+
+-- `ffrap_encounters overlap`, the test of that guess: marks each box holding the player as the
+-- player's (m_IsOverlap). Returns the ids marked.
+function G.EncountMarkOverlaps()
+    local pose = G.PlayerPose()
+    if not pose then return {} end
+    local marked = {}
+    for _, b in ipairs(G.EncountCollisions(pose)) do
+        if b.holds and not b.overlap then
+            local c = Find(b.path)
+            if c and pcall(function() c.m_IsOverlap = true end) then marked[#marked + 1] = b.id end
+        end
+    end
+    return marked
 end
 
 -- Turns random battles on for the current map and spawns a pile of the Psyche's table at the

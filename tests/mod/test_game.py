@@ -2305,6 +2305,42 @@ assert L.eval("mapRow.doMovementEncount") is True and L.eval("mapRow.encountMaxM
 L.execute('function mapDT:ForEachRow(fn) fn(fname("1000"), mapRow) end')
 print("settings: ok")
 
+# Round 183: a Dirnado start with no battles. The report names the encounter boxes holding the
+# player by their bounds and those marked as the player's; `overlap` marks the ones holding it.
+DIRNADO_START = (13190, 3210, -12)
+L.execute(f"""
+local function live(o, path)
+  o.IsValid = function() return true end
+  o.HasAnyInternalFlags = function() return false end
+  o.HasAnyFlags = function() return false end
+  o.GetFullName = function() return "Object " .. path end
+  return o
+end
+local function encBox(id, x, y, ex, ey, overlap)
+  local shape = {{ K2_GetComponentLocation = function() return {{ X = x, Y = y, Z = 0 }} end,
+                  GetScaledBoxExtent = function() return {{ X = ex, Y = ey, Z = 160 }} end }}
+  return live({{ m_Id = id, m_IsOverlap = overlap, m_pRootShapeComponent = shape }}, "/Game/Map/Wld/GD/Wld_04Dir_GD.Box" .. id)
+end
+encBoxes = {{ encBox(3101, 13633, 3472, 1280, 1600, false), encBox(3102, 14270, 4396, 2240, 1600, false),
+             encBox(3301, 14412, 1808, 960, 1280, false) }}
+encStore = live({{ m_EncountCollisionList = {{ ForEach = function(_, f)
+  for i, b in ipairs(encBoxes) do f(i, {{ get = function() return b end }}) end end }}, m_MapEncountPileList = {{}} }}, "/Engine/Transient.Storage")
+encPrev = {{ FindAllOf, G.PlayerPose, StaticFindObject }}
+function FindAllOf(c) if c == "CPP_MapEncountStorage" then return {{ encStore }} end return encPrev[1](c) end
+function StaticFindObject(p)
+  for _, b in ipairs(encBoxes) do if p == "/Game/Map/Wld/GD/Wld_04Dir_GD.Box" .. b.m_Id then return b end end
+  return encPrev[3](p)
+end
+G.PlayerPose = function() return {{ x = {DIRNADO_START[0]}, y = {DIRNADO_START[1]}, z = {DIRNADO_START[2]}, pawn = live({{}}, "/Game/Map.Chocobo") }} end
+""")
+assert "3 encounter boxes, marked as the player's [], holding the player [3101 3102]" in L.eval("G.EncounterReport()")
+assert list(L.eval("G.EncountMarkOverlaps()").values()) == [3101, 3102]
+assert L.eval("encBoxes[3].m_IsOverlap") is False, "a box away from the player is left alone"
+assert "marked as the player's [3101 3102], holding the player [3101 3102]" in L.eval("G.EncounterReport()")
+assert len(L.eval("G.EncountMarkOverlaps()")) == 0, "nothing left to mark"
+L.execute("FindAllOf, G.PlayerPose, StaticFindObject = encPrev[1], encPrev[2], encPrev[3]")
+print("encounter boxes: ok")
+
 # Round 67: the ferry. Each port's menu (from story 3210) offers the other three ports; a port on a
 # locked continent runs the menu's cancel row instead of the trip. The rows are written in every
 # table of the talk family, and only when they differ.

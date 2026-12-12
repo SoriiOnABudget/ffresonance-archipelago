@@ -3868,12 +3868,16 @@ command("ffrap_deathlink", function(p) state.dlRun(p) end)
 
 -- Round 153: ffrap_hosts [class ...]: the current map's zones, doors, NPCs and lifts, with their
 -- places and event rows, and the player's place, to hosts_<map>.txt.
--- Round 158: ffrap_encounters [add]. With no word: the current map's random battles, to the log.
+-- Round 158: ffrap_encounters [add|overlap]. With no word: the current map's random battles, to the log.
 -- `add`: the Fina's Psyche test (game.AddEncounters), each step logged before it runs.
+-- Round 183: the report names the encounter boxes holding the player; `overlap` marks them as the
+-- player's (game.EncountMarkOverlaps), the test for a Dirnado start with no battles.
 command("ffrap_encounters", function(p)
     if p and p[1] == "add" then
         local path, why = game.AddEncounters(log)
         log("encounters: " .. (path and ("pile spawned: " .. path) or ("not added: " .. tostring(why))))
+    elseif p and p[1] == "overlap" then
+        log("encounters: marked as the player's: [" .. table.concat(game.EncountMarkOverlaps(), " ") .. "]")
     end
     local line = game.EncounterReport()
     log("encounters: " .. line)
@@ -5368,6 +5372,7 @@ state.deathlink.setup({
     strike = function(mode, pct) return game.DeathLinkStrike(mode, pct) end,
     defend = function() return game.DeathLinkDefend(function(step) log("deathlink: " .. step) end) end,
     lease = function(grey) return game.DeathLinkLease(grey) end,
+    pin = function(name, hp) return game.DeathLinkPinHp(name, hp) end,
 })
 loadState()
 state.cards.load(MOD_DIR .. "ap_saves.txt")
