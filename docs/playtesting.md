@@ -2,29 +2,25 @@
 
 Only open items that still need to be tested in game live here. Once tested, record the results in [docs/playtesting_archive.md](playtesting_archive.md) and remove completed items from this file. Automated suite tests are documented in [tests/README.md](../tests/README.md).
 
-Current builds: mod and world `1.1.0` (mod build `ed2ba987`, apworld build `c422c9ff`), on the game as updated on 2026-12-10. The last release is v1.0.0 (tag `1.0.0`, from e0959ea, 2026-12-11).
+Current builds: mod and world `1.1.0` (mod build `d420aa21`, apworld build `c422c9ff`), on the game as updated on 2026-12-10. The last release is v1.0.0 (tag `1.0.0`, from e0959ea, 2026-12-11).
 
 Install: copy `Scripts` (`game.lua`, `main.lua` and `deathlink.lua` changed). The apworld is the same as round 182's, so keep the seed. Send the `[FFRAP]` lines of `UE4SS.log` (DeathLink's lines start with `deathlink:`). If the game crashes, send `Mods/FFRArchipelago/ap_trace.txt`, the crash folder, and the log before starting the game again.
 
 ## Open
 
-### Round 183: Retry switched off, the HP loss pinned, and the Dirnado start's battles (mod build `ed2ba987`, apworld build `c422c9ff`)
+### Round 184: a cast whose damage stays, and the Dirnado start's encounter state (mod build `d420aa21`, apworld build `c422c9ff`)
 
-- [ ] The log shows mod build `ed2ba987`.
+- [ ] The log shows mod build `d420aa21`.
 
-**Retry.** Its row now also gets a Type the menu has no action for, so picking it should do nothing.
+**HP loss.** The battle keeps the party's HP in a copy of its own, and Knockdown cast the way the mod casts it only changes what's shown. The field HP write is gone (a Retry started at the written HP). These tests use the probe command, so they need no seed settings. Use one fresh battle per test, with the party at full HP. After each, keep fighting until every member has had a turn (Defend is fine), and say whether the damage stayed. Knockdown hits for 20% here, its own value.
 
-- [ ] Run `ffrap_deathlink mode death`, then `ffrap_deathlink test` in a battle. On the game over screen, Retry is greyed out. Pick it with the mouse, and with the keys or pad: nothing happens, and Load and Return to Title still work. The log shows `Retry greyed out and switched off (ItemId -1 -> 99999, Type 2 -> 0)`.
-- [ ] After Load, the log shows `Retry given back (ItemId 99999 -> -1, Type 0 -> 2)`. Lose a battle on your own: Retry is there and works.
+- [ ] Missile, the same way the mod casts: `ffrap_dlprobe call eai1 ActivateSkill 500740 unit1, true true`. It hits the first member for 30% of max HP. Does that damage stay, or come back too?
+- [ ] Knockdown, not at the head of the order: `ffrap_dlprobe call eai1 ActivateSkill 571040 unit1,unit2 true false`.
+- [ ] Knockdown, no order change: `ffrap_dlprobe call eai1 ActivateSkill 571040 unit1,unit2 false false`. Say when it lands (at once, or on that enemy's turn).
+- [ ] Knockdown as a counter: `ffrap_dlprobe call eai1 SetCounterSkillId 571040,`, then attack the first enemy. Does it counter with Knockdown, and does that damage stay?
+- [ ] If the party has more than two members, use `unit1,unit2,unit3` and so on.
 
-**HP loss.** After Knockdown hits, the mod now writes each member's new HP into their field HP too, on the guess that the battle restores HP from there at each member's turn.
+**Dirnado start.** The encounter boxes were fine in round 183, so `ffrap_encounters` now also reads each walker's encounter threshold and ratio, the map's last encounter spot, and the encounter sensor.
 
-- [ ] `ffrap_deathlink mode hp 30`, then the test in a battle with the party at full HP. The log shows `Knockdown hit <name>: HP <before> -> <after>; field HP <was> -> <after>` for each member. Keep fighting for a few turns (Defend is fine): does the HP stay down this time? If it comes back, the log shows `<name>'s HP rose again after the hit`; send the log either way.
-- [ ] Win that battle and open the menu: the HP there is the HP the party ended the battle with.
-- [ ] `ffrap_deathlink mode hp 90` with the party low, so the hit knocks everyone out: the battle ends on "The party has fallen" as in round 182, and the log has no `Knockdown hit` line for a member knocked out.
-
-**Dirnado start.** On a new game at the foot of Dirnado, no battle comes until a map change. `ffrap_encounters` now lists the encounter boxes holding the player, and those the game has marked as holding the player.
-
-- [ ] Start a new game of a seed that starts at Dirnado (or any new game that has no battles). Before entering any town or cave, run `ffrap_encounters`. The log line ends with `N encounter boxes, marked as the player's [...], holding the player [...]`. Say whether you are on a chocobo.
-- [ ] Walk around for a bit. If no battle comes, run `ffrap_encounters overlap`, then walk again: does a battle come now? Run `ffrap_encounters` once more and send the log.
-- [ ] Then enter a town and leave it, and run `ffrap_encounters` once more on the world map, for comparison.
+- [ ] New game at the foot of Dirnado. Before entering any town, walk a little and run `ffrap_encounters`.
+- [ ] Enter Dirnado and leave it, walk a little, and run `ffrap_encounters` again. Send the log.

@@ -5372,7 +5372,6 @@ state.deathlink.setup({
     strike = function(mode, pct) return game.DeathLinkStrike(mode, pct) end,
     defend = function() return game.DeathLinkDefend(function(step) log("deathlink: " .. step) end) end,
     lease = function(grey) return game.DeathLinkLease(grey) end,
-    pin = function(name, hp) return game.DeathLinkPinHp(name, hp) end,
 })
 loadState()
 state.cards.load(MOD_DIR .. "ap_saves.txt")

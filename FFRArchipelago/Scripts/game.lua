@@ -1637,6 +1637,7 @@ local function Template(o)
     if not t then pcall(function() t = o:GetFName():ToString():sub(1, 9) == "Default__" end) end
     return t
 end
+G.IsTemplate = Template
 
 local function UnitEntry(u)
     local ai, aiClass, param
@@ -3111,27 +3112,6 @@ local STARTER_GEAR = {
 }
 local UNIT_NAMES = { [1001] = "Rain", [1002] = "Lasswell", [1003] = "Fina", [1004] = "Lid", [1005] = "Nichol",
                      [1006] = "Archwitch Fina", [1007] = "Jake", [1008] = "Sakura" }
-
--- Round 182 (the user): Knockdown's damage came back at each member's next turn, as the PR's memory
--- writes did; only a knock-out stayed. The guess (round 183): at a member's turn the battle takes
--- its HP from the field HP (the playable unit's, which SetPlayableUnitHitPoint writes and which
--- reached the battle units in round 172), and a skill cast outside the turn order does not write
--- it. So the hp mode writes each member's HP after the hit there too. Never with 0: in a battle
--- that hangs it (round 172), and the caller only pins a member still up. Returns a line for the log.
-function G.DeathLinkPinHp(name, hp)
-    local id
-    for uid, n in pairs(UNIT_NAMES) do
-        if n == name then id = uid end
-    end
-    if not id then return "no party member named " .. tostring(name) end
-    local unit, saved = Lib("CPP_BFL_Unit"), Lib("CPP_BFL_SaveDataUnit")
-    if not unit then return "no unit library" end
-    local was
-    pcall(function() was = Int(saved:GetSaveDataUnitHitPoint(id)) end)
-    local ok, err = pcall(function() unit:SetPlayableUnitHitPoint(id, hp) end)
-    if not ok then return "SetPlayableUnitHitPoint raised: " .. tostring(err) end
-    return string.format("field HP %s -> %d", tostring(was), hp)
-end
 local ARCHWITCH_FINA, ARCHWITCH_FIRST_SKILL = 1006, 408010
 local ALL_PARTY_MEMBERS = { 1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008 }
 local SKIP_MAPS = { 5010, 2013, 20000, 3001 }   -- known and visited
@@ -9186,6 +9166,34 @@ function G.EncounterReport()
         end
         parts[#parts + 1] = string.format("%d encounter boxes, marked as the player's [%s], holding the player [%s]",
             #boxes, table.concat(flagged, " "), table.concat(holding, " "))
+    end
+    -- Round 184: round 183's Dirnado start had its boxes marked, and still no battles. What else a
+    -- map change resets: each walker's threshold and ratio, the manager's encounter fields, the sensor.
+    local okP, walkers = pcall(FindAllOf, "CPP_MapUnit_Playable")
+    for _, w in ipairs(okP and walkers or {}) do
+        if Alive(w) and not G.IsTemplate(w) then
+            pcall(function()
+                parts[#parts + 1] = string.format("walker %s threshold %s ratio %s", G.PathOf(w),
+                    tostring(w.m_EncountThresholdDistance), tostring(w.m_OverwriteEncountRatio))
+            end)
+        end
+    end
+    local mgr = Live("CPP_MapManager")
+    if mgr then
+        pcall(function()
+            local at = mgr.m_EncountLocation
+            parts[#parts + 1] = string.format("manager encounter at %.0f, %.0f, %.0f, movie %s, fade %s", at.X, at.Y, at.Z,
+                tostring(mgr.IsEncountIsMovie), tostring(mgr.IsEncountIsFadeOut))
+        end)
+    end
+    local okV, sensors = pcall(FindAllOf, "CPP_VM_EncountSensor")
+    for _, v in ipairs(okV and sensors or {}) do
+        if Alive(v) and not G.IsTemplate(v) then
+            pcall(function()
+                parts[#parts + 1] = string.format("sensor shown %s, map %s, move %s", tostring(v.bIsDisplay),
+                    tostring(v.bCanEncountMap), tostring(v.bCanEncountMoveMethod))
+            end)
+        end
     end
     return table.concat(parts, "; ")
 end

@@ -2800,6 +2800,18 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 
 **Results (the user, 2026-12-11, mod 0d3c9a47):** passed. Talking to the receptionist, the menu's first battle shows the Archipelago item from the first frame, and every battle after it too. Nothing is left open for v0.34.0.
 
+## Round 183 (the user, 2026-12-12: Retry switched off, the HP loss pinned, the Dirnado start's battles, idea 41; built: mod 1.1.0 build ed2ba987, apworld unchanged, c422c9ff)
+
+**Built:** Retry's row also gets `Type` None while a DeathLink's battle lasts; in the hp mode each member still up after the hit gets that HP written as its field HP (`SetPlayableUnitHitPoint`); `ffrap_encounters` names the encounter boxes holding the player and those marked as the player's, and `overlap` marks them.
+
+**Results (the user, 2026-12-12, one log, two new games at the foot of Dirnado):**
+- Build ed2ba987 in the log.
+- **Retry: fixed.** Greyed out and nothing happens when picked; Load and Return to Title work (`Retry greyed out and switched off (ItemId -1 -> 99999, Type 2 -> 0)`). After Load, `Retry given back (ItemId 99999 -> -1, Type 0 -> 2)`, and the user's own loss kept a working Retry.
+- **HP loss: the pin did not hold.** `Knockdown hit Nichol: HP 119 -> 68; field HP 119 -> 68` and `Rain: HP 270 -> 189; field HP 270 -> 189`, then 3.6 s later, in the same tick for both, `Nichol's HP rose again after the hit: 68 -> 119` and `Rain's ... 189 -> 270` ("HP came back"). After a win, the menu showed the HP the party won with, without the loss ("didn't include the 30 I should have lost"), so the battle's end wrote its own HP over the pinned field HP. Worse, the pin leaked: Nichol's first hit pinned 119, the user then lost on their own, and the Retry started the battle with Nichol at 119. A 90% hit held for the next battle wiped a low party and the battle ended on "The party has fallen" (`Defend: wait: no command menu`, then `no Defend could be sent` 20 s later).
+- **Dirnado: the guess was wrong.** Before any map change `ffrap_encounters` read `124 encounter boxes, marked as the player's [3101 3102], holding the player [3101 3102]`, on a chocobo (`BP_MapUnitChocobo_Field_C`) and off it (`BP_MapUnit_Player_Field_C`), and no battle came. `overlap` had nothing to mark, and still no battles. After Dirnado (2060) and back: `28 encounter boxes, marked as the player's [3101], holding the player [3101]`, and battles came. The map rows read on, steps 133 to 267, both times.
+
+**What it means:** Retry is done. The battle keeps the party's HP in a copy of its own that neither the field HP nor a skill cast with `ActivateSkill(..., true, true)` changes; it shows the hit, then puts its own HP back at the next action. Execution's deaths stay because death is a state, not HP. The pin is dropped. Round 184 asks whether another way to cast (other `ActivateSkill` flags, or a counter) changes the battle's own HP. On Dirnado, the boxes are fine; the 124 boxes before the map change (28 after) say the start's map load still holds the levels around the new game's first spot, near Grandshelt. Round 184 reads the walkers' encounter threshold and ratio, the map manager's encounter fields and the encounter sensor, before and after a map change.
+
 ## Round 182 (the user, 2026-12-12: the three DeathLink modes, idea 41; built: mod 1.1.0 build 12c9a2ee, apworld build c422c9ff)
 
 **Built:** `death_link_mode` (death, doom, hp_loss) and `death_link_hp_loss`, each an enemy casting one of the game's skills (Execution, Doom, Knockdown at the seed's percent), and the Retry lock as a lease that also puts Knockdown's row back.

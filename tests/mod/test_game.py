@@ -2307,6 +2307,7 @@ print("settings: ok")
 
 # Round 183: a Dirnado start with no battles. The report names the encounter boxes holding the
 # player by their bounds and those marked as the player's; `overlap` marks the ones holding it.
+# Round 184 adds each walker's threshold and ratio.
 DIRNADO_START = (13190, 3210, -12)
 L.execute(f"""
 local function live(o, path)
@@ -2334,6 +2335,8 @@ end
 G.PlayerPose = function() return {{ x = {DIRNADO_START[0]}, y = {DIRNADO_START[1]}, z = {DIRNADO_START[2]}, pawn = live({{}}, "/Game/Map.Chocobo") }} end
 """)
 assert "3 encounter boxes, marked as the player's [], holding the player [3101 3102]" in L.eval("G.EncounterReport()")
+L.execute("walker.m_OverwriteEncountRatio = 1.0")
+assert "threshold 1234 ratio 1.0" in L.eval("G.EncounterReport()"), "round 184: the walker's encounter fields"
 assert list(L.eval("G.EncountMarkOverlaps()").values()) == [3101, 3102]
 assert L.eval("encBoxes[3].m_IsOverlap") is False, "a box away from the player is left alone"
 assert "marked as the player's [3101 3102], holding the player [3101 3102]" in L.eval("G.EncounterReport()")
