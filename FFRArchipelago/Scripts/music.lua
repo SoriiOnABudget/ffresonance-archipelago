@@ -5,46 +5,52 @@
 --
 -- The scheme: a per-track remap. Every track a pool uses is given another track of the same pool,
 -- the same one wherever it plays, picked by the seed. Two pools: the maps' music (DT_MapData's rows,
--- row struct MAP_DATA) and the battles' music (DT_BattleGroup). A pool is one field: a map table
--- with two music fields (field and battle music, say) makes two pools. A track only ever moves
--- within its pool, so a town never gets a battle theme. Rows with no music (0, -1, None) are left
--- alone.
+-- row struct MAP_DATA) and the battles' music (DT_BattleGroup, BATTLE_GROUP_DATA). A pool is one
+-- field: a table with two music fields makes two pools. A track only ever moves within its pool,
+-- so a town never gets a battle theme. Rows with no music (0, -1, None, empty) are left alone.
 --
 -- The game reads a map's row when the map loads, so a change shows from the next map on. The rows
 -- are the game's tables, which the game can load again: the shuffle is checked again every few
 -- seconds and written again where it is missing (CLAUDE.md, rows do not stay). With the seed's own
 -- save only: any other save, or the title, gets the shipped values back.
 --
--- Round 189 is the first: the field names are not known yet (no dump of the tables' music fields).
--- The mod finds them itself: any field of the row struct, one struct deep, whose name holds bgm,
--- music, sound, song, track or cue, and is a number, a name or a text. It logs what it finds once
--- per game start ("music probe:" lines), with the first rows of each table and the game's classes
--- and functions named for BGM, so one play-through's UE4SS.log says how the game picks its music.
+-- Round 189's probe named the fields (the game's own names):
+--   MAP_DATA.bgmList                 an array of _MAP_BGM_DATA (a map's music)
+--   BATTLE_GROUP_DATA.bgmCueName     the battle's music, by cue name
+--   CPP_SoundManager.PlayBGM, GetCurrentPlayBGMId, CPP_MapManager.m_BGMId
+-- Round 189 asked the table for its row struct, and that struct's fields read as none on UE4SS v4:
+-- nothing was found and the music stayed. Round 190 finds the struct by its name
+-- (/Script/mucha.<name>, as game.lua finds the save structs) and walks arrays of structs too.
+--
+-- A field is shuffled when its name holds bgm, music, song, track or cue, or when it sits inside a
+-- struct or array so named and is a name or text (a cue name), or a number whose name ends in id.
 --
 -- main.lua gives the module (setup):
 --   G              game.lua's table: G.MapDataTables, G.TableFamily, G.BATTLE_GROUP_TABLE, G.Int,
---                  G.ObjText, G.Show, G.DumpStruct, G.FindNames, G.CurrentMap
+--                  G.ObjText, G.Alive, G.FunctionLines, G.CurrentMap
 --   log(text)
 
 local M = {}
 
 M.seed = 0
-M.PROBE_FIND_LINES = 150      -- lines of G.FindNames output logged per word
-M.PROBE_ROWS = 2              -- rows of each table logged in full
-M.MATCH = { "bgm", "music", "sound", "song", "track", "cue" }
+M.PROBE_ROWS = 3              -- rows of each table whose music is logged in full
+M.MATCH = { "bgm", "music", "song", "track", "cue" }
 M.KINDS = { IntProperty = "int", Int64Property = "int", UInt32Property = "int", ByteProperty = "int",
             EnumProperty = "int", NameProperty = "name", StrProperty = "text" }
+-- Structs logged field by field in the probe, and classes whose BGM functions are logged.
+M.PROBE_STRUCTS = { "_MAP_BGM_DATA", "MAP_BGM_CONTROLLE_DATA", "PLAY_BGM_PARAMETER", "SaveData_Sound_BGMData" }
+M.PROBE_CLASSES = { "CPP_SoundManager", "CPP_BFL_Sound", "CPP_MapBgmControlle" }
 
 local hooks = nil
 local G = nil
 local probed = false
-local groups = nil            -- discovered: { { name = , fields = { { path = {..}, kind = , label = } } } }
-local orig, wrote = {}, {}    -- row field key -> its shipped value, and the value last written
-local remaps = {}             -- pool key -> { sig = , map = { [text] = value } }
+local groups = nil            -- discovered: { { name = , fields = { { path = {segs}, kind = , label = } } } }
+local orig, wrote = {}, {}    -- place key -> its shipped value, and the value last written
+local remaps = {}             -- pool key -> { sig = , map = { [text] = text } }
 local applied = false         -- the shuffle is in the tables (so going off must put them back)
 local lastMap = nil
-local lastDiscovery = nil   -- the last discovery's log lines
-local mapTracks = {}          -- map id -> { label = { from, to } } from the last pass
+local lastDiscovery = nil     -- the last discovery's log lines
+local lastPlaying = nil       -- the BGM the sound manager last said it plays
 
 local function log(text)
     if hooks and hooks.log then pcall(hooks.log, "music: " .. text) end
@@ -128,61 +134,148 @@ local function NameMatches(name)
     return false
 end
 
-local function RowStruct(dt)
-    local s
-    pcall(function() s = dt:GetRowStruct() end)
-    if not s then pcall(function() s = dt.RowStruct end) end
-    return s
+local function Find(path)
+    local ok, o = pcall(StaticFindObject, path)
+    if ok and o and o:IsValid() then return o end
+    return nil
 end
 
--- The music fields of a row struct: { path = { "a", "b" }, kind = "int"|"name"|"text", label = "a.b" },
--- one struct deep. Fields named for music that cannot be written are logged.
+local function NameOf(obj)
+    local name
+    pcall(function() name = obj:GetFName():ToString() end)
+    return name
+end
+
+-- A struct with its fields readable: the one of that name in /Script/mucha (round 190: the row
+-- struct a table hands back read as having no fields on UE4SS v4).
+function M.StructNamed(name)
+    if not name then return nil end
+    return Find("/Script/mucha." .. name)
+end
+
+function M.RowStruct(dt)
+    local s, name
+    pcall(function() s = dt.RowStruct end)
+    name = s and NameOf(s)
+    if not name then
+        pcall(function() s = dt:GetRowStruct() end)
+        name = s and NameOf(s)
+    end
+    return M.StructNamed(name) or s, name
+end
+
+local function Extend(path, seg)
+    local out = {}
+    for i, p in ipairs(path) do out[i] = p end
+    out[#out + 1] = seg
+    return out
+end
+
+local function Label(path)
+    local parts = {}
+    for _, seg in ipairs(path) do parts[#parts + 1] = seg.name .. (seg.array and "[]" or "") end
+    return table.concat(parts, ".")
+end
+
+-- Whether a leaf field is music: by its own name, or a cue name or an id inside a music container.
+function M.IsMusic(name, kind, inMusic)
+    if not M.KINDS[kind] then return false end
+    if NameMatches(name) then return true end
+    if not inMusic then return false end
+    local low = name:lower()
+    if low:find("flag", 1, true) or low:find("cond", 1, true) then return false end
+    return M.KINDS[kind] ~= "int" or low:sub(-2) == "id"
+end
+
+-- The music fields of a row struct: { path = { { name = , array = } ... }, kind = , label = },
+-- two levels deep (structs and arrays of structs). Fields named for music that cannot be written
+-- are logged.
 function M.MusicFields(struct, say)
     local found = {}
-    local function walk(s, prefix, depth)
+    local function leaf(path, name, kind, inMusic)
+        if M.IsMusic(name, kind, inMusic) then
+            found[#found + 1] = { path = path, kind = M.KINDS[kind], label = Label(path) }
+        elseif say and NameMatches(name) and kind ~= "BoolProperty" and kind ~= "FloatProperty" then
+            say(string.format("field %s is a %s, which the shuffle cannot write", Label(path), kind))
+        end
+    end
+    local function walk(s, prefix, depth, inMusic)
         pcall(function()
             s:ForEachProperty(function(prop)
-                local name = prop:GetFName():ToString()
-                local kind = prop:GetClass():GetFName():ToString()
-                local path = {}
-                for i, p in ipairs(prefix) do path[i] = p end
-                path[#path + 1] = name
-                if kind == "StructProperty" and depth > 0 then
+                local name = NameOf(prop) or "?"
+                local kind = "?"
+                pcall(function() kind = prop:GetClass():GetFName():ToString() end)
+                local music = inMusic or NameMatches(name)
+                if kind == "StructProperty" then
                     local child
                     pcall(function() child = prop:GetStruct() end)
-                    if child then walk(child, path, depth - 1) end
-                elseif NameMatches(name) then
-                    local label = table.concat(path, ".")
-                    if M.KINDS[kind] then
-                        found[#found + 1] = { path = path, kind = M.KINDS[kind], label = label }
-                    elseif say then
-                        say(string.format("field %s is a %s, which the shuffle cannot write", label, kind))
+                    child = M.StructNamed(child and NameOf(child)) or child
+                    if child and depth > 0 then walk(child, Extend(prefix, { name = name }), depth - 1, music) end
+                elseif kind == "ArrayProperty" then
+                    local inner, innerKind
+                    pcall(function() inner = prop:GetInner() end)
+                    pcall(function() innerKind = inner:GetClass():GetFName():ToString() end)
+                    local path = Extend(prefix, { name = name, array = true })
+                    if innerKind == "StructProperty" then
+                        local child
+                        pcall(function() child = inner:GetStruct() end)
+                        child = M.StructNamed(child and NameOf(child)) or child
+                        if child and depth > 0 then walk(child, path, depth - 1, music) end
+                    elseif innerKind then
+                        leaf(path, name, innerKind, inMusic)
                     end
+                else
+                    leaf(Extend(prefix, { name = name }), name, kind, inMusic)
                 end
             end)
         end)
     end
-    walk(struct, {}, 1)
+    walk(struct, {}, 2, false)
     return found
 end
 
--- The value of a field as text, or nil for no music.
-function M.Read(row, field)
-    local v = row
-    for _, name in ipairs(field.path) do
-        local ok, inner = pcall(function() return v[name] end)
-        if not ok or inner == nil then return nil end
-        v = inner
+-- Every place a field holds a value in one row: { key = "bgmList[1].cueName", parent = , index = }.
+-- An array gives one place per element (1-based, as UE4SS's Lua counts).
+function M.Slots(row, field)
+    local out = {}
+    local function walk(container, i, prefix)
+        local seg = field.path[i]
+        local ok, v = pcall(function() return container[seg.name] end)
+        if not ok or v == nil then return end
+        local last = i == #field.path
+        if seg.array then
+            local n = 0
+            pcall(function() n = v:GetArrayNum() end)
+            if n == 0 then pcall(function() n = #v end) end
+            for j = 1, n do
+                local key = prefix .. seg.name .. "[" .. j .. "]"
+                if last then
+                    out[#out + 1] = { key = key, parent = v, index = j }
+                else
+                    local okE, e = pcall(function() return v[j] end)
+                    if okE and e ~= nil then walk(e, i + 1, key .. ".") end
+                end
+            end
+        elseif last then
+            out[#out + 1] = { key = prefix .. seg.name, parent = container, index = seg.name }
+        else
+            walk(v, i + 1, prefix .. seg.name .. ".")
+        end
     end
-    local text
+    walk(row, 1, "")
+    return out
+end
+
+-- The value of a place as text, or nil.
+function M.Read(slot, field)
+    local ok, v = pcall(function() return slot.parent[slot.index] end)
+    if not ok or v == nil then return nil end
     if field.kind == "int" then
         local n = G.Int(v)
         if n == nil and type(v) == "number" then n = v end
-        text = n and tostring(math.floor(n)) or nil
-    else
-        text = G.ObjText(v)
+        return n and tostring(math.floor(n)) or nil
     end
-    return text
+    return G.ObjText(v)
 end
 
 function M.Silent(field, text)
@@ -191,23 +284,14 @@ function M.Silent(field, text)
     return text == "None"
 end
 
-function M.Write(row, field, text)
-    local parent = row
-    for i = 1, #field.path - 1 do parent = parent[field.path[i]] end
-    local last = field.path[#field.path]
+function M.Write(slot, field, text)
     if field.kind == "int" then
-        parent[last] = tonumber(text)
+        slot.parent[slot.index] = tonumber(text)
     elseif field.kind == "name" then
-        parent[last] = FName(text)
+        slot.parent[slot.index] = FName(text)
     else
-        parent[last] = text
+        slot.parent[slot.index] = text
     end
-end
-
-local function Find(path)
-    local ok, o = pcall(StaticFindObject, path)
-    if ok and o and o:IsValid() then return o end
-    return nil
 end
 
 -- The tables of each pool group, as the game has them now.
@@ -223,91 +307,98 @@ local function Discover(say)
     local out = {}
     for _, name in ipairs(GROUP_NAMES) do
         local tables = M.Tables(name)
-        local fields, struct = {}, nil
+        local fields, struct, sname = {}, nil, nil
         for _, dt in ipairs(tables) do
-            struct = RowStruct(dt)
+            struct, sname = M.RowStruct(dt)
             if struct then break end
         end
         if struct then fields = M.MusicFields(struct, say) end
         local labels = {}
         for _, f in ipairs(fields) do labels[#labels + 1] = f.label .. " (" .. f.kind .. ")" end
-        say(string.format("%s: %d tables, music fields: %s", name, #tables,
+        say(string.format("%s: %d tables, row struct %s, music fields: %s", name, #tables, tostring(sname),
             #labels > 0 and table.concat(labels, ", ") or "none"))
-        out[#out + 1] = { name = name, fields = fields, ready = #tables > 0 }
+        out[#out + 1] = { name = name, fields = fields, ready = #tables > 0 and #fields > 0 }
     end
     return out
 end
 
 -- ------------------------------------------------------------------------------- the probe
 
--- Once per game start with the shuffle on: what the game's tables and classes say about music.
-function M.Probe()
-    local function say(text) log("probe: " .. text) end
-    for _, name in ipairs(GROUP_NAMES) do
-        local tables = M.Tables(name)
-        local dt = tables[1]
-        if dt then
-            local struct = RowStruct(dt)
-            local full = "?"
-            pcall(function() full = dt:GetFullName() end)
-            say(string.format("%s table %s, row struct %s", name, full,
-                struct and struct:GetFName():ToString() or "?"))
-            local shown = 0
-            pcall(function()
-                dt:ForEachRow(function(rowName, row)
-                    shown = shown + 1
-                    if shown > M.PROBE_ROWS then return end
-                    say("  row " .. G.ObjText(rowName))
-                    if struct then G.DumpStruct(struct, row, "    ", 1, say) end
-                end)
-            end)
-        else
-            say(name .. ": no table loaded")
+-- The music the sound manager says it plays now, as text, or nil.
+function M.Playing()
+    local ok, all = pcall(FindAllOf, "CPP_SoundManager")
+    for _, sm in ipairs(ok and all or {}) do
+        local full = ""
+        pcall(function() full = sm:GetFullName() end)
+        if G.Alive(sm) and not full:find("Default__", 1, true) then
+            local okId, id = pcall(function() return sm:GetCurrentPlayBGMId() end)
+            if okId and id ~= nil then
+                local n = G.Int(id)
+                return n and tostring(n) or G.ObjText(id)
+            end
         end
     end
-    -- Every loaded data table whose rows have a field named for music: the game's own track list
-    -- is likely one of them.
-    local ok, all = pcall(FindAllOf, "DataTable")
-    local seen = {}
-    for _, dt in ipairs(ok and all or {}) do
-        pcall(function()
-            if not G.Alive(dt) then return end
-            local struct = RowStruct(dt)
-            if not struct then return end
-            local fields = M.MusicFields(struct)
-            if #fields == 0 then return end
-            local full = dt:GetFullName()
-            if seen[full] then return end
-            seen[full] = true
-            local labels = {}
-            for _, f in ipairs(fields) do labels[#labels + 1] = f.label end
-            local samples, n = {}, 0
-            dt:ForEachRow(function(rowName, row)
-                n = n + 1
-                if n > 3 then return end
-                local vals = {}
-                for _, f in ipairs(fields) do vals[#vals + 1] = f.label .. "=" .. tostring(M.Read(row, f)) end
-                samples[#samples + 1] = G.ObjText(rowName) .. " {" .. table.concat(vals, ", ") .. "}"
+    return nil
+end
+
+-- Once per game start with the shuffle on: the music structs' fields and the sound classes' BGM
+-- functions (for a hook on the play call, if the tables are not enough).
+function M.Probe()
+    local function say(text) log("probe: " .. text) end
+    for _, name in ipairs(M.PROBE_STRUCTS) do
+        local s = M.StructNamed(name)
+        local fields = {}
+        if s then
+            pcall(function()
+                s:ForEachProperty(function(p)
+                    local kind = "?"
+                    pcall(function() kind = p:GetClass():GetFName():ToString() end)
+                    fields[#fields + 1] = kind .. " " .. (NameOf(p) or "?")
+                end)
             end)
-            say(string.format("table %s (%s): %s; %s", full, struct:GetFName():ToString(),
-                table.concat(labels, ", "), table.concat(samples, "; ")))
-        end)
+        end
+        say(string.format("struct %s: %s", name, s and table.concat(fields, ", ") or "not found"))
     end
-    -- The classes, functions and fields named for music: where a hook on the play call could go.
-    for _, word in ipairs({ "bgm", "music" }) do
-        local lines = 0
-        local okFind, n = pcall(G.FindNames, word, function(line)
-            lines = lines + 1
-            if lines <= M.PROBE_FIND_LINES then say("names " .. word .. ": " .. line) end
+    for _, cname in ipairs(M.PROBE_CLASSES) do
+        local cls = Find("/Script/mucha." .. cname)
+        if cls then
+            pcall(G.FunctionLines, cls, cname, function(line)
+                if cname ~= "CPP_SoundManager" or line:lower():find("bgm", 1, true) then say("function " .. line) end
+            end)
+        else
+            say("class " .. cname .. " not found")
+        end
+    end
+    say("playing now: " .. tostring(M.Playing()))
+end
+
+-- The music of a few rows, for the log: every place of every field, with its value.
+local function ShowRows(g, tables, say)
+    local shown = 0
+    for _, dt in ipairs(tables) do
+        pcall(function()
+            dt:ForEachRow(function(rowName, row)
+                if shown >= M.PROBE_ROWS then return end
+                local parts = {}
+                for _, f in ipairs(g.fields) do
+                    for _, slot in ipairs(M.Slots(row, f)) do
+                        parts[#parts + 1] = slot.key .. "=" .. tostring(M.Read(slot, f))
+                    end
+                end
+                if #parts > 0 then
+                    shown = shown + 1
+                    say(string.format("%s row %s (id %s): %s", g.name, G.ObjText(rowName), tostring(G.Int(row.ID)),
+                        table.concat(parts, ", ")))
+                end
+            end)
         end)
-        say(string.format("names %s: %s matches%s", word, tostring(okFind and n or "failed"),
-            lines > M.PROBE_FIND_LINES and (" (first " .. M.PROBE_FIND_LINES .. " logged)") or ""))
+        if shown >= M.PROBE_ROWS then break end
     end
 end
 
 -- -------------------------------------------------------------------------------- each tick
 
--- `on`: the seed's own save is loaded. Returns the rows written this pass.
+-- `on`: the seed's own save is loaded. Returns the places written this pass.
 function M.Tick(on)
     if not G then return 0 end
     local shuffle = on and M.seed ~= 0
@@ -317,6 +408,7 @@ function M.Tick(on)
         if not okProbe then log("probe failed: " .. tostring(err)) end
     end
     if not shuffle and not applied then return 0 end
+    local fresh = false
     if groups == nil or not groups.ready then
         -- A table not loaded yet (the battle groups before a battle) is looked for again next pass;
         -- the same finding is logged once.
@@ -325,6 +417,7 @@ function M.Tick(on)
         local said = table.concat(lines, "\n")
         if said ~= lastDiscovery then
             lastDiscovery = said
+            fresh = true
             for _, line in ipairs(lines) do log(line) end
         end
         local ready = true
@@ -336,7 +429,8 @@ function M.Tick(on)
     for _, g in ipairs(groups) do
         if #g.fields > 0 then
             local tables = M.Tables(g.name)
-            -- Pass 1: the shipped value of every row's field (a value not ours is the game's).
+            if fresh and M.seed ~= 0 then ShowRows(g, tables, function(text) log("probe: " .. text) end) end
+            -- Pass 1: the shipped value of every place (a value not ours is the game's).
             local values = {}
             for _, f in ipairs(g.fields) do values[f.label] = {} end
             for _, dt in ipairs(tables) do
@@ -346,11 +440,13 @@ function M.Tick(on)
                     dt:ForEachRow(function(rowName, row)
                         local rkey = path .. "|" .. G.ObjText(rowName)
                         for _, f in ipairs(g.fields) do
-                            local key = rkey .. "|" .. f.label
-                            local now = M.Read(row, f)
-                            if wrote[key] == nil or wrote[key] ~= now then orig[key] = now end
-                            local o = orig[key]
-                            if not M.Silent(f, o) then values[f.label][o] = true end
+                            for _, slot in ipairs(M.Slots(row, f)) do
+                                local key = rkey .. "|" .. slot.key
+                                local now = M.Read(slot, f)
+                                if wrote[key] == nil or wrote[key] ~= now then orig[key] = now end
+                                local o = orig[key]
+                                if not M.Silent(f, o) then values[f.label][o] = true end
+                            end
                         end
                     end)
                 end)
@@ -378,25 +474,28 @@ function M.Tick(on)
                         local rkey = path .. "|" .. G.ObjText(rowName)
                         local id = g.name == "map" and G.Int(row.ID) or nil
                         for _, f in ipairs(g.fields) do
-                            local key = rkey .. "|" .. f.label
-                            local o = orig[key]
-                            if o ~= nil then
-                                local want = o
-                                if shuffle and not M.Silent(f, o) then want = maps[f.label][o] or o end
-                                local now = M.Read(row, f)
-                                if now ~= want then
-                                    local okW, err = pcall(M.Write, row, f, want)
-                                    if okW then
-                                        changed = changed + 1
-                                    elseif not wrote[key .. "!"] then
-                                        wrote[key .. "!"] = true
-                                        log("write failed, " .. key .. ": " .. tostring(err))
+                            for _, slot in ipairs(M.Slots(row, f)) do
+                                local key = rkey .. "|" .. slot.key
+                                local o = orig[key]
+                                if o ~= nil then
+                                    local want = o
+                                    if shuffle and not M.Silent(f, o) then want = maps[f.label][o] or o end
+                                    local now = M.Read(slot, f)
+                                    if now ~= want then
+                                        local okW, err = pcall(M.Write, slot, f, want)
+                                        if okW then
+                                            changed = changed + 1
+                                        elseif not wrote[key .. "!"] then
+                                            wrote[key .. "!"] = true
+                                            log("write failed, " .. key .. ": " .. tostring(err))
+                                        end
                                     end
-                                end
-                                wrote[key] = want
-                                if id then
-                                    tracks[id] = tracks[id] or {}
-                                    tracks[id][f.label] = { o, want }
+                                    wrote[key] = want
+                                    if id then
+                                        tracks[id] = tracks[id] or {}
+                                        tracks[id][#tracks[id] + 1] = string.format("%s %s -> %s", slot.key,
+                                            tostring(o), tostring(want))
+                                    end
                                 end
                             end
                         end
@@ -405,24 +504,21 @@ function M.Tick(on)
             end
         end
     end
-    mapTracks = tracks
     applied = shuffle
     if changed > 0 then
-        log(string.format("%s %d music fields", shuffle and "shuffled" or "put back", changed))
+        log(string.format("%s %d music values", shuffle and "shuffled" or "put back", changed))
     end
-    -- Each map the player comes to: what it plays now, for the test log.
+    -- Each map the player comes to: what its row says now, for the test log.
     local okMap, map = pcall(G.CurrentMap)
     if okMap and map and map ~= lastMap then
         lastMap = map
-        local t = mapTracks[map]
-        if t then
-            local parts = {}
-            for label, pair in pairs(t) do
-                parts[#parts + 1] = string.format("%s %s -> %s", label, tostring(pair[1]), tostring(pair[2]))
-            end
-            table.sort(parts)
-            log(string.format("map %s: %s", tostring(map), table.concat(parts, ", ")))
-        end
+        if tracks[map] then log(string.format("map %s: %s", tostring(map), table.concat(tracks[map], ", "))) end
+    end
+    -- What the game plays, each time it changes: shows whether the shuffle reached the speakers.
+    local okPlay, playing = pcall(M.Playing)
+    if okPlay and playing ~= lastPlaying then
+        lastPlaying = playing
+        log(string.format("playing %s (map %s)", tostring(playing), tostring(okMap and map or "?")))
     end
     return changed
 end

@@ -8,17 +8,18 @@ Install: copy `Scripts`. The apworld changed only in the option text (build `c3f
 
 ## Open
 
-### Round 189: music shuffle (idea 9)
+### Round 190: music shuffle, second try (idea 9)
 
-Builds: mod build `94b12489`, apworld build `1c8c5700` (versions unchanged, 1.1.0).
+Builds: mod build `f3a75b16`, apworld build `1c8c5700` (unchanged since round 189, so the round 189 seed still works).
 
-Install: copy `Scripts` (a new file, `music.lua`) and the apworld. Generate a new seed with `music_shuffle: true`. Send the `[FFRAP]` lines of `UE4SS.log`; the shuffle's lines start with `music:`.
+Install: copy `Scripts`. Keep the seed from round 189, or make a new one with `music_shuffle: true`. Send the `[FFRAP]` lines of `UE4SS.log`; the shuffle's lines start with `music:`.
 
-- [ ] The log shows `version 1.1.0 (build 94b12489)` and `music: shuffle on, seed <n>`.
-- [ ] Once in game, the log has `music: probe:` lines, then `music: map: ... music fields: ...` and `music: battle: ...`. Send them all, even if the music does not change: they say where the game keeps its music.
-- [ ] After `shuffled N music fields`, enter a town and a dungeon you know. Does their music differ from the usual? The log's `music: map <id>: <field> <old> -> <new>` line names what was set for each map.
-- [ ] Start a few battles, a boss too. Does the battle music change?
+- [ ] The log shows `version 1.1.0 (build f3a75b16)` and `music: shuffle on, seed <n>`.
+- [ ] The log has `music: map: 13 tables, row struct MAP_DATA, music fields: ...` with at least one field (round 189 found none), and the same for `battle:`.
+- [ ] It says `shuffled N music values`, and `music: probe:` lines show the structs, the sound manager's BGM functions and the first rows' music.
+- [ ] Walk into a town, a dungeon and the world map. Is the music different from the usual? The log's `music: playing <id> (map <id>)` lines name what plays each time it changes.
+- [ ] Fight a few battles, a boss too. Is the battle music different?
 - [ ] Load a save of your own (not the seed's): the log says `put back`, and the music is the game's own after the next map change.
-- [ ] Any hitch when the probe runs (once, a moment after loading)? Any crash: send `ap_trace.txt` and the crash folder.
+- [ ] Any crash: send `ap_trace.txt` and the crash folder.
 
 **Dirnado start** is a known issue for now (idea 72): save, then load that save, and battles come.

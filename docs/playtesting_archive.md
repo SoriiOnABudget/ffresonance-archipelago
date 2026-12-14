@@ -2800,6 +2800,18 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 
 **Results (the user, 2026-12-11, mod 0d3c9a47):** passed. Talking to the receptionist, the menu's first battle shows the Archipelago item from the first frame, and every battle after it too. Nothing is left open for v0.34.0.
 
+## Round 189 (a contributor, 2026-12-14: the music shuffle, idea 9; built: mod 1.1.0 build 94b12489, apworld 1c8c5700)
+
+**Built:** the `music_shuffle` option, and `music.lua`, which found the tables' music fields by name and logged a probe once per game start.
+
+**Results (the contributor, 2026-12-14, a new seed with the option on, UE4SS v4.0.0):**
+- Builds 94b12489 and 1c8c5700, `music: shuffle on, seed 5564103`.
+- The music did not change. `map: 13 tables, music fields: none` and `battle: 1 tables, music fields: none`. The first rows' dumps printed their names and no fields.
+- The name search (55 matches for bgm, 0 for music) names the fields: `MAP_DATA.bgmList` (a struct `_MAP_BGM_DATA` per entry), `BATTLE_GROUP_DATA.bgmCueName` and `isForceContinueBGM`, `BATTLE_ENTRY_DATA.bgmCueName`, `MAP_BGM_CONTROLLE_DATA.bgmId`, `CPP_MapManager.m_BGMId`, and `CPP_SoundManager`'s `PlayBGM`, `PlayBGMWithFadeIn`, `PlayBGMWithCrossfade` and `GetCurrentPlayBGMId`.
+- The probe took 1.3 s once (the name search over every object).
+
+**What it means:** the struct a table hands back (`GetRowStruct`) reads as having no fields on UE4SS v4, so the lookup found nothing. Round 190 takes the struct of the same name from `/Script/mucha`, walks arrays of structs (`bgmList`), drops the name search, and logs what the sound manager plays each time it changes.
+
 ## Round 188 (the user, 2026-12-14: the DeathLink banner, idea 41; built: mod 1.1.0 build d29bddc0, apworld unchanged, c422c9ff)
 
 **Built:** the battle's skill banner (`WBP_Btl_SkillMsg`) reads "DeathLink: <name>" for a DeathLink's skill, once per strike.
