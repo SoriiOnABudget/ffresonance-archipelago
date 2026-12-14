@@ -256,7 +256,7 @@ Step 1 needs none of the Vision answers and can ship alone.
 **Round 199 (mod build 4ff7a165, apworld build b71be65c): the game's stars.** Decided with the user: the check needs the stars (Magicite at the moogle), and an awakening's skills need its item as well. `masteryPoint` stays the game's. `awakening.Gate` clears the slots (parameterType None) of each awakening row whose item has not arrived and puts the game's slots back once it has; it keeps each row's game slots as first read. Boss logic counts a Vision's awakening from the item and the Magicite (`boss_logic.awakening`) together.
 - Round 199 in game: with every awakening row empty, the moogle saw nothing to awaken. A Shard lit Lightning's first star, but no star was saved and no check went out. The screen finds the next awakening from the next row's skills.
 
-**Round 200: a stand-in skill.** An un-received row keeps slot 1, holding a copy of the Vision's first unawakened active skill, so the game still sees an awakening there. The other slots are cleared.
+**Round 200: a stand-in skill.** An un-received row keeps slot 1, holding a copy of the Vision's first unawakened active skill, so the game still sees an awakening there. The other slots are cleared. Passed in round 200 (mod build dcf193a1, apworld build 659007f7): one star and one check per Magicite, and the item restores the row. Vanilla is done; chaos is next.
 
 - Decided with the user (2026-12-14): one switch, `mixed_skill_chaos`, on top of the two shuffles. It deals party and Vision skills from one pool and turns both shuffles on in chaos mode, whatever they say, so one setting is enough.
 

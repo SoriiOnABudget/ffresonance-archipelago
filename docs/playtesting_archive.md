@@ -2800,6 +2800,16 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 
 **Results (the user, 2026-12-11, mod 0d3c9a47):** passed. Talking to the receptionist, the menu's first battle shows the Archipelago item from the first frame, and every battle after it too. Nothing is left open for v0.34.0.
 
+## Round 200 (the user, 2026-12-14: Vision awakening, vanilla, with a stand-in skill, idea 28; built: mod 1.1.3 build dcf193a1, apworld build 659007f7)
+
+Passed ("it works great now"). The round 199 seed, on UE4SS v4.0.0; the log showed both builds and `awakening: 345 slots written (the seed's)`.
+- Lightning (13125) took one star per awakening at the moogle, and the stars stayed: `check awaken:13125:1`, then `:2` fifteen seconds later, each alone.
+- `Progressive Lightning Awakening` wrote her row back (`item 34 awaken 131250 x1: ok (6 slots written)`). Other Visions' items did the same.
+- A Vision received mid-round (13105) sent its own `check awaken:13105:1`.
+- Another save put the game's rows back (`awakening: 333 slots written (the game's)`).
+- The screen still opens with `the game says closable is false` and turns true once there is something to awaken; the mod answers true both times.
+- Not reported: how the stand-in looks in battle when a Vision has the stars but not the item (the skill may show twice).
+
 ## Round 199 (the user, 2026-12-14: Vision awakening, vanilla, with the game's stars, idea 28; built: mod 1.1.3 build 4ff7a165, apworld build b71be65c)
 
 A new seed on UE4SS v4.0.0. The log showed both builds and `awakening: 360 slots written (the seed's)`, and each Progressive awakening received wrote its row back (`item 5 awaken 130450 x1: ok (6 slots written)`).
