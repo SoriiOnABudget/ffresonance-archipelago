@@ -239,6 +239,13 @@ Step 1 needs none of the Vision answers and can ship alone.
 - `gen_from_dump.vision_awakening` writes `data/game/vision_awakening.tsv` (Vision, level, masteryPoint, slot, active or passive, skill, name).
 - `FFRArchipelago/Scripts/awakening.lua` holds Vision awakening, out of `main.lua` and `game.lua`. For now it is `ffrap_awake` only: it lists the save's Visions with their `awakeningPoint`, each member's `equipVisionId` and the rows. It also writes a row's `masteryPoint` or `Level`, one slot's skill (and its kind), or a Vision's `awakeningPoint`. Each write is one field in place and keeps the game's value; `reset` puts them back, and a reloaded table gets them again.
 - What the probe must answer: whether a row's skills follow its `masteryPoint`, so an item can switch a level on (0) or off (4) with one integer; whether the moogle's screen still works with the rows changed; and whether a skill written into a slot works in battle, from another Vision or from a party member, and a passive into an empty slot.
+- Passed in round 197. `masteryPoint` 0 gives an unawakened Vision a level's skills, and 4 takes them from an awakened one. The moogle still works with rows changed: it takes the Magicite and raises `awakeningPoint`. Another Vision's skill, a member's skill (Tackle) and a passive in an empty slot all worked in battle, followed the Vision between members, and stayed through map changes.
+
+**Mixed chaos (the user, 2026-12-14, after round 197):** a mode that deals party skills and Vision skills from one pool, now that a member's skill works on a Vision.
+- What is known: any active skill works in a Vision slot (round 197), and any member's skill works on another member (round 190). Not known: whether a Vision passive works on a member (`passiveSkillIdList`). Until a probe says so, passives stay among the Visions and only actives mix.
+- The pools: 120 party skills (Limit Bursts out) and 318 Vision actives. A deal keeps each slot's count, so the members' levels would mostly get Vision spells. Locations and items do not change: a member's level slot is still "Rain Level 3" with a "Rain: <skill>" item, and a Vision's row is still its awakening item.
+- Rules carried over: Limit Bursts and Witching Hour stay; no member and no Vision gets a skill twice.
+- To decide: how the yaml asks for it.
 
 ## 30. Libra options
 

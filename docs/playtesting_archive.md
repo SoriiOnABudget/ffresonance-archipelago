@@ -2800,6 +2800,18 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 
 **Results (the user, 2026-12-11, mod 0d3c9a47):** passed. Talking to the receptionist, the menu's first battle shows the Archipelago item from the first frame, and every battle after it too. Nothing is left open for v0.34.0.
 
+## Round 197 (the user, 2026-12-14: the Vision awakening probe, idea 28; built: mod 1.1.3 build 36beef41, apworld build 3f837b4a)
+
+All passed, ticked on the checklist. A new seed on UE4SS v4.0.0, with V Ayaka (13051), worn by Rain, and W Amelia (13017).
+- The log showed both builds. `ffrap_awake` listed the owned Visions (`13017=0, 13051=0`), what each member wears (`-1` for none), and the rows as the dump has them.
+- On: `mastery 13051 1 0` gave unawakened Ayaka her level 1 skills, in the menu and in battle. The `level` fallback was not needed.
+- Off: with `awakeningPoint` 1 set by `point`, `mastery 13051 1 4` took the level 1 skills away again.
+- The moogle with level 2's row changed (`mastery 13051 2 0`): the screen opened and showed the levels as before, took the Magicite Shard, and the awakening went up.
+- Skills written into Ayaka's level 0 row worked in battle: Amelia's Rapid Fire (414200) in slot 1, Rain's Tackle (401080) used by another member, and Magic Attack +30% (1275) as a passive in the empty slot 8.
+- The changed skills followed Ayaka to another member and back, and stayed through map changes. `reset` put the game's skills back.
+
+**What it means:** one integer per row switches an awakening level on (`masteryPoint` 0) or off (4), with no array writes. Any active skill, a Vision's or a member's, works in a Vision's slot, and a passive works in an empty one. Vanilla and chaos can be built on these. The user's ask after it: a mixed chaos mode that deals party and Vision skills together.
+
 ## Round 196 (the user, 2026-12-14: the music shuffle merged and cut down, idea 9; built: mod 1.1.2 build f19e2e31, apworld build 3f837b4a)
 
 All passed, ticked on the checklist:
