@@ -769,8 +769,6 @@ local function Show(v)
     return tostring(v)
 end
 
-G.Show = Show   -- music.lua
-
 -- Writes every field of a struct value, nested structs `depth` levels down, through `out`.
 local function DumpStruct(struct, value, indent, depth, out)
     pcall(function()
@@ -790,7 +788,6 @@ local function DumpStruct(struct, value, indent, depth, out)
         end)
     end)
 end
-G.DumpStruct = DumpStruct   -- music.lua
 
 -- -------------------------------------------------------------------------------------------
 -- Save snapshot, for finding out what a stretch of play changes (the prologue, say)
@@ -1005,7 +1002,6 @@ local function FunctionLines(cls, label, out)
     end)
     return n
 end
-G.FunctionLines = FunctionLines   -- music.lua
 
 -- Returns hookable native RegisterHook paths for a /Script/mucha class (used by ffrap_bossfight watch),
 -- skipping frequent getters/checks, delegates, and non-native functions (FUNC_Native = 0x400).

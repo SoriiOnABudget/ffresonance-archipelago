@@ -430,8 +430,8 @@ class FFResonanceContext(BaseContext):
             wanted.append(("cfg", "startgil", int(slot_data["starting_gil"])))
         if slot_data.get("starting_continent"):
             wanted.append(("cfg", "continent", str(slot_data["starting_continent"]).lower()))
-        # Round 189 (idea 9): the music shuffle's seed. Nothing is written for a seed without it.
-        # Round 191: the mode, every_area or per_track (round 189's seeds sent True: per_track).
+        # Round 193 (idea 9): the music shuffle's seed. Nothing is written for a seed without it.
+        # Round 195: the mode, every_area or per_track (round 193's seeds sent True: per_track).
         music = slot_data.get("music_shuffle")
         if music and music != "off" and int(slot_data.get("music_seed", 0)):
             wanted.append(("cfg", "music_mode", "area" if music == "every_area" else "track"))

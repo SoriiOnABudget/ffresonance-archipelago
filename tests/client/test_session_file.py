@@ -62,15 +62,15 @@ async def main():
     items = [line.split("\t")[1] for line in lines if line.startswith("item\t")]
     assert items == ["0", "1"], "every item again, from index 0: " + str(items)
 
-    assert not any(l.startswith("cfg\tmusic\t") for l in lines), "round 189: no music line without the option"
+    assert not any(l.startswith("cfg\tmusic\t") for l in lines), "round 193: no music line without the option"
     for music, mode in ((True, "track"), ("per_track", "track"), ("every_area", "area")):
         os.remove(in_path)
         ctx.slot_data = {"open_world": True, "music_shuffle": music, "music_seed": 4242}
         ctx.start_session()
         ctx.write_config(ctx.slot_data)
         music_lines = open(in_path, encoding="utf-8").read().splitlines()
-        assert "cfg\tmusic\t4242" in music_lines, "round 189: the music seed"
-        assert f"cfg\tmusic_mode\t{mode}" in music_lines, "round 191: the mode; a round 189 seed's True is per_track"
+        assert "cfg\tmusic\t4242" in music_lines, "round 193: the music seed"
+        assert f"cfg\tmusic_mode\t{mode}" in music_lines, "round 195: the mode; a round 193 seed's True is per_track"
     os.remove(in_path)
     ctx.slot_data = {"open_world": True, "music_shuffle": "off", "music_seed": 0}
     ctx.start_session()

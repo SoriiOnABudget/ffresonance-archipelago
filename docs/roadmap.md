@@ -8,7 +8,7 @@ v1.0.0, the first full release, came out on 2026-12-11 (tag `1.0.0`, from e0959e
 
 Tester builds now come from `main` on the 1.1 line (1.1.0, then 1.1.1 and on), and the next stable release is a patch number on that line (CLAUDE.md, "Versions").
 
-A contributor opened the first outside pull request on 2026-12-11: DeathLink ([wrjones104/ffresonance-archipelago#1](https://github.com/wrjones104/ffresonance-archipelago/pull/1)).
+A contributor opened the first outside pull request on 2026-12-11: DeathLink ([wrjones104/ffresonance-archipelago#1](https://github.com/wrjones104/ffresonance-archipelago/pull/1)). The same contributor's music shuffle ([wrjones104/ffresonance-archipelago#2](https://github.com/wrjones104/ffresonance-archipelago/pull/2)) was merged on 2026-12-14 for 1.1.2.
 
 ## The order
 
@@ -19,6 +19,8 @@ Planned 2026-12-11 with the user. The two do not touch each other, so they can b
 **DeathLink (41): done, released in v1.1.0 (tester, 2026-12-14).** A contributor's PR #1 with the game's own kill: Execution, Doom, or Knockdown on the next enemy's own turn (`death_link_mode`), the "DeathLink: <name>" banner, and Retry greyed out after a DeathLink loss (rounds 172 to 188). Before the stable 1.1: trim the `ffrap_dlprobe` probes. Now in [docs/ideas_archive.md](ideas_archive.md).
 
 **Party skills, vanilla and chaos (28, steps 1 and 2): passed in rounds 189 to 192, with scouted rewards in the Level Up window; shipped in v1.1.1 (tester).** Each skill's level is a location, and the skill is an item. Decided with the user (2026-12-11): Limit Bursts stay with their member and are never shuffled; a yaml option sets a level cutoff (skills past it are learned as in the base game); a yaml option picks one item per skill or progressive skills. The logic work: level locations by tier, and boss capabilities counted from skill items, with a healing guarantee like `early_healing_vision`.
+
+**Music shuffle (9): merged for 1.1.2 (rounds 193 to 196).** A contributor's PR #2: `music_shuffle` off, `per_track` or `every_area`, map music among map music and battle music among battle music. Left for later: the in-game menu to roll again (with 6 below).
 
 ### 2. Traps (20)
 
@@ -43,7 +45,7 @@ After shuffled skills, which change the location list. A pack copies the logic a
 
 ### 6. Randomizer extras
 
-Ideas 7 (enemy randomization), 8 (stats, weaknesses), 9 (music shuffle and reroll menu), 46 (custom vision mods), and 50 (the field character follows the party leader), plus shuffled boss order (25.2), random per-seed objectives (25.3), and party slots as items (25.5). Fun, but none of them make a seed fairer.
+Ideas 7 (enemy randomization), 8 (stats, weaknesses), 9 (the reroll menu; the music shuffle itself is in 1.1.2), 46 (custom vision mods), and 50 (the field character follows the party leader), plus shuffled boss order (25.2), random per-seed objectives (25.3), and party slots as items (25.5). Fun, but none of them make a seed fairer.
 
 - 50 is cosmetic but touches the field pawn, which the airship position and gate crossings read (round 69). Cutscenes may look for Rain. Its first step is cheap and goes under Polish: test the Nexus "Change field Leader" mod (Party Members Only) with ours.
 - 8 and boss logic touch the same thing: boss logic reads each boss's weaknesses from fixed tables. Weakness randomization must hand its rolls to the logic too, or the logic asks for the wrong elements.

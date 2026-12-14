@@ -259,7 +259,7 @@ class TestDefault(FFResonanceTestBase):
         self.assertIs(slot_data["death_link"], False, "DeathLink is off by default")
         self.assertEqual((slot_data["death_link_mode"], slot_data["death_link_hp_loss"]), ("death", 30))
         self.assertEqual((slot_data["music_shuffle"], slot_data["music_seed"]), ("off", 0),
-                         "round 189: the music shuffle is off by default, with no seed")
+                         "round 193: the music shuffle is off by default, with no seed")
 
     def test_the_chocobo_is_not_in_the_pool(self) -> None:
         self.assertNotIn(CHOCOBO_ITEM, [i.code for i in self.multiworld.itempool if i.player == self.player])
@@ -290,12 +290,12 @@ class TestDeathLinkHpLoss(FFResonanceTestBase):
 
 
 class TestMusicShuffle(FFResonanceTestBase):
-    """Round 189 (idea 9): the music shuffle's seed goes to the client, which writes cfg music."""
+    """Round 193 (idea 9): the music shuffle's seed goes to the client, which writes cfg music."""
     options = {"music_shuffle": "every_area"}
 
     def test_slot_data(self) -> None:
         slot_data = self.world.fill_slot_data()
-        self.assertEqual(slot_data["music_shuffle"], "every_area", "round 191: the mode by name")
+        self.assertEqual(slot_data["music_shuffle"], "every_area", "round 195: the mode by name")
         self.assertTrue(1 <= slot_data["music_seed"] <= 2147483646)
 
 

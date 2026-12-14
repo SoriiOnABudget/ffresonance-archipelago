@@ -2800,7 +2800,7 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 
 **Results (the user, 2026-12-11, mod 0d3c9a47):** passed. Talking to the receptionist, the menu's first battle shows the Archipelago item from the first frame, and every battle after it too. Nothing is left open for v0.34.0.
 
-## Round 191 (a contributor, 2026-12-14: music_shuffle every_area, idea 9; built: mod 1.1.0 build e2780985, apworld 86efb454)
+## Round 195 (a contributor, 2026-12-14: music_shuffle every_area, idea 9; built: mod 1.1.0 build e2780985, apworld 86efb454)
 
 **Built:** `music_shuffle` as a choice (off, per_track, every_area), a new roll each area entered in every_area mode, and table writes only when something changed.
 
@@ -2810,11 +2810,11 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 
 **What it means:** the music shuffle is done (idea 9). Left for later: the in-game menu to roll again, and whether event and battle cues found in map rows should stay in the map pool.
 
-## Round 190 (a contributor, 2026-12-14: the music shuffle, second try, idea 9; built: mod 1.1.0 build f3a75b16, apworld unchanged, 1c8c5700)
+## Round 194 (a contributor, 2026-12-14: the music shuffle, second try, idea 9; built: mod 1.1.0 build f3a75b16, apworld unchanged, 1c8c5700)
 
 **Built:** the row struct taken by name from `/Script/mucha`, arrays of structs walked, and what the sound manager plays logged when it changes.
 
-**Results (the contributor, 2026-12-14, the round 189 seed):**
+**Results (the contributor, 2026-12-14, the round 193 seed):**
 - "It works now." The music changed in game.
 - Found: `bgmList[].CueName` (text) in the 13 map tables, 56 tracks; `bgmCueName` in the battle groups, 29 tracks. Also found `battleFinishTransition.transitionPlayBGM` and `overrideTransitionCueName`, both empty in every row (0 tracks). 1012 values written.
 - `_MAP_BGM_DATA` is `StrProperty Condition, StrProperty CueName`. A map lists more than one cue, each with a condition (the world map has three). Cue names look like `BGM_PP_TOWN_VILLAGE`. The map pool also holds event cues such as `BGM_PP_EVENT_EMERGENCY`, because some map rows list them.
@@ -2822,9 +2822,11 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 - Each pass took 90 to 100 ms, every 5 s: a stutter.
 - The contributor's wish: going back and forth between two areas played the same music each time; they would like it to change on each area change.
 
-**What it means:** round 191 adds the `every_area` mode (a new roll each time an area is entered), turns `music_shuffle` into a choice (off, per_track, every_area), and writes the tables only when something changed.
+**What it means:** round 195 adds the `every_area` mode (a new roll each time an area is entered), turns `music_shuffle` into a choice (off, per_track, every_area), and writes the tables only when something changed.
 
-## Round 189 (a contributor, 2026-12-14: the music shuffle, idea 9; built: mod 1.1.0 build 94b12489, apworld 1c8c5700)
+## Round 193 (a contributor, 2026-12-14: the music shuffle, idea 9; built: mod 1.1.0 build 94b12489, apworld 1c8c5700)
+
+Rounds 193 to 195 are PR #2's rounds 189 to 191, numbered again when it was merged into `main` (the party skills rounds already had those numbers).
 
 **Built:** the `music_shuffle` option, and `music.lua`, which found the tables' music fields by name and logged a probe once per game start.
 
@@ -2834,7 +2836,7 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 - The name search (55 matches for bgm, 0 for music) names the fields: `MAP_DATA.bgmList` (a struct `_MAP_BGM_DATA` per entry), `BATTLE_GROUP_DATA.bgmCueName` and `isForceContinueBGM`, `BATTLE_ENTRY_DATA.bgmCueName`, `MAP_BGM_CONTROLLE_DATA.bgmId`, `CPP_MapManager.m_BGMId`, and `CPP_SoundManager`'s `PlayBGM`, `PlayBGMWithFadeIn`, `PlayBGMWithCrossfade` and `GetCurrentPlayBGMId`.
 - The probe took 1.3 s once (the name search over every object).
 
-**What it means:** the struct a table hands back (`GetRowStruct`) reads as having no fields on UE4SS v4, so the lookup found nothing. Round 190 takes the struct of the same name from `/Script/mucha`, walks arrays of structs (`bgmList`), drops the name search, and logs what the sound manager plays each time it changes.
+**What it means:** the struct a table hands back (`GetRowStruct`) reads as having no fields on UE4SS v4, so the lookup found nothing. Round 194 takes the struct of the same name from `/Script/mucha`, walks arrays of structs (`bgmList`), drops the name search, and logs what the sound manager plays each time it changes.
 ## Round 192 (the user, 2026-12-14: the Level Up colors and the rest of chaos mode, idea 28; built: mod 1.1.1 build 6271b384, apworld build cba5b5a0)
 
 All passed. The log showed both builds.

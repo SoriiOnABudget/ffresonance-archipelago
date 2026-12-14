@@ -186,9 +186,9 @@ class FFResonanceWorld(World):
             "shop_prices": self.shop_prices,
             # Round 191 (idea 28, chaos): location key -> the skill dealt to its slot.
             "party_skill_deal": self.skill_deal,
-            # Round 189 (idea 9): the music shuffle's seed for the mod (cfg music), 0 when off. Rolled
+            # Round 193 (idea 9): the music shuffle's seed for the mod (cfg music), 0 when off. Rolled
             # only with the option on, so other seeds roll as before.
-            # Round 191: the mode by name (per_track or every_area); older seeds sent True (per_track).
+            # Round 195: the mode by name (per_track or every_area); older seeds sent True (per_track).
             "music_shuffle": self.options.music_shuffle.current_key,
             "music_seed": self.random.randint(1, 2147483646) if self.options.music_shuffle else 0,
         }

@@ -62,7 +62,7 @@
 -- follows the save slots the linked game is saved to. While any other save is loaded, the mod
 -- grants nothing, reports nothing and leaves the chests vanilla.
 
-local VERSION = "1.1.1"
+local VERSION = "1.1.2"
 local PROTOCOL = 3        -- the bridge protocol; 3 adds DeathLink (deathlink.lua). The apworld's MOD_PROTOCOL is the oldest it takes
 
 local MOD_DIR = (debug.getinfo(1, "S").source:gsub("^@", ""):gsub("\\", "/"):match("^(.*/)Scripts/[^/]+$"))
@@ -2746,8 +2746,8 @@ local function tick()
             -- DeathLink, with the seed's save only.
             state.mark("deathlink")
             if sessionSave() then pcall(state.deathlink.tick) end
-            -- Round 189 (idea 9): the music shuffle, written with the seed's save only and put back
-            -- for any other. Round 191: every tick, so an area entered gets its new roll at once;
+            -- Round 193 (idea 9): the music shuffle, written with the seed's save only and put back
+            -- for any other. Round 195: every tick, so an area entered gets its new roll at once;
             -- music.lua writes the tables only when something changed.
             state.mark("music")
             pcall(state.music.Tick, sessionSave() and true or false)
