@@ -25,6 +25,8 @@ DeathLink is optional (`death_link` in the player options): a party wiped out in
 
 Party skills can be shuffled too (`shuffle_party_skills`, off by default). Each skill a character learns by level becomes a check, sent when they reach that level, and they can only use the skill once its item comes in. Limit Bursts always stay with their character. `party_skill_level_cutoff` (40 by default) leaves skills learned past that level alone, and `party_skill_items` picks one item per skill or one progressive item per character. With `shuffle_party_skills: chaos`, the skills are dealt out among the characters first, so Sakura might learn Rain's Tackle. After a battle, the Level Up window lists what each skill check holds in place of the skill's name.
 
+`music_shuffle` (off by default) shuffles the music: map music among map music, battle music among battle music. `per_track` swaps each track for another, the same one wherever it plays. `every_area` rolls new music each time you enter an area. Only the seed's save is changed.
+
 ## Requirements
 
 - *Final Fantasy Resonance* (Steam, Windows), with the 2026-12-10 update (the game's first patch)

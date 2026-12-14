@@ -44,6 +44,20 @@ The chapter-by-chapter progression (party, vehicles, gates, Visions, Espers) is 
 
 **From a tester (2026-11-26):** with cosmetics or music in the seed, a menu in game to roll them again or change them. The Archipelago page in the main menu (archived ideas 38 and 39) could hold it.
 
+**Round 189 (a contributor, 2026-12-14; mod build 94b12489, apworld build 1c8c5700):** the `music_shuffle` option (off by default, group Cosmetics). The world rolls a seed into slot data (`music_seed`), the client writes `cfg music <seed>`, and `music.lua` remaps each track to another track of its own pool, the same one wherever it plays: map music among map music (`DT_MapData`, row struct `MAP_DATA`), battle music among battle music (`DT_BattleGroup`). Rows with no music are left alone. It writes the seed's save only, checks the tables again every 10 ticks (the game reloads them), and puts the shipped values back for any other save.
+- The field names are still a guess. No usmap or dump was at hand, so the mod finds them itself: any number, name or text field (one struct deep) whose name holds bgm, music, sound, song, track or cue. It logs what it finds once per game start (`music: probe:` lines): the first two rows of each table, every loaded data table with such a field, and the classes, functions and fields named for bgm or music.
+- If the music is not in these tables (a soft reference to a sound asset, say), the probe's names show where a hook on the play call could go instead.
+
+**Round 189 result:** the music did not change; no field was found. The struct a table hands back reads as having no fields on UE4SS v4. The probe named the fields: `MAP_DATA.bgmList` (array of `_MAP_BGM_DATA`), `BATTLE_GROUP_DATA.bgmCueName`, `MAP_BGM_CONTROLLE_DATA.bgmId`, `CPP_MapManager.m_BGMId`, and `CPP_SoundManager.PlayBGM` and `GetCurrentPlayBGMId`.
+
+**Round 190 (mod build f3a75b16):** the struct is taken by name from `/Script/mucha`, and arrays of structs are walked. Inside a music list, a name or text field (a cue name) or a number ending in id is music; flags and conditions are not. The mod logs what the sound manager plays each time it changes. If the tables are written but the music stays, the next step is a pre-hook on `CPP_SoundManager.PlayBGM`.
+
+**Round 190 result:** it works. The music is `MAP_DATA.bgmList[].CueName` (text, with a `Condition` per entry, 56 tracks) and `BATTLE_GROUP_DATA.bgmCueName` (29 tracks). The contributor asked for new music each time an area is entered: going back and forth played the same track each time.
+
+**Round 191 (mod build e2780985, apworld build 86efb454):** `music_shuffle` is a choice now: `off`, `per_track` (round 190's scheme) and `every_area` (a new roll each time an area is entered, from the seed and the count of areas entered). The tables are written only when something changed (round 190's 90 ms pass every 5 s was a stutter).
+**Round 191 result:** passed. New music on each area entered, and no stutter (a new roll costs about 20 ms on arrival).
+- To find out: whether the map pool should leave event cues (`BGM_PP_EVENT_*`) and battle cues found in map rows out, and whether battles should roll on each battle in every_area mode. The tester's in-game menu to roll again (above) would fit here too.
+
 ## 10. Conflicts with other mods
 
 **Idea:** know where this mod can clash with others, say so to the player, and avoid the clashes we can.

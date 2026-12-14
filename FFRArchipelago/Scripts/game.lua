@@ -556,6 +556,7 @@ local function TableFamily(root)
     visit(root)
     return family
 end
+G.TableFamily = TableFamily   -- music.lua
 
 local function RowName(name)
     if type(name) == "string" then return name end
@@ -768,6 +769,8 @@ local function Show(v)
     return tostring(v)
 end
 
+G.Show = Show   -- music.lua
+
 -- Writes every field of a struct value, nested structs `depth` levels down, through `out`.
 local function DumpStruct(struct, value, indent, depth, out)
     pcall(function()
@@ -787,6 +790,7 @@ local function DumpStruct(struct, value, indent, depth, out)
         end)
     end)
 end
+G.DumpStruct = DumpStruct   -- music.lua
 
 -- -------------------------------------------------------------------------------------------
 -- Save snapshot, for finding out what a stretch of play changes (the prologue, say)
@@ -1001,6 +1005,7 @@ local function FunctionLines(cls, label, out)
     end)
     return n
 end
+G.FunctionLines = FunctionLines   -- music.lua
 
 -- Returns hookable native RegisterHook paths for a /Script/mucha class (used by ffrap_bossfight watch),
 -- skipping frequent getters/checks, delegates, and non-native functions (FUNC_Native = 0x400).
@@ -3335,6 +3340,8 @@ local function ObjText(v)
     return tostring(v)
 end
 
+G.ObjText = ObjText   -- music.lua
+
 -- Sets JoinStatus = 0 and marks the unit usable without adding spare gear. Returns status string.
 function G.FinishJoin(id)
     local how = G.SetJoinStatus(id, 0)
@@ -3506,6 +3513,7 @@ end
 -- The talk event table, the battle group table, and the two kinds of talk row (ETalkEventType).
 local SHOP_TABLE = "/Game/Datatable/Event/TalkEvent/CDT_TalkEventData_Prod.CDT_TalkEventData_Prod"
 local BATTLE_GROUP_TABLE = "/Game/Datatable/Encount/DT_BattleGroup.DT_BattleGroup"
+G.BATTLE_GROUP_TABLE = BATTLE_GROUP_TABLE   -- music.lua
 local EVENT_SEQUENCE, EVENT_BLUEPRINT = 0, 1
 
 -- The 16 sanctum crystals (data/crystals.tsv). Short-circuits Int_LegendEV_NN_01 / _01_Short
@@ -9350,6 +9358,7 @@ local function MapDataTables()
     end
     return out
 end
+G.MapDataTables = MapDataTables   -- music.lua
 
 -- Round 154 (the user): Leviathan's fight in Lake Dorr was black. A battle stage whose
 -- isLoadLevelInstance is false is streamed in by the map's own level, and Lake Dorr's level has

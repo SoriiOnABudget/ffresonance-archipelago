@@ -456,6 +456,22 @@ Final Fantasy Resonance:
     random-high: 0 # random value weighted towards higher values
     random-range-1-99: 0 # random value between 1 and 99
 
+  #############
+  # Cosmetics #
+  #############
+  music_shuffle:
+    # Shuffles the game's music: map music among map music, and battle music among battle music.
+    # Only your Archipelago save is changed; your own saves keep the game's music.
+    # off: the game's own music.
+    # per_track: each track is swapped for another one, the same one wherever it plays, for the
+    # whole game. The seed picks the swaps.
+    # every_area: new music each time you enter an area, so going back and forth between two places
+    # plays something new each time. The battles in an area share one battle theme, and the next area
+    # rolls again.
+    'off': 50
+    per_track: 0
+    every_area: 0
+
   ###########################
   # Item & Location Options #
   ###########################
