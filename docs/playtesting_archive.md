@@ -2800,6 +2800,20 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 
 **Results (the user, 2026-12-11, mod 0d3c9a47):** passed. Talking to the receptionist, the menu's first battle shows the Archipelago item from the first frame, and every battle after it too. Nothing is left open for v0.34.0.
 
+## Round 190 (a contributor, 2026-12-14: the music shuffle, second try, idea 9; built: mod 1.1.0 build f3a75b16, apworld unchanged, 1c8c5700)
+
+**Built:** the row struct taken by name from `/Script/mucha`, arrays of structs walked, and what the sound manager plays logged when it changes.
+
+**Results (the contributor, 2026-12-14, the round 189 seed):**
+- "It works now." The music changed in game.
+- Found: `bgmList[].CueName` (text) in the 13 map tables, 56 tracks; `bgmCueName` in the battle groups, 29 tracks. Also found `battleFinishTransition.transitionPlayBGM` and `overrideTransitionCueName`, both empty in every row (0 tracks). 1012 values written.
+- `_MAP_BGM_DATA` is `StrProperty Condition, StrProperty CueName`. A map lists more than one cue, each with a condition (the world map has three). Cue names look like `BGM_PP_TOWN_VILLAGE`. The map pool also holds event cues such as `BGM_PP_EVENT_EMERGENCY`, because some map rows list them.
+- `CPP_SoundManager.PlayBGM(CueName: Str, Parameter: PLAY_BGM_PARAMETER)`; `GetCurrentPlayBGMId` is a play handle that counts up with each new track (20, 27, 67, 86 ...), not a track id.
+- Each pass took 90 to 100 ms, every 5 s: a stutter.
+- The contributor's wish: going back and forth between two areas played the same music each time; they would like it to change on each area change.
+
+**What it means:** round 191 adds the `every_area` mode (a new roll each time an area is entered), turns `music_shuffle` into a choice (off, per_track, every_area), and writes the tables only when something changed.
+
 ## Round 189 (a contributor, 2026-12-14: the music shuffle, idea 9; built: mod 1.1.0 build 94b12489, apworld 1c8c5700)
 
 **Built:** the `music_shuffle` option, and `music.lua`, which found the tables' music fields by name and logged a probe once per game start.

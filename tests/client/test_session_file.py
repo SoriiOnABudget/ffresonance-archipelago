@@ -63,11 +63,19 @@ async def main():
     assert items == ["0", "1"], "every item again, from index 0: " + str(items)
 
     assert not any(l.startswith("cfg\tmusic\t") for l in lines), "round 189: no music line without the option"
+    for music, mode in ((True, "track"), ("per_track", "track"), ("every_area", "area")):
+        os.remove(in_path)
+        ctx.slot_data = {"open_world": True, "music_shuffle": music, "music_seed": 4242}
+        ctx.start_session()
+        ctx.write_config(ctx.slot_data)
+        music_lines = open(in_path, encoding="utf-8").read().splitlines()
+        assert "cfg\tmusic\t4242" in music_lines, "round 189: the music seed"
+        assert f"cfg\tmusic_mode\t{mode}" in music_lines, "round 191: the mode; a round 189 seed's True is per_track"
     os.remove(in_path)
-    ctx.slot_data = {"open_world": True, "music_shuffle": True, "music_seed": 4242}
+    ctx.slot_data = {"open_world": True, "music_shuffle": "off", "music_seed": 0}
     ctx.start_session()
     ctx.write_config(ctx.slot_data)
-    assert "cfg\tmusic\t4242" in open(in_path, encoding="utf-8").read().splitlines(), "round 189: the music seed"
+    assert not any(l.startswith("cfg\tmusic") for l in open(in_path, encoding="utf-8").read().splitlines())
 
     # Round 155: espers and shuffle_summons map to cfg espers / cfg esperitems, and no questbosses
     for shuffle_summons in (1, 0):

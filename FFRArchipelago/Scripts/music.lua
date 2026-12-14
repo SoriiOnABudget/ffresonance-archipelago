@@ -1,7 +1,10 @@
 -- music.lua: the music shuffle for FFRArchipelago (IDEAS.md idea 9).
 --
--- Setting, from the seed through the client (ap_in.txt); the last line counts:
---   cfg music <seed>      0: off. Any other number turns the shuffle on and seeds it.
+-- Settings, from the seed through the client (ap_in.txt); the last line of each counts:
+--   cfg music <seed>          0: off. Any other number turns the shuffle on and seeds it.
+--   cfg music_mode <track|area>  track (per_track): one remap for the whole game. area (every_area,
+--                             round 191): a new remap each time the player enters an area, so
+--                             going back and forth gives new music.
 --
 -- The scheme: a per-track remap. Every track a pool uses is given another track of the same pool,
 -- the same one wherever it plays, picked by the seed. Two pools: the maps' music (DT_MapData's rows,
@@ -33,6 +36,9 @@
 local M = {}
 
 M.seed = 0
+M.mode = "track"              -- track: one remap per seed; area: a new roll each time an area is entered
+M.visits = 0                  -- areas entered this game (every_area mode)
+M.rolled = {}                 -- pools whose shuffle was logged
 M.PROBE_ROWS = 3              -- rows of each table whose music is logged in full
 M.MATCH = { "bgm", "music", "song", "track", "cue" }
 M.KINDS = { IntProperty = "int", Int64Property = "int", UInt32Property = "int", ByteProperty = "int",
@@ -63,6 +69,12 @@ end
 
 -- One `cfg` line. Returns true if the key was the music shuffle's.
 function M.config(key, value)
+    if key == "music_mode" then
+        local mode = value == "area" and "area" or "track"
+        if mode ~= M.mode then log("mode " .. (mode == "area" and "every_area" or "per_track")) end
+        M.mode = mode
+        return true
+    end
     if key ~= "music" then return false end
     local seed = math.floor(tonumber(value) or 0)
     if seed ~= M.seed then log(seed ~= 0 and ("shuffle on, seed " .. seed) or "shuffle off") end
@@ -72,8 +84,8 @@ end
 
 -- A new session: its own cfg line follows, or the shuffle is off.
 function M.reset()
-    M.seed = 0
-    remaps = {}
+    M.seed, M.mode, M.visits = 0, "track", 0
+    remaps, M.rolled = {}, {}
 end
 
 function M.status()
@@ -398,9 +410,126 @@ end
 
 -- -------------------------------------------------------------------------------- each tick
 
--- `on`: the seed's own save is loaded. Returns the places written this pass.
+-- Round 191: a full pass read and wrote about 1000 values in 90 to 100 ms, every 5 s: a stutter.
+-- A pass now runs only when something changed: the first time, a table loaded again (its address),
+-- a new roll (every_area mode, on entering an area), the save changing, or every SAFETY_TICKS as a
+-- check. Each pass does one group (map or battle), so a new roll costs two short passes.
+M.SAFETY_TICKS = 120          -- calls between checks with nothing changed (about a minute)
+M.PLAYING_TICKS = 10          -- calls between looks at what the sound manager plays
+
+-- The tables' identities: a table loaded again is a new object at a new address.
+local function TablesKey(tables)
+    local keys = {}
+    for _, dt in ipairs(tables) do
+        local name, addr = "?", nil
+        pcall(function() name = dt:GetFullName() end)
+        pcall(function() addr = dt:GetAddress() end)
+        keys[#keys + 1] = name .. "@" .. tostring(addr)
+    end
+    return table.concat(keys, ",")
+end
+
+-- The seed of the current roll: the seed itself, or in every_area mode one per area entered.
+function M.RollSeed()
+    if M.mode ~= "area" then return M.seed end
+    return (M.seed + M.visits * 7919) % 2147483647
+end
+
+-- Reads and writes one group's music. Returns the places written.
+local function Pass(g, shuffle, rollSeed, fresh, tracks)
+    local changed = 0
+    local tables = M.Tables(g.name)
+    if fresh and M.seed ~= 0 then ShowRows(g, tables, function(text) log("probe: " .. text) end) end
+    -- Pass 1: the shipped value of every place (a value not ours is the game's).
+    local values = {}
+    for _, f in ipairs(g.fields) do values[f.label] = {} end
+    for _, dt in ipairs(tables) do
+        local path = "?"
+        pcall(function() path = dt:GetFullName() end)
+        pcall(function()
+            dt:ForEachRow(function(rowName, row)
+                local rkey = path .. "|" .. G.ObjText(rowName)
+                for _, f in ipairs(g.fields) do
+                    for _, slot in ipairs(M.Slots(row, f)) do
+                        local key = rkey .. "|" .. slot.key
+                        local now = M.Read(slot, f)
+                        if wrote[key] == nil or wrote[key] ~= now then orig[key] = now end
+                        local o = orig[key]
+                        if not M.Silent(f, o) then values[f.label][o] = true end
+                    end
+                end
+            end)
+        end)
+    end
+    -- The remap of each field's pool, kept while its roll and its set of tracks stay the same.
+    local maps = {}
+    for _, f in ipairs(g.fields) do
+        local list = {}
+        for v in pairs(values[f.label]) do list[#list + 1] = v end
+        table.sort(list)
+        local pool = g.name .. "." .. f.label
+        local sig = rollSeed .. ":" .. table.concat(list, ",")
+        if not remaps[pool] or remaps[pool].sig ~= sig then
+            remaps[pool] = { sig = sig, map = M.Remap(rollSeed, pool, list) }
+            if shuffle and not M.rolled[pool] then
+                M.rolled[pool] = true
+                log(string.format("%s: %d tracks shuffled", pool, #list))
+            end
+        end
+        maps[f.label] = remaps[pool].map
+    end
+    -- Pass 2: write the shuffle, or the shipped value back.
+    for _, dt in ipairs(tables) do
+        local path = "?"
+        pcall(function() path = dt:GetFullName() end)
+        pcall(function()
+            dt:ForEachRow(function(rowName, row)
+                local rkey = path .. "|" .. G.ObjText(rowName)
+                local id = g.name == "map" and G.Int(row.ID) or nil
+                for _, f in ipairs(g.fields) do
+                    for _, slot in ipairs(M.Slots(row, f)) do
+                        local key = rkey .. "|" .. slot.key
+                        local o = orig[key]
+                        if o ~= nil then
+                            local want = o
+                            if shuffle and not M.Silent(f, o) then want = maps[f.label][o] or o end
+                            local now = M.Read(slot, f)
+                            if now ~= want then
+                                local okW, err = pcall(M.Write, slot, f, want)
+                                if okW then
+                                    changed = changed + 1
+                                elseif not wrote[key .. "!"] then
+                                    wrote[key .. "!"] = true
+                                    log("write failed, " .. key .. ": " .. tostring(err))
+                                end
+                            end
+                            wrote[key] = want
+                            if id and tracks then
+                                tracks[id] = tracks[id] or {}
+                                local line = string.format("%s %s -> %s", slot.key, tostring(o), tostring(want))
+                                if not tracks[id][line] then
+                                    tracks[id][line] = true
+                                    tracks[id][#tracks[id] + 1] = line
+                                end
+                            end
+                        end
+                    end
+                end
+            end)
+        end)
+    end
+    return changed, TablesKey(tables)
+end
+
+local calls = 0
+local passState = { key = {}, roll = {}, shuffle = {}, at = {} }   -- per group: what its last pass wrote
+local mapTracks = {}          -- map id -> its music lines, from the last map pass
+local loggedMap = nil         -- the map whose music was last logged
+
+-- `on`: the seed's own save is loaded. Called every main tick. Returns the places written.
 function M.Tick(on)
     if not G then return 0 end
+    calls = calls + 1
     local shuffle = on and M.seed ~= 0
     if M.seed ~= 0 and not probed then
         probed = true
@@ -408,9 +537,26 @@ function M.Tick(on)
         if not okProbe then log("probe failed: " .. tostring(err)) end
     end
     if not shuffle and not applied then return 0 end
+    -- An area entered: in every_area mode, a new roll for the areas and battles that come next.
+    local okMap, map = pcall(G.CurrentMap)
+    local arrived = false
+    if okMap and map and map ~= lastMap then
+        arrived = lastMap ~= nil
+        lastMap = map
+        -- What this area plays: the roll made before the player came in.
+        if mapTracks[map] then
+            loggedMap = map
+            log(string.format("map %s: %s", tostring(map), table.concat(mapTracks[map], ", ")))
+        end
+        if arrived and shuffle and M.mode == "area" then
+            M.visits = M.visits + 1
+            log(string.format("area %s entered: new roll %d", tostring(map), M.visits))
+        end
+    end
     local fresh = false
     if groups == nil or not groups.ready then
-        -- A table not loaded yet (the battle groups before a battle) is looked for again next pass;
+        if groups ~= nil and calls % M.PLAYING_TICKS ~= 0 then return 0 end
+        -- A table not loaded yet (the battle groups before a battle) is looked for again later;
         -- the same finding is logged once.
         local lines = {}
         local found = Discover(function(text) lines[#lines + 1] = text end)
@@ -425,100 +571,46 @@ function M.Tick(on)
         groups = found
         groups.ready = ready
     end
-    local changed, tracks = 0, {}
+    -- One group a call: the first that needs a pass.
+    local rollSeed = M.RollSeed()
+    local changed = 0
     for _, g in ipairs(groups) do
         if #g.fields > 0 then
-            local tables = M.Tables(g.name)
-            if fresh and M.seed ~= 0 then ShowRows(g, tables, function(text) log("probe: " .. text) end) end
-            -- Pass 1: the shipped value of every place (a value not ours is the game's).
-            local values = {}
-            for _, f in ipairs(g.fields) do values[f.label] = {} end
-            for _, dt in ipairs(tables) do
-                local path = "?"
-                pcall(function() path = dt:GetFullName() end)
-                pcall(function()
-                    dt:ForEachRow(function(rowName, row)
-                        local rkey = path .. "|" .. G.ObjText(rowName)
-                        for _, f in ipairs(g.fields) do
-                            for _, slot in ipairs(M.Slots(row, f)) do
-                                local key = rkey .. "|" .. slot.key
-                                local now = M.Read(slot, f)
-                                if wrote[key] == nil or wrote[key] ~= now then orig[key] = now end
-                                local o = orig[key]
-                                if not M.Silent(f, o) then values[f.label][o] = true end
-                            end
-                        end
-                    end)
-                end)
+            local n = g.name
+            local stale = passState.roll[n] ~= rollSeed or passState.shuffle[n] ~= shuffle
+                or calls - (passState.at[n] or -M.SAFETY_TICKS) >= M.SAFETY_TICKS
+            if not stale and calls % M.PLAYING_TICKS == 0 then
+                stale = TablesKey(M.Tables(n)) ~= passState.key[n]
             end
-            -- The remap of each field's pool, kept while its set of tracks stays the same.
-            local maps = {}
-            for _, f in ipairs(g.fields) do
-                local list = {}
-                for v in pairs(values[f.label]) do list[#list + 1] = v end
-                table.sort(list)
-                local pool = g.name .. "." .. f.label
-                local sig = M.seed .. ":" .. table.concat(list, ",")
-                if not remaps[pool] or remaps[pool].sig ~= sig then
-                    remaps[pool] = { sig = sig, map = M.Remap(M.seed, pool, list) }
-                    if shuffle then log(string.format("%s: %d tracks shuffled", pool, #list)) end
+            if stale or fresh then
+                local tracks = n == "map" and {} or nil
+                local written, key = Pass(g, shuffle, rollSeed, fresh, tracks)
+                changed = changed + written
+                passState.key[n], passState.roll[n], passState.shuffle[n], passState.at[n] = key, rollSeed, shuffle, calls
+                if tracks then mapTracks = tracks end
+                if written > 0 then
+                    log(string.format("%s: %s %d music values", n, shuffle and "shuffled" or "put back", written))
                 end
-                maps[f.label] = remaps[pool].map
-            end
-            -- Pass 2: write the shuffle, or the shipped value back.
-            for _, dt in ipairs(tables) do
-                local path = "?"
-                pcall(function() path = dt:GetFullName() end)
-                pcall(function()
-                    dt:ForEachRow(function(rowName, row)
-                        local rkey = path .. "|" .. G.ObjText(rowName)
-                        local id = g.name == "map" and G.Int(row.ID) or nil
-                        for _, f in ipairs(g.fields) do
-                            for _, slot in ipairs(M.Slots(row, f)) do
-                                local key = rkey .. "|" .. slot.key
-                                local o = orig[key]
-                                if o ~= nil then
-                                    local want = o
-                                    if shuffle and not M.Silent(f, o) then want = maps[f.label][o] or o end
-                                    local now = M.Read(slot, f)
-                                    if now ~= want then
-                                        local okW, err = pcall(M.Write, slot, f, want)
-                                        if okW then
-                                            changed = changed + 1
-                                        elseif not wrote[key .. "!"] then
-                                            wrote[key .. "!"] = true
-                                            log("write failed, " .. key .. ": " .. tostring(err))
-                                        end
-                                    end
-                                    wrote[key] = want
-                                    if id then
-                                        tracks[id] = tracks[id] or {}
-                                        tracks[id][#tracks[id] + 1] = string.format("%s %s -> %s", slot.key,
-                                            tostring(o), tostring(want))
-                                    end
-                                end
-                            end
-                        end
-                    end)
-                end)
+                if not fresh then break end
             end
         end
     end
-    applied = shuffle
-    if changed > 0 then
-        log(string.format("%s %d music values", shuffle and "shuffled" or "put back", changed))
+    if lastMap and lastMap ~= loggedMap and mapTracks[lastMap] then
+        loggedMap = lastMap
+        log(string.format("map %s: %s", tostring(lastMap), table.concat(mapTracks[lastMap], ", ")))
     end
-    -- Each map the player comes to: what its row says now, for the test log.
-    local okMap, map = pcall(G.CurrentMap)
-    if okMap and map and map ~= lastMap then
-        lastMap = map
-        if tracks[map] then log(string.format("map %s: %s", tostring(map), table.concat(tracks[map], ", "))) end
+    local still = false
+    for _, g in ipairs(groups) do
+        if #g.fields > 0 and passState.shuffle[g.name] ~= shuffle then still = true end
     end
-    -- What the game plays, each time it changes: shows whether the shuffle reached the speakers.
-    local okPlay, playing = pcall(M.Playing)
-    if okPlay and playing ~= lastPlaying then
-        lastPlaying = playing
-        log(string.format("playing %s (map %s)", tostring(playing), tostring(okMap and map or "?")))
+    applied = shuffle or still
+    -- What the game plays (a play handle: it changes with each new track), now and then.
+    if calls % M.PLAYING_TICKS == 0 or arrived or lastPlaying == nil then
+        local okPlay, playing = pcall(M.Playing)
+        if okPlay and playing ~= lastPlaying then
+            lastPlaying = playing
+            log(string.format("playing %s (map %s)", tostring(playing), tostring(okMap and map or "?")))
+        end
     end
     return changed
 end

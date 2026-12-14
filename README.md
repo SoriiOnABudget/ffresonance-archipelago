@@ -23,7 +23,7 @@ To report a bug or send feedback, use the template in the [Playtester guide](doc
 
 DeathLink is optional (`death_link` in the player options): a party wiped out in a battle kills the other DeathLink players, and their deaths hit your party in a battle, at once or when your next one starts. `death_link_mode` picks the hit: Execution (you lose the battle), Doom, or a loss of a share of max HP on the next enemy's turn (`death_link_hp_loss`). The skill shows as "DeathLink: <name>" in battle. A battle lost to a DeathLink has no Retry: you load a save.
 
-`music_shuffle` (off by default) swaps each music track for another, the same one wherever it plays: map music among map music, battle music among battle music. A map's new music starts the next time you enter it, and only the seed's save is changed.
+`music_shuffle` (off by default) shuffles the music: map music among map music, battle music among battle music. `per_track` swaps each track for another, the same one wherever it plays. `every_area` rolls new music each time you enter an area. Only the seed's save is changed.
 
 ## Requirements
 

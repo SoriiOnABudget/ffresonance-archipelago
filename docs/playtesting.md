@@ -8,18 +8,17 @@ Install: copy `Scripts`. The apworld changed only in the option text (build `c3f
 
 ## Open
 
-### Round 190: music shuffle, second try (idea 9)
+### Round 191: music shuffle, new music on each area (idea 9)
 
-Builds: mod build `f3a75b16`, apworld build `1c8c5700` (unchanged since round 189, so the round 189 seed still works).
+Builds: mod build `e2780985`, apworld build `86efb454`.
 
-Install: copy `Scripts`. Keep the seed from round 189, or make a new one with `music_shuffle: true`. Send the `[FFRAP]` lines of `UE4SS.log`; the shuffle's lines start with `music:`.
+Install: copy `Scripts` and the apworld. Generate a new seed with `music_shuffle: every_area` (the option is now a choice: `off`, `per_track` or `every_area`; `true` still means `per_track`). Send the `[FFRAP]` lines of `UE4SS.log`; the shuffle's lines start with `music:`.
 
-- [ ] The log shows `version 1.1.0 (build f3a75b16)` and `music: shuffle on, seed <n>`.
-- [ ] The log has `music: map: 13 tables, row struct MAP_DATA, music fields: ...` with at least one field (round 189 found none), and the same for `battle:`.
-- [ ] It says `shuffled N music values`, and `music: probe:` lines show the structs, the sound manager's BGM functions and the first rows' music.
-- [ ] Walk into a town, a dungeon and the world map. Is the music different from the usual? The log's `music: playing <id> (map <id>)` lines name what plays each time it changes.
-- [ ] Fight a few battles, a boss too. Is the battle music different?
+- [ ] The log shows `version 1.1.0 (build e2780985)`, `music: mode every_area` and `music: shuffle on, seed <n>`.
+- [ ] Walk between two areas a few times (a town and the world map). Each time you come in, the log says `music: area <id> entered: new roll <n>`. Does the music change each time?
+- [ ] Battles: do they get a new theme after you change areas?
+- [ ] Is the stutter gone? Round 190 had a short hitch every 5 s (`perf: a tick took ... music ...`). Now a pass should only run when you enter an area.
 - [ ] Load a save of your own (not the seed's): the log says `put back`, and the music is the game's own after the next map change.
-- [ ] Any crash: send `ap_trace.txt` and the crash folder.
+- [ ] Optional: a `per_track` seed still keeps one swap for the whole game.
 
 **Dirnado start** is a known issue for now (idea 72): save, then load that save, and battles come.

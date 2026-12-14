@@ -44,7 +44,9 @@ function Array(items)
     return setmetatable(a, { __index = { GetArrayNum = function(self) return #self end } })
 end
 local function Table(full, structName, rows)
-    local dt = { rows = rows }
+    tableCount = (tableCount or 0) + 1
+    local dt = { rows = rows, addr = tableCount }
+    function dt:GetAddress() return self.addr end
     function dt:GetFullName() return "DataTable " .. full end
     -- Round 189: the struct the table hands back reads as having no fields.
     function dt:GetRowStruct() return Struct(structName, {}) end
@@ -123,6 +125,7 @@ G = {
 }
 logged = {}
 M = require("music")
+M.PLAYING_TICKS = 1   -- look at the tables and what plays on every call
 M.setup({ G = G, log = function(t) logged[#logged + 1] = t end })
 
 function cuesOf(t)
@@ -230,13 +233,21 @@ L.execute("makeTables()")
 assert cues(L) == before
 assert L.eval("M.Tick(true)") > 0
 assert cues(L) == shuffled, "the same shuffle after a reload"
+assert L.eval("M.Tick(true)") > 0, "the battle groups, on the next call"
+assert L.eval("M.Tick(true)") == 0
 
-# ---- another save: the shipped values come back; the seed's save again: shuffled again
+# ---- per_track: entering another area keeps the same music
+L.execute("current = 2004 M.Tick(true)")
+assert cues(L) == shuffled and not has(L, "new roll"), "per_track: one remap for the whole game"
+assert has(L, "map 2004: bgmList[1].cueName Town_A -> "), "an area entered logs its music"
+
+# ---- another save: the shipped values come back, one group a call; the seed's save again: shuffled
+assert L.eval("M.Tick(false)") > 0
 assert L.eval("M.Tick(false)") > 0
 assert cues(L) == before and group_cues(L) == before_groups
 assert has(L, "put back")
 assert L.eval("M.Tick(false)") == 0, "nothing more to put back"
-L.execute("M.Tick(true)")
+L.execute("M.Tick(true) M.Tick(true)")
 assert cues(L) == shuffled
 
 # ---- a new session without a music line: off, and put back
@@ -253,3 +264,26 @@ assert sum("battle: 0 tables" in x for x in L.eval("logged").values()) == 1, "a 
 L.execute("GROUPS = saved M.Tick(true)")
 assert has(L, "battle: 1 tables, row struct BATTLE_GROUP_DATA, music fields: bgmCueName (name)"), "found once loaded"
 print("late table ok")
+
+# ---- every_area (round 191): each area entered rolls again; the same seed rolls the same way
+L = runtime()
+L.execute('M.config("music_mode", "area") M.config("music", "4242") M.Tick(true) M.Tick(true)')
+assert has(L, "mode every_area")
+first = cues(L)
+rolls = [first]
+for n, area in enumerate([2004, 2003, 2004, 2003, 2004], start=1):
+    L.execute(f"current = {area} M.Tick(true) M.Tick(true)")
+    assert has(L, f"area {area} entered: new roll {n}")
+    rolls.append(cues(L))
+assert len({tuple(r) for r in rolls}) > 3, "going back and forth plays new music: " + str(rolls)
+for r in rolls:
+    assert r[4] == "" and r[5] == "None", "rows with no music stay silent"
+L2 = runtime()
+L2.execute('M.config("music_mode", "area") M.config("music", "4242") M.Tick(true) M.Tick(true)')
+L2.execute("current = 2004 M.Tick(true) M.Tick(true)")
+assert cues(L2) == rolls[1], "the same seed and area count give the same roll"
+L.execute('M.Tick(true)')
+assert L.eval("M.Tick(true)") == 0, "no pass while nothing changed"
+L.execute('M.reset()')
+assert L.eval("M.mode") == "track" and L.eval("M.visits") == 0, "a new session starts per_track, at roll 0"
+print("every_area ok")

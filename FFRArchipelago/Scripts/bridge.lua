@@ -37,6 +37,7 @@
 --     cfg checks <done> <total>                   the slot's locations checked, for the Archipelago page
 --     cfg deathlink <0|1>                         DeathLink on or off (the last line counts)
 --     cfg music <seed>                            the music shuffle's seed (music.lua, round 189); none or 0: off
+--     cfg music_mode <track|area>                 per_track, or every_area: a new roll each area entered (round 191)
 --     scout <base64>                              what a location holds: key, item, player, flags, own
 --
 --   ap_alive.txt  client -> game, rewritten every few seconds while the client is connected to its slot
