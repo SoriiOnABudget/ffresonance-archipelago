@@ -14,7 +14,7 @@ Claude Code (Anthropic), using Claude Opus models, in the Claude desktop app.
 - The UE4SS Lua mod: every file in `FFRArchipelago/Scripts`.
 - The Archipelago world and client: everything in `apworld/ff_resonance`, including its tests and docs.
 - The tools in `tools/`: among them the fake server, the data generators, the apworld builder, the release packager, the data explorer page (`docs/explorer.html`), and the game data dump (`tools/dump_game`, built on the CUE4Parse library, and `tools/gen_from_dump.py`).
-- Most of the text in `README.md`, `IDEAS.md` and the files in `docs/` (the design docs, the test plans and their archive, and the release notes in `docs/releases/`), with notes from me reworded and checked against the game data.
+- Most of the text in `README.md`, `IDEAS.md` and the files in `docs/` (the design docs, the test plans and their archive), and the GitHub release notes, with notes from me reworded and checked against the game data.
 - Research: reading the installed mods (FFR Modding Tools / FFRSLib, FFRS_QoL) and FFR-Randomizer to find out which engine calls and data tables to use.
 
 **Done by me:**

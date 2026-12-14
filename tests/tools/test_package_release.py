@@ -35,6 +35,22 @@ assert manifest["build"] == release["world_build"] and manifest["world_version"]
 assert release["mod"] == package_release.mod_version()
 print("package release:", release, "ok")
 
+# Packaging again keeps the release notes written beside the files (decided 2026-12-14: the notes
+# moved out of docs/releases into the release folder).
+NOTES_TEXT = "## GitHub Release Notes\n"
+dist, real_dist, real_uncommitted = Path(tempfile.mkdtemp(prefix="ffrap_dist_")), package_release.build_apworld.DIST, package_release.uncommitted
+package_release.build_apworld.DIST, package_release.uncommitted = dist, lambda: []
+try:
+    folder = dist / "release" / f"v{package_release.world_version()}"
+    folder.mkdir(parents=True)
+    (folder / package_release.NOTES_NAME).write_text(NOTES_TEXT, encoding="utf-8")
+    assert package_release.main() == 0
+    assert (folder / package_release.NOTES_NAME).read_text(encoding="utf-8") == NOTES_TEXT, "the notes are kept"
+    assert (folder / "FFRArchipelago.zip").exists()
+finally:
+    package_release.build_apworld.DIST, package_release.uncommitted = real_dist, real_uncommitted
+print("notes kept on packaging again: ok")
+
 # --check compares a tag's files with the checkout's. v0.32.0 was packaged from c9588fc, but its tag
 # landed on ed5c027, three commits earlier with other mod files. aa3e24c changed only docs.
 V0320_PACKAGED, V0320_TAGGED, ROUND_123_FIX, ROUND_123_DOCS = "c9588fc", "ed5c027", "8e57375", "aa3e24c"

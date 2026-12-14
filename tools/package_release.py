@@ -7,6 +7,9 @@
 - ff_resonance.apworld: built by tools/build_apworld.py.
 - Final Fantasy Resonance.yaml: the template player yaml.
 
+The folder also holds the release's notes (release_notes.md), written after packaging; packaging
+again keeps them.
+
 It stops when the shipped files (FFRArchipelago/ and apworld/) have changes that are not committed,
 so every release is a commit. It prints the versions, the builds and the release's title, and the
 commands that push the commit and tag it.
@@ -29,7 +32,8 @@ import build_apworld
 ROOT = build_apworld.ROOT
 MOD = ROOT / "FFRArchipelago"
 TEMPLATE = ROOT / "apworld" / "Final Fantasy Resonance.yaml"
-NOTES = ROOT / "docs" / "releases"
+# The release notes live beside the files they describe, out of the repository (decided 2026-12-14).
+NOTES_NAME = "release_notes.md"
 MOD_SCRIPTS = ("main.lua", "game.lua", "bridge.lua", "field_items.lua", "quests.lua", "gifts.lua", "cards.lua", "shops.lua",
                "deathlink.lua", "skills.lua")   # B.SCRIPTS in bridge.lua
 
@@ -113,13 +117,12 @@ def main() -> int:
         return 1
     world = world_version()
     out = build_apworld.DIST / "release" / f"v{world}"
-    if out.exists():
-        shutil.rmtree(out)
+    # Only the shipped files are written again: the folder also keeps the release notes.
     release = package(out)
     print(f"Release v{release['world']} (apworld {release['world']}, mod {release['mod']}) -> {out}")
     print(f"  apworld build {release['world_build']}, mod build {release['mod_build']}")
-    if not (NOTES / f"v{world}.md").exists():
-        print(f"  no release notes yet: docs/releases/v{world}.md")
+    if not (out / NOTES_NAME).exists():
+        print(f"  no release notes yet: {out / NOTES_NAME}")
     # The template comes from the Launcher's "Generate Template Options", which writes the world's
     # version into its requires block; an older one means it was not made again for this release.
     if f"Final Fantasy Resonance: {world} " not in TEMPLATE.read_text(encoding="utf-8-sig"):
