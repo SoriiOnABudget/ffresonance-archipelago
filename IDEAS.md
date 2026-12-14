@@ -59,6 +59,7 @@ The chapter-by-chapter progression (party, vehicles, gates, Visions, Espers) is 
 **Merged (2026-12-14):** PR #2 merged into `main` for 1.1.2. Its rounds were numbered 189 to 191 on the PR's branch, the same numbers as the party skills rounds on `main`, so they are 193 to 195 here.
 
 **Round 196 (mod 1.1.2 build f19e2e31, apworld 1.1.2 build 3f837b4a):** `music.lua` cut from 618 lines to about 290. The two fields are written by name (both `StrProperty`, from the dump), so the field search by name, the struct lookup in `/Script/mucha`, the start-up probe and the "playing" log (a play handle, not a track) are gone, with `G.Show`, `G.DumpStruct` and `G.FunctionLines` in `game.lua`. Same behavior: the same pools, both modes, and the same pass rules. One change: a pool's roll is seeded from its name (`map`, `battle`), not its field label, so a seed rolls other tracks than round 195's build did.
+**Round 196 result:** passed, both modes, on UE4SS v3.0.1 and v4.0.0, with party skills in the same seed. Ships in 1.1.2. Left: the menu to roll again and the event cues question (above).
 
 ## 10. Conflicts with other mods
 

@@ -2800,6 +2800,19 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 
 **Results (the user, 2026-12-11, mod 0d3c9a47):** passed. Talking to the receptionist, the menu's first battle shows the Archipelago item from the first frame, and every battle after it too. Nothing is left open for v0.34.0.
 
+## Round 196 (the user, 2026-12-14: the music shuffle merged and cut down, idea 9; built: mod 1.1.2 build f19e2e31, apworld build 3f837b4a)
+
+All passed, ticked on the checklist:
+- The log showed both builds.
+- `per_track`: map and battle pools shuffled, no `write failed` lines; a track played the same new track wherever it played, and battles only got battle themes.
+- `every_area`: a new roll on each area, new music going back and forth, no stutter.
+- One of the user's own saves got the game's music back, and the seed's save got the shuffle back.
+- `off`: no `music:` lines.
+- UE4SS v3.0.1: the per_track checks passed too.
+- Party skills in the same seed: level-ups sent their checks, and the Level Up window showed the scouted rewards.
+
+**What it means:** the music shuffle ships in 1.1.2. Still open in idea 9: the in-game menu to roll again, and whether event cues stay in the map pool.
+
 ## Round 195 (a contributor, 2026-12-14: music_shuffle every_area, idea 9; built: mod 1.1.0 build e2780985, apworld 86efb454)
 
 **Built:** `music_shuffle` as a choice (off, per_track, every_area), a new roll each area entered in every_area mode, and table writes only when something changed.
