@@ -55,6 +55,7 @@ The chapter-by-chapter progression (party, vehicles, gates, Visions, Espers) is 
 **Round 190 result:** it works. The music is `MAP_DATA.bgmList[].CueName` (text, with a `Condition` per entry, 56 tracks) and `BATTLE_GROUP_DATA.bgmCueName` (29 tracks). The contributor asked for new music each time an area is entered: going back and forth played the same track each time.
 
 **Round 191 (mod build e2780985, apworld build 86efb454):** `music_shuffle` is a choice now: `off`, `per_track` (round 190's scheme) and `every_area` (a new roll each time an area is entered, from the seed and the count of areas entered). The tables are written only when something changed (round 190's 90 ms pass every 5 s was a stutter).
+**Round 191 result:** passed. New music on each area entered, and no stutter (a new roll costs about 20 ms on arrival).
 - To find out: whether the map pool should leave event cues (`BGM_PP_EVENT_*`) and battle cues found in map rows out, and whether battles should roll on each battle in every_area mode. The tester's in-game menu to roll again (above) would fit here too.
 
 ## 10. Conflicts with other mods

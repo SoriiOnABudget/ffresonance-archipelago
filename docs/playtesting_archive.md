@@ -2800,6 +2800,16 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 
 **Results (the user, 2026-12-11, mod 0d3c9a47):** passed. Talking to the receptionist, the menu's first battle shows the Archipelago item from the first frame, and every battle after it too. Nothing is left open for v0.34.0.
 
+## Round 191 (a contributor, 2026-12-14: music_shuffle every_area, idea 9; built: mod 1.1.0 build e2780985, apworld 86efb454)
+
+**Built:** `music_shuffle` as a choice (off, per_track, every_area), a new roll each area entered in every_area mode, and table writes only when something changed.
+
+**Results (the contributor, 2026-12-14, a new every_area seed):**
+- "It works! No stutter either." The log shows `mode every_area`, then `area 2110 entered: new roll 1`, `area 1000 ... roll 2`, `area 2102 ... roll 3`, `area 1000 ... roll 4`, and the music changed each time.
+- The first pass, after loading, took 115 ms once. A new roll's passes took 20 to 22 ms, on entering an area only.
+
+**What it means:** the music shuffle is done (idea 9). Left for later: the in-game menu to roll again, and whether event and battle cues found in map rows should stay in the map pool.
+
 ## Round 190 (a contributor, 2026-12-14: the music shuffle, second try, idea 9; built: mod 1.1.0 build f3a75b16, apworld unchanged, 1c8c5700)
 
 **Built:** the row struct taken by name from `/Script/mucha`, arrays of structs walked, and what the sound manager plays logged when it changes.
