@@ -2800,6 +2800,15 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 
 **Results (the user, 2026-12-11, mod 0d3c9a47):** passed. Talking to the receptionist, the menu's first battle shows the Archipelago item from the first frame, and every battle after it too. Nothing is left open for v0.34.0.
 
+## Round 192 (the user, 2026-12-14: the Level Up colors and the rest of chaos mode, idea 28; built: mod 1.1.1 build 6271b384, apworld build cba5b5a0)
+
+All passed. The log showed both builds.
+
+- `level up: hooks registered` came once in the session, through map loads and battles.
+- The Level Up window's rows were colored as soon as the list showed, and leaving the window at once left no stutter on the field. Each window logged one list line and one "scouted rows, coloured in ms" line.
+- Chaos with `party_skill_items: progressive`: each Progressive skill taught the skill dealt to that member's next slot.
+- Universal Tracker: the skill locations' logic looked right ("Seems right from what I can tell").
+
 ## Round 191 (the user, 2026-12-14: scouted rewards in the Level Up window, chaos party skills, idea 28; built: mod 1.1.1 build a1e641b6, apworld build cba5b5a0)
 
 Mostly passed. The log showed both builds. The rest of the chaos checks (progressive items, Universal Tracker) carry over to round 192.

@@ -18,7 +18,7 @@ Planned 2026-12-11 with the user. The two do not touch each other, so they can b
 
 **DeathLink (41): done, released in v1.1.0 (tester, 2026-12-14).** A contributor's PR #1 with the game's own kill: Execution, Doom, or Knockdown on the next enemy's own turn (`death_link_mode`), the "DeathLink: <name>" banner, and Retry greyed out after a DeathLink loss (rounds 172 to 188). Before the stable 1.1: trim the `ffrap_dlprobe` probes. Now in [docs/ideas_archive.md](ideas_archive.md).
 
-**Party skills, vanilla (28, step 1): passed in rounds 189 and 190; round 191 shows scouted rewards in the Level Up window (1.1.1).** Each skill's level is a location, and the skill is an item. Decided with the user (2026-12-11): Limit Bursts stay with their member and are never shuffled; a yaml option sets a level cutoff (skills past it are learned as in the base game); a yaml option picks one item per skill or progressive skills. The logic work: level locations by tier, and boss capabilities counted from skill items, with a healing guarantee like `early_healing_vision`.
+**Party skills, vanilla and chaos (28, steps 1 and 2): passed in rounds 189 to 192, with scouted rewards in the Level Up window; shipped in v1.1.1 (tester).** Each skill's level is a location, and the skill is an item. Decided with the user (2026-12-11): Limit Bursts stay with their member and are never shuffled; a yaml option sets a level cutoff (skills past it are learned as in the base game); a yaml option picks one item per skill or progressive skills. The logic work: level locations by tier, and boss capabilities counted from skill items, with a healing guarantee like `early_healing_vision`.
 
 ### 2. Traps (20)
 
@@ -26,7 +26,7 @@ On DeathLink's held queue (round 180), or the same battle-start hook. Bad Breath
 
 ### 3. The rest of shuffled skills (28)
 
-In this order: chaos mode (built in round 191: every shuffled skill is dealt over the members' level slots, since round 190's probe showed member-tied skills work on anyone; IDEAS.md idea 28), Vision awakening levels, then synchro Master Skills.
+Chaos mode is done (rounds 191 and 192, v1.1.1: every shuffled skill is dealt over the members' level slots). Next, in this order: Vision awakening levels, then synchro Master Skills (IDEAS.md idea 28).
 
 ### 4. More locations and pool options
 

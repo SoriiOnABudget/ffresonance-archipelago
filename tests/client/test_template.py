@@ -57,6 +57,10 @@ for name in sorted(visible & set(template)):
         check(f"{name} is its default (random)", value == "random")
         continue
     check(f"{name} is its default", value is not None and option.from_any(value).value == option.from_any(option.default).value)
+    # Round 192: chaos was added to shuffle_party_skills, and the template still listed only off and vanilla.
+    if hasattr(option, "name_lookup") and isinstance(template[name], dict):
+        missing = {option.name_lookup[v] for v in option.name_lookup} - {str(k) for k in template[name]}
+        check(f"{name} lists every choice: " + ", ".join(sorted(missing)), not missing)
 
 print("failures:", failures)
 sys.exit(1 if failures else 0)
