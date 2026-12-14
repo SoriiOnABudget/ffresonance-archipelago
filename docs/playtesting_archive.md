@@ -2800,6 +2800,17 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 
 **Results (the user, 2026-12-11, mod 0d3c9a47):** passed. Talking to the receptionist, the menu's first battle shows the Archipelago item from the first frame, and every battle after it too. Nothing is left open for v0.34.0.
 
+## Round 184 (the user, 2026-12-14: casts whose damage stays, Dirnado's encounter state, idea 41; built: mod 1.1.0 build d420aa21, apworld unchanged, c422c9ff)
+
+**Built:** the field HP write after Knockdown is gone (the hit and the rise are still logged); `ffrap_encounters` also reads each walker's encounter threshold and ratio, the map manager's encounter spot and the encounter sensor. The HP tests used `ffrap_dlprobe call`.
+
+**Results (the user, 2026-12-14, one log, two new games at the foot of Dirnado):**
+- Build d420aa21 in the log.
+- **No cast keeps its damage.** Missile with `ActivateSkill(500740, unit1, true, true)`: came back. Knockdown with `true, false`: came back. Knockdown with `false, false`: landed at once and came back. `SetCounterSkillId(571040, ...)` returned and no counter came ("couldn't get this one to work"). So it is not the flags or the skill: damage from a skill the mod makes an enemy cast is put back by the battle, while a death (Execution) or a status (Doom) stays.
+- **Dirnado: the new fields are the same on both sides.** Before the map change: `124 encounter boxes, marked as the player's [3101 3102], holding the player [3101 3102]`, walker threshold 1.67, ratio 1.0, manager encounter spot 0, 0, 0, two sensors (one shown, map and move true). After Dirnado (2060) and back: `28 encounter boxes`, and every other field the same. In the first new game battles came after the map change, as before. The box count is still the one difference.
+
+**What it means:** hp_loss can't be a cast. What the battle does respect is the field HP at the start of a battle (round 183's Retry started at the written field HP), so the HP loss can go on the field HP between battles. That's a design change for the user to decide. On Dirnado, round 185 reads the two last things a map change can reset that the report doesn't cover: the rate overwrite boxes holding the player (Adrastea's has ratio 0 and no condition) and the world map regions holding the player (the new game spawns in Grandshelt's region 1000 before the mod moves the player into Dirnado's 4000), plus the player's last arrival (`m_TransitionData`).
+
 ## Round 183 (the user, 2026-12-12: Retry switched off, the HP loss pinned, the Dirnado start's battles, idea 41; built: mod 1.1.0 build ed2ba987, apworld unchanged, c422c9ff)
 
 **Built:** Retry's row also gets `Type` None while a DeathLink's battle lasts; in the hp mode each member still up after the hit gets that HP written as its field HP (`SetPlayableUnitHitPoint`); `ffrap_encounters` names the encounter boxes holding the player and those marked as the player's, and `overlap` marks them.

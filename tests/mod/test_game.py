@@ -2307,7 +2307,8 @@ print("settings: ok")
 
 # Round 183: a Dirnado start with no battles. The report names the encounter boxes holding the
 # player by their bounds and those marked as the player's; `overlap` marks the ones holding it.
-# Round 184 adds each walker's threshold and ratio.
+# Round 184 adds each walker's threshold and ratio; round 185 the rate boxes and world map regions
+# holding the player, and the player's last arrival.
 DIRNADO_START = (13190, 3210, -12)
 L.execute(f"""
 local function live(o, path)
@@ -2324,19 +2325,32 @@ local function encBox(id, x, y, ex, ey, overlap)
 end
 encBoxes = {{ encBox(3101, 13633, 3472, 1280, 1600, false), encBox(3102, 14270, 4396, 2240, 1600, false),
              encBox(3301, 14412, 1808, 960, 1280, false) }}
-encStore = live({{ m_EncountCollisionList = {{ ForEach = function(_, f)
-  for i, b in ipairs(encBoxes) do f(i, {{ get = function() return b end }}) end end }}, m_MapEncountPileList = {{}} }}, "/Engine/Transient.Storage")
+local function each(list) return {{ ForEach = function(_, f) for i, b in ipairs(list) do f(i, {{ get = function() return b end }}) end end }} end
+local adrRate = live({{ m_pBoxComponent = encBox(0, -21027, 18838, 2560, 3520).m_pRootShapeComponent, m_OverwriteEncountRatio = 0.0,
+                       m_IsResetEncountDistance = true, m_FlagCondition = "" }}, "/Game/Map/Wld/GD/Wld_11Adr_GD.Rate")
+encStore = live({{ m_EncountCollisionList = each(encBoxes), m_MapEncountPileList = {{}}, m_EncountOVerwriteBoxList = each({{ adrRate }}) }},
+                "/Engine/Transient.Storage")
+encRegions = {{ live({{ m_Id = 1000, m_pBoxComponent = encBox(0, 14887, 20909, 5000, 4000).m_pRootShapeComponent }}, "/Game/Map/Wld/GD/Wld_GD.R0"),
+               live({{ m_Id = 4000, m_pBoxComponent = encBox(0, 18501, 1159, 7000, 5800).m_pRootShapeComponent }}, "/Game/Map/Wld/GD/Wld_GD.R4") }}
 encPrev = {{ FindAllOf, G.PlayerPose, StaticFindObject }}
-function FindAllOf(c) if c == "CPP_MapEncountStorage" then return {{ encStore }} end return encPrev[1](c) end
+function FindAllOf(c)
+  if c == "CPP_MapEncountStorage" then return {{ encStore }} end
+  if c == "CPP_MapRegion" then return encRegions end
+  return encPrev[1](c)
+end
 function StaticFindObject(p)
   for _, b in ipairs(encBoxes) do if p == "/Game/Map/Wld/GD/Wld_04Dir_GD.Box" .. b.m_Id then return b end end
   return encPrev[3](p)
 end
-G.PlayerPose = function() return {{ x = {DIRNADO_START[0]}, y = {DIRNADO_START[1]}, z = {DIRNADO_START[2]}, pawn = live({{}}, "/Game/Map.Chocobo") }} end
+G.PlayerPose = function() return {{ x = {DIRNADO_START[0]}, y = {DIRNADO_START[1]}, z = {DIRNADO_START[2]}, pawn = live({{ m_TransitionData = {{ mapId = 1000, pointId = 0, oldMapId = 10040 }} }}, "/Game/Map.Chocobo") }} end
 """)
 assert "3 encounter boxes, marked as the player's [], holding the player [3101 3102]" in L.eval("G.EncounterReport()")
 L.execute("walker.m_OverwriteEncountRatio = 1.0")
 assert "threshold 1234 ratio 1.0" in L.eval("G.EncounterReport()"), "round 184: the walker's encounter fields"
+report = L.eval("G.EncounterReport()")
+assert "1 rate boxes, holding the player []" in report, report
+assert "2 regions, holding the player [4000]" in report, report
+assert "arrived by map 1000 point 0 from 10040" in report, report
 assert list(L.eval("G.EncountMarkOverlaps()").values()) == [3101, 3102]
 assert L.eval("encBoxes[3].m_IsOverlap") is False, "a box away from the player is left alone"
 assert "marked as the player's [3101 3102], holding the player [3101 3102]" in L.eval("G.EncounterReport()")

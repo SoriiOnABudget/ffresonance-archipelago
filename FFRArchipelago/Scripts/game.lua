@@ -9166,6 +9166,40 @@ function G.EncounterReport()
         end
         parts[#parts + 1] = string.format("%d encounter boxes, marked as the player's [%s], holding the player [%s]",
             #boxes, table.concat(flagged, " "), table.concat(holding, " "))
+        -- Round 185: round 184 read the same walker, manager and sensor before and after the map
+        -- change. The rate overwrite boxes and the world map's regions holding the player, and the
+        -- player's last arrival, are what is left to compare.
+        local okS, stores = pcall(FindAllOf, "CPP_MapEncountStorage")
+        for _, store in ipairs(okS and stores or {}) do
+            if Alive(store) then
+                pcall(function()
+                    local total, held = 0, {}
+                    store.m_EncountOVerwriteBoxList:ForEach(function(_, e)
+                        local o = e:get()
+                        if not Alive(o) then return end
+                        total = total + 1
+                        if G.ShapeHolds(o.m_pBoxComponent, pose) then
+                            held[#held + 1] = string.format("ratio %s reset %s if '%s'", tostring(o.m_OverwriteEncountRatio),
+                                tostring(o.m_IsResetEncountDistance), tostring(o.m_FlagCondition))
+                        end
+                    end)
+                    parts[#parts + 1] = string.format("%d rate boxes, holding the player [%s]", total, table.concat(held, ", "))
+                end)
+            end
+        end
+        local regions = {}
+        local okR, all = pcall(FindAllOf, "CPP_MapRegion")
+        for _, r in ipairs(okR and all or {}) do
+            if Alive(r) and not G.IsTemplate(r) and G.ShapeHolds(r.m_pBoxComponent, pose) then
+                pcall(function() regions[#regions + 1] = Int(r.m_Id) end)
+            end
+        end
+        parts[#parts + 1] = string.format("%d regions, holding the player [%s]", okR and all and #all or 0,
+            table.concat(regions, " "))
+        pcall(function()
+            local t = pose.pawn.m_TransitionData
+            parts[#parts + 1] = string.format("arrived by map %d point %d from %d", Int(t.mapId), Int(t.pointId), Int(t.oldMapId))
+        end)
     end
     -- Round 184: round 183's Dirnado start had its boxes marked, and still no battles. What else a
     -- map change resets: each walker's threshold and ratio, the manager's encounter fields, the sensor.
@@ -9203,6 +9237,23 @@ end
 -- and 3102 (Wld_04Dir_GD), and each box keeps m_IsOverlap from its own overlap events. The guess:
 -- the start's move puts the player inside them without the event. Each box of the map's encounter
 -- storage: { id, overlap (m_IsOverlap), holds (the player inside its shape, by bounds), path }.
+-- Whether a box or sphere component holds the point, by its bounds (no rotation).
+function G.ShapeHolds(shape, pose)
+    local holds = false
+    pcall(function()
+        local at = shape:K2_GetComponentLocation()
+        local dx, dy, dz = pose.x - at.X, pose.y - at.Y, pose.z - at.Z
+        if shape.GetScaledBoxExtent then
+            local ext = shape:GetScaledBoxExtent()
+            holds = math.abs(dx) <= ext.X and math.abs(dy) <= ext.Y and math.abs(dz) <= ext.Z
+        else
+            local r = shape:GetScaledSphereRadius()
+            holds = dx * dx + dy * dy + dz * dz <= r * r
+        end
+    end)
+    return holds
+end
+
 function G.EncountCollisions(pose)
     local list = {}
     local ok, stores = pcall(FindAllOf, "CPP_MapEncountStorage")
@@ -9212,20 +9263,8 @@ function G.EncountCollisions(pose)
                 store.m_EncountCollisionList:ForEach(function(_, e)
                     local c = e:get()
                     if not Alive(c) then return end
-                    local b = { id = Int(c.m_Id), overlap = c.m_IsOverlap == true, holds = false, path = G.PathOf(c) }
-                    pcall(function()
-                        local shape = c.m_pRootShapeComponent
-                        local at = shape:K2_GetComponentLocation()
-                        local dx, dy, dz = pose.x - at.X, pose.y - at.Y, pose.z - at.Z
-                        if shape.GetScaledBoxExtent then
-                            local ext = shape:GetScaledBoxExtent()
-                            b.holds = math.abs(dx) <= ext.X and math.abs(dy) <= ext.Y and math.abs(dz) <= ext.Z
-                        else
-                            local r = shape:GetScaledSphereRadius()
-                            b.holds = dx * dx + dy * dy + dz * dz <= r * r
-                        end
-                    end)
-                    list[#list + 1] = b
+                    list[#list + 1] = { id = Int(c.m_Id), overlap = c.m_IsOverlap == true,
+                                        holds = G.ShapeHolds(c.m_pRootShapeComponent, pose), path = G.PathOf(c) }
                 end)
             end)
         end
