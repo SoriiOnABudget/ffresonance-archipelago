@@ -12,6 +12,10 @@ Install: copy `Scripts` (`game.lua` changed). The apworld is the same as round 1
 
 - [ ] The log shows mod build `9e4d18d6`.
 
+**HP loss, the enemy's own turn.** The enemy AIs pick a skill on their turn and then run the one the battle scheduled for them (`GetScheduledSkill`). The mod's casts skip that, which is likely why their damage comes back. These list what can schedule a skill, so a later round can give an enemy Knockdown for its own turn.
+
+- [ ] In a battle, run `ffrap_find Scheduled`, then `ffrap_find Schedule`, and send the log.
+
 **Dirnado start.** Round 184 read the same encounter settings before and after the map change. `ffrap_encounters` now also lists the rate boxes and world map regions holding the player, and the map and point the player last arrived by.
 
 - [ ] New game at the foot of Dirnado. Before entering any town, walk a little and run `ffrap_encounters`.
