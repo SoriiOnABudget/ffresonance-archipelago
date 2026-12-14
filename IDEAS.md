@@ -343,3 +343,11 @@ Along the same lines, I would also want an option for players to start with all 
 **Decided (the user, 2026-12-14):** a known issue for now, with the workaround (save, then load). Fix it after the 1.1 feature work.
 
 **To find out:** what a map load resets that a teleport within the world map does not, and why only Dirnado needs it. One fix to try: reload the map once after a Dirnado start, as a save and load does.
+
+## 73. Alluvion's second fight at Lake Ryusei as a boss location
+
+**Idea (the user, the scratchpad, 2026-12-14):** add the boss fight with Alluvion at Lake Ryusei.
+
+**Known:** this is Alluvion's second fight, 9047 (level 48, tier C), battle event 7110 at story 7040. Her first fight, 9061 in the Water Shrine, has been a location since round 134. Round 134 left 9047 out: her fight plays on arrival in Lake Ryusei (2180, a town), and her row in `docs/bosses.md` says she shares map 3260 (Mt. Reizan) with Ignis (9046), whose fight is already there.
+
+**To find out:** where the mod can start her fight at story 8000 without blocking the town. Options: a zone or door in Lake Ryusei with her sprite (as the other story bosses have), or a second fight on Mt. Reizan next to Ignis's (round 134 part two put several bosses on one map).
