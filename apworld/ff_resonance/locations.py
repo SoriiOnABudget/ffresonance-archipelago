@@ -5,16 +5,16 @@ from typing import TYPE_CHECKING
 from BaseClasses import ItemClassification, Location, LocationProgressType, Region
 from Options import OptionError
 
-from .data import (ADAMANTITE_ITEM, AIRSHIP_AREA, AIRSHIP_ITEM, BOSSES, CHESTS, CONTINENT_UNLOCKS, FORGE, FRAGMENTS,
+from .data import (ADAMANTITE_ITEM, AIRSHIP_AREA, AIRSHIP_ITEM, AWAKENINGS, BOSSES, CHESTS, CONTINENT_UNLOCKS, FORGE, FRAGMENTS,
                    GAIA_HAMMER_ITEM, GIFTS, PARTY_SKILLS, RADAR, RADAR_ITEM, SHIPS, ARENA_BATTLES, SHOPS, SUMMONS,
-                   RADAR_PART_CHESTS, CRYSTALS, FINAL_AREA, ITEMS, OPEN_AREA, SHINIES, SIDE_QUESTS, TABLET_SHINIES,
-                   UNIT_ITEM_BASE)
-from .boss_logic import (PARTY_MEMBERS, TIER_NEEDS, boss_rule, has_airship, party_in_hand, skill_item,
-                         skill_shuffled, skills_by_capability, skills_shuffled)
+                   RADAR_PART_CHESTS, CRYSTALS, FINAL_AREA, ITEMS, MAGICITE_ITEMS, OPEN_AREA, PROGRESSION, SHINIES,
+                   SIDE_QUESTS, TABLET_SHINIES, UNIT_ITEM_BASE)
+from .boss_logic import (PARTY_MEMBERS, TIER_NEEDS, awakening_item, awakening_shuffled, boss_rule, has_airship,
+                         party_in_hand, skill_item, skill_shuffled, skills_by_capability, skills_shuffled)
 
 # Each Arena rank's location, by the fight it is keyed to: its rank.
 ARENA_RANK = {int(b["key"].split(":")[1]): b["arena"] for b in BOSSES if b["kind"] == "arena"}
-from .items import FRAGMENT_NAME, GAME, FFResonanceItem, create_item, progression_ids
+from .items import FRAGMENT_NAME, GAME, STARTER_VISIONS, FFResonanceItem, create_item, progression_ids
 
 if TYPE_CHECKING:
     from .world import FFResonanceWorld
@@ -24,7 +24,8 @@ SKILL_LOCATIONS = [{"key": s["key"], "name": s["location"], "id": s["id"], "regi
                     "area": OPEN_AREA, "open_world": True, "vanilla": s["item"], "skill": s}
                    for s in PARTY_SKILLS if "key" in s]
 ALL_LOCATIONS = (CHESTS + SHINIES + CRYSTALS + TABLET_SHINIES + BOSSES + FRAGMENTS + GIFTS + RADAR
-                 + RADAR_PART_CHESTS + SIDE_QUESTS + FORGE + SHIPS + ARENA_BATTLES + SHOPS + SUMMONS + SKILL_LOCATIONS)
+                 + RADAR_PART_CHESTS + SIDE_QUESTS + FORGE + SHIPS + ARENA_BATTLES + SHOPS + SUMMONS + SKILL_LOCATIONS
+                 + AWAKENINGS)
 # The quests whose reward gives a vision: with visions not shuffled, the quest holds its own.
 QUEST_VISIONS = [loc for loc in SIDE_QUESTS if "vision" in loc]
 LOCATION_NAME_TO_ID: dict[str, int] = {loc["name"]: loc["id"] for loc in ALL_LOCATIONS}
@@ -105,6 +106,35 @@ def chosen_skills(world: FFResonanceWorld) -> list[dict]:
         return []
     members = PARTY_MEMBERS if world.options.shuffle_party_members else world.starting_party
     return [loc for loc in SKILL_LOCATIONS if loc["skill"]["unit"] in members and skill_shuffled(world, loc["skill"])]
+
+
+def awakening_visions(world: FFResonanceWorld) -> list[int]:
+    """The Visions (AP ids) the seed can give: all of them with visions shuffled, else the two the
+    player starts with, the sanctums' (always locations then) and the side quests' when those are on.
+    Sephiroth is none of these."""
+    if world.options.shuffle_visions:
+        return list(PROGRESSION["vision"])
+    visions = set(STARTER_VISIONS)
+    visions |= {loc["vision"] for loc in CRYSTALS}
+    if world.options.include_side_quests:
+        visions |= {loc["vision"] for loc in SIDE_QUESTS if "vision" in loc}
+    return sorted(visions)
+
+
+def chosen_awakenings(world: FFResonanceWorld) -> list[dict]:
+    """Idea 28 (round 198): with awakening shuffled, each awakening 1 to 3 of a Vision the seed gives."""
+    visions = set(world.awakening_order)
+    return [loc for loc in AWAKENINGS if loc["awaken"]["vision"] in visions]
+
+
+def awakening_rule(world: FFResonanceWorld, vision: int, level: int):
+    """The Vision, and the Magicite its awakenings up to `level` cost: one of each tier up to it. The
+    moogle takes the Magicite, so the Vision k-th in the seed's order (world.awakening_order) asks for
+    k of each tier: whichever Visions the player awakens first, k copies always cover k of them."""
+    copies = world.awakening_order.index(vision) + 1
+    names = [ITEMS[vision]["name"]] + [ITEMS[ap_id]["name"] for ap_id in MAGICITE_ITEMS[:level]]
+    player = world.player
+    return lambda state: state.has(names[0], player) and all(state.has(name, player, copies) for name in names[1:])
 
 
 # Round 191 (idea 28, chaos): Witching Hour turns Archwitch Fina into another form, so it stays hers.
@@ -238,6 +268,7 @@ def create_regions_and_locations(world: FFResonanceWorld) -> None:
     if world.options.shuffle_summons:
         chosen += SUMMONS
     chosen += chosen_skills(world)
+    chosen += chosen_awakenings(world)
     excluded = world.options.excluded_regions.value
     in_pool = set(progression_ids(world))
 
@@ -292,6 +323,8 @@ def create_regions_and_locations(world: FFResonanceWorld) -> None:
             rules.append(lambda state, name=ITEMS[loc["weapon"]]["name"]: state.has(name, player))
         if "skill" in loc:
             rules.append(skill_level_rule(world, loc["skill"]["unit"], loc["skill"]["level"]))
+        if "awaken" in loc:
+            rules.append(awakening_rule(world, loc["awaken"]["vision"], loc["awaken"]["level"]))
         if "radar_tier" in loc:
             rules.append(lambda state, n=loc["radar_tier"]: state.has(RADAR_NAME, player, n))
         # A quest that needs a party of n (Beyond the Blue: 4, round 112). The starting party counts;
@@ -339,6 +372,8 @@ def create_regions_and_locations(world: FFResonanceWorld) -> None:
         hammer_twice = loc["vanilla"] == GAIA_HAMMER_ITEM and world.options.include_bosses
         if "skill" in loc:
             world.vanilla_items.append(skill_item(world, world.dealt_skills.get(loc["key"], loc["skill"])))
+        elif "awaken" in loc:
+            world.vanilla_items.append(awakening_item(world, loc["awaken"]["vision"], loc["awaken"]["level"]))
         elif loc["vanilla"] is not None and location.item is None and not hammer_twice:
             world.vanilla_items.append(loc["vanilla"])
         # A gift's second item goes into the pool in place of a filler.

@@ -7,7 +7,8 @@ member's entry has equipVisionId.
 
 A probe write changes one field in place and keeps the game's value; reset puts every value back;
 a table the game loads again gets the probe's values again; the list command logs the save's
-Visions, what each member wears, and the owned Visions' rows."""
+Visions, what each member wears, and the owned Visions' rows. Round 198: the gate switches each
+awakening row on or off by its item, and the reached awakenings are check keys."""
 import sys
 from pathlib import Path
 
@@ -155,6 +156,29 @@ assert has(L, "table loaded again")
 command(L, "reset")
 assert L.eval('row("Amelia1").masteryPoint') == 1 and L.eval("M.Tick()") == 0
 print("tick ok")
+
+# ---- round 198, the gate: a held awakening's row on (masteryPoint 0), the others off (4), the
+# unawakened kit untouched; nil puts the game's values back once, and a reloaded table is written again
+L = runtime()
+L.execute('DT.rows[#DT.rows + 1] = { name = "Amelia2", row = { ID = AMELIA, Level = 2, masteryPoint = 2, detailData = Array({}) } }')
+assert L.eval("M.Gate(nil)") == 0, "nothing to put back before the seed's values"
+assert L.eval(f"M.Gate({{ [{AMELIA}] = {{ [2] = true }} }})") == 2
+assert L.eval('row("Amelia1").masteryPoint') == 4 and L.eval('row("Amelia2").masteryPoint') == 0
+assert L.eval('row("Amelia0").masteryPoint') == 0 and L.eval('row("Tronn0").masteryPoint') == 0
+assert L.eval(f"M.Gate({{ [{AMELIA}] = {{ [2] = true }} }})") == 0, "no write when nothing changed"
+L.execute("DT = makeTable()")
+assert L.eval("M.Gate({})") == 1 and L.eval('row("Amelia1").masteryPoint') == 4, "the reloaded table gated again"
+assert L.eval("M.Gate(nil)") == 1 and L.eval('row("Amelia1").masteryPoint') == 1, "the game's value back"
+assert L.eval("M.Gate(nil)") == 0 and not L.eval("M.gated")
+print("gate ok")
+
+# ---- round 198, the checks: each awakening the moogle gave, up to 3
+L = runtime()
+assert list(L.eval("M.Reached()").values()) == []
+L.execute(f"SAVE.visionList[2] = {{ ID = {TRONN}, awakeningPoint = 2 }}")
+command(L, f"point {AMELIA} 1")
+assert list(L.eval("M.Reached()").values()) == [f"awaken:{AMELIA}:1", f"awaken:{TRONN}:1", f"awaken:{TRONN}:2"]
+print("reached ok")
 
 # ---- usage
 L = runtime()

@@ -14,6 +14,10 @@
 -- one field at a time (CLAUDE.md: never a Lua table over an array of structs), are kept with the
 -- game's value, and are written again if the game loads the table again.
 --
+-- Round 198 (vanilla, the probe passed): with awakening shuffled, `Gate` writes each awakening row's
+-- `masteryPoint`: 0 once its item is in (on, however far the Vision is awakened), 4 until then (off,
+-- past the last awakening). `Reached` lists the awakenings the moogle gave, as check keys.
+--
 -- main.lua gives the module (setup):
 --   G       game.lua's table: G.TableFamily, G.Int, G.SaveData, G.UnitEntry
 --   log(text)
@@ -23,6 +27,7 @@ local M = {}
 M.TABLE = "/Game/Datatable/Item/Vision/DT_VisionAwakeningMasteryData.DT_VisionAwakeningMasteryData"
 M.KINDS = { [0] = "-", [1] = "A", [2] = "P", [3] = "C", [4] = "M", [5] = "B" }
 M.KIND_OF = { active = 1, passive = 2, none = 0 }
+M.OFF = 4                     -- a masteryPoint no awakening reaches
 M.HOLD_TICKS = 30             -- calls between writing the probe's values again with no reload seen
 M.MEMBERS = { 1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008 }
 
@@ -30,6 +35,7 @@ local G, hooks = nil, nil
 -- Probe writes, in order: { row = name, vision =, level =, field = "masteryPoint"|"Level"|"slot",
 -- slot =, kind =, value =, orig = (the game's value), origKind = }.
 M.writes = {}
+M.gated = false               -- whether Gate wrote the seed's values, which another save must lose
 local calls, lastKey = 0, nil
 
 local function log(text)
@@ -85,21 +91,63 @@ function M.RowText(row)
         tostring(G.Int(row.masteryPoint)), table.concat(parts, " "))
 end
 
+local function Owned(sd)
+    local owned = {}
+    pcall(function()
+        local list = sd.visionList
+        for i = 1, #list do owned[G.Int(list[i].ID)] = G.Int(list[i].awakeningPoint) end
+    end)
+    return owned
+end
+
 -- The save's owned Visions as { [id] = awakeningPoint }, and each member's Vision as
 -- { [unit] = id }; nil with no save.
 function M.SaveState()
     local sd = G.SaveData()
     if not sd then return nil end
-    local owned, worn = {}, {}
-    pcall(function()
-        local list = sd.visionList
-        for i = 1, #list do owned[G.Int(list[i].ID)] = G.Int(list[i].awakeningPoint) end
-    end)
+    local owned, worn = Owned(sd), {}
     for _, unit in ipairs(M.MEMBERS) do
         local entry = G.UnitEntry(sd, unit)
         if entry then pcall(function() worn[unit] = G.Int(entry.equipVisionId) end) end
     end
     return owned, worn
+end
+
+-- Round 198: the awakenings the save's Visions have, as check keys ("awaken:13017:2").
+function M.Reached()
+    local sd = G.SaveData()
+    if not sd then return {} end
+    local keys = {}
+    for id, point in pairs(Owned(sd)) do
+        for level = 1, math.min(point or 0, 3) do keys[#keys + 1] = "awaken:" .. id .. ":" .. level end
+    end
+    table.sort(keys)
+    return keys
+end
+
+-- Round 198: each awakening row's masteryPoint, from held = { [vision] = { [level] = true } }: 0 for
+-- a held level, OFF for the rest. With held nil, the game's values (masteryPoint is Level in every
+-- shipped row), once, after the seed's. Every row each call, as the game can load the table again.
+-- Returns the rows written.
+function M.Gate(held)
+    if not G or not held and not M.gated then return 0 end
+    local written = 0
+    for _, dt in ipairs(Tables()) do
+        pcall(function()
+            dt:ForEachRow(function(_, row)
+                local level = G.Int(row.Level)
+                if level < 1 then return end
+                local want = level
+                if held then want = (held[G.Int(row.ID)] or {})[level] and 0 or M.OFF end
+                if G.Int(row.masteryPoint) ~= want then
+                    row.masteryPoint = want
+                    written = written + 1
+                end
+            end)
+        end)
+    end
+    M.gated = held ~= nil
+    return written
 end
 
 -- Writes one probe value into a row; returns the game's value before it.

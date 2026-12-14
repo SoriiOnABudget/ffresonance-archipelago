@@ -21,7 +21,8 @@ SLOT_OPTIONS = ("tablet_shards_required", "include_shinies", "include_crystals",
                 "shuffle_visions", "shuffle_key_items", "shuffle_summons", "include_radar_treasures",
                 "include_side_quests", "hide_quest_rewards", "include_aileens_forge", "arena_ranks",
                 "include_chamber_of_arms", "include_merchant_ships", "shopsanity", "restock_shop",
-                "shuffle_party_skills", "party_skill_level_cutoff", "party_skill_items")
+                "shuffle_party_skills", "party_skill_level_cutoff", "party_skill_items",
+                "shuffle_vision_awakening", "vision_awakening_items")
 
 
 class FFResonanceSettings(settings.Group):
@@ -90,6 +91,9 @@ class FFResonanceWorld(World):
         self.party_skills: list[dict] = items.PARTY_SKILLS
         self.dealt_skills: dict[str, dict] = {}
         self.skills_by_capability = boss_logic.SKILLS_BY_CAPABILITY
+        # Round 198: the Visions whose awakenings are locations, in the order their Magicite is
+        # counted (locations.awakening_rule); empty with awakening not shuffled.
+        self.awakening_order: list[int] = []
 
     @staticmethod
     def interpret_slot_data(slot_data: dict[str, Any]) -> dict[str, Any]:
@@ -133,6 +137,9 @@ class FFResonanceWorld(World):
             self.shop_prices = {slot["key"]: round(self.random.randint(low, high), -1) for slot in locations.SHOPS}
         if boss_logic.chaos_skills(self):
             locations.apply_skill_deal(self, locations.deal_skills(self))
+        if boss_logic.awakening_shuffled(self):
+            self.awakening_order = locations.awakening_visions(self)
+            self.random.shuffle(self.awakening_order)
 
     def take_slot_data(self, slot_data: Mapping[str, Any]) -> None:
         """A tracker's rebuild: the seed's own rolls and options, from its slot data. A key an older
@@ -146,6 +153,7 @@ class FFResonanceWorld(World):
         self.final_boss_characters = slot_data["final_boss_characters"]
         self.final_boss_visions = slot_data["final_boss_visions"]
         self.final_boss_fragments = slot_data["final_boss_fragments"]
+        self.awakening_order = list(slot_data.get("awakening_order", []))
         if slot_data.get("party_skill_deal"):
             locations.apply_skill_deal(self, {key: int(skill) for key, skill in slot_data["party_skill_deal"].items()})
 
@@ -186,6 +194,8 @@ class FFResonanceWorld(World):
             "shop_prices": self.shop_prices,
             # Round 191 (idea 28, chaos): location key -> the skill dealt to its slot.
             "party_skill_deal": self.skill_deal,
+            # Round 198 (idea 28): the Visions whose awakenings are locations, in their Magicite order.
+            "awakening_order": self.awakening_order,
             # Round 193 (idea 9): the music shuffle's seed for the mod (cfg music), 0 when off. Rolled
             # only with the option on, so other seeds roll as before.
             # Round 195: the mode by name (per_track or every_area); older seeds sent True (per_track).

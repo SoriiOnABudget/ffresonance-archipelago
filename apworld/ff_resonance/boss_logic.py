@@ -6,8 +6,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Callable
 
-from .data import (AIRSHIP_AREA, AIRSHIP_ITEM, BOSSES, CAPABILITIES, ITEMS, PARTY_SKILLS, PROGRESSION,
-                   PROGRESSIVE_SKILL_BASE, SIDE_QUESTS, UNIT_ITEM_BASE)
+from .data import (AIRSHIP_AREA, AIRSHIP_ITEM, AWAKEN_ITEM_BASE, BOSSES, CAPABILITIES, ITEMS, PARTY_SKILLS,
+                   PROGRESSION, PROGRESSIVE_SKILL_BASE, SIDE_QUESTS, UNIT_ITEM_BASE)
 
 if TYPE_CHECKING:
     from BaseClasses import CollectionState
@@ -104,6 +104,28 @@ def skill_held(world: FFResonanceWorld, state: CollectionState, skill: dict) -> 
         return True
     name = ITEMS[skill_item(world, skill)]["name"]
     return state.has(name, world.player, skill["order"] if progressive_skills(world) and "order" in skill else 1)
+
+
+def awakening_shuffled(world: FFResonanceWorld) -> bool:
+    return world.options.shuffle_vision_awakening.value != world.options.shuffle_vision_awakening.option_off
+
+
+def progressive_awakening(world: FFResonanceWorld) -> bool:
+    return world.options.vision_awakening_items.value == world.options.vision_awakening_items.option_progressive
+
+
+def awakening_item(world: FFResonanceWorld, vision: int, level: int) -> int:
+    """The AP item that switches on awakening `level` of the Vision whose AP id is `vision`."""
+    return AWAKEN_ITEM_BASE + vision // 1000 * 10 + (0 if progressive_awakening(world) else level)
+
+
+def awakening_held(world: FFResonanceWorld, state: CollectionState, vision: int, level: int) -> bool:
+    """Idea 28 (round 198): with awakening shuffled, a level's skills work once its item is in,
+    however far the Vision is awakened. The unawakened kit (level 0) is never shuffled."""
+    if level == 0:
+        return True
+    name = ITEMS[awakening_item(world, vision, level)]["name"]
+    return state.has(name, world.player, level if progressive_awakening(world) else 1)
 
 
 def gear_from_pool(world: FFResonanceWorld) -> bool:
@@ -294,9 +316,15 @@ def has_capability(world: FFResonanceWorld, state: CollectionState, capability: 
     if capability == MECHAMOG_SCAN:
         return False
     sources = CAPABILITIES[capability]
-    awake = awakening(world, state)
-    if any(needed <= awake and state.has(ITEMS[ap_id]["name"], world.player) for ap_id, needed in sources["vision"].items()):
-        return True
+    if awakening_shuffled(world):
+        if any(state.has(ITEMS[ap_id]["name"], world.player) and awakening_held(world, state, ap_id, needed)
+               for ap_id, needed in sources["vision"].items()):
+            return True
+    else:
+        awake = awakening(world, state)
+        if any(needed <= awake and state.has(ITEMS[ap_id]["name"], world.player)
+               for ap_id, needed in sources["vision"].items()):
+            return True
     if gear_from_pool(world):
         return any(party.intersection(gear["who"]) and state.has(GEAR_ITEMS[item], world.player)
                    for item, gear in sources["gear"].items())

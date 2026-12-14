@@ -310,6 +310,13 @@ SKILL_LOCATION_BASE = 10_000_000_000
 # it comes with it.
 SKILL_BUNDLES = {408150: 408090}
 SKILLS_LUA = os.path.join(ROOT, "FFRArchipelago", "Scripts", "skills.lua")
+# Idea 28 (round 198): Vision awakening. Each Vision's awakenings 1 to 3 are locations, sent as the
+# moogle raises it, and its items switch that row's skills on (awakening.lua). A progressive item's
+# AP id is base + vision * 10, one level's base + vision * 10 + level; the game id the mod gets is
+# the same without the base. A location's id is its own base + vision * 10 + level.
+AWAKEN_ITEM_BASE = 970_000_000
+AWAKEN_LOCATION_BASE = 6_400_000_000
+AWAKEN_LEVELS = (1, 2, 3)
 # Each member's level table, DT_UnitLevelParameter<name> (G.LEVEL_TABLE in game.lua).
 LEVEL_TABLES = {1001: "Rain", 1002: "Lasswell", 1003: "Fina", 1004: "Lid", 1005: "Nichol", 1006: "Darkfina",
                 1007: "Jake", 1008: "Sakura"}
@@ -736,6 +743,32 @@ def read_party_skills(units: dict[int, dict]) -> list[dict]:
             numbered[s["location"]] += 1
             s["location"] += f" ({numbered[s['location']]})"
     return skills
+
+
+def read_awakenings(items: dict[int, dict], vision_ids: list[int]) -> list[dict]:
+    """Idea 28 (round 198): a location per Vision awakening 1 to 3, and each Vision's awakening items
+    (a progressive one, and one per level). An item is progression when its rows hold something the
+    boss logic counts (data/game/capabilities.tsv)."""
+    counted: dict[int, set[int]] = collections.defaultdict(set)
+    for r in read_tsv("game/capabilities.tsv"):
+        if r["source"] == "vision":
+            counted[int(r["id"])].add(int(r["level"]))
+    awakenings = []
+    for ap_id in vision_ids:
+        vision, name = ap_id // 1000, items[ap_id]["name"]
+        levels = counted[vision].intersection(AWAKEN_LEVELS)
+        items[AWAKEN_ITEM_BASE + vision * 10] = {"name": f"Progressive {name} Awakening", "kind": "awaken",
+                                                 "game_id": vision * 10, "count": 1,
+                                                 "category": "awakening" if levels else "minor_awakening"}
+        for level in AWAKEN_LEVELS:
+            items[AWAKEN_ITEM_BASE + vision * 10 + level] = {
+                "name": f"{name}: Awakening {level}", "kind": "awaken", "game_id": vision * 10 + level, "count": 1,
+                "category": "awakening" if level in levels else "minor_awakening"}
+            awakenings.append({"key": f"awaken:{vision}:{level}", "name": f"{name} Awakening {level}",
+                               "id": AWAKEN_LOCATION_BASE + vision * 10 + level, "region": "Vision Awakening",
+                               "area": OPEN_AREA, "open_world": True, "vanilla": None,
+                               "awaken": {"vision": ap_id, "level": level}})
+    return awakenings
 
 
 def write_skills_lua(skills: list[dict]) -> None:
@@ -1354,6 +1387,8 @@ def main() -> None:
     location_names = [e["name"] for e in chests + radar_part_chests + shinies + crystals + tablet_shinies + bosses
                       + fragments + gifts + radar + side_quests + ships + arena_battles + shop_slots]
     location_names += [s["location"] for s in party_skills if "location" in s]
+    awakenings = read_awakenings(items, progression["vision"])
+    location_names += [a["name"] for a in awakenings]
     assert len(location_names) == len(set(location_names)), "duplicate location names"
 
     write_field_items_lua()
@@ -1423,6 +1458,10 @@ def main() -> None:
                 "# it does in a boss fight; also the skills that come with it\n")
         f.write("PARTY_SKILLS = " + pprint.pformat(party_skills, width=110, sort_dicts=True) + "\n\n")
         f.write(f"PROGRESSIVE_SKILL_BASE = {PROGRESSIVE_SKILL_BASE}\n\n")
+        f.write("# Vision awakening (idea 28, round 198): a location per Vision and awakening 1 to 3, sent as the\n"
+                "# moogle raises it; awaken names the Vision's AP id and the level\n")
+        f.write("AWAKENINGS = " + pprint.pformat(awakenings, width=110, sort_dicts=True) + "\n\n")
+        f.write(f"AWAKEN_ITEM_BASE = {AWAKEN_ITEM_BASE}\n\n")
         f.write("# Chests and shinies that keep vanilla key items or valuables: not locations\n")
         f.write("KEPT_VANILLA = " + pprint.pformat(sorted(e["key"] for e in kept_chests + kept_shinies), width=110) + "\n\n")
         f.write("# Chest table rows with no box placed on any map: not locations\n")

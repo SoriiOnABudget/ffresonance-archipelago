@@ -245,7 +245,14 @@ Step 1 needs none of the Vision answers and can ship alone.
 - What is known: any active skill works in a Vision slot (round 197), and any member's skill works on another member (round 190). Not known: whether a Vision passive works on a member (`passiveSkillIdList`). Until a probe says so, passives stay among the Visions and only actives mix.
 - The pools: 120 party skills (Limit Bursts out) and 318 Vision actives. A deal keeps each slot's count, so the members' levels would mostly get Vision spells. Locations and items do not change: a member's level slot is still "Rain Level 3" with a "Rain: <skill>" item, and a Vision's row is still its awakening item.
 - Rules carried over: Limit Bursts and Witching Hour stay; no member and no Vision gets a skill twice.
-- To decide: how the yaml asks for it.
+**Round 198 (mod build 37903158, apworld build 0b746d75): vanilla.**
+- Options `shuffle_vision_awakening` (off, vanilla) and `vision_awakening_items` (progressive by default, or one_per_level), in their own option group.
+- 78 locations, "Amelia Awakening 1" to 3 (`awaken:<vision>:<level>`), only for the Visions the seed gives: all 26 with visions shuffled, else 18 to 25 (Sephiroth never). The check is the save's `awakeningPoint` reaching the level (`awakening.Reached`).
+- Items: "Progressive Amelia Awakening" (AP id 970,000,000 + vision * 10) or "Amelia: Awakening 2" (+ level). Progression when the level's rows hold a capability the boss logic counts.
+- Logic: an awakening needs its Vision and one Magicite of each tier up to it. The moogle takes the Magicite, so the Vision k-th in a per-seed order (`awakening_order`, in slot data for the tracker) needs k of each tier. The pool gets enough Magicite for every Vision, in place of filler. Boss logic counts a Vision's awakened skills from the items, not from Magicite.
+- Mod: `cfg awaken`, item kind `awaken` (vision * 10 + level, 0 for progressive). `awakening.Gate` writes `masteryPoint` 0 for a held level and 4 for the rest each second on the seed's save, and puts the game's values back once for any other save.
+
+- Decided with the user (2026-12-14): one switch, `mixed_skill_chaos`, on top of the two shuffles. It deals party and Vision skills from one pool and turns both shuffles on in chaos mode, whatever they say, so one setting is enough.
 
 ## 30. Libra options
 

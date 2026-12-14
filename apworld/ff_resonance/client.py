@@ -424,6 +424,8 @@ class FFResonanceContext(BaseContext):
         if deal:
             wanted.append(("cfg", "skilldeal", ",".join(f"{key.removeprefix('skill:')}={skill}"
                                                         for key, skill in sorted(deal.items()))))
+        # Round 198 (idea 28): Vision awakening shuffled (1 vanilla). Older seeds have none.
+        wanted.append(("cfg", "awaken", int(slot_data.get("shuffle_vision_awakening", 0))))
         # Legacy seeds without this option started in the airship.
         wanted.append(("cfg", "airship", int(bool(slot_data.get("start_with_airship", True)))))
         if "starting_gil" in slot_data:

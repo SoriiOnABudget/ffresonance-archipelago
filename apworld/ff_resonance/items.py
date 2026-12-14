@@ -44,6 +44,9 @@ CLASSIFICATIONS = {
     # Idea 28 (round 189): a skill the boss logic counts (and every progressive skill), and the rest.
     "skill": ItemClassification.progression,
     "minor_skill": ItemClassification.useful,
+    # Round 198: an awakening whose rows hold something the boss logic counts, and the rest.
+    "awakening": ItemClassification.progression,
+    "minor_awakening": ItemClassification.useful,
 }
 
 item_name_groups: dict[str, set[str]] = {
@@ -56,6 +59,7 @@ item_name_groups: dict[str, set[str]] = {
     "Continent Unlocks": {i["name"] for i in ITEMS.values() if i["category"] == "continent"},
     "Esper Summons": {i["name"] for i in ITEMS.values() if i["category"] == "esper"},
     "Party Skills": {i["name"] for i in ITEMS.values() if i["category"] in ("skill", "minor_skill")},
+    "Vision Awakenings": {i["name"] for i in ITEMS.values() if i["category"] in ("awakening", "minor_awakening")},
 }
 
 FILLER_NAMES = sorted(item_name_groups["Consumables"])
@@ -141,6 +145,10 @@ def create_all_items(world: FFResonanceWorld) -> None:
     # Round 133 (the user): with party skills shuffled, Lid's Mechabo quest skills are items too.
     if boss_logic.skills_shuffled(world) and (world.options.shuffle_party_members or 1004 in world.starting_party):
         extra += [s["item"] for s in PARTY_SKILLS if s["source"] == "quest"]
+    # Round 198: each Vision's awakenings take one Magicite of each tier, so with awakening shuffled
+    # the pool has at least one of each tier per Vision (locations.awakening_rule).
+    for ap_id in MAGICITE_ITEMS:
+        extra += [ap_id] * max(0, len(world.awakening_order) - (pool_ids + extra).count(ap_id))
     filler_at = [i for i, ap_id in enumerate(pool_ids) if ITEMS[ap_id]["category"] in FILLER_CATEGORIES]
     if len(extra) > len(filler_at):
         raise OptionError(f"{world.player_name}: {len(extra)} items to add, but only {len(filler_at)} "

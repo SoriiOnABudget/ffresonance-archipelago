@@ -10,7 +10,7 @@ from worlds import AutoWorld
 from worlds.AutoWorld import call_all
 from test.general import gen_steps
 
-from ..data import ADAMANTITE_ITEM, AIRSHIP_ITEM, FORGE, BOSSES, CHESTS, FILLER_VALUE, FRAGMENTS, GIFTS, CHOCOBO_ITEM, MAGICITE_ITEMS, NO_ROUTE, POOL_ADDITIONS, RADAR, RADAR_ITEM, RADAR_PARTS, RADAR_PART_CHESTS, CONTINENT_UNLOCKS, CRYSTALS, FRAGMENT_ITEM, ITEMS, NO_BOX, PARTY_SKILLS, SIDE_QUESTS, TABLET_SHINIES, PROGRESSION, SHINIES, SHUFFLE_ID_LIMIT, UNIT_ITEM_BASE, SHIPS, ARENA_BATTLES, SHOPS, SUMMONS
+from ..data import ADAMANTITE_ITEM, AIRSHIP_ITEM, AWAKENINGS, FORGE, BOSSES, CHESTS, FILLER_VALUE, FRAGMENTS, GIFTS, CHOCOBO_ITEM, MAGICITE_ITEMS, NO_ROUTE, POOL_ADDITIONS, RADAR, RADAR_ITEM, RADAR_PARTS, RADAR_PART_CHESTS, CONTINENT_UNLOCKS, CRYSTALS, FRAGMENT_ITEM, ITEMS, NO_BOX, PARTY_SKILLS, SIDE_QUESTS, TABLET_SHINIES, PROGRESSION, SHINIES, SHUFFLE_ID_LIMIT, UNIT_ITEM_BASE, SHIPS, ARENA_BATTLES, SHOPS, SUMMONS
 from .. import boss_logic, locations
 from ..boss_logic import BOSS_NEEDS, BOSS_TIER, ELEMENTS, MECHAMOG_SCAN, awakening, has_capability
 from ..data import CAPABILITIES
@@ -1560,8 +1560,9 @@ class TestData(FFResonanceTestBase):
         self.assertEqual(len(LOCATION_KEY_TO_ID), len(CHESTS) + len(SHINIES) + len(CRYSTALS) + len(TABLET_SHINIES)
                          + len(BOSSES) + len(FRAGMENTS) + len(GIFTS) + len(RADAR) + len(RADAR_PART_CHESTS)
                          + len(SIDE_QUESTS) + len(FORGE) + len(SHIPS) + len(ARENA_BATTLES) + len(SHOPS) + len(SUMMONS)
-                         + sum("key" in s for s in PARTY_SKILLS))
+                         + sum("key" in s for s in PARTY_SKILLS) + len(AWAKENINGS))
         self.assertEqual(LOCATION_KEY_TO_ID["summon:91"], 6_300_000_000 + 91)
+        self.assertEqual(LOCATION_KEY_TO_ID["awaken:13017:2"], 6_400_000_000 + 13017 * 10 + 2)
         self.assertEqual(LOCATION_KEY_TO_ID["skill:1003:210010"], 10_000_000_000 + 1003 * 1_000_000 + 210010)
         self.assertEqual(LOCATION_KEY_TO_ID["gift:1400"], 8_000_000_000 + 1400)
         self.assertEqual(LOCATION_KEY_TO_ID["ship:946"], 8_500_000_000 + 946)
@@ -2239,3 +2240,100 @@ class TestPartySkillsOffByDefault(FFResonanceTestBase, real_defaults=True):
         self.assertFalse({s["location"] for s in PARTY_SKILLS if "location" in s} & names)
         pool = {item.name for item in self.multiworld.itempool if item.player == self.player}
         self.assertFalse(pool & item_name_groups["Party Skills"])
+
+
+# Round 198 (idea 28): Vision awakening, vanilla. Onion Knight's immunity to Slow comes only from his
+# first awakening (data/game/capabilities.tsv).
+VISIONS, AWAKEN_LEVELS = 26, 3
+UNSHUFFLED_VISIONS = 18   # Tronn, Leah and the 16 sanctums; quests off, and Sephiroth is no location
+ONION_KNIGHT, ONION_KNIGHT_SLOW = "Onion Knight", "immune_slow"
+MAGICITE_NAMES = [ITEMS[ap_id]["name"] for ap_id in MAGICITE_ITEMS]
+
+
+def awakening_names(world) -> list[str]:
+    return [loc.name for loc in world.multiworld.get_locations(world.player) if loc.name.endswith(
+        tuple(f" Awakening {n}" for n in range(1, AWAKEN_LEVELS + 1)))]
+
+
+# The extra Magicite needs filler to replace: these run with a player's default locations.
+class TestVisionAwakening(FFResonanceTestBase, real_defaults=True):
+    options = {"shuffle_vision_awakening": "vanilla", "shuffle_visions": True}
+
+    def pool(self) -> list[str]:
+        return [item.name for item in self.multiworld.itempool if item.player == self.player]
+
+    def test_each_visions_awakenings_are_locations(self) -> None:
+        self.assertEqual(len(awakening_names(self.world)), VISIONS * AWAKEN_LEVELS)
+        self.assertEqual(sorted(self.world.awakening_order), sorted(PROGRESSION["vision"]))
+
+    def test_each_vision_has_a_progressive_copy_per_awakening(self) -> None:
+        pool = self.pool()
+        self.assertEqual(pool.count(f"Progressive {ONION_KNIGHT} Awakening"), AWAKEN_LEVELS)
+        self.assertNotIn(f"{ONION_KNIGHT}: Awakening 1", pool)
+        self.assertEqual(len([n for n in pool if n in item_name_groups["Vision Awakenings"]]), VISIONS * AWAKEN_LEVELS)
+
+    def test_the_pool_has_a_magicite_of_each_tier_per_vision(self) -> None:
+        pool = self.pool()
+        for name in MAGICITE_NAMES:
+            self.assertGreaterEqual(pool.count(name), VISIONS, name)
+
+    def test_an_awakening_needs_its_vision_and_magicite_by_its_place_in_the_order(self) -> None:
+        first, last = self.world.awakening_order[0], self.world.awakening_order[-1]
+        first_one = self.multiworld.get_location(f"{ITEMS[first]['name']} Awakening 1", self.player)
+        first_three = self.multiworld.get_location(f"{ITEMS[first]['name']} Awakening 3", self.player)
+        last_one = self.multiworld.get_location(f"{ITEMS[last]['name']} Awakening 1", self.player)
+        self.collect_by_name([ITEMS[first]["name"], ITEMS[last]["name"]])
+        self.collect(self.world.create_item(MAGICITE_NAMES[0]))
+        self.assertTrue(first_one.can_reach(self.multiworld.state))
+        self.assertFalse(first_three.can_reach(self.multiworld.state))
+        self.assertFalse(last_one.can_reach(self.multiworld.state))
+        for name in MAGICITE_NAMES[1:]:
+            self.collect(self.world.create_item(name))
+        self.assertTrue(first_three.can_reach(self.multiworld.state))
+        for _ in range(VISIONS - 1):
+            self.collect(self.world.create_item(MAGICITE_NAMES[0]))
+        self.assertTrue(last_one.can_reach(self.multiworld.state))
+
+    def test_an_awakenings_skills_count_only_once_its_item_is_in(self) -> None:
+        self.collect_by_name([ONION_KNIGHT] + MAGICITE_NAMES)
+        self.assertFalse(has_capability(self.world, self.multiworld.state, ONION_KNIGHT_SLOW, MAX_LEVEL))
+        self.collect(self.world.create_item(f"Progressive {ONION_KNIGHT} Awakening"))
+        self.assertTrue(has_capability(self.world, self.multiworld.state, ONION_KNIGHT_SLOW, MAX_LEVEL))
+
+    def test_the_slot_data_has_the_options_and_the_order(self) -> None:
+        slot = json.loads(json.dumps(self.world.fill_slot_data()))
+        self.assertEqual((slot["shuffle_vision_awakening"], slot["vision_awakening_items"]), (1, 0))
+        self.assertEqual(slot["awakening_order"], self.world.awakening_order)
+
+
+class TestVisionAwakeningOnePerLevel(FFResonanceTestBase, real_defaults=True):
+    options = {"shuffle_vision_awakening": "vanilla", "vision_awakening_items": "one_per_level",
+               "shuffle_visions": True}
+
+    def test_each_awakening_is_its_own_item(self) -> None:
+        pool = [item.name for item in self.multiworld.itempool if item.player == self.player]
+        for level in range(1, AWAKEN_LEVELS + 1):
+            self.assertEqual(pool.count(f"{ONION_KNIGHT}: Awakening {level}"), 1)
+        self.assertNotIn(f"Progressive {ONION_KNIGHT} Awakening", pool)
+
+    def test_the_levels_own_item_switches_it_on(self) -> None:
+        self.collect_by_name([ONION_KNIGHT, f"{ONION_KNIGHT}: Awakening 2"])
+        self.assertFalse(has_capability(self.world, self.multiworld.state, ONION_KNIGHT_SLOW, MAX_LEVEL))
+        self.collect_by_name([f"{ONION_KNIGHT}: Awakening 1"])
+        self.assertTrue(has_capability(self.world, self.multiworld.state, ONION_KNIGHT_SLOW, MAX_LEVEL))
+
+
+class TestVisionAwakeningUnshuffledVisions(FFResonanceTestBase, real_defaults=True):
+    options = {"shuffle_vision_awakening": "vanilla", "shuffle_visions": False, "include_side_quests": False}
+
+    def test_only_the_visions_the_seed_gives(self) -> None:
+        self.assertEqual(len(self.world.awakening_order), UNSHUFFLED_VISIONS)
+        self.assertEqual(len(awakening_names(self.world)), UNSHUFFLED_VISIONS * AWAKEN_LEVELS)
+        self.assertNotIn("Sephiroth Awakening 1", awakening_names(self.world))
+
+
+class TestVisionAwakeningOffByDefault(FFResonanceTestBase, real_defaults=True):
+    def test_no_awakening_locations_or_items(self) -> None:
+        self.assertFalse(awakening_names(self.world))
+        pool = {item.name for item in self.multiworld.itempool if item.player == self.player}
+        self.assertFalse(pool & item_name_groups["Vision Awakenings"])

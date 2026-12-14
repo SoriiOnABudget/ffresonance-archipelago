@@ -120,6 +120,14 @@ async def main():
     ctx.write_config(ctx.slot_data)
     new_lines = open(in_path, encoding="utf-8").read().splitlines()
     assert "cfg\tskills\t2" in new_lines and "cfg\tskilldeal\t1001:401080=403090,1003:403090=401080" in new_lines, new_lines
+    assert "cfg\tawaken\t0" in new_lines, "round 198: no awakening shuffle on an older seed"
+    # Round 198 (idea 28): Vision awakening shuffled
+    os.remove(in_path)
+    ctx.slot_data = {"open_world": True, "starting_party": [1004, 1005], "shuffle_vision_awakening": 1}
+    ctx.start_session()
+    ctx.write_config(ctx.slot_data)
+    new_lines = open(in_path, encoding="utf-8").read().splitlines()
+    assert "cfg\tawaken\t1" in new_lines, new_lines
     print("ok  ap_in.txt written again after a delete")
 
 

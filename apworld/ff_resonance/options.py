@@ -401,6 +401,31 @@ class PartySkillItems(Choice):
     default = 0
 
 
+class ShuffleVisionAwakening(Choice):
+    """
+    off: Visions awaken at the moogle with Magicite, as in the base game.
+    vanilla: each Vision's awakenings 1 to 3 are checks, sent when the moogle awakens it. A Vision
+    can only use an awakening's skills once its item arrives, however far it is awakened. The skills
+    a Vision has before any awakening are never shuffled.
+    """
+    display_name = "Shuffle Vision Awakening"
+    option_off = 0
+    option_vanilla = 1
+    default = 0
+
+
+class VisionAwakeningItems(Choice):
+    """
+    progressive: each Vision has a Progressive awakening item. Each copy switches on its next
+    awakening's skills, in order.
+    one_per_level: each awakening is its own item, such as "Amelia: Awakening 2".
+    """
+    display_name = "Vision Awakening Items"
+    option_progressive = 0
+    option_one_per_level = 1
+    default = 0
+
+
 class FFRDeathLink(DeathLink):
     """
     When your whole party falls in a battle, every other player with death_link on dies too. When
@@ -504,6 +529,8 @@ class FFResonanceOptions(PerGameCommonOptions):
     shuffle_party_skills: ShufflePartySkills
     party_skill_level_cutoff: PartySkillLevelCutoff
     party_skill_items: PartySkillItems
+    shuffle_vision_awakening: ShuffleVisionAwakening
+    vision_awakening_items: VisionAwakeningItems
     death_link: FFRDeathLink
     death_link_mode: DeathLinkMode
     death_link_hp_loss: DeathLinkHpLoss
@@ -521,6 +548,7 @@ option_groups = [
     OptionGroup("Sanities", [Shopsanity, ShopPriceMin, ShopPriceMax, RestockShop]),
     OptionGroup("Items", [ShufflePartyMembers, ShuffleVisions, ShuffleKeyItems, ShuffleSummons, ExtraMagicite, EarlyHealingVision]),
     OptionGroup("Party Skills", [ShufflePartySkills, PartySkillLevelCutoff, PartySkillItems]),
+    OptionGroup("Vision Awakening", [ShuffleVisionAwakening, VisionAwakeningItems]),
     OptionGroup("Death Link", [FFRDeathLink, DeathLinkMode, DeathLinkHpLoss]),
     OptionGroup("Cosmetics", [MusicShuffle]),
 ]

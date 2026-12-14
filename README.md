@@ -25,6 +25,8 @@ DeathLink is optional (`death_link` in the player options): a party wiped out in
 
 Party skills can be shuffled too (`shuffle_party_skills`, off by default). Each skill a character learns by level becomes a check, sent when they reach that level, and they can only use the skill once its item comes in. Limit Bursts always stay with their character. `party_skill_level_cutoff` (40 by default) leaves skills learned past that level alone, and `party_skill_items` picks one item per skill or one progressive item per character. With `shuffle_party_skills: chaos`, the skills are dealt out among the characters first, so Sakura might learn Rain's Tackle. After a battle, the Level Up window lists what each skill check holds in place of the skill's name.
 
+Vision awakenings can be shuffled too (`shuffle_vision_awakening`, off by default). Each Vision's awakenings 1 to 3 become checks, sent when the moogle awakens it. The skills an awakening adds only work once its item comes in, however far the Vision is awakened. A Vision's skills before any awakening stay as they are. `vision_awakening_items` picks one progressive item per Vision or one item per awakening. With the shuffle on, the pool has at least one Magicite of each tier for every Vision.
+
 `music_shuffle` (off by default) shuffles the music: map music among map music, battle music among battle music. `per_track` swaps each track for another, the same one wherever it plays. `every_area` rolls new music each time you enter an area. Only the seed's save is changed.
 
 ## Requirements

@@ -784,8 +784,8 @@ def card_records():
     return {int(f[0]): tuple(f[1:]) for f in (line.split("\t") for line in read("ap_saves.txt").splitlines())}
 
 
-def boot5(obj, ticks, slots):
-    L, G = boot()
+def boot5(obj, ticks, slots, before=""):
+    L, G = boot(before)
     G.GrantItem = L.eval("function(g) return function(id, n) g.log[#g.log+1] = 'item'..id..'x'..n return 'ok', '' end end")(G)
     G.chests, G.shinies = L.table(), L.table()
     G.saveOpen = L.table_from({"2002:7": True})
@@ -2911,6 +2911,44 @@ tick(12)
 last = G.synced[len(G.synced)]
 assert last.chaos is True and last.held[1001][CHAOS_CURE] and not last.held[1001][RAIN_FIRE]
 print("party skills: ok")
+
+# Round 198 (idea 28): Vision awakening. An awaken item is vision * 10 + level, or level 0 for the
+# Vision's next one; the gate gets what is held, and the moogle's awakenings send their checks. A
+# seed with no awakening shuffle gates nothing and puts the game's rows back.
+AMELIA, ONION_KNIGHT = 13017, 13102
+FAKE_AWAKENING = """package.loaded.awakening = { gates = {}, reached = { "awaken:13017:1" } }
+local A = package.loaded.awakening
+function A.setup() end
+function A.Tick() return 0 end
+function A.Command() return "" end
+function A.Gate(held) A.gates[#A.gates + 1] = held or false; return 0 end
+function A.Reached() return A.reached end"""
+inbox(f"seed\tS198:0:1\ncfg\topenworld\t1\ncfg\tawaken\t1\n"
+      f"item\t0\tawaken\t{AMELIA * 10}\t1\tProgressive Amelia Awakening\n"
+      f"item\t1\tawaken\t{AMELIA * 10}\t1\tProgressive Amelia Awakening\n"
+      f"item\t2\tawaken\t{ONION_KNIGHT * 10 + 3}\t1\tOnion Knight: Awakening 3\n", "w")
+L, G = boot5("SD_198", "0", {}, FAKE_AWAKENING)
+L.globals().G = G
+L.execute(SCALE_STUB)
+G.chests = L.table()
+G.story, G.map = 8000, 2030
+tick(24)   # the gate's tick is the 3rd of 10, in seedExtrasTick's odd ticks: 13 and 23 once the save is linked
+gates = L.eval("package.loaded.awakening.gates")
+last = gates[len(gates)]
+assert last[AMELIA][1] and last[AMELIA][2] and not last[AMELIA][3], "two progressive copies: levels 1 and 2"
+assert last[ONION_KNIGHT][3] and not last[ONION_KNIGHT][1], "one level's own item"
+assert "check\tawaken:13017:1\n" in read("ap_out.txt")
+inbox("seed\tS198off:0:1\ncfg\topenworld\t1\n", "w")
+L, G = boot5("SD_198_off", "0", {}, FAKE_AWAKENING)
+L.globals().G = G
+L.execute(SCALE_STUB)
+G.chests = L.table()
+G.story, G.map = 8000, 2030
+tick(24)
+gates = L.eval("package.loaded.awakening.gates")
+assert len(gates) > 0 and all(g is False for g in gates.values()), "the game's rows, with nothing gated"
+assert "awaken:" not in read("ap_out.txt")
+print("vision awakening: ok")
 
 # Round 108 (the key item audit): with the key items in the pool, the man by Sian's inn is rewritten
 # on map 2170 only. With them not shuffled, the Dungeon Key is given in Zoldaad Dungeon while not

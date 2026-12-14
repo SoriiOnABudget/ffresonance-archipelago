@@ -219,7 +219,7 @@ local state = {
 -- Round 120: every step run once in STATUS_EVERY came on the same tick (26 to 30 ms on the laptop,
 -- every 5 s). Each has its own tick of the ten now; settings and the chest blanking take odd ticks,
 -- away from the locks and the loot scan.
-state.STATUS_AT = { scale = 0, status = 2, level = 4, settings = 5, blank = 7, skills = 9 }
+state.STATUS_AT = { scale = 0, status = 2, awaken = 3, level = 4, settings = 5, blank = 7, skills = 9 }
 -- Round 128 (IDEAS.md idea 11): which Archipelago game each save slot holds, for the slot cards.
 state.cards = require("cards")
 state.deathlink = require("deathlink")   -- DeathLink
@@ -548,6 +548,8 @@ local GRANTS = {
     -- Round 189 (idea 28): a party skill (unit * 1000000 + skill), or a member's next one.
     skill = function() return state.learnSkills(state.applied + 1) end,
     progskill = function() return state.learnSkills(state.applied + 1) end,
+    -- Round 198 (idea 28): a Vision's awakening (vision * 10 + level), or its next one (level 0).
+    awaken = function() return state.gateAwakenings(state.applied + 1) end,
 }
 
 local function grant(it)
@@ -573,7 +575,7 @@ local function newSession(key)
     seedCfg.partymembers, seedCfg.visions, seedCfg.arena, seedCfg.arms, seedCfg.shops = nil, nil, nil, nil, nil
     seedCfg.espers, seedCfg.esperitems, seedCfg.ships, seedCfg.restock, seedCfg.shopPrices = nil, nil, nil, nil, nil
     seedCfg.startGil, seedCfg.skills, seedCfg.skillcutoff, seedCfg.skillitems = nil, nil, nil, nil
-    seedCfg.skillDeal = nil
+    seedCfg.skillDeal, seedCfg.awaken = nil, nil
     game.blankRadarParts, game.blankAdamantite = false, false
     state.deathlink.reset()
     state.music.reset()
@@ -629,7 +631,7 @@ local function readInbox(initial)
         elseif f[1] == "cfg" and f[2] == "forge" then
             seedCfg.forge = f[3] == "1"
         elseif f[1] == "cfg" and (f[2] == "arena" or f[2] == "arms" or f[2] == "espers" or f[2] == "esperitems" or f[2] == "ships" or f[2] == "shops"
-                                  or f[2] == "skills" or f[2] == "skillcutoff" or f[2] == "skillitems") then
+                                  or f[2] == "skills" or f[2] == "skillcutoff" or f[2] == "skillitems" or f[2] == "awaken") then
             seedCfg[f[2]] = tonumber(f[3]) or 0
         elseif f[1] == "cfg" and f[2] == "restock" then
             seedCfg.restock = f[3] ~= "0"
@@ -3896,6 +3898,29 @@ state.heldSkills = function(limit)
     end
     return held
 end
+-- Round 198 (idea 28): the Vision awakenings received in items 0 .. limit - 1, as held[vision][level].
+-- An "awaken" item's id is vision * 10 + level; level 0 is a Progressive one, the Vision's next level.
+state.heldAwakenings = function(limit)
+    local held = {}
+    for i = 0, limit - 1 do
+        local it = state.items[i]
+        if it and it.kind == "awaken" then
+            local vision, level = math.floor(it.id / 10), it.id % 10
+            held[vision] = held[vision] or {}
+            if level == 0 then
+                level = 1
+                while held[vision][level] do level = level + 1 end
+            end
+            held[vision][level] = true
+        end
+    end
+    return held
+end
+-- Switches on the awakenings received in items 0 .. limit - 1 and off the rest (awakening.Gate).
+state.gateAwakenings = function(limit)
+    if (seedCfg.awaken or 0) < 1 then return "ok", "awakening is not shuffled" end
+    return "ok", state.awakening.Gate(state.heldAwakenings(limit)) .. " rows written"
+end
 -- Round 191 (the user): the battle result's Level Up window shows each skill location's scout
 -- (game.LEVELUP). Sets its cutoff (nil: off, or not the seed's save) and the scouts' labels, and
 -- registers its hooks.
@@ -4552,6 +4577,22 @@ seedExtrasTick = function()
             okSummons, summons = pcall(game.SummonsTick, seedCfg.bosses == true and (seedCfg.esperitems or 0) < 1)
         end
         if okSummons and #summons > 0 then log("summons: added " .. table.concat(summons, ", ")) end
+    end
+    -- Round 198 (idea 28): with Vision awakening shuffled, each awakening's skills are on once its item
+    -- is in, whatever the moogle did, and each awakening the moogle gives sends its check. The game's
+    -- rows come back with any other save.
+    state.mark("extras: awakening")
+    if state.ticks % STATUS_EVERY == state.STATUS_AT.awaken then
+        local on = seedSave and (seedCfg.awaken or 0) >= 1
+        local okGate, rows = pcall(state.awakening.Gate, on and state.heldAwakenings(state.applied) or nil)
+        if not okGate then log("awakening: " .. tostring(rows)) end
+        if okGate and rows > 0 then log("awakening: " .. rows .. " rows written (" .. (on and "the seed's" or "the game's") .. ")") end
+        if on and game.OnField() then
+            local okKeys, keys = pcall(state.awakening.Reached)
+            for _, key in ipairs(okKeys and keys or {}) do
+                if report("check", key) then log("check " .. key) end
+            end
+        end
     end
     state.mark("extras: key items")
     if seedSave and seedCfg.keyitems and game.CurrentMap() == game.THRONE_KEY.map then
