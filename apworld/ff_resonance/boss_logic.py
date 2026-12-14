@@ -148,9 +148,9 @@ def awakening_item(world: FFResonanceWorld, vision: int, level: int) -> int:
 
 
 def awakening_held(world: FFResonanceWorld, state: CollectionState, vision: int, level: int) -> bool:
-    """Idea 28 (round 198): with awakening shuffled, a level's item is in. Round 199: its skills also
-    need the Vision awakened that far (the mod clears only the rows not received). The unawakened kit
-    (level 0) needs no item, even when chaos deals it."""
+    """Idea 28 (round 198): with awakening shuffled, a level's item is in. Round 202: the item alone
+    switches the level's skills on (the mod writes its row's masteryPoint 0), with no stars. The
+    unawakened kit (level 0) needs no item, even when chaos deals it."""
     if level == 0:
         return True
     name = ITEMS[awakening_item(world, vision, level)]["name"]
@@ -347,8 +347,8 @@ def has_capability(world: FFResonanceWorld, state: CollectionState, capability: 
     sources = CAPABILITIES[capability]
     awake = awakening(world, state)
     shuffled = awakening_shuffled(world)
-    if any(needed <= awake and state.has(ITEMS[ap_id]["name"], world.player)
-           and (not shuffled or awakening_held(world, state, ap_id, needed))
+    if any(state.has(ITEMS[ap_id]["name"], world.player)
+           and (awakening_held(world, state, ap_id, needed) if shuffled else needed <= awake)
            for ap_id, needed in world.vision_sources.get(capability, {}).items()):
         return True
     if gear_from_pool(world):

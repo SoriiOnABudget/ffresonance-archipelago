@@ -1563,6 +1563,7 @@ local function ShownInstance(className)
     end
     return nil
 end
+G.ShownInstance = ShownInstance   -- main.lua: the moogle's awakening screen
 
 -- The field HUD's overlay and the widget tree to make widgets in, or nil when no field HUD is
 -- on screen (off the field, loading, a battle, a menu that hides the HUD).

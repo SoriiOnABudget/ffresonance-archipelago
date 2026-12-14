@@ -25,6 +25,10 @@
 -- skill (every Vision has one), and only the other slots are cleared.
 -- Round 201 (chaos): `Gate` also takes the seed's deal and writes each row's dealt skills, the
 -- unawakened row's too. Slot kinds stay, so an active always lands at level 0 for the stand-in.
+-- Round 202 (the user): an item's skills sat locked until the moogle gave the stars too. A received
+-- row now has `masteryPoint` 0, which switches it on with no stars (round 197). While the moogle's
+-- screen is open every row has the game's `masteryPoint` again, so an awakening raises the stars
+-- by one as in round 200: main.lua's fast tick watches the screen (M.SCREEN) and calls the gate.
 --
 -- main.lua gives the module (setup):
 --   G       game.lua's table: G.TableFamily, G.Int, G.SaveData, G.UnitEntry
@@ -37,6 +41,8 @@ M.KINDS = { [0] = "-", [1] = "A", [2] = "P", [3] = "C", [4] = "M", [5] = "B" }
 M.KIND_OF = { active = 1, passive = 2, none = 0 }
 M.HOLD_TICKS = 30             -- calls between writing the probe's values again with no reload seen
 M.MEMBERS = { 1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008 }
+M.SCREEN = "WBP_VisionUpgradeLayout_C"   -- the moogle's awakening screen
+M.moogle = false                         -- whether it was open at the last look
 
 local G, hooks = nil, nil
 -- Probe writes, in order: { row = name, vision =, level =, field = "masteryPoint"|"Level"|"slot",
@@ -174,8 +180,9 @@ end
 
 -- held: see above. deal (chaos, round 201): { [vision] = { level 0 skills, level 1, 2, 3 } }; every
 -- row, the unawakened one too, gets its dealt skills, and an un-received row's stand-in is the first
--- active of the Vision's dealt unawakened row. With held nil the deal is ignored.
-function M.Gate(held, deal)
+-- active of the Vision's dealt unawakened row. With held nil the deal is ignored. moogle (round 202):
+-- the moogle's screen is open, so received rows keep the game's masteryPoint.
+function M.Gate(held, deal, moogle)
     if not G or not held and not M.gated then return 0 end
     if not held then deal = nil end
     local written = 0
@@ -199,12 +206,14 @@ function M.Gate(held, deal)
             dt:ForEachRow(function(name, row)
                 local level, vision = G.Int(row.Level), G.Int(row.ID)
                 local game = GameSlots(NameOf(name), row)
-                if level >= 1 and G.Int(row.masteryPoint) ~= level then
-                    row.masteryPoint = level
+                local received = held and (held[vision] or {})[level]
+                local mastery = received and not moogle and 0 or level
+                if level >= 1 and G.Int(row.masteryPoint) ~= mastery then
+                    row.masteryPoint = mastery
                     written = written + 1
                 end
                 if not game then return end
-                local on = level == 0 or not held or (held[vision] or {})[level]
+                local on = level == 0 or not held or received
                 for i, slot in ipairs(Wanted(game, DealtRow(deal, vision, level))) do
                     local d = row.detailData[i]
                     local kind, skill = slot[1], slot[2]

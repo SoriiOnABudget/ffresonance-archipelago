@@ -2800,6 +2800,17 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 
 **Results (the user, 2026-12-11, mod 0d3c9a47):** passed. Talking to the receptionist, the menu's first battle shows the Archipelago item from the first frame, and every battle after it too. Nothing is left open for v0.34.0.
 
+## Round 201 (the user, 2026-12-14: Vision awakening chaos, idea 28; built: mod 1.1.3 build 6df608c4, apworld build fb55a09a)
+
+Mostly passed ("the shuffled chaotic skills are there and working well"). A new seed on UE4SS v4.0.0 with `shuffle_vision_awakening: chaos`; the log showed both builds and `awakening: 504 slots written (the seed's)`.
+- The unawakened kits are dealt, kinds kept. Amelia's showed Cure, Deprotect, Bio, Magic Defense +20% and Dual Guns (pinned); her level 1 row held Protect, Blizzard Surge, Death, Water, Fulminating Spells and Water's Protection.
+- The stand-in is the dealt kit's first active: Cure in Amelia's locked rows, Aero Surge in Noctis's.
+- Noctis (13128), awakened twice at the moogle with no item: two stars, `check awaken:13128:1` and `:2` (both as the screen closed), and each awakened row showed only the stand-in.
+- The problem: Amelia (13017) got `Progressive Amelia Awakening` with no stars. Her level 1 row showed its dealt skills, but locked, as the game does for a level above the stars. The user expected the item alone to make them usable.
+- Not tested: another save's rows, and a dealt skill from an awakened row in battle.
+
+**Fix, round 202 (the user's call):** an awakening's item alone switches its skills on. A received row gets `masteryPoint` 0, which round 197 showed turns a level on with no stars. The moogle raises the stars to the next row's `masteryPoint` (round 198), so while its screen (`WBP_VisionUpgradeLayout_C`) is open every row has the game's value again, and the fast tick runs the gate as the screen opens and closes. The logic no longer asks for Magicite for a shuffled awakening's skills.
+
 ## Round 200 (the user, 2026-12-14: Vision awakening, vanilla, with a stand-in skill, idea 28; built: mod 1.1.3 build dcf193a1, apworld build 659007f7)
 
 Passed ("it works great now"). The round 199 seed, on UE4SS v4.0.0; the log showed both builds and `awakening: 345 slots written (the seed's)`.

@@ -159,8 +159,10 @@ print("tick ok")
 
 # ---- round 199, the gate: a level not held has its row's slots cleared but for slot 1, which holds
 # the Vision's first unawakened active as a stand-in (round 200: an empty row is no awakening to the
-# moogle), and a held one has the game's slots; masteryPoint stays the game's (the moogle reads it), and round 198's 4 is put back; the
-# unawakened kit is untouched; nil puts the game's slots back once; a reloaded table is cleared again
+# moogle), and a held one has the game's slots; round 202: a held row's masteryPoint is 0 (on with no
+# stars) and the game's while the moogle's screen is open, a row not held keeps the game's, and round
+# 198's 4 is put back; the unawakened kit is untouched; nil puts the game's values back once; a
+# reloaded table is cleared again
 L = runtime()
 L.execute('DT.rows[#DT.rows + 1] = { name = "Amelia2", row = { ID = AMELIA, Level = 2, masteryPoint = 2, detailData = Slots({ { 2, MP_UP } }) } }')
 L.execute('row("Amelia2").masteryPoint = 4')
@@ -169,11 +171,19 @@ assert L.eval(f"M.Gate({{ [{AMELIA}] = {{ [2] = true }} }})") > 0
 assert tuple(L.eval('slot("Amelia1", 1)')) == (1, FIRE), "level 1 not held: the stand-in, Amelia's first unawakened active"
 assert tuple(L.eval('slot("Amelia1", 2)'))[0] == 0, "level 1 not held: the rest cleared"
 assert tuple(L.eval('slot("Amelia2", 1)')) == (2, MP_UP), "level 2 held: the game's slots"
-assert L.eval('row("Amelia1").masteryPoint') == 1 and L.eval('row("Amelia2").masteryPoint') == 2, "the game's thresholds"
+assert L.eval('row("Amelia1").masteryPoint') == 1, "not held: the game's threshold"
+assert L.eval('row("Amelia2").masteryPoint') == 0, "held: on with no stars"
 assert tuple(L.eval('slot("Amelia0", 1)')) == (1, FIRE), "the unawakened kit is left alone"
 assert L.eval(f"M.Gate({{ [{AMELIA}] = {{ [2] = true }} }})") == 0, "no write when nothing changed"
+assert L.eval(f"M.Gate({{ [{AMELIA}] = {{ [2] = true }} }}, nil, true)") == 1, "the moogle's screen: one field"
+assert L.eval('row("Amelia2").masteryPoint') == 2, "the moogle raises the stars to the game's threshold"
+assert tuple(L.eval('slot("Amelia2", 1)')) == (2, MP_UP), "the slots stay while the screen is open"
+L.eval(f"M.Gate({{ [{AMELIA}] = {{ [2] = true }} }})")
+assert L.eval('row("Amelia2").masteryPoint') == 0, "the screen closed: on again"
 L.eval(f"M.Gate({{ [{AMELIA}] = {{ [1] = true, [2] = true }} }})")
 assert tuple(L.eval('slot("Amelia1", 1)')) == (1, RAPID_FIRE) and tuple(L.eval('slot("Amelia1", 2)')) == (1, FIRA), "its item arrived"
+assert L.eval('row("Amelia1").masteryPoint') == 0
+assert L.eval("M.Gate(nil)") > 0 and L.eval('row("Amelia1").masteryPoint') == 1 and L.eval('row("Amelia2").masteryPoint') == 2, "another save: the game's thresholds"
 L.execute("DT = makeTable()")
 assert L.eval("M.Gate({})") > 0 and tuple(L.eval('slot("Amelia1", 2)'))[0] == 0, "the reloaded table cleared again"
 assert tuple(L.eval('slot("Amelia1", 1)')) == (1, FIRE)

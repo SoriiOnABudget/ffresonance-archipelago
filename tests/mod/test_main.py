@@ -102,6 +102,7 @@ local G = { log = {}, ready = true, story = 1020, map = 2002, saveMap = 3020, sa
 function G.Alive(o) return o ~= nil end
 function G.Int(v) return v end
 function G.InGame() return G.ready end
+function G.ShownInstance(c) return G.shown and G.shown[c] or nil end
 function G.CurrentMap() return G.map end
 function G.MapId() return G.saveMap end
 function G.StoryCounter() return G.story end
@@ -2921,7 +2922,11 @@ local A = package.loaded.awakening
 function A.setup() end
 function A.Tick() return 0 end
 function A.Command() return "" end
-function A.Gate(held, deal) A.gates[#A.gates + 1] = held or false; A.deal = deal or false; return 0 end
+A.SCREEN, A.moogle = "WBP_VisionUpgradeLayout_C", false
+function A.Gate(held, deal, moogle)
+    A.gates[#A.gates + 1] = held or false; A.deal = deal or false; A.moogleArg = moogle or false
+    return 0
+end
 function A.Reached() return A.reached end"""
 inbox(f"seed\tS198:0:1\ncfg\topenworld\t1\ncfg\tawaken\t1\n"
       f"item\t0\tawaken\t{AMELIA * 10}\t1\tProgressive Amelia Awakening\n"
@@ -2953,6 +2958,21 @@ deal = L.eval("package.loaded.awakening.deal")
 assert list(deal[AMELIA][1].values()) == [FIRA, DUAL_GUNS] and list(deal[AMELIA][2].values()) == [FIRE, STONE]
 assert list(deal[AMELIA][4].values()) == [FIRE]
 assert list(deal[ONION_KNIGHT][1].values()) == [FIRE] and len(deal[ONION_KNIGHT][2]) == 0 and len(deal[ONION_KNIGHT]) == 4
+# Round 202: the fast tick gates again as the moogle's screen opens and closes, and the slow tick
+# passes what it saw.
+n = len(L.eval("package.loaded.awakening.gates"))
+L.execute("fastFn()")
+assert len(L.eval("package.loaded.awakening.gates")) == n, "no screen: nothing to do"
+G.shown = L.table_from({"WBP_VisionUpgradeLayout_C": True})
+L.execute("fastFn()")
+assert len(L.eval("package.loaded.awakening.gates")) == n + 1 and L.eval("package.loaded.awakening.moogleArg") is True
+L.execute("fastFn()")
+assert len(L.eval("package.loaded.awakening.gates")) == n + 1, "still open: once"
+tick(10)
+assert L.eval("package.loaded.awakening.moogleArg") is True, "the slow tick keeps the game's values while it is open"
+G.shown = None
+L.execute("fastFn()")
+assert L.eval("package.loaded.awakening.moogleArg") is False and L.eval("package.loaded.awakening.moogle") is False
 inbox("seed\tS198off:0:1\ncfg\topenworld\t1\n", "w")
 L, G = boot5("SD_198_off", "0", {}, FAKE_AWAKENING)
 L.globals().G = G

@@ -2297,16 +2297,14 @@ class TestVisionAwakening(FFResonanceTestBase, real_defaults=True):
             self.collect(self.world.create_item(MAGICITE_NAMES[0]))
         self.assertTrue(last_one.can_reach(self.multiworld.state))
 
-    def test_an_awakenings_skills_need_its_item_and_the_magicite(self) -> None:
-        """Round 199: the mod clears a row not received, and the game still asks for the stars."""
+    def test_an_awakenings_skills_need_only_its_item(self) -> None:
+        """Round 202 (the user): the item switches a level on with no stars, so no Magicite."""
         self.collect_by_name([ONION_KNIGHT])
         self.collect(self.world.create_item(f"Progressive {ONION_KNIGHT} Awakening"))
-        self.assertFalse(has_capability(self.world, self.multiworld.state, ONION_KNIGHT_SLOW, MAX_LEVEL), "no Magicite")
+        self.assertTrue(has_capability(self.world, self.multiworld.state, ONION_KNIGHT_SLOW, MAX_LEVEL), "no Magicite")
         self.remove(self.world.create_item(f"Progressive {ONION_KNIGHT} Awakening"))
         self.collect_by_name(MAGICITE_NAMES)
         self.assertFalse(has_capability(self.world, self.multiworld.state, ONION_KNIGHT_SLOW, MAX_LEVEL), "no item")
-        self.collect(self.world.create_item(f"Progressive {ONION_KNIGHT} Awakening"))
-        self.assertTrue(has_capability(self.world, self.multiworld.state, ONION_KNIGHT_SLOW, MAX_LEVEL))
 
     def test_the_slot_data_has_the_options_and_the_order(self) -> None:
         slot = json.loads(json.dumps(self.world.fill_slot_data()))
@@ -2374,9 +2372,10 @@ class TestVisionAwakeningChaos(FFResonanceTestBase, real_defaults=True):
         self.assertGreater(moved, len(VISION_ROWS))
 
     def test_a_dealt_capability_counts_on_its_new_vision(self) -> None:
+        # The start can already have some capabilities (the party, shop gear): take one it lacks.
         capability, ap_id = next((cap, ap_id) for cap, by_vision in sorted(self.world.vision_sources.items())
-                                 for ap_id, level in sorted(by_vision.items()) if level == 0 and cap not in ELEMENTS)
-        self.assertFalse(has_capability(self.world, self.multiworld.state, capability, MAX_LEVEL))
+                                 for ap_id, level in sorted(by_vision.items()) if level == 0 and cap not in ELEMENTS
+                                 and not has_capability(self.world, self.multiworld.state, cap, MAX_LEVEL))
         self.collect_by_name([ITEMS[ap_id]["name"]])
         self.assertTrue(has_capability(self.world, self.multiworld.state, capability, MAX_LEVEL))
 

@@ -3932,9 +3932,18 @@ end
 -- Gives back the rows of the awakenings received in items 0 .. limit - 1 and clears the rest (awakening.Gate).
 state.gateAwakenings = function(limit)
     if (seedCfg.awaken or 0) < 1 then return "ok", "awakening is not shuffled" end
-    return "ok", state.awakening.Gate(state.heldAwakenings(limit), state.awakenDeal()) .. " slots written"
+    return "ok", state.awakening.Gate(state.heldAwakenings(limit), state.awakenDeal(), state.awakening.moogle) .. " slots written"
 end
 -- Round 201 (chaos): the seed's dealt Vision skills (cfg awakendeal), nil unless chaos.
+-- Round 202: received awakening rows are on with no stars, except while the moogle's screen is
+-- open (awakening.lua). The gate runs as the screen opens and closes.
+state.moogleFast = function()
+    local open = game.ShownInstance(state.awakening.SCREEN) ~= nil
+    if open == state.awakening.moogle then return end
+    state.awakening.moogle = open
+    local rows = state.awakening.Gate(state.heldAwakenings(state.applied), state.awakenDeal(), open)
+    log("awakening: the moogle's screen " .. (open and "opened" or "closed") .. ", " .. rows .. " fields written")
+end
 state.awakenDeal = function()
     return (seedCfg.awaken or 0) >= 2 and seedCfg.awakenDeal or nil
 end
@@ -4602,7 +4611,8 @@ seedExtrasTick = function()
     state.mark("extras: awakening")
     if state.ticks % STATUS_EVERY == state.STATUS_AT.awaken then
         local on = seedSave and (seedCfg.awaken or 0) >= 1
-        local okGate, rows = pcall(state.awakening.Gate, on and state.heldAwakenings(state.applied) or nil, state.awakenDeal())
+        local okGate, rows = pcall(state.awakening.Gate, on and state.heldAwakenings(state.applied) or nil, state.awakenDeal(),
+            state.awakening.moogle)
         if not okGate then log("awakening: " .. tostring(rows)) end
         if okGate and rows > 0 then log("awakening: " .. rows .. " slots written (" .. (on and "the seed's" or "the game's") .. ")") end
         if on and game.OnField() then
@@ -5626,6 +5636,10 @@ local function fastTick()
         state.bossSpriteLine = line
     end
     state.talkColoursFast()
+    if (seedCfg.awaken or 0) >= 1 then
+        state.mark("fast: moogle")
+        pcall(state.moogleFast)
+    end
     if (game.POPUP_COLORS.instant or (seedCfg.esperitems or 0) >= 1 or (seedCfg.arms or 0) >= 1)
         and not game.POPUP_COLORS.allHooked then
         local added = game.PopupHooks(state.popupHookHandlers)
