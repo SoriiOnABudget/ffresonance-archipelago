@@ -405,8 +405,9 @@ class ShuffleVisionAwakening(Choice):
     """
     off: Visions awaken at the moogle with Magicite, as in the base game.
     vanilla: each Vision's awakenings 1 to 3 are checks, sent when the moogle awakens it. An
-    awakening's skills need its item as well as the stars: until the item arrives, that level's skill
-    list is empty. The skills a Vision has before any awakening are never shuffled.
+    awakening's skills need its item as well as the stars: until the item arrives, that level holds
+    only a copy of one of the Vision's own skills. The skills a Vision has before any awakening are
+    never shuffled.
     """
     display_name = "Shuffle Vision Awakening"
     option_off = 0

@@ -2800,6 +2800,15 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 
 **Results (the user, 2026-12-11, mod 0d3c9a47):** passed. Talking to the receptionist, the menu's first battle shows the Archipelago item from the first frame, and every battle after it too. Nothing is left open for v0.34.0.
 
+## Round 199 (the user, 2026-12-14: Vision awakening, vanilla, with the game's stars, idea 28; built: mod 1.1.3 build 4ff7a165, apworld build b71be65c)
+
+A new seed on UE4SS v4.0.0. The log showed both builds and `awakening: 360 slots written (the seed's)`, and each Progressive awakening received wrote its row back (`item 5 awaken 130450 x1: ok (6 slots written)`).
+- Lightning's details showed the one-star to three-star sections empty, as planned.
+- One Magicite Shard at the moogle lit Lightning's one-star line, then nothing: no `check awaken:13125:1`, and after leaving the screen the star was gone. The screen offered no further awakening, but Accept still asked to spend a Shard to awaken her again.
+- Why (read off-line from `WBP_VisionUpgradeDetailLayout`'s code): the screen finds the next awakening from the skills in the next row (`GetListIndexByNextAwakeningAbility`, `IsMaxAwakeningLevel`). With all three rows empty, the game saw nothing left to awaken: the log has `vision screen: the game says closable is false` as the screen opened. The mod answers true there (round 48, to keep the screen closable), which let the screen run an awakening the game had no row for, so no star was saved.
+
+**Fix, round 200:** an un-received row is never left empty. Slot 1 keeps a copy of the Vision's first unawakened active skill as a stand-in (every Vision has one), and the other slots are cleared.
+
 ## Round 198 (the user, 2026-12-14: Vision awakening, vanilla, idea 28; built: mod 1.1.3 build 37903158, apworld build 0b746d75)
 
 Stopped at the first awakening. A new seed on UE4SS v4.0.0 with `shuffle_vision_awakening: vanilla`; the log showed both builds and `awakening: 78 rows written (the seed's)`.

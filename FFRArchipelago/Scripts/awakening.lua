@@ -19,6 +19,10 @@
 -- (parameterType None) and puts the game's slots back once it has. `masteryPoint` stays the game's:
 -- the moogle raises `awakeningPoint` to the next row's `masteryPoint`, and round 198's off value (4)
 -- took a Vision from no stars to three with one Shard. So a level's skills need its item and the stars.
+-- Round 200: a row with every slot empty is no awakening to the game. The moogle offered none past
+-- it, and a Shard spent on it (the mod's IsVisionUpgrade answer keeps the screen open) saved no
+-- star. So an un-received row keeps slot 1, holding a copy of the Vision's first unawakened active
+-- skill (every Vision has one), and only the other slots are cleared.
 --
 -- main.lua gives the module (setup):
 --   G       game.lua's table: G.TableFamily, G.Int, G.SaveData, G.UnitEntry
@@ -38,6 +42,7 @@ local G, hooks = nil, nil
 M.writes = {}
 M.gated = false               -- whether Gate wrote the seed's values, which another save must lose
 M.slots = {}                  -- row name -> the game's slots, { { kind, skill }, ... }, read before Gate clears any
+M.standIn = {}                -- vision -> the first active skill of its unawakened row, kept in an un-received row
 local calls, lastKey = 0, nil
 
 local function log(text)
@@ -146,10 +151,27 @@ local function GameSlots(name, row)
     return M.slots[name]
 end
 
+local function KeepStandIn(row)
+    local vision = G.Int(row.ID)
+    if M.standIn[vision] then return end
+    for i = 1, #row.detailData do
+        local d = row.detailData[i]
+        if G.Int(d.parameterType) == M.KIND_OF.active then
+            M.standIn[vision] = G.Int(d.params[1])
+            return
+        end
+    end
+end
+
 function M.Gate(held)
     if not G or not held and not M.gated then return 0 end
     local written = 0
     for _, dt in ipairs(Tables()) do
+        pcall(function()
+            dt:ForEachRow(function(_, row)
+                if G.Int(row.Level) == 0 then KeepStandIn(row) end
+            end)
+        end)
         pcall(function()
             dt:ForEachRow(function(name, row)
                 local level = G.Int(row.Level)
@@ -162,15 +184,20 @@ function M.Gate(held)
                 local game = GameSlots(name, row)
                 if not game then return end
                 local on = not held or (held[G.Int(row.ID)] or {})[level]
+                local standIn = M.standIn[G.Int(row.ID)]
                 for i, slot in ipairs(game) do
                     local d = row.detailData[i]
-                    local kind = on and slot[1] or 0
+                    local kind, skill = slot[1], slot[2]
+                    if not on then
+                        kind, skill = 0, nil
+                        if i == 1 and standIn then kind, skill = M.KIND_OF.active, standIn end
+                    end
                     if G.Int(d.parameterType) ~= kind then
                         d.parameterType = kind
                         written = written + 1
                     end
-                    if on and slot[1] ~= 0 and G.Int(d.params[1]) ~= slot[2] then
-                        d.params[1] = slot[2]
+                    if kind ~= 0 and G.Int(d.params[1]) ~= skill then
+                        d.params[1] = skill
                         written = written + 1
                     end
                 end

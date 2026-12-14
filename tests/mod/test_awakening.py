@@ -157,15 +157,17 @@ command(L, "reset")
 assert L.eval('row("Amelia1").masteryPoint') == 1 and L.eval("M.Tick()") == 0
 print("tick ok")
 
-# ---- round 199, the gate: a level not held has its row's slots cleared, a held one has the game's
-# slots; masteryPoint stays the game's (the moogle reads it), and round 198's 4 is put back; the
+# ---- round 199, the gate: a level not held has its row's slots cleared but for slot 1, which holds
+# the Vision's first unawakened active as a stand-in (round 200: an empty row is no awakening to the
+# moogle), and a held one has the game's slots; masteryPoint stays the game's (the moogle reads it), and round 198's 4 is put back; the
 # unawakened kit is untouched; nil puts the game's slots back once; a reloaded table is cleared again
 L = runtime()
 L.execute('DT.rows[#DT.rows + 1] = { name = "Amelia2", row = { ID = AMELIA, Level = 2, masteryPoint = 2, detailData = Slots({ { 2, MP_UP } }) } }')
 L.execute('row("Amelia2").masteryPoint = 4')
 assert L.eval("M.Gate(nil)") == 0, "nothing to put back before the seed's values"
 assert L.eval(f"M.Gate({{ [{AMELIA}] = {{ [2] = true }} }})") > 0
-assert tuple(L.eval('slot("Amelia1", 1)'))[0] == 0 and tuple(L.eval('slot("Amelia1", 2)'))[0] == 0, "level 1 not held: cleared"
+assert tuple(L.eval('slot("Amelia1", 1)')) == (1, FIRE), "level 1 not held: the stand-in, Amelia's first unawakened active"
+assert tuple(L.eval('slot("Amelia1", 2)'))[0] == 0, "level 1 not held: the rest cleared"
 assert tuple(L.eval('slot("Amelia2", 1)')) == (2, MP_UP), "level 2 held: the game's slots"
 assert L.eval('row("Amelia1").masteryPoint') == 1 and L.eval('row("Amelia2").masteryPoint') == 2, "the game's thresholds"
 assert tuple(L.eval('slot("Amelia0", 1)')) == (1, FIRE), "the unawakened kit is left alone"
@@ -173,7 +175,8 @@ assert L.eval(f"M.Gate({{ [{AMELIA}] = {{ [2] = true }} }})") == 0, "no write wh
 L.eval(f"M.Gate({{ [{AMELIA}] = {{ [1] = true, [2] = true }} }})")
 assert tuple(L.eval('slot("Amelia1", 1)')) == (1, RAPID_FIRE) and tuple(L.eval('slot("Amelia1", 2)')) == (1, FIRA), "its item arrived"
 L.execute("DT = makeTable()")
-assert L.eval("M.Gate({})") > 0 and tuple(L.eval('slot("Amelia1", 1)'))[0] == 0, "the reloaded table cleared again"
+assert L.eval("M.Gate({})") > 0 and tuple(L.eval('slot("Amelia1", 2)'))[0] == 0, "the reloaded table cleared again"
+assert tuple(L.eval('slot("Amelia1", 1)')) == (1, FIRE)
 assert L.eval("M.Gate(nil)") > 0 and tuple(L.eval('slot("Amelia1", 1)')) == (1, RAPID_FIRE), "the game's slots back"
 assert L.eval("M.Gate(nil)") == 0 and not L.eval("M.gated")
 # A row first read with every slot empty (cleared by an earlier load of the mod) is not kept as the game's.

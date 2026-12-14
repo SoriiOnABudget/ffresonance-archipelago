@@ -231,7 +231,7 @@ Step 1 needs none of the Vision answers and can ship alone.
 - `shuffle_vision_awakening`: off (the default), vanilla or chaos.
 - Vanilla: each Vision keeps its level 0 kit (its unawakened skills), and levels 1 to 3 come from the items.
 - Chaos is all chaos (the user): the level 0 kits are dealt too, so a Vision may start with skills from another. `early_healing_vision` must then look at the dealt level 0 heals.
-- The plan, in rounds: the probe (197), vanilla (198, fixed in 199), chaos (200), mixed chaos, then synchro Master Skills.
+- The plan, in rounds: the probe (197), vanilla (198, fixed in 199 and 200), chaos (201), mixed chaos, then synchro Master Skills.
 
 **Counts (2026-12-14, `data/game/vision_awakening.tsv`):** 505 skills over the 26 Visions' 104 rows (318 active, 187 passive), 145 of them at level 0. A row has 8 slots and uses at most 7. A Vision has 16 to 22 skills over its four rows. Every shipped row's `masteryPoint` equals its `Level`. Some passives belong to a Vision's weapon (Amelia's Dual Guns), which chaos must look at. A Vision's `finishBlowSkill` (`DT_VisionItemData`) is not in these rows and stays.
 
@@ -254,6 +254,9 @@ Step 1 needs none of the Vision answers and can ship alone.
 - Round 198 in game: one Shard took Firion from no stars to three, with all three checks and skills. The moogle raises `awakeningPoint` to the next row's `masteryPoint`, so the 4 let it jump past every row.
 
 **Round 199 (mod build 4ff7a165, apworld build b71be65c): the game's stars.** Decided with the user: the check needs the stars (Magicite at the moogle), and an awakening's skills need its item as well. `masteryPoint` stays the game's. `awakening.Gate` clears the slots (parameterType None) of each awakening row whose item has not arrived and puts the game's slots back once it has; it keeps each row's game slots as first read. Boss logic counts a Vision's awakening from the item and the Magicite (`boss_logic.awakening`) together.
+- Round 199 in game: with every awakening row empty, the moogle saw nothing to awaken. A Shard lit Lightning's first star, but no star was saved and no check went out. The screen finds the next awakening from the next row's skills.
+
+**Round 200: a stand-in skill.** An un-received row keeps slot 1, holding a copy of the Vision's first unawakened active skill, so the game still sees an awakening there. The other slots are cleared.
 
 - Decided with the user (2026-12-14): one switch, `mixed_skill_chaos`, on top of the two shuffles. It deals party and Vision skills from one pool and turns both shuffles on in chaos mode, whatever they say, so one setting is enough.
 
