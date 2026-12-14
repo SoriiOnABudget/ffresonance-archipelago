@@ -2,3 +2,4 @@
 
 ## New stuff
 - Add the jump rope minigame as AP locations, with a setting in the yaml to include it, off by default.
+- Need to add boss battle with Aluvion at Lake Ryusei

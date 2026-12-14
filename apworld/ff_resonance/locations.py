@@ -5,9 +5,11 @@ from typing import TYPE_CHECKING
 from BaseClasses import ItemClassification, Location, LocationProgressType, Region
 
 from .data import (ADAMANTITE_ITEM, AIRSHIP_AREA, AIRSHIP_ITEM, BOSSES, CHESTS, CONTINENT_UNLOCKS, FORGE, FRAGMENTS,
-                   GAIA_HAMMER_ITEM, GIFTS, RADAR, RADAR_ITEM, SHIPS, ARENA_BATTLES, SHOPS, SUMMONS,
-                   RADAR_PART_CHESTS, CRYSTALS, FINAL_AREA, ITEMS, OPEN_AREA, SHINIES, SIDE_QUESTS, TABLET_SHINIES)
-from .boss_logic import boss_rule
+                   GAIA_HAMMER_ITEM, GIFTS, PARTY_SKILLS, RADAR, RADAR_ITEM, SHIPS, ARENA_BATTLES, SHOPS, SUMMONS,
+                   RADAR_PART_CHESTS, CRYSTALS, FINAL_AREA, ITEMS, OPEN_AREA, SHINIES, SIDE_QUESTS, TABLET_SHINIES,
+                   UNIT_ITEM_BASE)
+from .boss_logic import (PARTY_MEMBERS, TIER_NEEDS, boss_rule, has_airship, party_in_hand, skill_item,
+                         skill_shuffled, skills_shuffled)
 
 # Each Arena rank's location, by the fight it is keyed to: its rank.
 ARENA_RANK = {int(b["key"].split(":")[1]): b["arena"] for b in BOSSES if b["kind"] == "arena"}
@@ -16,8 +18,12 @@ from .items import FRAGMENT_NAME, GAME, FFResonanceItem, create_item, progressio
 if TYPE_CHECKING:
     from .world import FFResonanceWorld
 
+# Idea 28 (round 189): each skill a member learns by level, sent when the member reaches it.
+SKILL_LOCATIONS = [{"key": s["key"], "name": s["location"], "id": s["id"], "region": "Party Skills",
+                    "area": OPEN_AREA, "open_world": True, "vanilla": s["item"], "skill": s}
+                   for s in PARTY_SKILLS if "key" in s]
 ALL_LOCATIONS = (CHESTS + SHINIES + CRYSTALS + TABLET_SHINIES + BOSSES + FRAGMENTS + GIFTS + RADAR
-                 + RADAR_PART_CHESTS + SIDE_QUESTS + FORGE + SHIPS + ARENA_BATTLES + SHOPS + SUMMONS)
+                 + RADAR_PART_CHESTS + SIDE_QUESTS + FORGE + SHIPS + ARENA_BATTLES + SHOPS + SUMMONS + SKILL_LOCATIONS)
 # The quests whose reward gives a vision: with visions not shuffled, the quest holds its own.
 QUEST_VISIONS = [loc for loc in SIDE_QUESTS if "vision" in loc]
 LOCATION_NAME_TO_ID: dict[str, int] = {loc["name"]: loc["id"] for loc in ALL_LOCATIONS}
@@ -37,6 +43,13 @@ location_name_groups["Cave Masters"] = {loc["name"] for loc in BOSSES if loc["ki
 location_name_groups["Arena"] = {loc["name"] for loc in BOSSES if loc["kind"] == "arena"}
 location_name_groups["Chamber of Arms"] = {loc["name"] for loc in BOSSES if loc["kind"] == "arms"}
 location_name_groups["Espers"] = {loc["name"] for loc in BOSSES if loc["kind"] == "esper"}
+for _unit in PARTY_MEMBERS:
+    location_name_groups[f"{ITEMS[UNIT_ITEM_BASE + _unit]['name']} Skills"] = {
+        loc["name"] for loc in SKILL_LOCATIONS if loc["skill"]["unit"] == _unit}
+
+# A skill's level is fair with as many continents (and the Airship) as the boss tier whose fights
+# are at that level: tier A's bosses are at levels 4 to 20, B's to 39, C's to 49 (data/bosses.tsv).
+SKILL_LEVEL_TIERS = ((20, "A"), (39, "B"), (49, "C"))
 
 # Sephiroth takes negligible damage at midgame levels even at minimum scaling, so priority_bosses
 # avoids placing required items on him.
@@ -79,6 +92,25 @@ def chosen_bosses(world: FFResonanceWorld) -> list[dict]:
     arms = world.options.include_chamber_of_arms
     return [b for b in BOSSES if b.get("arena", 0) <= ranks
             and ("weapon" not in b or (arms and b["weapon"] in weapons))]
+
+
+def chosen_skills(world: FFResonanceWorld) -> list[dict]:
+    """The skill locations the options turn on: each shuffled skill of a member who can join (all of
+    them with party members shuffled, else the starting party)."""
+    if not skills_shuffled(world):
+        return []
+    members = PARTY_MEMBERS if world.options.shuffle_party_members else world.starting_party
+    return [loc for loc in SKILL_LOCATIONS if loc["skill"]["unit"] in members and skill_shuffled(world, loc["skill"])]
+
+
+def skill_level_rule(world: FFResonanceWorld, unit: int, level: int):
+    """The member in the party, and the continents and Airship of the boss tier at that level."""
+    tier = next((tier for most, tier in SKILL_LEVEL_TIERS if level <= most), "D")
+    _, continents, wants_airship = TIER_NEEDS[tier]
+    player = world.player
+    return lambda state: (unit in party_in_hand(world, state)
+                          and state.has_group("Continent Unlocks", player, continents)
+                          and (not wants_airship or has_airship(world, state)))
 
 
 def create_regions_and_locations(world: FFResonanceWorld) -> None:
@@ -141,6 +173,7 @@ def create_regions_and_locations(world: FFResonanceWorld) -> None:
     # Round 143 (the user): with summons shuffled, Carbuncle's quest is a location.
     if world.options.shuffle_summons:
         chosen += SUMMONS
+    chosen += chosen_skills(world)
     excluded = world.options.excluded_regions.value
     in_pool = set(progression_ids(world))
 
@@ -193,6 +226,8 @@ def create_regions_and_locations(world: FFResonanceWorld) -> None:
         # A Chamber of Arms fight: its pedestal needs the base weapon in the bag.
         if "weapon" in loc:
             rules.append(lambda state, name=ITEMS[loc["weapon"]]["name"]: state.has(name, player))
+        if "skill" in loc:
+            rules.append(skill_level_rule(world, loc["skill"]["unit"], loc["skill"]["level"]))
         if "radar_tier" in loc:
             rules.append(lambda state, n=loc["radar_tier"]: state.has(RADAR_NAME, player, n))
         # A quest that needs a party of n (Beyond the Blue: 4, round 112). The starting party counts;
@@ -238,7 +273,9 @@ def create_regions_and_locations(world: FFResonanceWorld) -> None:
         # Gaia Hammer is in the pool already (progression_ids): Fledgling Battle 5's copy is left
         # out, as Titan's rock asks for exactly one (round 137).
         hammer_twice = loc["vanilla"] == GAIA_HAMMER_ITEM and world.options.include_bosses
-        if loc["vanilla"] is not None and location.item is None and not hammer_twice:
+        if "skill" in loc:
+            world.vanilla_items.append(skill_item(world, loc["skill"]))
+        elif loc["vanilla"] is not None and location.item is None and not hammer_twice:
             world.vanilla_items.append(loc["vanilla"])
         # A gift's second item goes into the pool in place of a filler.
         world.extra_items += loc.get("extra", [])

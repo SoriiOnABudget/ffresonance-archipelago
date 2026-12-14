@@ -69,12 +69,22 @@ def make_dump(root):
     }})
     # Round 73: what skills and gear do in a boss fight. Fina learns Cure at level 3, the Amelia
     # Vision has Stone from the start, and Insulated Gloves resist Lightning for anyone.
+    # Round 189: Holy Ray is Fina's Limit Burst (command 10); the story's three skills and a Mechabo
+    # quest's are there too, as in the game.
+    plain = lambda skill_id, name, commands: {"ID": skill_id, "Name": ftext(name), "belongCommandList": commands,
+                                              "defaultTargetRelation": "eRelation::Enemies", "TargetType": "eSkillTargetType::Single",
+                                              "DamageType": "eSkillDamageType::None", "element": "eElement::None",
+                                              "skillEffectType": "eSkillEffectType::None",
+                                              "damageCalcType": "eSkillDamageCalcType::None", "effectBundleList": []}
     write(root, f"{T}/Skill/DT_SkillData.json", {"Rows": {
-        "cure": {"ID": 210010, "Name": ftext("Cure"), "defaultTargetRelation": "eRelation::Friendlies",
+        "holyray": plain(403040, "Holy Ray", [10]),
+        "holy": plain(210190, "Holy", [1]), "airstrike": plain(404030, "Enterprise Airstrike", [10]),
+        "within": plain(401130, "The Power Within", [1]), "tackle": plain(404110, "Mechabo Tackle", [1]),
+        "cure": {"ID": 210010, "Name": ftext("Cure"), "belongCommandList": [1], "defaultTargetRelation": "eRelation::Friendlies",
                  "TargetType": "eSkillTargetType::Single", "DamageType": "eSkillDamageType::Magic",
                  "element": "eElement::None", "skillEffectType": "eSkillEffectType::DamageAndRecovery",
                  "damageCalcType": "eSkillDamageCalcType::Magic", "effectBundleList": []},
-        "stone": {"ID": 220210, "Name": ftext("Stone"), "defaultTargetRelation": "eRelation::Enemies",
+        "stone": {"ID": 220210, "Name": ftext("Stone"), "belongCommandList": [1], "defaultTargetRelation": "eRelation::Enemies",
                   "TargetType": "eSkillTargetType::Single", "DamageType": "eSkillDamageType::Magic",
                   "element": "eElement::Earth", "skillEffectType": "eSkillEffectType::DamageAndRecovery",
                   "damageCalcType": "eSkillDamageCalcType::Magic", "effectBundleList": []},
@@ -90,7 +100,11 @@ def make_dump(root):
         "lid": {"ID": 1004, "equipableWeaponType": "eEquipmentDetailType::Gun", "equipableArmorTypeList": []},
     }})
     write(root, f"{T}/Unit/LevelParameter/Playable/DT_UnitLevelParameterFina.json", {"Rows": {
-        "1": {"Level": 1, "AddSkills": [-1, -1]}, "3": {"Level": 3, "AddSkills": [210010, -1]},
+        "1": {"Level": 1, "AddSkills": [403040, -1]}, "3": {"Level": 3, "AddSkills": [210010, -1]},
+    }})
+    write(root, f"{T}/Event/TalkEvent/SubEvent/DT_TalkEventData_SubEv_Chapter02.json", {"Rows": {
+        "C02_MechaboLvUp_03": {"AbilitySettings": {"UnitSettings": [{"UnitId": 1004, "AddAbilities": [404110]}]}},
+        "C02_Other": {"AbilitySettings": {"UnitSettings": [{"UnitId": 1004, "AddAbilities": [404120]}]}},
     }})
     write(root, f"{T}/Item/Vision/DT_VisionAwakeningMasteryData.json", {"Rows": {
         "amelia0": {"ID": 13017, "Level": 0, "detailData": [
@@ -270,6 +284,14 @@ def main():
         caps = [(r["source"], r["id"], r["level"], r["capability"], r["who"]) for r in tsv(game / "capabilities.tsv")]
         assert caps == [("party", "1003", "3", "heal", ""), ("vision", "13017", "0", "earth_magic", ""),
                         ("gear", "12034", "0", "resist_lightning", "1003,1004")], caps
+
+        skills = [(r["unit"], r["level"], r["skill"], r["name"], r["kind"], r["source"]) for r in tsv(game / "party_skills.tsv")]
+        assert skills == [("1001", "43", "401130", "The Power Within", "skill", "story"),
+                          ("1003", "1", "403040", "Holy Ray", "limit_burst", "level"),
+                          ("1003", "3", "210010", "Cure", "skill", "level"),
+                          ("1003", "40", "210190", "Holy", "skill", "story"),
+                          ("1004", "0", "404110", "Mechabo Tackle", "skill", "quest"),
+                          ("1004", "30", "404030", "Enterprise Airstrike", "limit_burst", "story")], skills
 
         maps = {r["key"]: r["id"] for r in tsv(game / "maps.tsv")}
         assert maps == {"Wld": "1000", "01Gra_40": "3000", "01Gra_41": "3001", "01Gra_02": "2011"}, maps

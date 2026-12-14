@@ -167,10 +167,20 @@ Per-character synchro (the "Clive, Lasswell, MRP 2" layer). Each `visionList` en
 - The default item mode is one item per skill ("Rain: Tackle"). Progressive is the other choice.
 - `early_healing_vision` is extended: a healing skill item for a starting member, placed early, also meets it.
 
-**Counts (2026-12-14, from `dump/`):** the 8 level tables hold 127 skills, 15 of them Limit Bursts (`belongCommandList` 10; two per member, one for Lid). With the story's Holy and The Power Within (Enterprise Airstrike is a Limit Burst and stays), 114 skills are shuffled; Sakura's Witching Hour and End Witching Hour (both level 6) go as one item, which makes 113 locations. Eight are past level 40, so the default cutoff leaves 105. Meteor (220350) is in two tables, Sakura's (55) and Archwitch Fina's (56): one item for each member. The Mechabo skills learned at level 1 (Kick, Escape) are in Lid's table; the quests' rows give the rest.
+**Counts (2026-12-14, from `dump/`):** the 8 level tables hold 127 skills, 15 of them Limit Bursts (`belongCommandList` 10; two per member, one for Lid). With the story's Holy and The Power Within (Enterprise Airstrike is a Limit Burst and stays), 114 skills are shuffled; Archwitch Fina's Witching Hour and End Witching Hour (both level 6) go as one item, which makes 113 locations. Eight are past level 40, so the default cutoff leaves 105. Meteor (220350) is in two tables, Archwitch Fina's (55) and Sakura's (56): one item for each member. The Mechabo skills learned at level 1 (Kick, Escape) are in Lid's table; the quests' rows give the rest.
+
+**Built (round 189, mod build c428e6d4, apworld build ee87a27a): party skills, vanilla.** In testing.
+- Options: `shuffle_party_skills` (off, vanilla; chaos can be its next value), `party_skill_level_cutoff` (1 to 61, 40), `party_skill_items` (one_per_skill, progressive).
+- Data: `gen_from_dump.party_skills` writes `data/game/party_skills.tsv` (every level, story and Mechabo quest skill, Limit Bursts marked). `gen_apworld_data` makes `PARTY_SKILLS` in `data.py` and `FFRArchipelago/Scripts/skills.lua`.
+- Locations `skill:<unit>:<skill>` ("Rain Level 3: Tackle"), for members who can join. Each needs its member and the continents (and Airship) of the boss tier at its level: to 20 tier A, to 39 B, to 49 C, past that D.
+- Items "Rain: Tackle" (kind `skill`, game id unit * 1,000,000 + skill), or "Progressive Rain Skill" (kind `progskill`). A skill the boss logic counts is progression, the rest useful. The six Mechabo quest skills go in the pool in place of filler, always one item each.
+- Boss logic: with skills shuffled, a capability counts from each skill that gives it once its item is in (a progressive one with as many copies as its place). Limit Bursts and skills past the cutoff count by level as before. Mechamog Scan is its item.
+- `early_healing_vision` picks from the healing Visions (visions shuffled) and the starting members' healing skills (skills shuffled; with progressive items, each member's first, with that many copies).
+- The mod: `G.LevelTableRows` (was `StoryLevelRows`) clears shuffled skills from the level tables and puts them back on a save not linked to the seed. `G.SyncPartySkills` puts received skills on each member and takes the rest off, every status pass and when an item comes. `G.SkillsReached` sends a skill's check once a joined member's level reaches it. `ffrap_skills` is the probe.
+- To find out in round 189: whether a battle works with a member's last command a skill taken off (`btlCmdData`), and whether `-1` slots in the middle of a level row upset the Level Up screen.
 
 **Suggested order:**
-1. Party skills, vanilla.
+1. Party skills, vanilla (round 189).
 2. The animation probe, then chaos.
 3. Vision awakening.
 4. Synchro, once Master Skills are understood.

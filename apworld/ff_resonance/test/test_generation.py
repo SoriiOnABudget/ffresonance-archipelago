@@ -9,11 +9,11 @@ from worlds import AutoWorld
 from worlds.AutoWorld import call_all
 from test.general import gen_steps
 
-from ..data import ADAMANTITE_ITEM, AIRSHIP_ITEM, FORGE, BOSSES, CHESTS, FILLER_VALUE, FRAGMENTS, GIFTS, CHOCOBO_ITEM, MAGICITE_ITEMS, NO_ROUTE, POOL_ADDITIONS, RADAR, RADAR_ITEM, RADAR_PARTS, RADAR_PART_CHESTS, CONTINENT_UNLOCKS, CRYSTALS, FRAGMENT_ITEM, ITEMS, NO_BOX, SIDE_QUESTS, TABLET_SHINIES, PROGRESSION, SHINIES, SHUFFLE_ID_LIMIT, UNIT_ITEM_BASE, SHIPS, ARENA_BATTLES, SHOPS, SUMMONS
+from ..data import ADAMANTITE_ITEM, AIRSHIP_ITEM, FORGE, BOSSES, CHESTS, FILLER_VALUE, FRAGMENTS, GIFTS, CHOCOBO_ITEM, MAGICITE_ITEMS, NO_ROUTE, POOL_ADDITIONS, RADAR, RADAR_ITEM, RADAR_PARTS, RADAR_PART_CHESTS, CONTINENT_UNLOCKS, CRYSTALS, FRAGMENT_ITEM, ITEMS, NO_BOX, PARTY_SKILLS, SIDE_QUESTS, TABLET_SHINIES, PROGRESSION, SHINIES, SHUFFLE_ID_LIMIT, UNIT_ITEM_BASE, SHIPS, ARENA_BATTLES, SHOPS, SUMMONS
 from .. import boss_logic
 from ..boss_logic import BOSS_NEEDS, BOSS_TIER, ELEMENTS, MECHAMOG_SCAN, awakening, has_capability
 from ..data import CAPABILITIES
-from ..items import CLASSIFICATIONS, FILLER_CATEGORIES, FRAGMENT_NAME, HEALING_VISIONS, additions, item_name_groups
+from ..items import CLASSIFICATIONS, FILLER_CATEGORIES, FRAGMENT_NAME, HEALING_SKILLS, HEALING_VISIONS, additions, item_name_groups
 from ..locations import GOAL_EVENT, LOCATION_KEY_TO_ID, SEPHIROTH, VICTORY, chosen_bosses
 from ..options import ExcludedRegions, ExtraMagicite, FinalBossFragments, Goal, StartingContinent, TabletShardsRequired
 from . import FFResonanceTestBase
@@ -1546,8 +1546,10 @@ class TestData(FFResonanceTestBase):
         self.assertEqual(LOCATION_KEY_TO_ID[f"fragment:{MARAUDER}"], 7_000_000_000 + MARAUDER)
         self.assertEqual(len(LOCATION_KEY_TO_ID), len(CHESTS) + len(SHINIES) + len(CRYSTALS) + len(TABLET_SHINIES)
                          + len(BOSSES) + len(FRAGMENTS) + len(GIFTS) + len(RADAR) + len(RADAR_PART_CHESTS)
-                         + len(SIDE_QUESTS) + len(FORGE) + len(SHIPS) + len(ARENA_BATTLES) + len(SHOPS) + len(SUMMONS))
+                         + len(SIDE_QUESTS) + len(FORGE) + len(SHIPS) + len(ARENA_BATTLES) + len(SHOPS) + len(SUMMONS)
+                         + sum("key" in s for s in PARTY_SKILLS))
         self.assertEqual(LOCATION_KEY_TO_ID["summon:91"], 6_300_000_000 + 91)
+        self.assertEqual(LOCATION_KEY_TO_ID["skill:1003:210010"], 10_000_000_000 + 1003 * 1_000_000 + 210010)
         self.assertEqual(LOCATION_KEY_TO_ID["gift:1400"], 8_000_000_000 + 1400)
         self.assertEqual(LOCATION_KEY_TO_ID["ship:946"], 8_500_000_000 + 946)
         self.assertEqual(LOCATION_KEY_TO_ID["forge:8"], 6_200_000_000 + 8)
@@ -2018,3 +2020,151 @@ class TestShopsOff(FFResonanceTestBase):
         names = {loc.name for loc in self.multiworld.get_locations(self.player)}
         self.assertFalse({s["name"] for s in SHOPS} & names)
 
+
+# Idea 28 (round 189): shuffled party skills. Fina learns Shining Arrow at 1 and Cure at 3; her
+# Limit Burst Radiant Restoration (a group heal) at 25 is never shuffled.
+SKILL_CUTOFF = 40
+LIMIT_BURST_GROUP_HEAL_LEVEL = 25
+FINA_CURE, FINA_CURE_ORDER = "Fina: Cure", 2
+FINA_CURE_LOCATION = "Fina Level 3: Cure"
+RAIN_LEVEL_26 = "Rain Level 26: Soul of Valiance"   # tier B: two continents
+MECHABO_QUEST_SKILLS = 6
+FINA_RAISE_LEVEL = 23
+WITCHING_HOUR = "Archwitch Fina: Witching Hour"
+
+
+def skill_locations(cutoff: int, members) -> set[str]:
+    return {s["location"] for s in PARTY_SKILLS if "key" in s and s["level"] <= cutoff and s["unit"] in members}
+
+
+class TestPartySkills(FFResonanceTestBase):
+    """The party starts as Rain and Lasswell; every member can join."""
+    options = {"shuffle_party_skills": "vanilla", "include_bosses": True, "shuffle_visions": True}
+
+    def has(self, capability: str, level: int) -> bool:
+        return has_capability(self.world, self.multiworld.state, capability, level)
+
+    def test_each_skill_to_the_cutoff_is_a_location(self) -> None:
+        names = {loc.name for loc in self.multiworld.get_locations(self.player)}
+        expected = skill_locations(SKILL_CUTOFF, boss_logic.PARTY_MEMBERS)
+        self.assertEqual({n for n in names if " Level " in n}, expected)
+        self.assertEqual(len(expected), 105)
+        self.assertFalse({s["location"] for s in PARTY_SKILLS if s.get("limit_burst") and "location" in s})
+
+    def test_each_location_brings_its_skill_and_the_mechabo_skills_come_too(self) -> None:
+        pool = [item.name for item in self.multiworld.itempool if item.player == self.player]
+        skills = [name for name in pool if name in item_name_groups["Party Skills"]]
+        self.assertEqual(len(skills), len(skill_locations(SKILL_CUTOFF, boss_logic.PARTY_MEMBERS)) + MECHABO_QUEST_SKILLS)
+        self.assertEqual(len(set(skills)), len(skills))
+        self.assertIn("Lid: Mechamog Scan", skills)
+        self.assertIn(WITCHING_HOUR, skills)
+        self.assertNotIn("Archwitch Fina: End Witching Hour", item_name_groups["Party Skills"])
+
+    def test_a_skill_location_needs_its_member(self) -> None:
+        cure = self.multiworld.get_location(FINA_CURE_LOCATION, self.player)
+        self.assertFalse(cure.can_reach(self.multiworld.state))
+        self.collect_by_name(["Fina"])
+        self.assertTrue(cure.can_reach(self.multiworld.state))
+
+    def test_a_later_level_needs_its_tiers_continents(self) -> None:
+        skill = self.multiworld.get_location(RAIN_LEVEL_26, self.player)
+        self.assertFalse(skill.can_reach(self.multiworld.state))
+        self.collect_by_name(["Lanzelt Unlock"])
+        self.assertTrue(skill.can_reach(self.multiworld.state))
+
+    def test_a_shuffled_skill_counts_only_once_received(self) -> None:
+        self.collect_by_name(["Fina"])
+        self.assertFalse(self.has("heal", EARLY_LEVEL), "Cure not received")
+        self.collect_by_name([FINA_CURE])
+        self.assertTrue(self.has("heal", EARLY_LEVEL))
+
+    def test_a_limit_burst_still_counts_by_level(self) -> None:
+        self.collect_by_name(["Fina"])
+        self.assertFalse(self.has("aoe_heal", LIMIT_BURST_GROUP_HEAL_LEVEL - 1))
+        self.assertTrue(self.has("aoe_heal", LIMIT_BURST_GROUP_HEAL_LEVEL))
+
+    def test_mechamog_scan_is_its_item(self) -> None:
+        self.collect_by_name(["Lid"])
+        self.assertFalse(self.has(MECHAMOG_SCAN, MAX_LEVEL))
+        self.collect_by_name(["Lid: Mechamog Scan"])
+        self.assertTrue(self.has(MECHAMOG_SCAN, MAX_LEVEL))
+
+    def test_skills_the_logic_counts_are_progression(self) -> None:
+        by_name = {item.name: item for item in self.multiworld.itempool if item.player == self.player}
+        self.assertTrue(by_name[FINA_CURE].advancement)
+        self.assertTrue(by_name["Lid: Mechamog Scan"].advancement)
+        self.assertFalse(by_name["Rain: Provoke"].advancement)
+
+    def test_the_early_healer_is_a_vision_or_a_starters_heal(self) -> None:
+        early = self.multiworld.local_early_items[self.player]
+        self.assertEqual(len(early), 1)
+        starters_heals = {ITEMS[s["item"]]["name"] for s in HEALING_SKILLS if s["unit"] in (1001, 1002)}
+        self.assertIn(next(iter(early)), HEALERS | starters_heals)
+
+    def test_the_slot_data_has_the_options(self) -> None:
+        slot = self.world.fill_slot_data()
+        self.assertEqual((slot["shuffle_party_skills"], slot["party_skill_level_cutoff"], slot["party_skill_items"]),
+                         (1, SKILL_CUTOFF, 0))
+
+
+class TestPartySkillCutoff(FFResonanceTestBase):
+    options = {"shuffle_party_skills": "vanilla", "party_skill_level_cutoff": 10}
+
+    def test_only_skills_to_the_cutoff(self) -> None:
+        names = {loc.name for loc in self.multiworld.get_locations(self.player) if " Level " in loc.name}
+        self.assertEqual(names, skill_locations(10, boss_logic.PARTY_MEMBERS))
+
+    def test_a_skill_past_the_cutoff_counts_by_level(self) -> None:
+        """Fina learns Raise at 23, past this cutoff, so it counts with no item."""
+        self.collect_by_name(["Fina"])
+        self.assertTrue(has_capability(self.world, self.multiworld.state, "revive", FINA_RAISE_LEVEL))
+
+
+class TestProgressivePartySkills(FFResonanceTestBase):
+    options = {"shuffle_party_skills": "vanilla", "party_skill_items": "progressive"}
+
+    def test_a_member_gets_a_copy_for_each_location(self) -> None:
+        pool = [item.name for item in self.multiworld.itempool if item.player == self.player]
+        fina = [s for s in PARTY_SKILLS if s["unit"] == 1003 and "key" in s and s["level"] <= SKILL_CUTOFF]
+        self.assertEqual(pool.count("Progressive Fina Skill"), len(fina))
+        self.assertNotIn(FINA_CURE, pool)
+        singles = [name for name in pool if name in item_name_groups["Party Skills"] and not name.startswith("Progressive")]
+        self.assertEqual(len(singles), MECHABO_QUEST_SKILLS)
+
+    def test_a_skill_counts_with_as_many_copies_as_its_place(self) -> None:
+        self.collect_by_name(["Fina"])
+        for _ in range(FINA_CURE_ORDER - 1):
+            self.collect(self.world.create_item("Progressive Fina Skill"))
+        self.assertFalse(has_capability(self.world, self.multiworld.state, "heal", EARLY_LEVEL))
+        self.collect(self.world.create_item("Progressive Fina Skill"))
+        self.assertTrue(has_capability(self.world, self.multiworld.state, "heal", EARLY_LEVEL))
+
+
+class TestPartySkillsUnshuffledMembers(FFResonanceTestBase):
+    """With party members not shuffled, only the starting party (Rain and Lasswell) ever joins."""
+    options = {"shuffle_party_skills": "vanilla", "shuffle_party_members": False}
+
+    def test_only_the_starting_partys_skills(self) -> None:
+        names = {loc.name for loc in self.multiworld.get_locations(self.player) if " Level " in loc.name}
+        self.assertEqual(names, skill_locations(SKILL_CUTOFF, (1001, 1002)))
+        pool = [item.name for item in self.multiworld.itempool if item.player == self.player]
+        self.assertNotIn("Lid: Mechamog Scan", pool)
+
+
+class TestPartySkillsHealerWithoutVisions(FFResonanceTestBase):
+    """Fina starts: with visions not shuffled, early_healing_vision places one of her heals early."""
+    options = {"shuffle_party_skills": "vanilla", "shuffle_visions": False, "starting_character_2": "fina"}
+
+    def test_a_starting_members_heal_is_early(self) -> None:
+        early = self.multiworld.local_early_items[self.player]
+        heals = {ITEMS[s["item"]]["name"] for s in HEALING_SKILLS if s["unit"] == 1003 and s["level"] <= SKILL_CUTOFF}
+        self.assertEqual(len(early), 1)
+        self.assertIn(next(iter(early)), heals)
+
+
+class TestPartySkillsOffByDefault(FFResonanceTestBase, real_defaults=True):
+    def test_no_skill_locations_or_items(self) -> None:
+        names = {loc.name for loc in self.multiworld.get_locations(self.player)}
+        self.assertFalse({s["location"] for s in PARTY_SKILLS if "location" in s} & names)
+        pool = {item.name for item in self.multiworld.itempool if item.player == self.player}
+        self.assertFalse(pool & item_name_groups["Party Skills"])

@@ -34,7 +34,7 @@ game: Final Fantasy Resonance
 requires:
   version: 0.6.7 # Version of Archipelago required for this yaml to work as expected.
   game:
-    Final Fantasy Resonance: 1.1.0 # Version of the world required for this yaml to work as expected.
+    Final Fantasy Resonance: 1.1.1 # Version of the world required for this yaml to work as expected.
 
 Final Fantasy Resonance:
   ################
@@ -377,10 +377,42 @@ Final Fantasy Resonance:
     random-range-0-30: 0 # random value between 0 and 30
 
   early_healing_vision:
-    # Places a vision that can cast Cure or Esuna early in your own world. Only with
-    # shuffle_visions on.
+    # Places something that heals early in your own world: a vision that can cast Cure or Esuna
+    # (with shuffle_visions on), or a healing skill for one of your starting characters (with
+    # shuffle_party_skills on). Does nothing with both of those off.
     'false': 0
     'true': 50
+
+  ################
+  # Party Skills #
+  ################
+  shuffle_party_skills:
+    # off: characters learn their skills by level, as in the base game.
+    # vanilla: each skill a character learns by level is a check. When the character reaches that
+    # level, the check is sent. They can only use the skill once its item arrives. Limit Bursts are
+    # never shuffled. The skills Lid gets from the Mechabo quests become items too.
+    'off': 50
+    vanilla: 0
+
+  party_skill_level_cutoff:
+    # With shuffle_party_skills on, skills learned past this level are not shuffled: characters
+    # learn them by level as usual. 61 shuffles every skill.
+    #
+    # You can define additional values between the minimum and maximum values.
+    # Minimum value is 1
+    # Maximum value is 61
+    40: 50
+    random: 0
+    random-low: 0 # random value weighted towards lower values
+    random-high: 0 # random value weighted towards higher values
+    random-range-1-61: 0 # random value between 1 and 61
+
+  party_skill_items:
+    # one_per_skill: each skill is its own item, such as "Rain: Tackle".
+    # progressive: each character has a Progressive skill item. Each copy teaches that character's
+    # next skill, in the order they learn them by level.
+    one_per_skill: 50
+    progressive: 0
 
   ##############
   # Death Link #

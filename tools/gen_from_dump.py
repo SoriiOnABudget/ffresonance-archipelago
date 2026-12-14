@@ -277,6 +277,36 @@ def capabilities():
     write_tsv("capabilities.tsv", ["source", "id", "level", "skill", "name", "capability", "who"], rows)
 
 
+def party_skills():
+    """Every skill a party member learns by level (their level table's AddSkills), and the story's
+    (STORY_SKILLS). A Limit Burst is in command 10; idea 28 never shuffles those."""
+    active = {r["ID"]: r for r in table_rows("Skill/DT_SkillData").values()}
+    rows = []
+
+    def add(unit, level, skill_id, source):
+        kind = "limit_burst" if 10 in active[skill_id]["belongCommandList"] else "skill"
+        rows.append([unit, level, skill_id, text(active[skill_id].get("Name")), kind, source])
+
+    for path in sorted(glob.glob(os.path.join(DUMP, TABLES, "Unit/LevelParameter/Playable/*.json"))):
+        unit = PLAYABLE_LEVEL_FILES[os.path.basename(path)[:-5]]
+        for r in load(os.path.relpath(path, DUMP))["Rows"].values():
+            for skill_id in r["AddSkills"]:
+                if skill_id != -1:
+                    add(unit, r["Level"], skill_id, "level")
+    for (unit, skill_id), level in STORY_SKILLS.items():
+        add(unit, level, skill_id, "story")
+    # Round 133 (the user): Lid's Mechabo skills from the Mechabo quests' rows go in the pool too.
+    # They come at no level, so they are items with no location of their own (level 0).
+    talk = load(os.path.join(TABLES, "Event/TalkEvent/SubEvent/DT_TalkEventData_SubEv_Chapter02.json"))["Rows"]
+    for name, r in sorted(talk.items()):
+        if name.startswith("C02_MechaboLvUp"):
+            for setting in r["AbilitySettings"]["UnitSettings"]:
+                for skill_id in setting["AddAbilities"]:
+                    add(setting["UnitId"], 0, skill_id, "quest")
+    rows.sort(key=lambda r: (r[0], r[1], r[2]))
+    write_tsv("party_skills.tsv", ["unit", "level", "skill", "name", "kind", "source"], rows)
+
+
 # ---------------------------------------------------------------- chests
 
 CHEST_COLUMNS = ["row", "mapId", "ID", "ItemId", "ItemNum", "Money", "IsTrap", "battleGroupId"]
@@ -786,6 +816,7 @@ def main():
     by_key = maps()
     shops()
     capabilities()
+    party_skills()
     field_rows, box_rows, starts = actors(by_key)
     chest_rows = chests(box_rows)
     quests(starts)

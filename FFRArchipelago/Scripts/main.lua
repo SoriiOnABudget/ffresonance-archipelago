@@ -42,6 +42,7 @@
 --   ffrap_feed [on|off|test [plain]|check]  the item feed at the bottom right of the field HUD
 --   ffrap_find <text>            game classes, functions and fields matching the text, to find_<text>.txt
 --   ffrap_deathlink [status|test [name]]  DeathLink (deathlink.lua): its state, or one received now
+--   ffrap_skills [unit]|take|give <unit> <skill>  round 189: members' skill lists to the log, or one skill off or on
 --   ffrap_blank [on|off]         chests that are Archipelago locations give nothing instead
 --   ffrap_sync                   report every known location the save says is looted
 --   ffrap_bind                   link the loaded save to the client's session (also /bind in the client)
@@ -541,6 +542,9 @@ local GRANTS = {
     gil = function(it) return game.GrantGil(math.max(it.count, 1)) end,
     -- Crystal Fragments are tracked by the client for the Crystal Tower lock and have no in-game grant.
     token = function() return "ok", "counted by the client" end,
+    -- Round 189 (idea 28): a party skill (unit * 1000000 + skill), or a member's next one.
+    skill = function() return state.learnSkills(state.applied + 1) end,
+    progskill = function() return state.learnSkills(state.applied + 1) end,
 }
 
 local function grant(it)
@@ -565,7 +569,7 @@ local function newSession(key)
     seedCfg.forge, seedCfg.keyitems, seedCfg.server, seedCfg.player = nil, nil, nil, nil
     seedCfg.partymembers, seedCfg.visions, seedCfg.arena, seedCfg.arms, seedCfg.shops = nil, nil, nil, nil, nil
     seedCfg.espers, seedCfg.esperitems, seedCfg.ships, seedCfg.restock, seedCfg.shopPrices = nil, nil, nil, nil, nil
-    seedCfg.startGil = nil
+    seedCfg.startGil, seedCfg.skills, seedCfg.skillcutoff, seedCfg.skillitems = nil, nil, nil, nil
     game.blankRadarParts, game.blankAdamantite = false, false
     state.deathlink.reset()
     if save.apObj ~= nil and save.apObj == save.obj and save.autoDone then save.reskip = true end
@@ -619,7 +623,8 @@ local function readInbox(initial)
             seedCfg.hidequests = f[3] == "1"
         elseif f[1] == "cfg" and f[2] == "forge" then
             seedCfg.forge = f[3] == "1"
-        elseif f[1] == "cfg" and (f[2] == "arena" or f[2] == "arms" or f[2] == "espers" or f[2] == "esperitems" or f[2] == "ships" or f[2] == "shops") then
+        elseif f[1] == "cfg" and (f[2] == "arena" or f[2] == "arms" or f[2] == "espers" or f[2] == "esperitems" or f[2] == "ships" or f[2] == "shops"
+                                  or f[2] == "skills" or f[2] == "skillcutoff" or f[2] == "skillitems") then
             seedCfg[f[2]] = tonumber(f[3]) or 0
         elseif f[1] == "cfg" and f[2] == "restock" then
             seedCfg.restock = f[3] ~= "0"
@@ -3838,6 +3843,62 @@ command("ffrap_find", function(p)
     notify("find_" .. name .. ".txt: " .. n .. " matches")
 end)
 
+-- Round 189 (idea 28): the seed's skill shuffle cutoff, or nil when its skills are not shuffled.
+state.skillCutoff = function()
+    if (seedCfg.skills or 0) < 1 then return nil end
+    return seedCfg.skillcutoff or 61
+end
+-- Puts the shuffled skills received in items 0 .. limit - 1 on their members, and takes the others
+-- off (game.SyncPartySkills). A "skill" item's id is unit * 1000000 + skill; a "progskill" item's is
+-- the unit, and n of them are the member's first n skills in level order (skills.lua's `order`).
+state.learnSkills = function(limit)
+    local cutoff = state.skillCutoff()
+    if not cutoff then return "ok", "skills are not shuffled" end
+    local held, copies = {}, {}
+    for i = 0, limit - 1 do
+        local it = state.items[i]
+        if it and it.kind == "skill" then
+            local unit = math.floor(it.id / 1000000)
+            held[unit] = held[unit] or {}
+            held[unit][it.id % 1000000] = true
+        elseif it and it.kind == "progskill" then
+            copies[it.id] = (copies[it.id] or 0) + 1
+        end
+    end
+    for unit, n in pairs(copies) do
+        held[unit] = held[unit] or {}
+        for _, s in ipairs(game.PARTY_SKILLS[unit] and game.PARTY_SKILLS[unit].skills or {}) do
+            if s.order and s.order <= n then held[unit][s.skill] = true end
+        end
+    end
+    local added, removed = game.SyncPartySkills(held, cutoff)
+    if not added then return "ok", "no save loaded: learned once one is" end
+    if #added > 0 then log("skills: learned " .. table.concat(added, ", ")) end
+    if #removed > 0 then log("skills: taken off (not received yet) " .. table.concat(removed, ", ")) end
+    return "ok", #added > 0 and ("learned " .. table.concat(added, ", ")) or "learned once the member joins"
+end
+
+-- Round 189 probe (idea 28): ffrap_skills [unit] logs each member's skill lists (or one member's).
+-- ffrap_skills take|give <unit> <skill> takes a skill off a member or puts it on. On a seed with
+-- skills shuffled, the mod puts the member's received skills back within a few seconds.
+command("ffrap_skills", function(p)
+    local unit, skill = tonumber(p[2]), tonumber(p[3])
+    if (p[1] == "take" or p[1] == "give") and unit and skill then
+        local changed = game.SetUnitSkill(unit, skill, p[1] == "give")
+        notify("skills: " .. p[1] .. " " .. skill .. " on " .. unit .. ": " .. (changed and "done" or "no change"))
+        log("skills: " .. unit .. ": " .. tostring(game.SkillLists(unit)))
+        return
+    end
+    local units = tonumber(p[1]) and { tonumber(p[1]) } or { 1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008 }
+    for _, u in ipairs(units) do
+        log(string.format("skills: %d (level %s, join %s): %s", u, tostring(game.UnitLevel(u)),
+            tostring(game.UnitJoinStatus(u)), tostring(game.SkillLists(u))))
+    end
+    local cutoff = state.skillCutoff()
+    log("skills: shuffle " .. (cutoff and ("on, cutoff " .. cutoff .. (seedCfg.skillitems == 1 and ", progressive" or "")) or "off"))
+    notify("skills: listed in the log")
+end)
+
 -- DeathLink: ffrap_deathlink [status | test [name] | mode <death|doom|hp> [percent]]. status: whether
 -- DeathLink is on, its mode, one held for the next battle, and in a battle the party's HP. test: a
 -- DeathLink now, as if from `name` (in a battle it strikes at once; elsewhere it waits for the next
@@ -4409,12 +4470,23 @@ seedExtrasTick = function()
     if seedSave and seedCfg.radar and sessionSave() then pcall(radar.tick) end
     if seedSave and seedCfg.forge then pcall(state.forge.tick) end
     -- Round 121 (idea 40): story skills the open start skips, once their owner's level is there.
+    -- Round 189 (idea 28): with skills shuffled, the level tables lose the shuffled ones, each member
+    -- has the ones received and no others, and a skill's level reached sends its check.
     state.mark("extras: story skills")
     if state.ticks % STATUS_EVERY == state.STATUS_AT.skills then
-        local okRows, rows = pcall(game.StoryLevelRows, seedSave and true or false)
-        if okRows and rows > 0 then log("story skills: " .. rows .. " level table rows " .. (seedSave and "list them" or "put back")) end
+        local cutoff = seedSave and state.skillCutoff() or nil
+        local okRows, rows = pcall(game.LevelTableRows, seedSave and true or false, cutoff)
+        if okRows and rows > 0 then log("skills: " .. rows .. " level table slots written (" .. (seedSave and "the seed's" or "the game's") .. ")") end
+        if cutoff and game.OnField() then
+            local okLearn, learned = pcall(state.learnSkills, state.applied)
+            if not okLearn then log("skills: " .. tostring(learned)) end
+            local okKeys, keys = pcall(game.SkillsReached, cutoff)
+            for _, key in ipairs(okKeys and keys or {}) do
+                if report("check", key) then log("check " .. key) end
+            end
+        end
         local okSkills, added = false, {}
-        if seedSave then okSkills, added = pcall(game.GrantStoryAbilities) end
+        if seedSave then okSkills, added = pcall(game.GrantStoryAbilities, cutoff) end
         -- Round 137 (the user): the log only, not the item feed.
         if okSkills and #added > 0 then log("Learned from the story: " .. table.concat(added, ", ")) end
         -- Round 143 (the user): Siren from her fight when it is a location and she is no item.

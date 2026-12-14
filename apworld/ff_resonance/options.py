@@ -353,10 +353,47 @@ class ExtraMagicite(Range):
 
 class EarlyHealingVision(DefaultOnToggle):
     """
-    Places a vision that can cast Cure or Esuna early in your own world. Only with
-    shuffle_visions on.
+    Places something that heals early in your own world: a vision that can cast Cure or Esuna
+    (with shuffle_visions on), or a healing skill for one of your starting characters (with
+    shuffle_party_skills on). Does nothing with both of those off.
     """
     display_name = "Early Healing Vision"
+
+
+class ShufflePartySkills(Choice):
+    """
+    off: characters learn their skills by level, as in the base game.
+    vanilla: each skill a character learns by level is a check. When the character reaches that
+    level, the check is sent. They can only use the skill once its item arrives. Limit Bursts are
+    never shuffled. The skills Lid gets from the Mechabo quests become items too.
+    """
+    display_name = "Shuffle Party Skills"
+    option_off = 0
+    option_vanilla = 1
+    default = 0
+
+
+class PartySkillLevelCutoff(Range):
+    """
+    With shuffle_party_skills on, skills learned past this level are not shuffled: characters
+    learn them by level as usual. 61 shuffles every skill.
+    """
+    display_name = "Party Skill Level Cutoff"
+    range_start = 1
+    range_end = 61
+    default = 40
+
+
+class PartySkillItems(Choice):
+    """
+    one_per_skill: each skill is its own item, such as "Rain: Tackle".
+    progressive: each character has a Progressive skill item. Each copy teaches that character's
+    next skill, in the order they learn them by level.
+    """
+    display_name = "Party Skill Items"
+    option_one_per_skill = 0
+    option_progressive = 1
+    default = 0
 
 
 class FFRDeathLink(DeathLink):
@@ -439,6 +476,9 @@ class FFResonanceOptions(PerGameCommonOptions):
     shuffle_summons: ShuffleSummons
     extra_magicite: ExtraMagicite
     early_healing_vision: EarlyHealingVision
+    shuffle_party_skills: ShufflePartySkills
+    party_skill_level_cutoff: PartySkillLevelCutoff
+    party_skill_items: PartySkillItems
     death_link: FFRDeathLink
     death_link_mode: DeathLinkMode
     death_link_hp_loss: DeathLinkHpLoss
@@ -454,5 +494,6 @@ option_groups = [
                               ExcludedRegions]),
     OptionGroup("Sanities", [Shopsanity, ShopPriceMin, ShopPriceMax, RestockShop]),
     OptionGroup("Items", [ShufflePartyMembers, ShuffleVisions, ShuffleKeyItems, ShuffleSummons, ExtraMagicite, EarlyHealingVision]),
+    OptionGroup("Party Skills", [ShufflePartySkills, PartySkillLevelCutoff, PartySkillItems]),
     OptionGroup("Death Link", [FFRDeathLink, DeathLinkMode, DeathLinkHpLoss]),
 ]

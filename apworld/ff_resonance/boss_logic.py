@@ -6,7 +6,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Callable
 
-from .data import AIRSHIP_AREA, AIRSHIP_ITEM, BOSSES, CAPABILITIES, ITEMS, PROGRESSION, SIDE_QUESTS, UNIT_ITEM_BASE
+from .data import (AIRSHIP_AREA, AIRSHIP_ITEM, BOSSES, CAPABILITIES, ITEMS, PARTY_SKILLS, PROGRESSION,
+                   PROGRESSIVE_SKILL_BASE, SIDE_QUESTS, UNIT_ITEM_BASE)
 
 if TYPE_CHECKING:
     from BaseClasses import CollectionState
@@ -58,6 +59,42 @@ MECHABO_UNLEASHED = next(quest for quest in SIDE_QUESTS if quest["key"] == "ques
 GEAR_ITEMS = {info["game_id"]: info["name"] for info in ITEMS.values()
               if info["category"] == "equipment" and info["count"] == 1
               and any(info["game_id"] in sources["gear"] for sources in CAPABILITIES.values())}
+
+
+# Idea 28 (round 189): with party skills shuffled, a capability counts from the skills that give it,
+# each held once its item is in (data.PARTY_SKILLS).
+SKILLS_BY_CAPABILITY: dict[str, list[dict]] = {}
+for _skill in PARTY_SKILLS:
+    for _capability in _skill["caps"]:
+        SKILLS_BY_CAPABILITY.setdefault(_capability, []).append(_skill)
+
+
+def skills_shuffled(world: FFResonanceWorld) -> bool:
+    return world.options.shuffle_party_skills.value != world.options.shuffle_party_skills.option_off
+
+
+def skill_shuffled(world: FFResonanceWorld, skill: dict) -> bool:
+    """A Mechabo quest's skill is shuffled with the option; a level skill only up to the cutoff."""
+    return (skills_shuffled(world) and not skill.get("limit_burst")
+            and skill["level"] <= world.options.party_skill_level_cutoff.value)
+
+
+def progressive_skills(world: FFResonanceWorld) -> bool:
+    return world.options.party_skill_items.value == world.options.party_skill_items.option_progressive
+
+
+def skill_item(world: FFResonanceWorld, skill: dict) -> int:
+    """The AP item that teaches `skill`: its own, or with progressive skills its member's."""
+    if progressive_skills(world) and "order" in skill:
+        return PROGRESSIVE_SKILL_BASE + skill["unit"]
+    return skill["item"]
+
+
+def skill_held(world: FFResonanceWorld, state: CollectionState, skill: dict) -> bool:
+    if not skill_shuffled(world, skill):
+        return True
+    name = ITEMS[skill_item(world, skill)]["name"]
+    return state.has(name, world.player, skill["order"] if progressive_skills(world) and "order" in skill else 1)
 
 
 def gear_from_pool(world: FFResonanceWorld) -> bool:
@@ -234,14 +271,20 @@ def has_capability(world: FFResonanceWorld, state: CollectionState, capability: 
     """Whether the party can do `capability` in a fight at `level`: a party member who has learned
     it by then, a Vision awake enough, or shop gear someone in the party can wear (bought, or
     received when the shops do not restock)."""
-    if capability == MECHAMOG_SCAN:
-        return mechamog_scan(world, state)
     if capability in ELEMENTS:
         return any(has_capability(world, state, f"{capability}_{kind}", level) for kind in ("physical", "magic"))
-    sources = CAPABILITIES[capability]
     party = party_in_hand(world, state)
-    if any(unit in party and learned <= level for unit, learned in sources["party"].items()):
+    if skills_shuffled(world):
+        if any(skill["unit"] in party and skill["level"] <= level and skill_held(world, state, skill)
+               for skill in SKILLS_BY_CAPABILITY.get(capability, ())):
+            return True
+    elif capability == MECHAMOG_SCAN:
+        return mechamog_scan(world, state)
+    elif any(unit in party and learned <= level for unit, learned in CAPABILITIES[capability]["party"].items()):
         return True
+    if capability == MECHAMOG_SCAN:
+        return False
+    sources = CAPABILITIES[capability]
     awake = awakening(world, state)
     if any(needed <= awake and state.has(ITEMS[ap_id]["name"], world.player) for ap_id, needed in sources["vision"].items()):
         return True

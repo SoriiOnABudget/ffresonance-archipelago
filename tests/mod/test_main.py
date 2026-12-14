@@ -2850,6 +2850,46 @@ tick(12)
 assert L.eval(f"G.flags107[{MOOGLE_SCENE_SEEN}]") is True and G.flagSets == 1, "a v0.31.1 save gets 145 alone"
 print("throne key and vision moogle: ok")
 
+# Round 189 (idea 28): shuffled party skills. A skill item is unit * 1000000 + skill; two
+# Progressive Rain Skills are Rain's first two skills in level order. A reached skill's level sends
+# its check; the level tables get the seed's cutoff. A seed with no skill shuffle touches nothing.
+FINA_CURE, RAIN_FIRE, RAIN_TACKLE, RAIN_PROVOKE, SKILL_CUTOFF = 1003210010, 220010, 401080, 401090, 40
+SKILL_STUB = f"""G.synced, G.reachedKeys = {{}}, {{ "skill:1003:210010" }}
+G.PARTY_SKILLS = {{ [1001] = {{ levels = "Rain", skills = {{ {{ skill = {RAIN_FIRE}, level = 1, order = 1 }},
+  {{ skill = {RAIN_TACKLE}, level = 3, order = 2 }}, {{ skill = {RAIN_PROVOKE}, level = 6, order = 3 }} }} }} }}
+function G.SyncPartySkills(held, cutoff) G.synced[#G.synced + 1] = {{ held = held, cutoff = cutoff }}; return {{}}, {{}} end
+function G.SkillsReached(cutoff) G.reachedCutoff = cutoff; return G.reachedKeys end
+function G.LevelTableRows(on, cutoff) G.rows = {{ on = on, cutoff = cutoff or false }}; return 0 end
+function G.GrantStoryAbilities(cutoff) G.storyCutoff = cutoff or false; return {{}} end
+G.map = 2030"""
+inbox(f"seed\tS189:0:1\ncfg\topenworld\t1\ncfg\tskills\t1\ncfg\tskillcutoff\t{SKILL_CUTOFF}\ncfg\tskillitems\t1\n"
+      f"item\t0\tskill\t{FINA_CURE}\t1\tFina: Cure\nitem\t1\tprogskill\t1001\t1\tProgressive Rain Skill\n"
+      f"item\t2\tprogskill\t1001\t1\tProgressive Rain Skill\n", "w")
+L, G = boot5("SD_189", "0", {})
+L.globals().G = G
+L.execute(SCALE_STUB)
+L.execute(SKILL_STUB)
+G.chests = L.table()
+G.story = 8000
+tick(12)
+last = G.synced[len(G.synced)]
+assert last.cutoff == SKILL_CUTOFF
+assert last.held[1003][FINA_CURE % 1000000] and last.held[1001][RAIN_FIRE] and last.held[1001][RAIN_TACKLE]
+assert not last.held[1001][RAIN_PROVOKE], "two copies: the first two"
+assert "check\tskill:1003:210010\n" in read("ap_out.txt") and G.reachedCutoff == SKILL_CUTOFF
+assert G.rows.on is True and G.rows.cutoff == SKILL_CUTOFF and G.storyCutoff == SKILL_CUTOFF
+inbox("seed\tS189off:0:1\ncfg\topenworld\t1\n", "w")
+L, G = boot5("SD_189_off", "0", {})
+L.globals().G = G
+L.execute(SCALE_STUB)
+L.execute(SKILL_STUB)
+G.chests = L.table()
+G.story = 8000
+tick(12)
+assert len(G.synced) == 0 and G.reachedCutoff is None and "skill:" not in read("ap_out.txt")
+assert G.rows.on is True and G.rows.cutoff is False
+print("party skills: ok")
+
 # Round 108 (the key item audit): with the key items in the pool, the man by Sian's inn is rewritten
 # on map 2170 only. With them not shuffled, the Dungeon Key is given in Zoldaad Dungeon while not
 # held. Maps of locked continents are marked not visited on every pass.
@@ -3863,7 +3903,7 @@ assert any(f"version {VERSION} (build {build})" in x for x in list(L.eval("logge
 crlf = tempfile.mkdtemp(prefix="ffrap_crlf_")
 os.makedirs(os.path.join(crlf, "Scripts"))
 for name in ("main.lua", "game.lua", "bridge.lua", "field_items.lua", "quests.lua", "gifts.lua", "cards.lua", "shops.lua",
-             "deathlink.lua"):
+             "deathlink.lua", "skills.lua"):
     text = open(os.path.join(WORK, "Scripts", name), "rb").read().replace(b"\r\n", b"\n")
     open(os.path.join(crlf, "Scripts", name), "wb").write(text.replace(b"\n", b"\r\n"))
 B = runtime()

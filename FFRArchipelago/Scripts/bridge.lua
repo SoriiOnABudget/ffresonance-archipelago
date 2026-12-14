@@ -4,7 +4,8 @@
 -- through two append-only tab-separated text files in the mod folder.
 --
 --   ap_in.txt   client -> game
---     item <index> <kind> <id> <count> <label> [<flags> <name>]    kind: item | gil | vision | unit | flag | token (unused in game)
+--     item <index> <kind> <id> <count> <label> [<flags> <name>]    kind: item | gil | vision | unit | flag | esper |
+--                                                 skill (unit * 1000000 + skill) | progskill (unit) | token (unused in game)
 --                                                 flags: the item's Archipelago classification (1 progression,
 --                                                 2 useful, 4 trap); name: the item's name as the label shows it
 --     msg  <text>                                 shown on screen, not stored
@@ -36,6 +37,9 @@
 --     cfg goal <kind> <shards> <shards needed>    the goal (final_boss | tablet_shards), for the Archipelago page
 --     cfg checks <done> <total>                   the slot's locations checked, for the Archipelago page
 --     cfg deathlink <0|1>                         DeathLink on or off (the last line counts)
+--     cfg skills <0|1>                            party skills are shuffled (round 189, idea 28)
+--     cfg skillcutoff <level>                     skills learned past this level are not shuffled
+--     cfg skillitems <0|1>                        1: progressive skill items
 --     scout <base64>                              what a location holds: key, item, player, flags, own
 --
 --   ap_alive.txt  client -> game, rewritten every few seconds while the client is connected to its slot
@@ -62,7 +66,7 @@ local B = {}
 -- Round 74: the mod's version changes once per release, so its build (an FNV-1a hash of its
 -- scripts) tells test installs apart. Carriage returns are skipped: a CRLF and an LF copy match.
 -- tests/mod/test_main.py checks it against a Python copy of the same hash.
-B.SCRIPTS = { "main.lua", "game.lua", "bridge.lua", "field_items.lua", "quests.lua", "gifts.lua", "cards.lua", "shops.lua", "deathlink.lua" }
+B.SCRIPTS = { "main.lua", "game.lua", "bridge.lua", "field_items.lua", "quests.lua", "gifts.lua", "cards.lua", "shops.lua", "deathlink.lua", "skills.lua" }
 
 function B.build(dir)
     if B.buildId then return B.buildId end

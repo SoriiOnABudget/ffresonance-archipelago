@@ -1,0 +1,137 @@
+unit	level	skill	name	kind	source
+1001	1	220010	Fire	skill	level
+1001	1	401040	Infinity Drive	limit_burst	level
+1001	3	401080	Tackle	skill	level
+1001	6	401090	Provoke	skill	level
+1001	9	230040	Protect	skill	level
+1001	12	401060	Flame Sword	skill	level
+1001	15	220020	Fira	skill	level
+1001	17	401210	Unity	skill	level
+1001	22	230050	Protectga	skill	level
+1001	25	401030	Crimson Onslaught	limit_burst	level
+1001	26	401070	Soul of Valiance	skill	level
+1001	31	220030	Firaga	skill	level
+1001	34	401140	Call to Action	skill	level
+1001	37	401050	Banishing Raid	skill	level
+1001	43	401130	The Power Within	skill	story
+1002	1	220050	Blizzard	skill	level
+1002	1	402040	Null Moon	limit_burst	level
+1002	3	402130	Dawn Frost	skill	level
+1002	5	402140	Hone Senses	skill	level
+1002	9	402080	Tranquility	skill	level
+1002	12	230130	Haste	skill	level
+1002	15	402150	Ice Splitter	skill	level
+1002	18	220060	Blizzara	skill	level
+1002	22	402160	Tranquility in Tumult	skill	level
+1002	25	402030	Transient Rite	limit_burst	level
+1002	25	402210	Placidity	skill	level
+1002	28	230140	Hastega	skill	level
+1002	31	220070	Blizzaga	skill	level
+1002	35	402050	Absolving Hailstorm	skill	level
+1002	40	402060	Tranquility in Quietus	skill	level
+1003	1	403040	Holy Ray	limit_burst	level
+1003	1	403530	Shining Arrow	skill	level
+1003	3	210010	Cure	skill	level
+1003	5	210120	Esuna	skill	level
+1003	8	403090	Pray	skill	level
+1003	11	230060	Shell	skill	level
+1003	14	403060	Light Veil	skill	level
+1003	17	210020	Cura	skill	level
+1003	20	403080	Spicy Pose	skill	level
+1003	23	210140	Raise	skill	level
+1003	25	403030	Radiant Restoration	limit_burst	level
+1003	26	403070	Arcane Guard	skill	level
+1003	29	230070	Shellga	skill	level
+1003	32	403050	Luminant Cannon	skill	level
+1003	35	210030	Curaga	skill	level
+1003	36	403210	Entrust	skill	level
+1003	38	403110	Cheer	skill	level
+1003	40	210190	Holy	skill	story
+1003	53	210150	Arise	skill	level
+1003	59	210160	Reraise	skill	level
+1004	0	404060	Mecha Behemoth	skill	quest
+1004	0	404070	Mecha Fat Chocobo	skill	quest
+1004	0	404110	Mechabo Tackle	skill	quest
+1004	0	404120	Mechamog Scan	skill	quest
+1004	0	404130	Overclock	skill	quest
+1004	0	404140	Overclock Zero	skill	quest
+1004	1	404040	March of the Machines	limit_burst	level
+1004	1	404080	Mechabo Kick	skill	level
+1004	1	404090	Mechabo Escape	skill	level
+1004	3	220210	Stone	skill	level
+1004	16	220220	Stonera	skill	level
+1004	25	230120	Reflect	skill	level
+1004	30	404030	Enterprise Airstrike	limit_burst	story
+1004	32	220230	Stonega	skill	level
+1005	1	405030	Formation: Steeled Advance	limit_burst	level
+1005	1	405060	Formation: Assail	skill	level
+1005	2	210220	Libra	skill	level
+1005	3	220130	Water	skill	level
+1005	5	405070	Formation: Charge	skill	level
+1005	7	210200	Dispel	skill	level
+1005	9	230150	Slow	skill	level
+1005	11	405090	Stratagem	skill	level
+1005	13	230110	Faith	skill	level
+1005	16	220140	Watera	skill	level
+1005	17	405080	Formation: Bulwark	skill	level
+1005	19	405120	Tactic: Fluid Warfare	skill	level
+1005	22	210210	Dispelga	skill	level
+1005	25	230160	Slowga	skill	level
+1005	28	405130	Aquatic Pulse	skill	level
+1005	30	405040	Mirroring Prism	limit_burst	level
+1005	31	220150	Waterga	skill	level
+1005	34	405110	Formation: Regroup	skill	level
+1005	37	405050	Aqua Blast	skill	level
+1005	40	405140	God of Water’s Blessing	skill	level
+1006	1	408030	Chaotic Convergence	limit_burst	level
+1006	1	408060	Dark Pain	skill	level
+1006	3	220300	Drain	skill	level
+1006	4	220310	Syphon	skill	level
+1006	6	408090	Witching Hour	skill	level
+1006	6	408150	End Witching Hour	skill	level
+1006	9	408110	Queenly Whip	skill	level
+1006	10	230090	Deshell	skill	level
+1006	13	408080	Allure	skill	level
+1006	16	220260	Bio	skill	level
+1006	19	408050	Dystopia	skill	level
+1006	22	408120	Distress	skill	level
+1006	25	220280	Gravity	skill	level
+1006	28	220320	Death	skill	level
+1006	31	408130	Confluence	skill	level
+1006	35	220290	Graviga	skill	level
+1006	35	408040	Abyss Graviton	limit_burst	level
+1006	38	408140	Paradise Lost	skill	level
+1006	41	408070	Shadow Unending	skill	level
+1006	55	220350	Meteor	skill	level
+1006	61	220340	Ultima	skill	level
+1007	1	406030	T.R.N.D.	limit_burst	level
+1007	1	406200	Coin Toss	skill	level
+1007	3	220170	Aero	skill	level
+1007	6	406080	Gale Strike	skill	level
+1007	10	230100	Bravery	skill	level
+1007	13	406110	Camouflage	skill	level
+1007	16	220180	Aerora	skill	level
+1007	19	406060	Gamble Shot	skill	level
+1007	22	406120	Hide	skill	level
+1007	26	406130	Gentleman’s Gambit	skill	level
+1007	30	220190	Aeroga	skill	level
+1007	30	406040	Glücksschmied	limit_burst	level
+1007	33	406070	Blitzstrahl	skill	level
+1007	37	406140	Energized Assault	skill	level
+1007	40	406050	Demolisher Rush	skill	level
+1008	1	407040	Eternal Veil	limit_burst	level
+1008	1	407080	Sage’s Eye	skill	level
+1008	3	220090	Thunder	skill	level
+1008	6	407090	Rampant Elements	skill	level
+1008	9	407110	Magicide	skill	level
+1008	13	407070	Stygian Scythe	skill	level
+1008	16	220100	Thundara	skill	level
+1008	19	407060	Luminant Glim	skill	level
+1008	22	407120	Eminent Casting	skill	level
+1008	26	220110	Thundaga	skill	level
+1008	30	407130	Tonitus	skill	level
+1008	35	407030	Sakura’s Ultima	limit_burst	level
+1008	35	407050	Blighted Gloom	skill	level
+1008	39	407140	Concentrate	skill	level
+1008	51	220330	Flare	skill	level
+1008	56	220350	Meteor	skill	level

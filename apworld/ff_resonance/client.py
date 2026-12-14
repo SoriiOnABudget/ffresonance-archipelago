@@ -415,6 +415,10 @@ class FFResonanceContext(BaseContext):
         # Round 131: for the welcome window. Both options default on, as in legacy seeds.
         wanted.append(("cfg", "partymembers", int(bool(slot_data.get("shuffle_party_members", True)))))
         wanted.append(("cfg", "visions", int(bool(slot_data.get("shuffle_visions", True)))))
+        # Round 189 (idea 28): shuffled party skills. Older seeds have none.
+        wanted.append(("cfg", "skills", int(slot_data.get("shuffle_party_skills", 0))))
+        wanted.append(("cfg", "skillcutoff", int(slot_data.get("party_skill_level_cutoff", 0))))
+        wanted.append(("cfg", "skillitems", int(slot_data.get("party_skill_items", 0))))
         # Legacy seeds without this option started in the airship.
         wanted.append(("cfg", "airship", int(bool(slot_data.get("start_with_airship", True)))))
         if "starting_gil" in slot_data:

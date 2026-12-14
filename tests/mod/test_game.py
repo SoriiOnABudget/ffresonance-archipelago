@@ -2230,14 +2230,74 @@ function StaticFindObject(p)
 end
 """)
 fina_slots = f'finaLevels["{HOLY_LEVEL}"].AddSkills'
-assert L.eval("G.StoryLevelRows(true)") == 1 and L.eval(f"{fina_slots}[1]") == HOLY
-assert L.eval("G.StoryLevelRows(true)") == 0, "once"
-assert L.eval("G.StoryLevelRows(false)") == 1 and L.eval(f"{fina_slots}[1]") == NO_SKILL, "put back off the seed's save"
+assert L.eval("G.LevelTableRows(true, nil)") == 1 and L.eval(f"{fina_slots}[1]") == HOLY
+assert L.eval("G.LevelTableRows(true, nil)") == 0, "once"
+assert L.eval("G.LevelTableRows(false, nil)") == 1 and L.eval(f"{fina_slots}[1]") == NO_SKILL, "put back off the seed's save"
 sys.path.insert(0, str(paths.REPO / "tools"))
 import gen_from_dump
 lua_story = {(a["unit"], a["skill"]): a["level"] for a in L.eval("G.STORY_ABILITIES").values()}
 assert lua_story == gen_from_dump.STORY_SKILLS, (lua_story, gen_from_dump.STORY_SKILLS)
 print("story skills: ok")
+
+# Round 189 (idea 28): shuffled party skills. Fina learns Shining Arrow at 1 and Cure at 3; Holy
+# Ray is her Limit Burst, never shuffled. Archwitch Fina's End Witching Hour comes with Witching Hour.
+SHINING_ARROW, CURE, HOLY_RAY, CURE_LEVEL = 403530, 210010, 403040, 3
+ARCHWITCH, WITCHING_HOUR, END_WITCHING_HOUR = 1006, 408090, 408150
+CUTOFF = 40
+L.execute(f"""
+finaLevels["{CURE_LEVEL}"] = {{ Level = {CURE_LEVEL}, AddSkills = {{ {CURE}, {NO_SKILL} }} }}
+""")
+cure_slots = f'finaLevels["{CURE_LEVEL}"].AddSkills'
+assert L.eval(f"G.LevelTableRows(true, {CUTOFF})") == 1, "Cure's slot cleared; Holy is shuffled, so not written"
+assert L.eval(f"{cure_slots}[1]") == NO_SKILL and L.eval(f"{fina_slots}[1]") == NO_SKILL
+assert L.eval(f"G.LevelTableRows(true, {CUTOFF})") == 0, "once"
+assert L.eval(f"G.LevelTableRows(true, {HOLY_LEVEL - 1})") == 1 and L.eval(f"{fina_slots}[1]") == HOLY, "Holy past the cutoff"
+assert L.eval("G.LevelTableRows(false, nil)") == 2, "Cure and Holy put back off the seed's save"
+assert L.eval(f"{cure_slots}[1]") == CURE and L.eval(f"{fina_slots}[1]") == NO_SKILL
+assert L.eval("G.LevelTableRows(false, nil)") == 0, "the shuffled rows are left alone once put back"
+
+L.execute(f"""
+local function skillList(...)
+  return {{ Empty = function(self) for i = #self, 1, -1 do self[i] = nil end end, ... }}
+end
+skillSD = {{ unitParameterList = {{
+  {{ UnitId = {FINA}, activeSkillIdList = skillList({SHINING_ARROW}, {CURE}, {HOLY_RAY}) }},
+  {{ UnitId = {ARCHWITCH}, activeSkillIdList = skillList({WITCHING_HOUR}, {END_WITCHING_HOUR}) }} }} }}
+skillLevels, skillJoined = {{ [{FINA}] = {CURE_LEVEL} }}, {{ [{FINA}] = 0, [{ARCHWITCH}] = 1 }}
+savedSaveData, savedUnitLevel, savedJoin = G.SaveData, G.UnitLevel, G.UnitJoinStatus
+G.SaveData = function() return skillSD end
+G.UnitLevel = function(unit) return skillLevels[unit] end
+G.UnitJoinStatus = function(unit) return skillJoined[unit] end
+function skillIds(i)
+  local ids, list = {{}}, skillSD.unitParameterList[i].activeSkillIdList
+  for k = 1, #list do ids[k] = list[k] end
+  return table.concat(ids, ",")
+end
+""")
+added, removed = L.execute(f"return G.SyncPartySkills({{ [{FINA}] = {{ [{CURE}] = true }} }}, {CUTOFF})")
+assert len(added) == 0 and sorted(removed.values()) == ["Darkfina: Witching Hour", "Fina: Shining Arrow"], list(removed.values())
+assert L.eval("skillIds(1)") == f"{CURE},{HOLY_RAY}", "the Limit Burst stays"
+assert L.eval("skillIds(2)") == "", "End Witching Hour goes with Witching Hour"
+added, removed = L.execute(f"return G.SyncPartySkills({{ [{FINA}] = {{ [{CURE}] = true }}, [{ARCHWITCH}] = {{ [{WITCHING_HOUR}] = true }} }}, {CUTOFF})")
+assert list(added.values()) == ["Darkfina: Witching Hour"] and len(removed) == 0
+assert L.eval("skillIds(2)") in (f"{WITCHING_HOUR},{END_WITCHING_HOUR}", f"{END_WITCHING_HOUR},{WITCHING_HOUR}")
+added, removed = L.execute(f"return G.SyncPartySkills({{}}, nil)")
+assert len(added) == 0 and len(removed) == 0 and L.eval("skillIds(1)") == f"{CURE},{HOLY_RAY}", "no shuffle: nothing touched"
+
+reached = list(L.eval(f"G.SkillsReached({CUTOFF})").values())
+assert reached == [f"skill:{FINA}:{CURE}", f"skill:{FINA}:{SHINING_ARROW}"], reached
+assert list(L.eval("G.SkillsReached(1)").values()) == [f"skill:{FINA}:{SHINING_ARROW}"], "only to the cutoff"
+assert len(L.eval("G.SkillsReached(nil)")) == 0
+
+L.execute(f"skillLevels[{FINA}] = {HOLY_LEVEL}")
+assert len(L.eval(f"G.GrantStoryAbilities({CUTOFF})")) == 0, "a shuffled story skill is an item"
+assert list(L.eval(f"G.GrantStoryAbilities({HOLY_LEVEL - 1})").values()) == ["Fina's Holy"], "past the cutoff"
+L.execute("G.SaveData, G.UnitLevel, G.UnitJoinStatus = savedSaveData, savedUnitLevel, savedJoin")
+
+lua_skills = {(unit, s["skill"]): s["level"] for unit, m in L.eval("G.PARTY_SKILLS").items()
+              for s in m["skills"].values()}
+assert len(lua_skills) == 119, len(lua_skills)     # 113 level and story skills, 6 Mechabo quest skills
+print("party skills: ok")
 
 # Round 50: the player's settings. Reward rates are multiples of the shipped ones (MRP is 1.5 on
 # Expert); encounters off clears doMovementEncount and puts the player's distance out of reach;

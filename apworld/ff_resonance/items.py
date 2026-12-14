@@ -8,8 +8,8 @@ from Options import OptionError
 
 from . import boss_logic
 from .data import (ADAMANTITE_ITEM, AIRSHIP_ITEM, BOSSES, CAPABILITIES, CHOCOBO_ITEM, CONTINENT_UNLOCKS, ESPER_ITEMS,
-                   FILLER_VALUE, FORGE, FRAGMENT_ITEM, GAIA_HAMMER_ITEM, ITEMS, MAGICITE_ITEMS, POOL_ADDITIONS, PROGRESSION, RADAR_ITEM, RADAR_PARTS,
-                   UNIT_ITEM_BASE)
+                   FILLER_VALUE, FORGE, FRAGMENT_ITEM, GAIA_HAMMER_ITEM, ITEMS, MAGICITE_ITEMS, PARTY_SKILLS, POOL_ADDITIONS,
+                   PROGRESSION, RADAR_ITEM, RADAR_PARTS, UNIT_ITEM_BASE)
 
 if TYPE_CHECKING:
     from .world import FFResonanceWorld
@@ -41,6 +41,9 @@ CLASSIFICATIONS = {
     "radar": ItemClassification.progression,
     # Round 143: no logic reads a summon yet.
     "esper": ItemClassification.useful,
+    # Idea 28 (round 189): a skill the boss logic counts (and every progressive skill), and the rest.
+    "skill": ItemClassification.progression,
+    "minor_skill": ItemClassification.useful,
 }
 
 item_name_groups: dict[str, set[str]] = {
@@ -52,6 +55,7 @@ item_name_groups: dict[str, set[str]] = {
     "Key Items": {i["name"] for i in ITEMS.values() if i["category"] == "key"},
     "Continent Unlocks": {i["name"] for i in ITEMS.values() if i["category"] == "continent"},
     "Esper Summons": {i["name"] for i in ITEMS.values() if i["category"] == "esper"},
+    "Party Skills": {i["name"] for i in ITEMS.values() if i["category"] in ("skill", "minor_skill")},
 }
 
 FILLER_NAMES = sorted(item_name_groups["Consumables"])
@@ -60,6 +64,7 @@ STARTER_VISIONS = (13024001, 13045001)      # Tronn and Leah (Mitra story C01_01
 # Round 104: the visions that cast Cure or Esuna unawakened (data/game/capabilities.tsv).
 HEALING_VISIONS = sorted({ap_id for capability in ("heal", "cleanse")
                           for ap_id, needed in CAPABILITIES[capability]["vision"].items() if needed == 0})
+HEALING_SKILLS = [s for s in PARTY_SKILLS if "item" in s and {"heal", "cleanse"} & set(s["caps"])]
 
 
 class FFResonanceItem(Item):
@@ -134,6 +139,9 @@ def create_all_items(world: FFResonanceWorld) -> None:
     # Round 143 (the user): with shuffle_summons on, all nine summons are items.
     if world.options.shuffle_summons:
         extra += ESPER_ITEMS
+    # Round 133 (the user): with party skills shuffled, Lid's Mechabo quest skills are items too.
+    if boss_logic.skills_shuffled(world) and (world.options.shuffle_party_members or 1004 in world.starting_party):
+        extra += [s["item"] for s in PARTY_SKILLS if s["source"] == "quest"]
     filler_at = [i for i, ap_id in enumerate(pool_ids) if ITEMS[ap_id]["category"] in FILLER_CATEGORIES]
     if len(extra) > len(filler_at):
         raise OptionError(f"{world.player_name}: {len(extra)} items to add, but only {len(filler_at)} "
@@ -168,9 +176,29 @@ def create_all_items(world: FFResonanceWorld) -> None:
     if not world.options.shuffle_visions:
         for ap_id in STARTER_VISIONS:
             world.multiworld.push_precollected(create_item(world, ITEMS[ap_id]["name"]))
-    elif world.options.early_healing_vision:
-        healer = world.random.choice(HEALING_VISIONS)
-        world.multiworld.local_early_items[world.player][ITEMS[healer]["name"]] = 1
+    if world.options.early_healing_vision:
+        healers = early_healers(world)
+        if healers:
+            name, copies = world.random.choice(healers)
+            world.multiworld.local_early_items[world.player][name] = copies
+
+
+def early_healers(world: FFResonanceWorld) -> list[tuple[str, int]]:
+    """What early_healing_vision may place early, and how many copies: a healing Vision with visions
+    shuffled, and with party skills shuffled a starting member's healing skill (round 189, the user).
+    A progressive skill needs as many copies as its place in the member's order, so only each starting
+    member's first healing skill counts then."""
+    healers = [(ITEMS[ap_id]["name"], 1) for ap_id in HEALING_VISIONS] if world.options.shuffle_visions else []
+    first: set[int] = set()
+    for skill in HEALING_SKILLS:
+        if skill["unit"] not in world.starting_party or not boss_logic.skill_shuffled(world, skill):
+            continue
+        if not boss_logic.progressive_skills(world) or "order" not in skill:
+            healers.append((ITEMS[skill["item"]]["name"], 1))
+        elif skill["unit"] not in first:
+            first.add(skill["unit"])
+            healers.append((ITEMS[boss_logic.skill_item(world, skill)]["name"], skill["order"]))
+    return healers
 
 
 def get_filler_item_name(world: FFResonanceWorld) -> str:

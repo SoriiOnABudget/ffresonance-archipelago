@@ -31,7 +31,7 @@ MOD = ROOT / "FFRArchipelago"
 TEMPLATE = ROOT / "apworld" / "Final Fantasy Resonance.yaml"
 NOTES = ROOT / "docs" / "releases"
 MOD_SCRIPTS = ("main.lua", "game.lua", "bridge.lua", "field_items.lua", "quests.lua", "gifts.lua", "cards.lua", "shops.lua",
-               "deathlink.lua")   # B.SCRIPTS in bridge.lua
+               "deathlink.lua", "skills.lua")   # B.SCRIPTS in bridge.lua
 
 
 def mod_build(folder: Path) -> str:

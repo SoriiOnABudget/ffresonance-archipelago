@@ -85,6 +85,16 @@ async def main():
     new_lines = open(in_path, encoding="utf-8").read().splitlines()
     assert "cfg\tstartgil\t5000" in new_lines, new_lines
     assert "cfg\trestock\t0" in new_lines and "cfg\tshopprices\t25:14=1200,2:10805=90" in new_lines, new_lines
+
+    # Round 189 (idea 28): shuffled party skills, its cutoff and progressive items; an older seed has none
+    assert "cfg\tskills\t0" in lines, "an older seed shuffles no skills"
+    os.remove(in_path)
+    ctx.slot_data = {"open_world": True, "starting_party": [1004, 1005], "shuffle_party_skills": 1,
+                     "party_skill_level_cutoff": 40, "party_skill_items": 1}
+    ctx.start_session()
+    ctx.write_config(ctx.slot_data)
+    new_lines = open(in_path, encoding="utf-8").read().splitlines()
+    assert {"cfg\tskills\t1", "cfg\tskillcutoff\t40", "cfg\tskillitems\t1"} <= set(new_lines), new_lines
     print("ok  ap_in.txt written again after a delete")
 
 

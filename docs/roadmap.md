@@ -18,7 +18,7 @@ Planned 2026-12-11 with the user. The two do not touch each other, so they can b
 
 **DeathLink (41): done, released in v1.1.0 (tester, 2026-12-14).** A contributor's PR #1 with the game's own kill: Execution, Doom, or Knockdown on the next enemy's own turn (`death_link_mode`), the "DeathLink: <name>" banner, and Retry greyed out after a DeathLink loss (rounds 172 to 188). Before the stable 1.1: trim the `ffrap_dlprobe` probes. Now in [docs/ideas_archive.md](ideas_archive.md).
 
-**Party skills, vanilla (28, step 1): next, from 1.1.1.** Each skill's level is a location, and the skill is an item. Decided with the user (2026-12-11): Limit Bursts stay with their member and are never shuffled; a yaml option sets a level cutoff (skills past it are learned as in the base game); a yaml option picks one item per skill or progressive skills. The logic work: level locations by tier, and boss capabilities counted from skill items, with a healing guarantee like `early_healing_vision`.
+**Party skills, vanilla (28, step 1): built in round 189, in testing (1.1.1).** Each skill's level is a location, and the skill is an item. Decided with the user (2026-12-11): Limit Bursts stay with their member and are never shuffled; a yaml option sets a level cutoff (skills past it are learned as in the base game); a yaml option picks one item per skill or progressive skills. The logic work: level locations by tier, and boss capabilities counted from skill items, with a healing guarantee like `early_healing_vision`.
 
 ### 2. Traps (20)
 
@@ -74,7 +74,7 @@ Small items to pick up when a round has room:
 | Group | Ideas | Shared piece |
 |---|---|---|
 | Battle start | 20, 41 | the banked-effect queue and the battle-start hook |
-| Shuffled skills | 28 | the level table rows (`G.StoryLevelRows`) and skill grants (`G.GrantStoryAbilities`) |
+| Shuffled skills | 28 | the level table rows (`G.LevelTableRows`) and each member's skill list (`G.SyncPartySkills`) |
 | Pool shape | 28, 71 | item-per-thing or progressive, as a yaml option |
 | Big location counts | 30, 45 | filler |
 | Enemy data | 7, 8, boss logic | the logic must read the rolled weaknesses |

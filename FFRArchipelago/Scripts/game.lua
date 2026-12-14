@@ -6234,40 +6234,84 @@ G.STORY_ABILITIES = {
     { unit = 1003, skill = 210190, level = 40, name = "Fina's Holy", levels = "Fina" },                  -- C06_608_01, before Lux
     { unit = 1001, skill = 401130, level = 43, name = "Rain's The Power Within", levels = "Rain" },      -- C06_626_01, before Gelidus
 }
--- Round 122 (the user): each also goes in its owner's level table, in the row of its level, so the
--- Level Up screen lists it with the rest and the game gives it at that level. Those rows have no
--- skills (-1 in every slot). With `on` false (a save not linked to the seed) the slot is -1 again.
--- Returns the number of rows written.
+-- Round 189 (idea 28): the party skills a seed can shuffle (skills.lua, generated), by member.
+G.PARTY_SKILLS = require("skills")
+-- Whether a seed whose skill shuffle has `cutoff` (nil: no shuffle) takes the skill `s`
+-- (G.PARTY_SKILLS) out of the game: a Mechabo quest's (level 0) always, a level skill to the cutoff.
+function G.SkillShuffled(s, cutoff)
+    return cutoff ~= nil and s.level <= cutoff
+end
+function G.SkillOf(unit, skill)
+    for _, s in ipairs((G.PARTY_SKILLS[unit] or { skills = {} }).skills) do
+        if s.skill == skill then return s end
+    end
+    return nil
+end
+
+-- Round 122 (the user): each story skill also goes in its owner's level table, in the row of its
+-- level, so the Level Up screen lists it with the rest and the game gives it at that level. Those
+-- rows have no skills (-1 in every slot). Round 189 (idea 28): a shuffled skill leaves its row (its
+-- slot -1), so the game never gives it and the Level Up screen does not list it. With `on` false (a
+-- save not linked to the seed) every row is the game's again. `cutoff` is the seed's skill shuffle's
+-- (nil: off). Returns the number of slots written.
 G.LEVEL_TABLE = "/Game/Datatable/Unit/LevelParameter/Playable/DT_UnitLevelParameter%s.DT_UnitLevelParameter%s"
-function G.StoryLevelRows(on)
-    local written = 0
+function G.LevelTableRows(on, cutoff)
+    local shuffle = on and cutoff or nil
+    local wanted = {}    -- level table name -> { { level =, skill =, present = } }
+    local function want(levels, level, skill, present)
+        wanted[levels] = wanted[levels] or {}
+        table.insert(wanted[levels], { level = level, skill = skill, present = present })
+    end
     for _, a in ipairs(G.STORY_ABILITIES) do
-        for _, dt in ipairs(TableFamily(Find(string.format(G.LEVEL_TABLE, a.levels, a.levels)))) do
-            pcall(function()
-                local slots = dt:FindRow(tostring(a.level)).AddSkills
-                local at, free = nil, nil
-                for i = 1, #slots do
-                    local id = Int(slots[i])
-                    if id == a.skill then at = i elseif id == -1 and not free then free = i end
-                end
-                if on and not at and free then
-                    slots[free] = a.skill
-                    written = written + 1
-                elseif not on and at then
-                    slots[at] = -1
-                    written = written + 1
-                end
-            end)
+        local s = G.SkillOf(a.unit, a.skill)
+        want(a.levels, a.level, a.skill, on and not (s and G.SkillShuffled(s, shuffle)))
+    end
+    -- The shuffled skills' slots are read only while a shuffle is on, and once more after, to put
+    -- them back: about 120 rows a pass.
+    local tables = shuffle ~= nil or G.skillRowsOut
+    G.skillRowsOut = shuffle ~= nil
+    for _, m in pairs(tables and G.PARTY_SKILLS or {}) do
+        for _, s in ipairs(m.skills) do
+            if s.level > 0 and not s.story then
+                local present = not G.SkillShuffled(s, shuffle)
+                want(m.levels, s.level, s.skill, present)
+                for _, also in ipairs(s.also or {}) do want(m.levels, s.level, also, present) end
+            end
+        end
+    end
+    local written = 0
+    for levels, list in pairs(wanted) do
+        for _, dt in ipairs(TableFamily(Find(string.format(G.LEVEL_TABLE, levels, levels)))) do
+            for _, w in ipairs(list) do
+                pcall(function()
+                    local slots = dt:FindRow(tostring(w.level)).AddSkills
+                    local at, free = nil, nil
+                    for i = 1, #slots do
+                        local id = Int(slots[i])
+                        if id == w.skill then at = i elseif id == -1 and not free then free = i end
+                    end
+                    if w.present and not at and free then
+                        slots[free] = w.skill
+                        written = written + 1
+                    elseif not w.present and at then
+                        slots[at] = -1
+                        written = written + 1
+                    end
+                end)
+            end
         end
     end
     return written
 end
--- Returns the names of the skills added now.
-function G.GrantStoryAbilities()
+-- Returns the names of the skills added now. A story skill the seed shuffles (`cutoff`) comes as an
+-- item instead.
+function G.GrantStoryAbilities(cutoff)
     local sd, added = G.SaveData(), {}
     if not sd then return added end
     for _, a in ipairs(G.STORY_ABILITIES) do
-        local entry = (G.UnitLevel(a.unit) or 0) >= a.level and UnitEntry(sd, a.unit)
+        local s = G.SkillOf(a.unit, a.skill)
+        local entry = not (s and G.SkillShuffled(s, cutoff)) and (G.UnitLevel(a.unit) or 0) >= a.level
+            and UnitEntry(sd, a.unit)
         if entry then
             local list, have = entry.activeSkillIdList, false
             for i = 1, #list do have = have or Int(list[i]) == a.skill end
@@ -6275,6 +6319,123 @@ function G.GrantStoryAbilities()
         end
     end
     return added
+end
+
+-- Round 189 (idea 28): puts each member's shuffled skills (and what comes with them) on the member
+-- when `held[unit][skill]`, and takes them off when not. That also undoes every other way the game
+-- gives one: a level reached, a member who joins at a level, a Mechabo quest's row. A list with a
+-- skill to take off is emptied and filled again, one id at a time (CLAUDE.md: Empty and one append
+-- at the end work on v4). Returns the names added and the names taken off, or nil with no save.
+function G.SyncPartySkills(held, cutoff)
+    local sd = G.SaveData()
+    if not sd then return nil end
+    local added, removed = {}, {}
+    for unit, m in pairs(G.PARTY_SKILLS) do
+        local entry = UnitEntry(sd, unit)
+        if entry then
+            local want, drop = {}, {}
+            for _, s in ipairs(m.skills) do
+                if G.SkillShuffled(s, cutoff) then
+                    local into = held[unit] and held[unit][s.skill] and want or drop
+                    into[s.skill] = s.name
+                    for _, also in ipairs(s.also or {}) do into[also] = false end
+                end
+            end
+            pcall(function()
+                local list = entry.activeSkillIdList
+                local keep, present, gone = {}, {}, false
+                for i = 1, #list do
+                    local id = Int(list[i])
+                    present[id] = true
+                    if drop[id] ~= nil then
+                        gone = true
+                        if drop[id] then removed[#removed + 1] = m.levels .. ": " .. drop[id] end
+                    else
+                        keep[#keep + 1] = id
+                    end
+                end
+                if gone then
+                    list:Empty()
+                    for _, id in ipairs(keep) do AppendOnce(list, id) end
+                end
+                for id, name in pairs(want) do
+                    if not present[id] and AppendOnce(list, id) and name then added[#added + 1] = m.levels .. ": " .. name end
+                end
+            end)
+        end
+    end
+    return added, removed
+end
+
+-- Round 189 (idea 28): the location keys of the shuffled skills each joined member's level has
+-- reached ("skill:<unit>:<skill>").
+function G.SkillsReached(cutoff)
+    local keys = {}
+    for unit, m in pairs(G.PARTY_SKILLS) do
+        if G.UnitJoinStatus(unit) == 0 then
+            local level = G.UnitLevel(unit) or 0
+            for _, s in ipairs(m.skills) do
+                if s.level > 0 and G.SkillShuffled(s, cutoff) and level >= s.level then
+                    keys[#keys + 1] = "skill:" .. unit .. ":" .. s.skill
+                end
+            end
+        end
+    end
+    table.sort(keys)
+    return keys
+end
+
+-- Round 189 probe (ffrap_skills): a member's activeSkillIdList, equipSkillList and last battle
+-- command, as text; or nil with no entry.
+function G.SkillLists(unit)
+    local sd = G.SaveData()
+    local entry = sd and UnitEntry(sd, unit)
+    if not entry then return nil end
+    local parts = {}
+    for _, field in ipairs({ "activeSkillIdList", "equipSkillList", "passiveSkillIdList", "commandSkillIdList" }) do
+        local ids = {}
+        pcall(function()
+            local list = entry[field]
+            for i = 1, #list do
+                local id = Int(list[i])
+                local s = G.SkillOf(unit, id)
+                ids[#ids + 1] = s and (id .. " " .. s.name) or tostring(id)
+            end
+        end)
+        parts[#parts + 1] = field .. " [" .. table.concat(ids, ", ") .. "]"
+    end
+    pcall(function()
+        local cmd = entry.btlCmdData
+        local actions = {}
+        for i = 1, #cmd.cmdDataList do actions[#actions + 1] = tostring(Int(cmd.cmdDataList[i].actionId)) end
+        parts[#parts + 1] = "btlCmdData command " .. tostring(Int(cmd.CommandId)) .. " actions [" .. table.concat(actions, ", ") .. "]"
+    end)
+    return table.concat(parts, "; ")
+end
+-- Round 189 probe: takes `skill` off a member's activeSkillIdList (`give` false) or puts it on.
+-- Returns whether the list changed.
+function G.SetUnitSkill(unit, skill, give)
+    local sd = G.SaveData()
+    local entry = sd and UnitEntry(sd, unit)
+    if not entry then return false end
+    local changed = false
+    pcall(function()
+        local list = entry.activeSkillIdList
+        if give then
+            changed = AppendOnce(list, skill)
+            return
+        end
+        local keep = {}
+        for i = 1, #list do
+            local id = Int(list[i])
+            if id == skill then changed = true else keep[#keep + 1] = id end
+        end
+        if changed then
+            list:Empty()
+            for _, id in ipairs(keep) do AppendOnce(list, id) end
+        end
+    end)
+    return changed
 end
 
 -- Guard the moogle's Vision Enhancement shopkeeper talk rows: when no vision is owned, convert the
