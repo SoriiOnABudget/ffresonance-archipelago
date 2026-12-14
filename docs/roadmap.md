@@ -16,9 +16,9 @@ A contributor opened the first outside pull request on 2026-12-11: DeathLink ([w
 
 Planned 2026-12-11 with the user. The two do not touch each other, so they can be built and tested in the same tester builds.
 
-**DeathLink (41).** A contributor's PR #1, merged in round 180 with the probe's kill in place of its memory scan: in a battle an enemy casts Execution and the mod decides Defend for the dead member (rounds 172 to 179); off a battle the DeathLink waits for the next one. Round 181 greys out Retry after a DeathLink loss, and round 182 adds the doom and hp_loss modes (`death_link_mode`).
+**DeathLink (41): done, released in v1.1.0 (tester, 2026-12-14).** A contributor's PR #1 with the game's own kill: Execution, Doom, or Knockdown on the next enemy's own turn (`death_link_mode`), the "DeathLink: <name>" banner, and Retry greyed out after a DeathLink loss (rounds 172 to 188). Before the stable 1.1: trim the `ffrap_dlprobe` probes. Now in [docs/ideas_archive.md](ideas_archive.md).
 
-**Party skills, vanilla (28, step 1).** Each skill's level is a location, and the skill is an item. Decided with the user (2026-12-11): Limit Bursts stay with their member and are never shuffled; a yaml option sets a level cutoff (skills past it are learned as in the base game); a yaml option picks one item per skill or progressive skills. The logic work: level locations by tier, and boss capabilities counted from skill items, with a healing guarantee like `early_healing_vision`.
+**Party skills, vanilla (28, step 1): next, from 1.1.1.** Each skill's level is a location, and the skill is an item. Decided with the user (2026-12-11): Limit Bursts stay with their member and are never shuffled; a yaml option sets a level cutoff (skills past it are learned as in the base game); a yaml option picks one item per skill or progressive skills. The logic work: level locations by tier, and boss capabilities counted from skill items, with a healing guarantee like `early_healing_vision`.
 
 ### 2. Traps (20)
 
