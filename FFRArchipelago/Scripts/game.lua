@@ -10990,6 +10990,70 @@ function G.DLProbeWatchDecide(on, say)
     return ok and "decide watch on" or ("could not hook: " .. tostring(err))
 end
 
+-- Round 186. Damage from a skill the mod casts with ActivateSkill comes back (round 184): it skips
+-- the enemy's own turn. On its turn an enemy AI's ExecuteInner calls CPP_BtlUnitAI.SetSkill(id)
+-- and then picks targets for that id (SetTargetRandom(id)). The swap rewrites both ids, once, on
+-- the next enemy's turn, so the battle runs the skill as that enemy's own action. While a swap is
+-- armed or just used, every SetSkill and SetTargetRandom call is logged.
+P.skillSwap = { armed = false, to = nil, from = nil, hooked = false, lines = 0, max = 40 }
+
+function G.SwapAiName(ctx)
+    local name = "?"
+    pcall(function() name = ctx:get():GetClass():GetFName():ToString() end)
+    return name
+end
+
+-- The skill an enemy AI asks for, and the swap's rewrite of it. Returns the id to use.
+function G.SkillSwapOnSetSkill(id, ai)
+    local w = P.skillSwap
+    if not (w.armed or w.from) then return id end
+    if w.lines < w.max then w.lines = w.lines + 1; w.say("SetSkill " .. tostring(id) .. " by " .. ai) end
+    if not (w.armed and type(id) == "number") or ai:find("Friend", 1, true) then return id end
+    w.armed, w.from = false, id
+    w.say("swap: " .. ai .. "'s skill " .. id .. " -> " .. w.to)
+    return w.to
+end
+
+-- The targets an enemy AI picks for a skill id, and the swap's rewrite. Returns the id to use.
+function G.SkillSwapOnTargets(id, ai)
+    local w = P.skillSwap
+    if not (w.armed or w.from) then return id end
+    if w.lines < w.max then w.lines = w.lines + 1; w.say("SetTargetRandom " .. tostring(id) .. " by " .. ai) end
+    if w.from == nil or id ~= w.from then return id end
+    w.from = nil
+    w.say("swap: targets picked for skill " .. w.to)
+    return w.to
+end
+
+-- Arms the swap for skill `to` (nil turns it off). Hooks the two calls on first use.
+function G.DLProbeSwap(to, say)
+    local w = P.skillSwap
+    w.armed, w.to, w.from, w.lines, w.say = to ~= nil, to, nil, 0, say
+    if not to then return "swap off" end
+    if not w.hooked then
+        local ok, err = pcall(function()
+            RegisterHook("/Script/mucha.CPP_BtlUnitAI:SetSkill", function(ctx, inSkill)
+                local id
+                pcall(function() id = inSkill:get() end)
+                local use = G.SkillSwapOnSetSkill(id, G.SwapAiName(ctx))
+                if use ~= id and not pcall(function() inSkill:set(use) end) then say("swap: the SetSkill write failed") end
+            end)
+            RegisterHook("/Script/mucha.CPP_BtlUnitAI:SetTargetRandom", function(ctx, inSkill)
+                local id
+                pcall(function() id = inSkill:get() end)
+                local use = G.SkillSwapOnTargets(id, G.SwapAiName(ctx))
+                if use ~= id and not pcall(function() inSkill:set(use) end) then say("swap: the SetTargetRandom write failed") end
+            end)
+        end)
+        if not ok then
+            w.armed = false
+            return "could not hook: " .. tostring(err)
+        end
+        w.hooked = true
+    end
+    return "swap armed: the next enemy turn uses skill " .. to
+end
+
 -- The last decided command again, for unit `uid` (the command select uid when nil), through the
 -- handler's own m_pCmdValue. Round 178 crashed in UE4SS's push_arrayproperty when a Lua table was
 -- written over the value's array of structs, so this writes single fields in place, only those

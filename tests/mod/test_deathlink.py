@@ -650,4 +650,27 @@ print("ok  hp: Knockdown's row at the percent for the cast, put back when the le
 L.execute("onField = true; casts = {}")
 assert G.BattleParty() is None
 assert L.eval('G.DeathLinkStrike("death", 30)') == (False, "not in a battle") and len(L.eval("casts")) == 0
+# Round 186: the swap rewrites the next enemy's own skill, and the targets it picks for that skill, once.
+KNOCKDOWN, THIEF_STEAL = 571040, 100710
+L.execute("""
+hooks, swapLog = {}, {}
+function RegisterHook(path, fn) hooks[path] = fn end
+local function param(v) return { get = function() return v end, set = function(self, x) v = x end, now = function() return v end } end
+local function ai(name) return { get = function() return { GetClass = function() return { GetFName = function()
+  return { ToString = function() return name end } end } end } end } end
+function callHook(path, aiName, id)
+  local p = param(id)
+  hooks[path](ai(aiName), p)
+  return p.now()
+end
+""")
+assert "armed" in L.eval(f'G.DLProbeSwap({KNOCKDOWN}, function(t) swapLog[#swapLog + 1] = t end)')
+set_skill, targets = "/Script/mucha.CPP_BtlUnitAI:SetSkill", "/Script/mucha.CPP_BtlUnitAI:SetTargetRandom"
+assert L.eval(f'callHook("{set_skill}", "BP_BtlUnitAIFriendlies_C", 400010)') == 400010, "a party AI is left alone"
+assert L.eval(f'callHook("{set_skill}", "BP_BtlUnitAI_007Thief_C", {THIEF_STEAL})') == KNOCKDOWN
+assert L.eval(f'callHook("{targets}", "BP_BtlUnitAI_007Thief_C", {THIEF_STEAL})') == KNOCKDOWN
+assert L.eval(f'callHook("{set_skill}", "BP_BtlUnitAI_007Thief_C", {THIEF_STEAL})') == THIEF_STEAL, "only once"
+assert any("swap: BP_BtlUnitAI_007Thief_C's skill" in t for t in L.eval("swapLog").values())
+print("ok  swap: the next enemy's own skill and its targets become the swapped skill, once")
+
 print("game.lua battle side: ok")

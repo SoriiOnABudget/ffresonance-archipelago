@@ -2800,6 +2800,19 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 
 **Results (the user, 2026-12-11, mod 0d3c9a47):** passed. Talking to the receptionist, the menu's first battle shows the Archipelago item from the first frame, and every battle after it too. Nothing is left open for v0.34.0.
 
+## Round 185 (the user, 2026-12-14: Dirnado's regions and rate boxes, what schedules an enemy's skill, idea 41; built: mod 1.1.0 build 9e4d18d6, apworld unchanged, c422c9ff)
+
+**Built:** `ffrap_encounters` also lists the rate overwrite boxes and world map regions holding the player, and the player's last arrival (`m_TransitionData`). The checklist added `ffrap_find Scheduled` and `ffrap_find Schedule` in a battle.
+
+**Results (the user, 2026-12-14, one log, two Dirnado starts and one Olderion start):**
+- Build 9e4d18d6 in the log.
+- **Dirnado, before a map change:** `124 encounter boxes, marked as the player's [3101 3102], holding the player [3101 3102]; 2 rate boxes, holding the player []; 15 regions, holding the player [4000]; arrived by map -1 point -1 from -1`, manager encounter spot 0, 0, 0. A second report after walking: the same, with only box 3101. No battles.
+- **After Dirnado (2060) and back:** `28 encounter boxes, marked as the player's [], holding the player [3101 3102]; 0 rate boxes`, region 4000, arrival still -1, and the manager's encounter spot was 13340, 3053, 2: a battle had come there.
+- **Olderion start:** `124 encounter boxes, marked as the player's [5301], holding the player [5301]; 2 rate boxes`, region 5000, arrival -1, spot 0, 0, 0. The log ends before any battle, so whether Olderion has them is not in the log.
+- **Scheduling:** `CPP_BtlUnitAI` has `SetScheduledSkill`, `GetScheduledSkill` and `m_ScheduledSkillId`; the base AI Blueprint has `SetScheduledSkillWithRandom` and `SetSkillAndTargetWithScheduledSkill`.
+
+**What it means:** the region (4000) and the arrival (-1) are the same before and after the map change, and the two rate boxes in the list hold no one. The Olderion start has the same 124 boxes and 2 rate boxes, so if it has battles, none of these explain Dirnado. Boxes 3101 and 3102 are plain (priority 100, Dirnado's tables, like Olderion's 5301). Dumping the base AI Blueprint showed how an enemy takes its turn: its `ExecuteInner` calls `CPP_BtlUnitAI.SetSkill(id)` and then `SetTargetRandom(id)` to pick targets for that skill. Round 186 hooks those two native calls and rewrites the id on the next enemy's turn, so Knockdown runs as that enemy's own action.
+
 ## Round 184 (the user, 2026-12-14: casts whose damage stays, Dirnado's encounter state, idea 41; built: mod 1.1.0 build d420aa21, apworld unchanged, c422c9ff)
 
 **Built:** the field HP write after Knockdown is gone (the hit and the rise are still logged); `ffrap_encounters` also reads each walker's encounter threshold and ratio, the map manager's encounter spot and the encounter sensor. The HP tests used `ffrap_dlprobe call`.

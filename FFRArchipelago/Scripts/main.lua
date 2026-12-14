@@ -32,7 +32,7 @@
 --   ffrap_apmenu split on|off  the page's two tabs, Settings and Seed (on), or one (off)
 --   ffrap_apmenu seedrows command|heading  the Seed tab's lines as rows the cursor can take (the default) or headings
 --   ffrap_welcome              round 130: the welcome window, now (it opens by itself after a new start)
---   ffrap_dlprobe find|party|uids|deadwatch|dead <uids>|decidewatch|decide [uid]|values|defend|arrays|hp <n>|bfind|call <target> <fn> [args]  rounds 172-180: DeathLink probe (idea 41)
+--   ffrap_dlprobe find|party|uids|deadwatch|dead <uids>|decidewatch|decide [uid]|values|defend|arrays|hp <n>|bfind|call <target> <fn> [args]|swap <skill>|off  rounds 172-186: DeathLink probe (idea 41)
 --   ffrap_summonpopup on|off  round 148: close "You can now summon" with the espers as items (on)
 --   ffrap_shop [on|off|trace|instant [on|off]]  round 138: shop names (on); trace next; instant UI hooks (off)
 --   ffrap_cards [on|off]      round 128: the save cards' records, or their Archipelago line on or off
@@ -3473,6 +3473,9 @@ command("ffrap_dlprobe", function(p)
         end
         report(game.DLProbeSendDead(uids, say))
         game.DLProbeUids(say)
+    elseif what == "swap" and p[2] then
+        local off = tostring(p[2]):lower() == "off"
+        say(game.DLProbeSwap(not off and tonumber(p[2]) or nil, say))
     elseif what == "decidewatch" then
         say(game.DLProbeWatchDecide(tostring(p[2] or "on"):lower() ~= "off", say))
     elseif what == "decide" then
@@ -3491,7 +3494,7 @@ command("ffrap_dlprobe", function(p)
         say(game.DLProbeCall(tostring(p[2]), tostring(p[3]), words, say))
         game.DLProbeParty(say)
     else
-        notify("Usage: ffrap_dlprobe find | bfind | party | uids | deadwatch [off] | dead <uid,uid> | decidewatch [off] | decide [uid] | values | defend | arrays | hp <n> [all|<unit id>] [save] | call <unitN|aiN|enemyN|eaiN|class> <function> [args]")
+        notify("Usage: ffrap_dlprobe find | bfind | party | uids | deadwatch [off] | dead <uid,uid> | decidewatch [off] | decide [uid] | values | defend | arrays | hp <n> [all|<unit id>] [save] | call <unitN|aiN|enemyN|eaiN|class> <function> [args] | swap <skill>|off")
         return
     end
     notify("DeathLink probe " .. what .. ": see the log")
