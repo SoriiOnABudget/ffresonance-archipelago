@@ -10,6 +10,9 @@
 --   death   Execution: the party falls, and the battle is lost.
 --   doom    Doom: each member falls after three of their own actions, unless the battle is won first.
 --   hp      Knockdown: each member loses that share of max HP, and one with less is knocked out.
+--           It goes in as the next enemy's own action (round 187): cast by the mod, the battle
+--           gave the damage back (rounds 182 to 184). A battle that ends before any enemy acts
+--           passes it on to the next battle.
 -- When the party is all down after the strike (death at once, doom for the rest of the battle, hp
 -- within GIVE_UP_TICKS of the cast), Defend is decided for the dead member whose command menu
 -- comes up, and the battle runs its defeat check ("The party has fallen"). One received in a battle
@@ -36,7 +39,8 @@
 --   party()          the battle's party, { { name = , hp = , dead = }, ... } in a fixed order, or nil
 --                    off a battle
 --   strike(mode, pct) an enemy casts the mode's skill on the party: true and the caster's name, or
---                    false and why
+--                    false and why. In the hp mode it only arms the next enemy's turn
+--   cast()           the hp mode: the enemy that took Knockdown as its action since the strike, or nil
 --   defend()         Defend for the dead member whose menu is up: "decided", "wait: ..." or "no: ..."
 --   lease(grey)      renewed each tick while a strike lasts: Retry greyed out on the game over menu
 --                    with `grey`, and the hp mode's skill row kept; main.lua puts both back once a
@@ -156,12 +160,22 @@ local function allDown(party)
     return #party > 0
 end
 
+-- The Knockdown that never came, put back for the next battle (one that ended, or a Retry).
+local function passOn(why)
+    local k = battle and battle.kill
+    if k and k.mode == "hp" and not k.castAt and not held then
+        held = k.from
+        log(why .. ": Knockdown waits for the next battle")
+    end
+end
+
 -- A wipe, from the change since the last tick. The first look at a battle only learns whether
 -- the party is down already. A party up again after a wipe is a Retry: a new battle.
 local function watchParty(party)
     local wiped = allDown(party)
     if battle.wiped and not wiped then
         log("the party is up again (a Retry): a new battle")
+        passOn("a Retry before an enemy acted")
         battle = newBattle()
     end
     if battle.seen and wiped and not battle.wiped and not battle.sent and not battle.linked then
@@ -232,18 +246,33 @@ local function startKill(party)
     end
     log("from " .. held.source .. ": " .. tostring(why) .. " casts " .. skill ..
         (D.mode == "hp" and (" for " .. D.hp .. "% of max HP") or ""))
-    local before = {}
-    for _, m in ipairs(party) do
-        if not m.dead then before[m.name] = tonumber(m.hp) end
+    -- Until an enemy takes Knockdown, the battle is still the player's: a wipe of their own is sent.
+    battle.linked = D.mode ~= "hp"
+    battle.kill = { castAt = D.mode ~= "hp" and battle.ticks or nil, mode = D.mode, from = held,
+                    before = {}, hit = {}, rose = {} }
+    held = nil
+end
+
+-- The hp mode, each tick until an enemy takes Knockdown as its action: each living member's HP
+-- (the HP before the hit), and the enemy once it has.
+local function waitForCast(party)
+    local k = battle.kill
+    -- The enemy is read first: the hit can land before this tick, so `before` stays last tick's.
+    local by = call("cast")
+    if not by then
+        k.before = {}
+        for _, m in ipairs(party) do
+            if not m.dead then k.before[m.name] = tonumber(m.hp) end
+        end
+        return
     end
-    battle.linked, held = true, nil
-    battle.kill = { castAt = battle.ticks, mode = D.mode, before = before, hit = {}, rose = {} }
+    k.castAt, battle.linked = battle.ticks, true
+    log(tostring(by) .. " uses Knockdown as its action")
 end
 
 -- The hp mode, each tick after the cast: each member's hit, and its HP rising past that again, are
--- logged once. Rounds 182 and 183 saw the battle give the damage back a few seconds after the hit,
--- all members in the same tick; writing the field HP (round 183) did not stop it, and a Retry then
--- started the battle at that field HP, so it was dropped.
+-- logged once. Rounds 182 to 184 saw the battle give the damage back a few seconds after a hit the
+-- mod forced in; round 186's hit on an enemy's own turn stayed. The rise is still logged.
 local function watchHits(party)
     local k = battle.kill
     for _, m in ipairs(party) do
@@ -320,8 +349,11 @@ function D.tick()
     if party then
         battle = battle or newBattle()
         battle.ticks = battle.ticks + 1
+        -- Before the wipe watch: a Knockdown hit that wipes the party is the DeathLink's, not sent.
+        if battle.kill and not battle.kill.castAt then waitForCast(party) end
         watchParty(party)
     else
+        passOn("the battle ended before an enemy acted")
         battle = nil
     end
     local death = newDeath()
@@ -330,10 +362,12 @@ function D.tick()
     if held and not battle.kill and battle.ticks >= START_TICKS then startKill(party) end
     if battle.kill then
         -- Retry is greyed out from the cast for death and doom; for hp only once the hit wiped the party.
-        local changed = call("lease", battle.kill.mode ~= "hp" or allDown(party))
+        local changed = call("lease", battle.kill.mode ~= "hp" or (battle.kill.castAt ~= nil and allDown(party)))
         if changed then log(changed) end
-        if battle.kill.mode == "hp" then watchHits(party) end
-        finishKill(party)
+        if battle.kill.castAt then
+            if battle.kill.mode == "hp" then watchHits(party) end
+            finishKill(party)
+        end
     end
 end
 

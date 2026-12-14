@@ -5373,6 +5373,7 @@ state.deathlink.setup({
     log = log,
     party = function() return game.InGame() and game.BattleParty() or nil end,
     strike = function(mode, pct) return game.DeathLinkStrike(mode, pct) end,
+    cast = function() return game.SkillSwapCaster() end,
     defend = function() return game.DeathLinkDefend(function(step) log("deathlink: " .. step) end) end,
     lease = function(grey) return game.DeathLinkLease(grey) end,
 })

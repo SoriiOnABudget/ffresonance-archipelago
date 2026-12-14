@@ -2,23 +2,25 @@
 
 Only open items that still need to be tested in game live here. Once tested, record the results in [docs/playtesting_archive.md](playtesting_archive.md) and remove completed items from this file. Automated suite tests are documented in [tests/README.md](../tests/README.md).
 
-Current builds: mod and world `1.1.0` (mod build `530f407b`, apworld build `c422c9ff`), on the game as updated on 2026-12-10. The last release is v1.0.0 (tag `1.0.0`, from e0959ea, 2026-12-11).
+Current builds: mod and world `1.1.0` (mod build `49cb9d82`, apworld build `c422c9ff`), on the game as updated on 2026-12-10. The last release is v1.0.0 (tag `1.0.0`, from e0959ea, 2026-12-11).
 
-Install: copy `Scripts` (`game.lua` and `main.lua` changed). The apworld is the same as round 182's, so keep the seed. Send the `[FFRAP]` lines of `UE4SS.log` (DeathLink's lines start with `deathlink:`). If the game crashes, send `Mods/FFRArchipelago/ap_trace.txt`, the crash folder, and the log before starting the game again.
+Install: copy `Scripts` (`deathlink.lua`, `game.lua` and `main.lua` changed). The apworld is the same as round 182's, so keep the seed. Send the `[FFRAP]` lines of `UE4SS.log` (DeathLink's lines start with `deathlink:`). If the game crashes, send `Mods/FFRArchipelago/ap_trace.txt`, the crash folder, and the log before starting the game again.
 
 ## Open
 
-### Round 186: Knockdown on the enemy's own turn (mod build `530f407b`, apworld build `c422c9ff`)
+### Round 187: hp_loss on the enemy's own turn (mod build `49cb9d82`, apworld build `c422c9ff`)
 
-- [ ] The log shows mod build `530f407b`.
+- [ ] The log shows mod build `49cb9d82`.
 
-**HP loss on the enemy's own turn.** On its turn an enemy picks its skill with `SetSkill` and then its targets. `ffrap_dlprobe swap <skill>` changes that pick once, on the next enemy's turn, so the battle runs the skill as that enemy's own action instead of one the mod forces in. Knockdown hits for 20% here, its own value.
+**hp_loss.** A received DeathLink in the hp mode now waits for the next enemy's turn and swaps that enemy's own skill for Knockdown at the seed's percent. Use the seed with `death_link_mode: hp_loss` (30% by default), or `ffrap_deathlink mode hp` on any DeathLink seed. `ffrap_deathlink test` sends one from the console.
 
-- [ ] In a battle with the party at full HP, run `ffrap_dlprobe swap 571040`. Defend until an enemy acts. Does that enemy cast Knockdown, and on whom? The log shows `swap: <AI>'s skill <id> -> 571040` and `swap: targets picked for skill 571040`.
-- [ ] Keep fighting until every member has had a turn (Defend is fine). Does the damage stay this time? Run `ffrap_dlprobe party` and send the log.
-- [ ] If no `swap:` line shows up, send the log anyway: it lists each `SetSkill` call the enemies made while the swap was armed.
-- [ ] If Knockdown worked, try Missile the same way in a new battle: `ffrap_dlprobe swap 500740`.
+- [ ] In a battle at full HP, run `ffrap_deathlink test`. The log shows `<AI> uses Knockdown as its action` when an enemy takes its turn. Does each member lose about the seed's percent of max HP, and does it stay for the rest of the battle?
+- [ ] Before any enemy acts, Retry should still work: lose the battle on purpose right after `ffrap_deathlink test` if you can (or skip this one). The log should show `sent: The party was wiped out`, then `a Retry before an enemy acted: Knockdown waits for the next battle`.
+- [ ] Run `ffrap_deathlink test` on the field. In the next battle, the first enemy to act casts Knockdown.
+- [ ] Run `ffrap_deathlink test` in a battle and win it before any enemy acts (a first strike, if you get one). The log shows `the battle ended before an enemy acted: Knockdown waits for the next battle`, and the next battle's first enemy casts it.
+- [ ] With members at low HP, a hit that knocks out the whole party ends the battle with Retry greyed out, and nothing is sent.
+- [ ] The next battle after a DeathLink's Knockdown has its normal enemy skills (no Knockdown from enemies that don't have it).
 
-**Dirnado start.** The region, the arrival and the rate boxes read the same before and after the map change.
+**Dirnado start.** Olderion starts get battles at once, so this is Dirnado's alone. Its encounter boxes and table look the same as Olderion's.
 
-- [ ] On an Olderion start (or any start that isn't Dirnado), do battles come before your first map change?
+- [ ] On a Dirnado start, save, then load that save without moving. Do battles come before any map change?

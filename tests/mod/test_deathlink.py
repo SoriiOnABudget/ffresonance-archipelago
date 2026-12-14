@@ -9,6 +9,8 @@ doom, and for hp only when the hit wiped the party.
 Round 183: Retry's row also gets Type None, as the menu ran a greyed-out Retry anyway. In the hp
 mode each member's hit is logged, and its HP rising again after it (round 184: writing the field HP
 did not stop the battle giving the damage back, so it was dropped).
+Round 187: the hp mode's strike only arms the next enemy's turn (the swap), and the hit lands when
+an enemy takes it. A battle that ends, or a Retry, before then passes the DeathLink on.
 
 deathlink.lua: a wipe in a battle sends one death line (none for one member down, none from a battle
 a received DeathLink lost; a Retry is a new battle). A DeathLink received in a battle has an enemy
@@ -52,7 +54,7 @@ def fresh():
     D = L.eval('(require("deathlink"))')
     w = {"battle": False, "party": [[100, 200], [80, 300], [60, 150]], "out": [], "msgs": [], "folder": folder,
          "seq": 0, "session": "S:0:1", "kills": 0, "kill": (True, "Goblin"), "defends": 0, "defend": [],
-         "retries": 0, "strikes": [], "leases": [], "log": []}
+         "retries": 0, "strikes": [], "leases": [], "log": [], "caster": None}
 
     def party():
         if not w["battle"]:
@@ -68,9 +70,11 @@ def fresh():
             for m in w["party"]:
                 m[0] = 0
         elif ok and mode == "hp":
-            for m in w["party"]:
-                m[0] = max(0, m[0] - m[1] * pct // 100)
+            w["pct"] = pct
         return ok, why
+
+    def cast():
+        return w["caster"]
 
     def defend():
         w["defends"] += 1
@@ -83,7 +87,7 @@ def fresh():
     D.setup(L.table_from({"folder": folder, "session": lambda: w["session"],
                           "write_out": lambda *f: w["out"].append(list(f)), "message": lambda t: w["msgs"].append(t),
                           "log": lambda t: w["log"].append(t), "party": party, "strike": strike,
-                          "defend": defend, "lease": lease}))
+                          "defend": defend, "lease": lease, "cast": cast}))
     D.config("deathlink", "1")
     return D, w
 
@@ -106,6 +110,13 @@ def hps(w):
 def in_battle(D, w, n=START):
     w["battle"] = True
     ticks(D, n)
+
+
+def enemy_acts(w, name="Goblin"):
+    """An enemy takes the hp mode's Knockdown as its action, and the hit lands."""
+    w["caster"] = name
+    for m in w["party"]:
+        m[0] = max(0, m[0] - m[1] * w["pct"] // 100)
 
 
 # received in a battle: Execution at once, Defend once the party has been down a moment, nothing sent
@@ -333,7 +344,12 @@ received(w)
 ticks(D)
 assert any("your party loses 45% HP in the next battle" in m for m in w["msgs"]), w["msgs"]
 in_battle(D, w, START + 1)
-assert w["strikes"] == [("hp", 45)] and hps(w) == [10, 0, 0], (w["strikes"], hps(w))
+assert w["strikes"] == [("hp", 45)] and hps(w) == [100, 80, 60], "armed: no hit before an enemy acts"
+ticks(D, 3)
+assert not any(w["leases"]), "Retry stays while armed"
+enemy_acts(w)
+ticks(D)
+assert hps(w) == [10, 0, 0] and "deathlink: Goblin uses Knockdown as its action" in w["log"], w["log"]
 hits = [t for t in w["log"] if "Knockdown hit" in t]
 assert hits == ["deathlink: Knockdown hit M1: HP 100 -> 10"], "only the member still up, once: " + str(hits)
 w["party"][0][0] = 100
@@ -356,6 +372,8 @@ D.config("deathlink_mode", "hp")
 w["party"] = [[20, 200], [10, 300]]
 in_battle(D, w)
 received(w)
+ticks(D)
+enemy_acts(w)
 ticks(D, SETTLE + 2)
 assert hps(w) == [0, 0] and w["defends"] == 1 and w["out"] == [], (hps(w), w["defends"], w["out"])
 assert not any("Knockdown hit" in t for t in w["log"]), "no hit logged for a member knocked out"
@@ -363,6 +381,39 @@ assert w["leases"][0] is False and all(w["leases"][1:]), "greyed out from the fi
 ticks(D, GIVE_UP + 5)
 assert all(w["leases"][1:]) and w["out"] == [], "still this DeathLink's battle"
 print("ok  hp: a hit that wipes the party ends the battle with Defend and no Retry")
+
+# hp: a battle won before any enemy acts passes the DeathLink on, and the next battle arms again
+D, w = fresh()
+D.config("deathlink_mode", "hp")
+in_battle(D, w)
+received(w)
+ticks(D, 2)
+assert w["strikes"] == [("hp", 30)]
+w["battle"] = False
+ticks(D)
+assert "deathlink: the battle ended before an enemy acted: Knockdown waits for the next battle" in w["log"], w["log"]
+in_battle(D, w, START + 1)
+assert len(w["strikes"]) == 2, "armed again in the next battle"
+enemy_acts(w)
+ticks(D)
+assert hps(w) == [40, 0, 15], hps(w)
+print("ok  hp: a battle won before an enemy acts passes the DeathLink on to the next")
+
+# hp: a wipe of the player's own before an enemy acts is sent, keeps Retry, and the Retry rearms
+D, w = fresh()
+D.config("deathlink_mode", "hp")
+in_battle(D, w)
+received(w)
+ticks(D, 2)
+for m in w["party"]:
+    m[0] = 0
+ticks(D)
+assert len(w["out"]) == 1 and not any(w["leases"]), (w["out"], w["leases"])
+for m in w["party"]:
+    m[0] = m[1]
+ticks(D, START + 1)
+assert any("a Retry before an enemy acted" in t for t in w["log"]) and len(w["strikes"]) == 2, w["log"]
+print("ok  hp: the player's own wipe before an enemy acts is theirs; the Retry arms again")
 print("deathlink.lua: ok")
 
 
@@ -627,17 +678,39 @@ assert (L.eval("gameoverRows.Retry.ItemId"), L.eval("gameoverRows.Retry.Type")) 
 assert L.eval("G.DeathLinkLeaseTick()") is None
 print("ok  Retry lock: greyed out while renewed, given back a tick after, other rows untouched")
 
-# hp: Knockdown's row gets the percent and a sure hit just before the cast, and its own values back
-# when the lease ends; a second strike in the lease keeps the row's own values, not ours
+L.execute("""
+hooks, swapLog = {}, {}
+function RegisterHook(path, fn) hooks[path] = fn end
+local function param(v) return { get = function() return v end, set = function(self, x) v = x end, now = function() return v end } end
+local function ai(name) return { get = function() return { GetClass = function() return { GetFName = function()
+  return { ToString = function() return name end } end } end } end } end
+function callHook(path, aiName, id)
+  local p = param(id)
+  hooks[path](ai(aiName), p)
+  return p.now()
+end
+""")
+SET_SKILL, TARGETS = "/Script/mucha.CPP_BtlUnitAI:SetSkill", "/Script/mucha.CPP_BtlUnitAI:SetTargetRandom"
+FIRE_ELEMENTAL, FIRE = "BP_BtlUnitAI_009Elemental_C", 500510
+
+# hp: Knockdown's row gets the percent and a sure hit, and the next enemy's own skill becomes
+# Knockdown (round 187), with no cast by the mod; the row's own values come back when the lease ends,
+# and a second strike in the lease keeps the row's own values, not ours
 L.execute("casts = {}")
-assert L.eval('G.DeathLinkStrike("hp", 45)') == (True, "Goblin")
-assert list(L.eval("casts").values()) == [f"Goblin {KNOCKDOWN} Jake+Rain true true"], list(L.eval("casts").values())
+assert L.eval('G.DeathLinkStrike("hp", 45)') == (True, "the next enemy to act")
+assert len(L.eval("casts")) == 0, "no ActivateSkill in the hp mode"
+assert L.eval("G.SkillSwapCaster()") is None
+assert L.eval(f'callHook("{SET_SKILL}", "{FIRE_ELEMENTAL}", {FIRE})') == KNOCKDOWN
+assert L.eval(f'callHook("{TARGETS}", "{FIRE_ELEMENTAL}", {FIRE})') == KNOCKDOWN
+assert L.eval("G.SkillSwapCaster()") == FIRE_ELEMENTAL
 assert (L.eval("skillRows.Knockdown.magnification"), L.eval("skillRows.Knockdown.accuracy")) == (45, 500)
 assert L.eval("skillRows.Doom.magnification") == 0, "only Knockdown's row"
 L.eval('G.DeathLinkStrike("hp", 60)')
 assert L.eval("G.DeathLinkLease(false)") is None
 assert L.eval("G.DeathLinkLeaseTick()") is None, "renewed: the row stays ours"
-assert L.eval("G.DeathLinkLeaseTick()") == f"skill {KNOCKDOWN} back to magnification 20, accuracy 100"
+assert L.eval("G.DeathLinkLeaseTick()") == (f"skill {KNOCKDOWN} back to magnification 20, accuracy 100; "
+                                             f"the swap to skill {KNOCKDOWN} disarmed: no enemy took it")
+assert L.eval(f'callHook("{SET_SKILL}", "{FIRE_ELEMENTAL}", {FIRE})') == FIRE, "disarmed with the lease"
 assert (L.eval("skillRows.Knockdown.magnification"), L.eval("skillRows.Knockdown.accuracy")) == (20, 100)
 L.execute("G.LoadObject = function() return nil end; casts = {}")
 assert L.eval('G.DeathLinkStrike("hp", 45)') == (False, f"Knockdown's row: no table {SKILL_TABLE}")
@@ -652,20 +725,8 @@ assert G.BattleParty() is None
 assert L.eval('G.DeathLinkStrike("death", 30)') == (False, "not in a battle") and len(L.eval("casts")) == 0
 # Round 186: the swap rewrites the next enemy's own skill, and the targets it picks for that skill, once.
 KNOCKDOWN, THIEF_STEAL = 571040, 100710
-L.execute("""
-hooks, swapLog = {}, {}
-function RegisterHook(path, fn) hooks[path] = fn end
-local function param(v) return { get = function() return v end, set = function(self, x) v = x end, now = function() return v end } end
-local function ai(name) return { get = function() return { GetClass = function() return { GetFName = function()
-  return { ToString = function() return name end } end } end } end } end
-function callHook(path, aiName, id)
-  local p = param(id)
-  hooks[path](ai(aiName), p)
-  return p.now()
-end
-""")
 assert "armed" in L.eval(f'G.DLProbeSwap({KNOCKDOWN}, function(t) swapLog[#swapLog + 1] = t end)')
-set_skill, targets = "/Script/mucha.CPP_BtlUnitAI:SetSkill", "/Script/mucha.CPP_BtlUnitAI:SetTargetRandom"
+set_skill, targets = SET_SKILL, TARGETS
 assert L.eval(f'callHook("{set_skill}", "BP_BtlUnitAIFriendlies_C", 400010)') == 400010, "a party AI is left alone"
 assert L.eval(f'callHook("{set_skill}", "BP_BtlUnitAI_007Thief_C", {THIEF_STEAL})') == KNOCKDOWN
 assert L.eval(f'callHook("{targets}", "BP_BtlUnitAI_007Thief_C", {THIEF_STEAL})') == KNOCKDOWN

@@ -2800,6 +2800,18 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 
 **Results (the user, 2026-12-11, mod 0d3c9a47):** passed. Talking to the receptionist, the menu's first battle shows the Archipelago item from the first frame, and every battle after it too. Nothing is left open for v0.34.0.
 
+## Round 186 (the user, 2026-12-14: Knockdown on the enemy's own turn, idea 41; built: mod 1.1.0 build 530f407b, apworld unchanged, c422c9ff)
+
+**Built:** `ffrap_dlprobe swap <skill>` pre-hooks `CPP_BtlUnitAI.SetSkill` and `SetTargetRandom` and rewrites the skill id once, on the next enemy's turn, so the battle runs the skill as that enemy's own action.
+
+**Results (the user, 2026-12-14, an Olderion start, map 1000):**
+- Build 530f407b in the log.
+- **Knockdown:** `swap: BP_BtlUnitAI_009Elemental_C's skill 500510 -> 571040` and `swap: targets picked for skill 571040`. The enemy waited for its turn and cast Knockdown on the whole party, and the damage stayed. A minute later `ffrap_dlprobe party` read Jake at 147/190 and Nichol at 130/170, about 20% each (Knockdown's own value), while the save still held 190 and 170.
+- **Missile:** `swap: BP_BtlUnitAI_001Default_C's skill 500070 -> 500740`. It worked and hit only the first member (Missile has one target).
+- **Olderion start:** battles came right away. The missing battles are a Dirnado start's alone.
+
+**What it means:** the battle keeps damage from a skill an enemy uses on its own turn. Damage the mod forced in with `ActivateSkill` came back (rounds 182 to 184). Round 187 builds the hp mode on the swap.
+
 ## Round 185 (the user, 2026-12-14: Dirnado's regions and rate boxes, what schedules an enemy's skill, idea 41; built: mod 1.1.0 build 9e4d18d6, apworld unchanged, c422c9ff)
 
 **Built:** `ffrap_encounters` also lists the rate overwrite boxes and world map regions holding the player, and the player's last arrival (`m_TransitionData`). The checklist added `ffrap_find Scheduled` and `ffrap_find Schedule` in a battle.

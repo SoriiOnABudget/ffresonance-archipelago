@@ -1748,6 +1748,11 @@ function G.DeathLinkStrike(mode, pct)
     if mode == "hp" then
         local why = WriteStrikeRow(strike.skill, pct)
         if why then return false, "Knockdown's row: " .. why end
+        -- Round 187: Knockdown goes in as the next enemy's own action (the swap); cast with
+        -- ActivateSkill, its damage came back (rounds 182 to 184).
+        why = G.SkillSwapArm(strike.skill)
+        if why then return false, why end
+        return true, "the next enemy to act"
     end
     local ok, err = pcall(function() caster.ai:ActivateSkill(strike.skill, targets, true, true) end)
     if not ok then return false, "ActivateSkill raised: " .. tostring(err) end
@@ -1956,7 +1961,7 @@ function G.RetryLock(on)
 end
 
 -- The lease on what a DeathLink changed for its battle: Retry greyed out (`grey`), and Knockdown's
--- row in the hp mode. deathlink.lua renews it each tick while its strike lasts; the main tick puts
+-- row and the armed swap in the hp mode. deathlink.lua renews it each tick while its strike lasts; the main tick puts
 -- both back once a tick passes with no renewal (the battle gone, a title screen, another save,
 -- DeathLink off), so no other battle sees them. Returns a line for the log when something changed.
 function G.DeathLinkLease(grey)
@@ -1973,6 +1978,7 @@ function G.DeathLinkLeaseTick()
     local lines = {}
     lines[#lines + 1] = G.RetryLock(false)
     lines[#lines + 1] = G.DeathLinkSkillBack()
+    lines[#lines + 1] = G.SkillSwapDisarm()
     if #lines == 0 then return nil end
     return table.concat(lines, "; ")
 end
@@ -10993,9 +10999,11 @@ end
 -- Round 186. Damage from a skill the mod casts with ActivateSkill comes back (round 184): it skips
 -- the enemy's own turn. On its turn an enemy AI's ExecuteInner calls CPP_BtlUnitAI.SetSkill(id)
 -- and then picks targets for that id (SetTargetRandom(id)). The swap rewrites both ids, once, on
--- the next enemy's turn, so the battle runs the skill as that enemy's own action. While a swap is
--- armed or just used, every SetSkill and SetTargetRandom call is logged.
-P.skillSwap = { armed = false, to = nil, from = nil, hooked = false, lines = 0, max = 40 }
+-- the next enemy's turn, so the battle runs the skill as that enemy's own action: Knockdown's
+-- damage stayed (round 186), and the hp mode casts this way since round 187. `by` is the AI that
+-- took the swap. The probe (`verbose`) also logs every SetSkill and SetTargetRandom call.
+P.skillSwap = { armed = false, to = nil, from = nil, by = nil, hooked = false, verbose = false, lines = 0, max = 40,
+                say = function() end }
 
 function G.SwapAiName(ctx)
     local name = "?"
@@ -11007,9 +11015,9 @@ end
 function G.SkillSwapOnSetSkill(id, ai)
     local w = P.skillSwap
     if not (w.armed or w.from) then return id end
-    if w.lines < w.max then w.lines = w.lines + 1; w.say("SetSkill " .. tostring(id) .. " by " .. ai) end
+    if w.verbose and w.lines < w.max then w.lines = w.lines + 1; w.say("SetSkill " .. tostring(id) .. " by " .. ai) end
     if not (w.armed and type(id) == "number") or ai:find("Friend", 1, true) then return id end
-    w.armed, w.from = false, id
+    w.armed, w.from, w.by = false, id, ai
     w.say("swap: " .. ai .. "'s skill " .. id .. " -> " .. w.to)
     return w.to
 end
@@ -11018,40 +11026,63 @@ end
 function G.SkillSwapOnTargets(id, ai)
     local w = P.skillSwap
     if not (w.armed or w.from) then return id end
-    if w.lines < w.max then w.lines = w.lines + 1; w.say("SetTargetRandom " .. tostring(id) .. " by " .. ai) end
+    if w.verbose and w.lines < w.max then w.lines = w.lines + 1; w.say("SetTargetRandom " .. tostring(id) .. " by " .. ai) end
     if w.from == nil or id ~= w.from then return id end
     w.from = nil
     w.say("swap: targets picked for skill " .. w.to)
     return w.to
 end
 
--- Arms the swap for skill `to` (nil turns it off). Hooks the two calls on first use.
-function G.DLProbeSwap(to, say)
+-- Arms the swap for skill `to`, through `say`. Hooks the two calls on first use. Returns nil, or
+-- why it could not.
+function G.SkillSwapArm(to, say, verbose)
     local w = P.skillSwap
-    w.armed, w.to, w.from, w.lines, w.say = to ~= nil, to, nil, 0, say
-    if not to then return "swap off" end
-    if not w.hooked then
-        local ok, err = pcall(function()
-            RegisterHook("/Script/mucha.CPP_BtlUnitAI:SetSkill", function(ctx, inSkill)
-                local id
-                pcall(function() id = inSkill:get() end)
-                local use = G.SkillSwapOnSetSkill(id, G.SwapAiName(ctx))
-                if use ~= id and not pcall(function() inSkill:set(use) end) then say("swap: the SetSkill write failed") end
-            end)
-            RegisterHook("/Script/mucha.CPP_BtlUnitAI:SetTargetRandom", function(ctx, inSkill)
-                local id
-                pcall(function() id = inSkill:get() end)
-                local use = G.SkillSwapOnTargets(id, G.SwapAiName(ctx))
-                if use ~= id and not pcall(function() inSkill:set(use) end) then say("swap: the SetTargetRandom write failed") end
-            end)
+    w.armed, w.to, w.from, w.by, w.lines = true, to, nil, nil, 0
+    w.say, w.verbose = say or function() end, verbose == true
+    if w.hooked then return nil end
+    local ok, err = pcall(function()
+        RegisterHook("/Script/mucha.CPP_BtlUnitAI:SetSkill", function(ctx, inSkill)
+            local id
+            pcall(function() id = inSkill:get() end)
+            local use = G.SkillSwapOnSetSkill(id, G.SwapAiName(ctx))
+            if use ~= id and not pcall(function() inSkill:set(use) end) then w.say("swap: the SetSkill write failed") end
         end)
-        if not ok then
-            w.armed = false
-            return "could not hook: " .. tostring(err)
-        end
-        w.hooked = true
+        RegisterHook("/Script/mucha.CPP_BtlUnitAI:SetTargetRandom", function(ctx, inSkill)
+            local id
+            pcall(function() id = inSkill:get() end)
+            local use = G.SkillSwapOnTargets(id, G.SwapAiName(ctx))
+            if use ~= id and not pcall(function() inSkill:set(use) end) then w.say("swap: the SetTargetRandom write failed") end
+        end)
+    end)
+    if not ok then
+        w.armed = false
+        return "could not hook: " .. tostring(err)
     end
-    return "swap armed: the next enemy turn uses skill " .. to
+    w.hooked = true
+    return nil
+end
+
+-- The AI that took the swap since it was armed, or nil.
+function G.SkillSwapCaster()
+    return P.skillSwap.by
+end
+
+-- Disarms the swap. Returns a line for the log when one was armed and no enemy had taken it.
+function G.SkillSwapDisarm()
+    local w = P.skillSwap
+    local was = w.armed and w.to
+    w.armed, w.from = false, nil
+    return was and ("the swap to skill " .. was .. " disarmed: no enemy took it") or nil
+end
+
+-- `ffrap_dlprobe swap <skill>|off`.
+function G.DLProbeSwap(to, say)
+    if not to then
+        G.SkillSwapDisarm()
+        return "swap off"
+    end
+    local why = G.SkillSwapArm(to, say, true)
+    return why or ("swap armed: the next enemy turn uses skill " .. to)
 end
 
 -- The last decided command again, for unit `uid` (the command select uid when nil), through the
