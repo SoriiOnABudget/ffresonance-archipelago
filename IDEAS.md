@@ -162,6 +162,13 @@ Per-character synchro (the "Clive, Lasswell, MRP 2" layer). Each `visionList` en
 - A yaml option picks one item per skill or progressive skills (each member's next skill in level order), as other Archipelago worlds do.
 - With Limit Bursts out, chaos mode loses its biggest animation risk. Other member-named skills (Fina's Pray, `フィーナ_AB小_いのり`) still need the animation probe, or chaos leaves them with their member.
 
+**Decided with the user (2026-12-14), before step 1:**
+- The option is off by default, like every location group since v0.33.0. The default level cutoff is 40.
+- The default item mode is one item per skill ("Rain: Tackle"). Progressive is the other choice.
+- `early_healing_vision` is extended: a healing skill item for a starting member, placed early, also meets it.
+
+**Counts (2026-12-14, from `dump/`):** the 8 level tables hold 127 skills, 15 of them Limit Bursts (`belongCommandList` 10; two per member, one for Lid). With the story's Holy and The Power Within (Enterprise Airstrike is a Limit Burst and stays), 114 skills are shuffled; Sakura's Witching Hour and End Witching Hour (both level 6) go as one item, which makes 113 locations. Eight are past level 40, so the default cutoff leaves 105. Meteor (220350) is in two tables, Sakura's (55) and Archwitch Fina's (56): one item for each member. The Mechabo skills learned at level 1 (Kick, Escape) are in Lid's table; the quests' rows give the rest.
+
 **Suggested order:**
 1. Party skills, vanilla.
 2. The animation probe, then chaos.
