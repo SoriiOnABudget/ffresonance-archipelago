@@ -2251,13 +2251,48 @@ cure_slots = f'finaLevels["{CURE_LEVEL}"].AddSkills'
 assert L.eval(f"G.LevelTableRows(true, {CUTOFF})") == 1, "Cure's slot cleared; Holy is shuffled, so not written"
 assert L.eval(f"{cure_slots}[1]") == NO_SKILL and L.eval(f"{fina_slots}[1]") == NO_SKILL
 assert L.eval(f"G.LevelTableRows(true, {CUTOFF})") == 0, "once"
-# Round 190 (the user): a received skill goes back in its row, for the Level Up window's list.
-held_cure_holy = f"{{ [{FINA}] = {{ [{CURE}] = true, [{HOLY}] = true }} }}"
-assert L.eval(f"G.LevelTableRows(true, {CUTOFF}, {held_cure_holy})") == 2
+# Round 191 (the user): the Level Up window's member gets every shuffled slot back while its list
+# is built (G.LEVELUP), and loses them again after.
+assert L.eval(f"G.LevelTableRows(true, {CUTOFF}, {FINA})") == 2
 assert L.eval(f"{cure_slots}[1]") == CURE and L.eval(f"{fina_slots}[1]") == HOLY
-assert L.eval(f"G.LevelTableRows(true, {CUTOFF}, {held_cure_holy})") == 0, "once"
-assert L.eval(f"G.LevelTableRows(true, {CUTOFF})") == 2, "out again when not held"
+assert L.eval(f"G.LevelTableRows(true, {CUTOFF}, {FINA})") == 0, "once"
+assert L.eval(f"G.LevelTableRows(true, {CUTOFF})") == 2, "emptied again"
 assert L.eval(f"{cure_slots}[1]") == NO_SKILL and L.eval(f"{fina_slots}[1]") == NO_SKILL
+
+# The hooks: a Level Up list for Fina, from level 2 to 3 in this battle, with Cure scouted.
+L.execute(f"""
+FText = FText or function(text) return {{ ToString = function() return text end }} end
+local function widget(path, fields)
+  local w = fields or {{}}
+  w.IsValid = function() return true end
+  w.HasAnyInternalFlags = function() return false end
+  w.HasAnyFlags = function() return false end
+  w.GetFullName = function() return "Widget " .. path end
+  return w
+end
+lvBlock = widget("Entry_1.WidgetTree.SkillName_Text", {{ SetText = function(self, t) self.text = t:ToString() end }})
+lvEntry = widget("Entry_1", {{ SkillName_Text = lvBlock }})
+lvList = widget("List_1", {{ m_UnitData = {{ UnitId = {FINA}, beforeBattleLevel = 2, afterBattleLevel = {CURE_LEVEL} }},
+                            m_NewAbilityList = {{ 999 }} }})
+lvLines = {{}}
+G.LEVELUP.cutoff, G.LEVELUP.report = {CUTOFF}, function(line) lvLines[#lvLines + 1] = line end
+G.LEVELUP.spans = {{ ["skill:{FINA}:{CURE}"] = {{ show = "Alice's Hookshot", text = "Hookshot", flags = 1 }} }}
+""")
+L.execute("G.LEVELUP.fill(lvList)")
+assert L.eval(f"{cure_slots}[1]") == CURE and L.eval(f"{fina_slots}[1]") == HOLY, "filled for the list"
+assert L.eval("lvList.m_NewAbilityList[2]") == CURE and L.eval("lvList.m_NewAbilityList[3]") is None, \
+    "only Cure was reached in this battle"
+L.execute(f"G.LEVELUP.label(lvEntry, {FINA}, {CURE_LEVEL}, {CURE})")
+L.execute(f"G.LEVELUP.label(lvEntry, {FINA}, {HOLY_LEVEL}, {HOLY})")
+assert L.eval("lvBlock.text") == "Alice's Hookshot", "Holy is not scouted: its name stays"
+assert L.eval("#G.LEVELUP.pending") == 1 and L.eval("G.LEVELUP.byShow[\"Alice's Hookshot\"].text") == "Hookshot"
+L.execute("G.LEVELUP.empty()")
+assert L.eval(f"{cure_slots}[1]") == NO_SKILL and L.eval(f"{fina_slots}[1]") == NO_SKILL, "emptied once built"
+assert L.eval("G.LEVELUP.unit") is None and "1 scouted rows" in L.eval("lvLines[2]")
+L.execute("lvBlock.text = nil")
+L.execute(f"G.LEVELUP.label(lvEntry, {FINA}, {CURE_LEVEL}, {CURE})")
+assert L.eval("lvBlock.text") is None, "no list being built: the entry is left alone"
+L.execute("G.LEVELUP.pending, G.LEVELUP.cutoff = {}, nil")
 assert L.eval(f"G.LevelTableRows(true, {HOLY_LEVEL - 1})") == 1 and L.eval(f"{fina_slots}[1]") == HOLY, "Holy past the cutoff"
 assert L.eval("G.LevelTableRows(false, nil)") == 2, "Cure and Holy put back off the seed's save"
 assert L.eval(f"{cure_slots}[1]") == CURE and L.eval(f"{fina_slots}[1]") == NO_SKILL
@@ -2290,6 +2325,13 @@ assert list(added.values()) == ["Archwitch Fina: Witching Hour"] and len(removed
 assert L.eval("skillIds(2)") in (f"{WITCHING_HOUR},{END_WITCHING_HOUR}", f"{END_WITCHING_HOUR},{WITCHING_HOUR}")
 added, removed = L.execute(f"return G.SyncPartySkills({{}}, nil)")
 assert len(added) == 0 and len(removed) == 0 and L.eval("skillIds(1)") == f"{CURE},{HOLY_RAY}", "no shuffle: nothing touched"
+# Round 191 (chaos): Fina is dealt Witching Hour; Archwitch Fina, dealt none of hers, loses it.
+added, removed = L.execute(f"return G.SyncPartySkills({{ [{FINA}] = {{ [{CURE}] = true, [{WITCHING_HOUR}] = true }} }}, {CUTOFF}, true)")
+assert list(added.values()) == ["Fina: Witching Hour"] and list(removed.values()) == ["Archwitch Fina: Witching Hour"]
+assert set(L.eval("skillIds(1)").split(",")) == {str(CURE), str(HOLY_RAY), str(WITCHING_HOUR), str(END_WITCHING_HOUR)}
+assert L.eval("skillIds(2)") == ""
+added, removed = L.execute(f"return G.SyncPartySkills({{ [{FINA}] = {{ [{CURE}] = true }} }}, {CUTOFF}, true)")
+assert list(removed.values()) == ["Fina: Witching Hour"] and L.eval("skillIds(1)") == f"{CURE},{HOLY_RAY}"
 
 reached = list(L.eval(f"G.SkillsReached({CUTOFF})").values())
 assert reached == [f"skill:{FINA}:{CURE}", f"skill:{FINA}:{SHINING_ARROW}"], reached

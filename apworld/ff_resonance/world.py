@@ -5,7 +5,7 @@ import settings
 from BaseClasses import Tutorial
 from worlds.AutoWorld import WebWorld, World
 
-from . import items, locations
+from . import boss_logic, items, locations
 from . import options as ffr_options
 from .version import world_build
 
@@ -85,6 +85,11 @@ class FFResonanceWorld(World):
         self.final_boss_characters = 0
         self.final_boss_visions = 0
         self.final_boss_fragments = 0
+        # Idea 28: the party skills as the seed has them; with chaos, as dealt (locations.apply_skill_deal).
+        self.skill_deal: dict[str, int] = {}
+        self.party_skills: list[dict] = items.PARTY_SKILLS
+        self.dealt_skills: dict[str, dict] = {}
+        self.skills_by_capability = boss_logic.SKILLS_BY_CAPABILITY
 
     @staticmethod
     def interpret_slot_data(slot_data: dict[str, Any]) -> dict[str, Any]:
@@ -126,6 +131,8 @@ class FFResonanceWorld(World):
         if self.options.shopsanity:
             low, high = sorted((self.options.shop_price_min.value, self.options.shop_price_max.value))
             self.shop_prices = {slot["key"]: round(self.random.randint(low, high), -1) for slot in locations.SHOPS}
+        if boss_logic.chaos_skills(self):
+            locations.apply_skill_deal(self, locations.deal_skills(self))
 
     def take_slot_data(self, slot_data: Mapping[str, Any]) -> None:
         """A tracker's rebuild: the seed's own rolls and options, from its slot data. A key an older
@@ -139,6 +146,8 @@ class FFResonanceWorld(World):
         self.final_boss_characters = slot_data["final_boss_characters"]
         self.final_boss_visions = slot_data["final_boss_visions"]
         self.final_boss_fragments = slot_data["final_boss_fragments"]
+        if slot_data.get("party_skill_deal"):
+            locations.apply_skill_deal(self, {key: int(skill) for key, skill in slot_data["party_skill_deal"].items()})
 
     def create_regions(self) -> None:
         locations.create_regions_and_locations(self)
@@ -175,4 +184,6 @@ class FFResonanceWorld(World):
             "starting_continent": self.starting_continent,
             "starting_gil": self.options.starting_gil.value,
             "shop_prices": self.shop_prices,
+            # Round 191 (idea 28, chaos): location key -> the skill dealt to its slot.
+            "party_skill_deal": self.skill_deal,
         }

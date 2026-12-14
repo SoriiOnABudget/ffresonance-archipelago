@@ -2857,14 +2857,17 @@ FINA_CURE, RAIN_FIRE, RAIN_TACKLE, RAIN_PROVOKE, SKILL_CUTOFF = 1003210010, 2200
 SKILL_STUB = f"""G.synced, G.reachedKeys = {{}}, {{ "skill:1003:210010" }}
 G.PARTY_SKILLS = {{ [1001] = {{ levels = "Rain", skills = {{ {{ skill = {RAIN_FIRE}, level = 1, order = 1 }},
   {{ skill = {RAIN_TACKLE}, level = 3, order = 2 }}, {{ skill = {RAIN_PROVOKE}, level = 6, order = 3 }} }} }} }}
-function G.SyncPartySkills(held, cutoff) G.synced[#G.synced + 1] = {{ held = held, cutoff = cutoff }}; return {{}}, {{}} end
+function G.SyncPartySkills(held, cutoff, chaos) G.synced[#G.synced + 1] = {{ held = held, cutoff = cutoff, chaos = chaos }}; return {{}}, {{}} end
 function G.SkillsReached(cutoff) G.reachedCutoff = cutoff; return G.reachedKeys end
-function G.LevelTableRows(on, cutoff, held) G.rows = {{ on = on, cutoff = cutoff or false, held = held or false }}; return 0 end
+function G.LevelTableRows(on, cutoff, showUnit) G.rows = {{ on = on, cutoff = cutoff or false, showUnit = showUnit or false }}; return 0 end
+G.hookCalls, G.LEVELUP = 0, {{ pending = {{}} }}
+function G.LevelUpHooks() G.hookCalls = G.hookCalls + 1; return {{}} end
 function G.GrantStoryAbilities(cutoff) G.storyCutoff = cutoff or false; return {{}} end
 G.map = 2030"""
 inbox(f"seed\tS189:0:1\ncfg\topenworld\t1\ncfg\tskills\t1\ncfg\tskillcutoff\t{SKILL_CUTOFF}\ncfg\tskillitems\t1\n"
       f"item\t0\tskill\t{FINA_CURE}\t1\tFina: Cure\nitem\t1\tprogskill\t1001\t1\tProgressive Rain Skill\n"
-      f"item\t2\tprogskill\t1001\t1\tProgressive Rain Skill\n", "w")
+      f"item\t2\tprogskill\t1001\t1\tProgressive Rain Skill\n"
+      + b64_scout("skill:1003:210010", "Hookshot", "Alice", 1, 0) + b64_scout("skill:1001:401080", "Tent", "Jones", 0, 1), "w")
 L, G = boot5("SD_189", "0", {})
 L.globals().G = G
 L.execute(SCALE_STUB)
@@ -2878,7 +2881,11 @@ assert last.held[1003][FINA_CURE % 1000000] and last.held[1001][RAIN_FIRE] and l
 assert not last.held[1001][RAIN_PROVOKE], "two copies: the first two"
 assert "check\tskill:1003:210010\n" in read("ap_out.txt") and G.reachedCutoff == SKILL_CUTOFF
 assert G.rows.on is True and G.rows.cutoff == SKILL_CUTOFF and G.storyCutoff == SKILL_CUTOFF
-assert G.rows.held[1003][FINA_CURE % 1000000], "round 190: received skills back in the level rows"
+assert G.rows.showUnit is False, "the level rows keep their shuffled slots out"
+# Round 191 (the user): the Level Up window shows each skill location's scout.
+assert G.LEVELUP.cutoff == SKILL_CUTOFF and G.hookCalls > 0
+assert G.LEVELUP.spans["skill:1003:210010"].show == "Alice's Hookshot"
+assert G.LEVELUP.spans["skill:1001:401080"].show == "Tent", "one's own item has no owner"
 inbox("seed\tS189off:0:1\ncfg\topenworld\t1\n", "w")
 L, G = boot5("SD_189_off", "0", {})
 L.globals().G = G
@@ -2888,7 +2895,21 @@ G.chests = L.table()
 G.story = 8000
 tick(12)
 assert len(G.synced) == 0 and G.reachedCutoff is None and "skill:" not in read("ap_out.txt")
-assert G.rows.on is True and G.rows.cutoff is False and G.rows.held is False
+assert G.rows.on is True and G.rows.cutoff is False and G.LEVELUP.cutoff is None
+# Round 191 (chaos): Rain's first slot (Fire's) was dealt Fina's Cure, so one copy teaches Cure.
+CHAOS_CURE = FINA_CURE % 1000000
+inbox(f"seed\tS191:0:1\ncfg\topenworld\t1\ncfg\tskills\t2\ncfg\tskillcutoff\t{SKILL_CUTOFF}\ncfg\tskillitems\t1\n"
+      f"cfg\tskilldeal\t1001:{RAIN_FIRE}={CHAOS_CURE},1001:{RAIN_TACKLE}={RAIN_FIRE}\n"
+      f"item\t0\tprogskill\t1001\t1\tProgressive Rain Skill\n", "w")
+L, G = boot5("SD_191", "0", {})
+L.globals().G = G
+L.execute(SCALE_STUB)
+L.execute(SKILL_STUB)
+G.chests = L.table()
+G.story = 8000
+tick(12)
+last = G.synced[len(G.synced)]
+assert last.chaos is True and last.held[1001][CHAOS_CURE] and not last.held[1001][RAIN_FIRE]
 print("party skills: ok")
 
 # Round 108 (the key item audit): with the key items in the pool, the man by Sian's inn is rewritten

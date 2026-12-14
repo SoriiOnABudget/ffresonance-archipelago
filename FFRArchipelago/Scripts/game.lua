@@ -6247,21 +6247,29 @@ function G.SkillOf(unit, skill)
     end
     return nil
 end
+-- Any member's entry for `skill` (its name), for one dealt to another member (chaos).
+function G.SkillInfo(skill)
+    for unit in pairs(G.PARTY_SKILLS) do
+        local s = G.SkillOf(unit, skill)
+        if s then return s end
+    end
+    return nil
+end
 
 -- Round 122 (the user): each story skill also goes in its owner's level table, in the row of its
 -- level, so the Level Up screen lists it with the rest and the game gives it at that level. Those
 -- rows have no skills (-1 in every slot). Round 189 (idea 28): a shuffled skill leaves its row (its
--- slot -1), so the game never gives it and the Level Up screen does not list it. Round 190 (the
--- user): one received (`held[unit][skill]`) goes back in its row, so the battle result's Level Up
--- window lists it with the rest; that window's list is the level table (GetUnitLevelUpSkills). With
--- `on` false (a save not linked to the seed) every row is the game's again. `cutoff` is the seed's
--- skill shuffle's (nil: off). Returns the number of slots written.
+-- slot -1), so the game never gives it and the Level Up screen does not list it. Round 191: the
+-- shuffled slots of `showUnit` are back in their rows (G.LEVELUP fills them for the battle result's
+-- Level Up window, which lists the level table, and empties them again at once). Round 190 put
+-- received skills back instead; the user wanted the scouted rewards there. With `on` false (a save
+-- not linked to the seed) every row is the game's again. `cutoff` is the seed's skill shuffle's
+-- (nil: off). Returns the number of slots written.
 G.LEVEL_TABLE = "/Game/Datatable/Unit/LevelParameter/Playable/DT_UnitLevelParameter%s.DT_UnitLevelParameter%s"
-function G.LevelTableRows(on, cutoff, held)
+function G.LevelTableRows(on, cutoff, showUnit)
     local shuffle = on and cutoff or nil
-    held = held or {}
-    local function out(unit, s)
-        return s ~= nil and G.SkillShuffled(s, shuffle) and not (held[unit] and held[unit][s.skill])
+    local function kept(s)
+        return not (s ~= nil and G.SkillShuffled(s, shuffle))
     end
     local wanted = {}    -- level table name -> { { level =, skill =, present = } }
     local function want(levels, level, skill, present)
@@ -6269,7 +6277,7 @@ function G.LevelTableRows(on, cutoff, held)
         table.insert(wanted[levels], { level = level, skill = skill, present = present })
     end
     for _, a in ipairs(G.STORY_ABILITIES) do
-        want(a.levels, a.level, a.skill, on and not out(a.unit, G.SkillOf(a.unit, a.skill)))
+        want(a.levels, a.level, a.skill, on and (kept(G.SkillOf(a.unit, a.skill)) or a.unit == showUnit))
     end
     -- The shuffled skills' slots are read only while a shuffle is on, and once more after, to put
     -- them back: about 120 rows a pass.
@@ -6278,9 +6286,10 @@ function G.LevelTableRows(on, cutoff, held)
     for unit, m in pairs(tables and G.PARTY_SKILLS or {}) do
         for _, s in ipairs(m.skills) do
             if s.level > 0 and not s.story then
-                local present = not out(unit, s)
-                want(m.levels, s.level, s.skill, present)
-                for _, also in ipairs(s.also or {}) do want(m.levels, s.level, also, present) end
+                -- A skill that comes with another (End Witching Hour) is not a location of its own:
+                -- it stays out of the Level Up window's list.
+                want(m.levels, s.level, s.skill, kept(s) or unit == showUnit)
+                for _, also in ipairs(s.also or {}) do want(m.levels, s.level, also, kept(s)) end
             end
         end
     end
@@ -6308,6 +6317,131 @@ function G.LevelTableRows(on, cutoff, held)
     end
     return written
 end
+-- Round 191 (the user): the battle result's Level Up window lists each shuffled skill's slot with
+-- what its location holds, as the other scouts show it ("Player2's Hookshot", the item in its
+-- colour). The list (WBP_Btl_Result_UnitAbilityList) is built from the member's level table, and
+-- leaves out a row whose first slot is -1 and each -1 slot (CreateAbilityList, GetUnitLevelUpSkills).
+-- SetUnitData calls SetNewAbilityList, then SetUnitID, which builds the list; a hook on a Blueprint
+-- function runs after its body, so the SetNewAbilityList hook fills the member's shuffled slots
+-- before the list is built, and the CreateAbilityList hook empties them once it is. Both run in one
+-- call on the game thread, so the game gives no skill from them. Each entry's SetUnitLevelParameter
+-- hook writes the scout in place of the skill's name; the colour comes on the fast tick, a few rows
+-- a pass (G.LevelUpColors), as each coloured row is slow to make (G.SHOP_COLORS.MAX_NEW).
+-- A slot reached in this battle is marked New (m_NewAbilityList, from the result's addSkillList,
+-- which the emptied rows left out). Main sets `cutoff` (nil: off or not the seed's save), `spans`
+-- (location key -> { show, text, flags }) and `report`.
+G.LEVELUP = { cutoff = nil, spans = {}, report = function() end, unit = nil, pending = {}, byShow = {},
+              rows = {}, MAX_NEW = 3, fontFromBlock = true,
+              LOOK = { size = 18, spacing = 4, shadow = 0.5, offset = { X = 2, Y = 1 }, justify = 0 },
+              HOOKS = {
+                  { class = "/Game/UI/Battle/Result/Widget/Page/LevelUp/Detail/UnitAbility/WBP_Btl_Result_UnitAbilityList.WBP_Btl_Result_UnitAbilityList_C",
+                    fn = "SetNewAbilityList", run = "fill" },
+                  { class = "/Game/UI/Battle/Result/Widget/Page/LevelUp/Detail/UnitAbility/WBP_Btl_Result_UnitAbilityList.WBP_Btl_Result_UnitAbilityList_C",
+                    fn = "CreateAbilityList", run = "empty" },
+                  { class = "/Game/UI/Battle/Result/Widget/Page/LevelUp/Detail/UnitAbility/WBP_Btl_Result_UnitAbilityEntry.WBP_Btl_Result_UnitAbilityEntry_C",
+                    fn = "SetUnitLevelParameter", run = "label" },
+              } }
+-- The shuffled slots of `unit` that are locations, with their keys.
+function G.LEVELUP.slots(unit, cutoff)
+    local out = {}
+    for _, s in ipairs((G.PARTY_SKILLS[unit] or { skills = {} }).skills) do
+        if s.level > 0 and G.SkillShuffled(s, cutoff) then out[#out + 1] = { s = s, key = "skill:" .. unit .. ":" .. s.skill } end
+    end
+    return out
+end
+function G.LEVELUP.fill(list)
+    local L = G.LEVELUP
+    if not L.cutoff then return end
+    local unit, before, after
+    pcall(function()
+        local d = list.m_UnitData
+        unit, before, after = Int(d.UnitId), Int(d.beforeBattleLevel), Int(d.afterBattleLevel)
+    end)
+    if not (unit and G.PARTY_SKILLS[unit]) then return end
+    L.unit, L.rows, L.byShow, L.pending = unit, {}, {}, {}
+    local okRows, written = pcall(G.LevelTableRows, true, L.cutoff, unit)
+    local marked = 0
+    for _, slot in ipairs(L.slots(unit, L.cutoff)) do
+        if before and after and slot.s.level > before and slot.s.level <= after then
+            local okNew, added = pcall(AppendOnce, list.m_NewAbilityList, slot.s.skill)
+            if okNew and added then marked = marked + 1 end
+        end
+    end
+    L.report((UNIT_NAMES[unit] or unit) .. "'s list: " .. (okRows and written or ("failed: " .. tostring(written)))
+             .. " slots filled, " .. marked .. " reached in this battle")
+end
+function G.LEVELUP.empty()
+    local L = G.LEVELUP
+    if L.unit == nil then return end
+    local labels = L.labels or 0
+    L.unit, L.labels = nil, 0
+    local ok, written = pcall(G.LevelTableRows, true, L.cutoff)
+    L.report(labels .. " scouted rows; " .. (ok and written or ("failed: " .. tostring(written))) .. " slots emptied again")
+end
+function G.LEVELUP.label(entry, unit, level, skill)
+    local L = G.LEVELUP
+    if L.unit == nil or unit ~= L.unit then return end
+    local s = G.SkillOf(unit, skill)
+    if not (s and s.level == level and s.level > 0 and G.SkillShuffled(s, L.cutoff)) then return end
+    local span = L.spans["skill:" .. unit .. ":" .. skill]
+    if not span then return end   -- not scouted yet: the game's name stays
+    local block
+    pcall(function() block = entry.SkillName_Text end)
+    if not (block and Alive(block)) then return end
+    if pcall(function() block:SetText(FText(span.show)) end) then
+        L.labels = (L.labels or 0) + 1
+        L.byShow[span.show] = span
+        L.pending[#L.pending + 1] = { block = G.PathOf(block), owner = G.PathOf(entry) }
+    end
+end
+-- Registers the three hooks, loading the two classes; again for a class loaded again since (a new
+-- address: see G.ArenaColorHook). Returns the hooks registered now, as text.
+function G.LevelUpHooks()
+    local L, made, at = G.LEVELUP, {}, {}
+    for _, h in ipairs(L.HOOKS) do
+        local addr = at[h.class]
+        if addr == nil then
+            local cls = Find(h.class) or G.LoadObject(h.class)
+            pcall(function() addr = cls:GetAddress() end)
+            at[h.class] = addr or false
+        end
+        if addr and addr ~= h.at then
+            local ok = pcall(RegisterHook, h.class .. ":" .. h.fn, function(self, ...)
+                local args = { ... }
+                local okRun, err = pcall(function()
+                    local w = self:get()
+                    if h.run == "label" then
+                        -- InUnitID, InCurLevel, InSkillLevel, InSkillID
+                        L.label(w, Int(args[1]:get()), Int(args[3]:get()), Int(args[4]:get()))
+                    else
+                        L[h.run](w)
+                    end
+                end)
+                if not okRun then L.report(h.fn .. " hook failed: " .. tostring(err)) end
+            end)
+            if ok then
+                h.at = addr
+                made[#made + 1] = h.fn
+            end
+        end
+    end
+    return made
+end
+-- Colours up to MAX_NEW of the rows labelled since. Returns the log's lines.
+function G.LevelUpColors()
+    local L, out, seen = G.LEVELUP, {}, {}
+    for _ = 1, L.MAX_NEW do
+        local p = table.remove(L.pending, 1)
+        if not p then break end
+        local block = Find(p.block)
+        local owner = Find(p.owner)
+        if block and Alive(block) and owner and Alive(owner) then
+            G.ColourBlock(L, block, "property", L.byShow, nil, out, seen, owner)
+        end
+    end
+    return out
+end
+
 -- Returns the names of the skills added now. A story skill the seed shuffles (`cutoff`) comes as an
 -- item instead.
 function G.GrantStoryAbilities(cutoff)
@@ -6333,18 +6467,29 @@ end
 -- at the end work on v4). A skill in a list twice goes down to once: with a received skill back in
 -- its level row (round 190), the game can give it again at that level. Returns the names added and
 -- the names taken off, or nil with no save.
-function G.SyncPartySkills(held, cutoff)
+-- Round 191 (idea 28, `chaos`): any member can be dealt any shuffled skill, so each member's list is
+-- checked for all of them, but for one the member learns anyway past the cutoff (Meteor is in two
+-- tables).
+function G.SyncPartySkills(held, cutoff, chaos)
     local sd = G.SaveData()
     if not sd then return nil end
-    local added, removed = {}, {}
+    local added, removed, pool = {}, {}, {}
+    for _, m in pairs(G.PARTY_SKILLS) do
+        for _, s in ipairs(m.skills) do
+            if G.SkillShuffled(s, cutoff) then pool[s.skill] = s end
+        end
+    end
     for unit, m in pairs(G.PARTY_SKILLS) do
         local entry = UnitEntry(sd, unit)
         if entry then
-            local want, drop = {}, {}
+            local want, drop, own, kept = {}, {}, {}, {}
             for _, s in ipairs(m.skills) do
-                if G.SkillShuffled(s, cutoff) then
-                    local into = held[unit] and held[unit][s.skill] and want or drop
-                    into[s.skill] = s.name
+                if G.SkillShuffled(s, cutoff) then own[s.skill] = s else kept[s.skill] = true end
+            end
+            for id, s in pairs(chaos and pool or own) do
+                if not kept[id] then
+                    local into = held[unit] and held[unit][id] and want or drop
+                    into[id] = s.name
                     for _, also in ipairs(s.also or {}) do into[also] = false end
                 end
             end
@@ -6409,7 +6554,7 @@ function G.SkillLists(unit)
             local list = entry[field]
             for i = 1, #list do
                 local id = Int(list[i])
-                local s = G.SkillOf(unit, id)
+                local s = G.SkillOf(unit, id) or G.SkillInfo(id)
                 ids[#ids + 1] = s and (id .. " " .. s.name) or tostring(id)
             end
         end)

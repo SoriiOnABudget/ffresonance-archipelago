@@ -3,13 +3,14 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from BaseClasses import ItemClassification, Location, LocationProgressType, Region
+from Options import OptionError
 
 from .data import (ADAMANTITE_ITEM, AIRSHIP_AREA, AIRSHIP_ITEM, BOSSES, CHESTS, CONTINENT_UNLOCKS, FORGE, FRAGMENTS,
                    GAIA_HAMMER_ITEM, GIFTS, PARTY_SKILLS, RADAR, RADAR_ITEM, SHIPS, ARENA_BATTLES, SHOPS, SUMMONS,
                    RADAR_PART_CHESTS, CRYSTALS, FINAL_AREA, ITEMS, OPEN_AREA, SHINIES, SIDE_QUESTS, TABLET_SHINIES,
                    UNIT_ITEM_BASE)
 from .boss_logic import (PARTY_MEMBERS, TIER_NEEDS, boss_rule, has_airship, party_in_hand, skill_item,
-                         skill_shuffled, skills_shuffled)
+                         skill_shuffled, skills_by_capability, skills_shuffled)
 
 # Each Arena rank's location, by the fight it is keyed to: its rank.
 ARENA_RANK = {int(b["key"].split(":")[1]): b["arena"] for b in BOSSES if b["kind"] == "arena"}
@@ -104,6 +105,66 @@ def chosen_skills(world: FFResonanceWorld) -> list[dict]:
         return []
     members = PARTY_MEMBERS if world.options.shuffle_party_members else world.starting_party
     return [loc for loc in SKILL_LOCATIONS if loc["skill"]["unit"] in members and skill_shuffled(world, loc["skill"])]
+
+
+# Round 191 (idea 28, chaos): Witching Hour turns Archwitch Fina into another form, so it stays hers.
+PINNED_SKILLS = {408090}
+# Any member's entry for a dealable skill (its name and what comes with it), and its capabilities.
+SKILL_BY_ID: dict[int, dict] = {}
+SKILL_CAPS: dict[int, set[str]] = {}
+for _s in PARTY_SKILLS:
+    if "key" in _s:
+        SKILL_BY_ID.setdefault(_s["skill"], _s)
+        SKILL_CAPS.setdefault(_s["skill"], set()).update(_s["caps"])
+DEAL_TRIES = 1000
+
+
+def deal_skills(world: FFResonanceWorld) -> dict[str, int]:
+    """Chaos: the shuffled skills of the members who can join, dealt at random over their level slots
+    (location key -> the skill it teaches). No member is dealt a skill twice (Meteor is in two tables),
+    or one they learn anyway past the cutoff."""
+    chosen = [loc["skill"] for loc in chosen_skills(world)]
+    deal = {s["key"]: s["skill"] for s in chosen if s["skill"] in PINNED_SKILLS}
+    slots = [s for s in chosen if s["skill"] not in PINNED_SKILLS]
+    kept = {unit: {s["skill"] for s in PARTY_SKILLS if s["unit"] == unit and not skill_shuffled(world, s)}
+            for unit in PARTY_MEMBERS}
+    skills = [s["skill"] for s in slots]
+    world.random.shuffle(skills)
+
+    def clashes(i: int) -> bool:
+        unit = slots[i]["unit"]
+        return skills[i] in kept[unit] or any(
+            j != i and slots[j]["unit"] == unit and skills[j] == skills[i] for j in range(len(slots)))
+
+    for _ in range(DEAL_TRIES):
+        bad = [i for i in range(len(slots)) if clashes(i)]
+        if not bad:
+            break
+        for i in bad:
+            j = world.random.randrange(len(slots))
+            skills[i], skills[j] = skills[j], skills[i]
+    if any(clashes(i) for i in range(len(slots))):
+        raise OptionError(f"{world.player_name}: the party skills could not be dealt with no member "
+                          f"getting one twice. Try shuffle_party_skills: vanilla.")
+    deal.update({s["key"]: skill for s, skill in zip(slots, skills)})
+    return deal
+
+
+def apply_skill_deal(world: FFResonanceWorld, deal: dict[str, int]) -> None:
+    """The world's skills as dealt: a slot keeps its member, level and order, and teaches the skill
+    dealt to it, through its member's item for that skill ("Sakura: Tackle")."""
+    world.skill_deal = dict(deal)
+    world.party_skills = []
+    for s in PARTY_SKILLS:
+        skill = deal.get(s.get("key", ""))
+        if skill is None:
+            world.party_skills.append(s)
+            continue
+        src = SKILL_BY_ID[skill]
+        world.party_skills.append({**s, "skill": skill, "name": src["name"], "also": src["also"],
+                                   "caps": sorted(SKILL_CAPS[skill]), "item": s["item"] - s["skill"] + skill})
+    world.dealt_skills = {s["key"]: s for s in world.party_skills if s.get("key") in deal}
+    world.skills_by_capability = skills_by_capability(world.party_skills)
 
 
 def skill_level_rule(world: FFResonanceWorld, unit: int, level: int):
@@ -277,7 +338,7 @@ def create_regions_and_locations(world: FFResonanceWorld) -> None:
         # out, as Titan's rock asks for exactly one (round 137).
         hammer_twice = loc["vanilla"] == GAIA_HAMMER_ITEM and world.options.include_bosses
         if "skill" in loc:
-            world.vanilla_items.append(skill_item(world, loc["skill"]))
+            world.vanilla_items.append(skill_item(world, world.dealt_skills.get(loc["key"], loc["skill"])))
         elif loc["vanilla"] is not None and location.item is None and not hammer_twice:
             world.vanilla_items.append(loc["vanilla"])
         # A gift's second item goes into the pool in place of a filler.

@@ -184,17 +184,24 @@ Per-character synchro (the "Clive, Lasswell, MRP 2" layer). Each `visionList` en
 - Logic: round 189 put levels 1 to 20 in boss tier A, all in sphere 1, so an item needed to go on could sit at level 20. Archipelago's `progression_balancing` works by sphere and cannot tell them apart. Decided (the user): one more continent each ten levels (`SKILL_LEVEL_CONTINENTS`): to 10 the start only, 11 to 20 one more, up to 41 to 49 with four more, past 49 tier D.
 - Location names are the level only, "Rain Level 3", since chaos mode moves the skills (the user). Lid's two level 1 skills are "Lid Level 1 (1)" and "(2)".
 - Two probes in the test plan: the battle menu after a member's last-used skill is taken off, and one member using another's skill.
+- Passed in round 190. Both probes passed: taking a skill off left the battle menu working, and five members used another member's tied skills (Pray, Tackle, Banishing Raid, Mechabo Kick, Stygian Scythe) with no trouble. So chaos moves every shuffled skill.
+
+**Round 191 (mod build a1e641b6, apworld build cba5b5a0):**
+- The Level Up window shows each skill slot's scouted reward, colored and named for its slot like the other scouts ("Alice's Hookshot"), in place of the received skills (the user's ask after round 190). Hooks on the list widget (`G.LEVELUP`, `G.LevelUpHooks`): `SetNewAbilityList` puts the member's shuffled slots back in the level table just before the list is built and marks those reached in this battle New; `CreateAbilityList` empties them again right after; each entry's `SetUnitLevelParameter` writes the scout's text. `state.levelUpFast` colors three rows a pass. Round 190's received skills in the level rows and its de-duplication are gone (`G.LevelTableRows(on, cutoff, showUnit)`).
+- Chaos mode, `shuffle_party_skills: chaos`. `locations.deal_skills` deals the shuffled skills of the members who can join over their level and story slots at generation: a random shuffle, then swaps until no member has a skill twice or one they learn anyway past the cutoff. Witching Hour stays with Archwitch Fina (it switches her form), and Limit Bursts and the Mechabo quest skills stay as in vanilla. `locations.apply_skill_deal` makes `world.party_skills`, which the logic (`world.skills_by_capability`) and `early_healing_vision` read.
+- Items: every member has one for every level or story skill ("Sakura: Tackle", 902 skill items); a skill's capabilities are the same on any member. Slot data `party_skill_deal` (location key to skill) goes back through `take_slot_data` for Universal Tracker, and the client sends it as `cfg skilldeal unit:slot=skill,...`.
+- The mod: a progressive copy teaches the skill dealt to its slot (`state.heldSkills`). `G.SyncPartySkills(held, cutoff, chaos)` checks every member's list for every shuffled skill, but for one the member learns past the cutoff.
 
 **Chaos mode, the plan (2026-12-14):**
 - `DT_SkillData` ties 61 of the 120 shuffled skills (Mechabo quest skills included) to their member: `mimicableUnitId` is the member, and the row is named for them (`フィーナ_AB小いのり`, Pray). The other 59 are spells the Visions teach too (Fire, Cure, Protect), which anyone can cast. A few member-named rows have no `mimicableUnitId` (The Power Within, Witching Hour, Hide, Overclock).
 - Round 190's probe 2 gives members another's tied skills. If they work, every shuffled skill moves; if not, the tied ones stay with their member and only the Vision spells move.
 - The shuffle is a deal of skills over the members' level slots at generation: each member keeps as many skills as before, nobody gets one twice (Meteor is in two tables), Limit Bursts stay. A location stays its slot ("Sakura Level 6"); the item is the skill on its new member ("Sakura: Tackle"). Progressive items follow the new slots' levels.
-- The mod writes each received skill into its new member's level row, so the Level Up window lists it at that level, and `SyncPartySkills` works from the deal (slot data) instead of `skills.lua`'s owners.
+- The mod's `SyncPartySkills` works from the deal (slot data) instead of `skills.lua`'s owners. (Built in round 191; the Level Up window shows scouts instead of dealt skills.)
 - Logic counts a skill's capability for its new member. `early_healing_vision` looks at the starting members' dealt heals.
 
 **Suggested order:**
 1. Party skills, vanilla (round 189).
-2. The animation probe, then chaos.
+2. The animation probe, then chaos (round 191).
 3. Vision awakening.
 4. Synchro, once Master Skills are understood.
 

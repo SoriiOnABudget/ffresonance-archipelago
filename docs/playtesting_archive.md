@@ -2800,6 +2800,14 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 
 **Results (the user, 2026-12-11, mod 0d3c9a47):** passed. Talking to the receptionist, the menu's first battle shows the Archipelago item from the first frame, and every battle after it too. Nothing is left open for v0.34.0.
 
+## Round 190 (the user, 2026-12-14: skills in the Level Up window, finer level logic, two probes, idea 28; built: mod 1.1.1 build 607e19a5, apworld build bb272613)
+
+All passed. The log showed both builds and `skills: 107 level table slots written (the seed's)`. Skill checks went out at level ups and joins.
+
+- The Level Up window listed the skills received for that member, at their levels, with their Limit Bursts. The user asked for something better: show each level's scouted reward there instead, colored and prefixed with the receiving slot like the other scouts. Round 191 builds that, so the "listed once, not twice" check no longer applies.
+- Probe 1 (a skill taken away after it was the last one used): the user had no Rain, so used Lasswell. `give 210010 on 1002`, a battle, then `take 210010 on 1002`. The log showed `btlCmdData` command 1 with actions `[215000]` after it, and the next battle worked. Taking a skill off does not break the battle menu.
+- Probe 2 (one member using another's skill): Lasswell got Stygian Scythe (407070), Jake Mechabo Kick (404080), Fina Tackle (401080), Nichol Banishing Raid (401050) and Rain Pray (403090). "Everything worked great!" Skills tied to a member in the game's data work on any member, so chaos mode can move all of them.
+
 ## Round 189 (the user, 2026-12-14: shuffled party skills, vanilla mode, idea 28; built: mod 1.1.1 build c428e6d4, apworld build ee87a27a)
 
 **Built:** `shuffle_party_skills` (vanilla), `party_skill_level_cutoff` (40) and `party_skill_items` (one per skill, or progressive). Each skill a member learns by level is a location, sent when the member reaches that level, and the skill is an item. Limit Bursts stay. Lid's six Mechabo quest skills are items too. `early_healing_vision` can place a starting member's healing skill. The probe is `ffrap_skills`.

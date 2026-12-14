@@ -366,10 +366,15 @@ class ShufflePartySkills(Choice):
     vanilla: each skill a character learns by level is a check. When the character reaches that
     level, the check is sent. They can only use the skill once its item arrives. Limit Bursts are
     never shuffled. The skills Lid gets from the Mechabo quests become items too.
+    chaos: as vanilla, but the skills are dealt out among the characters first, so they learn each
+    other's skills: "Sakura: Tackle" teaches Sakura Rain's Tackle. Everyone keeps as many
+    skills as before, and no one gets the same skill twice. Limit Bursts, the Mechabo quest skills
+    and Archwitch Fina's Witching Hour stay with their character.
     """
     display_name = "Shuffle Party Skills"
     option_off = 0
     option_vanilla = 1
+    option_chaos = 2
     default = 0
 
 

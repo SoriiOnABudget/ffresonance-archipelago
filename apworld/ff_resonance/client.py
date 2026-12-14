@@ -419,6 +419,11 @@ class FFResonanceContext(BaseContext):
         wanted.append(("cfg", "skills", int(slot_data.get("shuffle_party_skills", 0))))
         wanted.append(("cfg", "skillcutoff", int(slot_data.get("party_skill_level_cutoff", 0))))
         wanted.append(("cfg", "skillitems", int(slot_data.get("party_skill_items", 0))))
+        # Round 191 (idea 28, chaos): the skill dealt to each slot, "unit:slot skill=dealt skill".
+        deal = slot_data.get("party_skill_deal") or {}
+        if deal:
+            wanted.append(("cfg", "skilldeal", ",".join(f"{key.removeprefix('skill:')}={skill}"
+                                                        for key, skill in sorted(deal.items()))))
         # Legacy seeds without this option started in the airship.
         wanted.append(("cfg", "airship", int(bool(slot_data.get("start_with_airship", True)))))
         if "starting_gil" in slot_data:

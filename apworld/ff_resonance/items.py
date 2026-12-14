@@ -64,7 +64,6 @@ STARTER_VISIONS = (13024001, 13045001)      # Tronn and Leah (Mitra story C01_01
 # Round 104: the visions that cast Cure or Esuna unawakened (data/game/capabilities.tsv).
 HEALING_VISIONS = sorted({ap_id for capability in ("heal", "cleanse")
                           for ap_id, needed in CAPABILITIES[capability]["vision"].items() if needed == 0})
-HEALING_SKILLS = [s for s in PARTY_SKILLS if "item" in s and {"heal", "cleanse"} & set(s["caps"])]
 
 
 class FFResonanceItem(Item):
@@ -190,8 +189,9 @@ def early_healers(world: FFResonanceWorld) -> list[tuple[str, int]]:
     member's first healing skill counts then."""
     healers = [(ITEMS[ap_id]["name"], 1) for ap_id in HEALING_VISIONS] if world.options.shuffle_visions else []
     first: set[int] = set()
-    for skill in HEALING_SKILLS:
-        if skill["unit"] not in world.starting_party or not boss_logic.skill_shuffled(world, skill):
+    for skill in world.party_skills:
+        if (skill["unit"] not in world.starting_party or not boss_logic.skill_shuffled(world, skill)
+                or "item" not in skill or not {"heal", "cleanse"} & set(skill["caps"])):
             continue
         if not boss_logic.progressive_skills(world) or "order" not in skill:
             healers.append((ITEMS[skill["item"]]["name"], 1))

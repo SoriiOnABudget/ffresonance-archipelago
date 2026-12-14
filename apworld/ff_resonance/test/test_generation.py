@@ -1,5 +1,6 @@
 import collections
 import inspect
+import json
 import unittest
 import re
 from argparse import Namespace
@@ -10,10 +11,10 @@ from worlds.AutoWorld import call_all
 from test.general import gen_steps
 
 from ..data import ADAMANTITE_ITEM, AIRSHIP_ITEM, FORGE, BOSSES, CHESTS, FILLER_VALUE, FRAGMENTS, GIFTS, CHOCOBO_ITEM, MAGICITE_ITEMS, NO_ROUTE, POOL_ADDITIONS, RADAR, RADAR_ITEM, RADAR_PARTS, RADAR_PART_CHESTS, CONTINENT_UNLOCKS, CRYSTALS, FRAGMENT_ITEM, ITEMS, NO_BOX, PARTY_SKILLS, SIDE_QUESTS, TABLET_SHINIES, PROGRESSION, SHINIES, SHUFFLE_ID_LIMIT, UNIT_ITEM_BASE, SHIPS, ARENA_BATTLES, SHOPS, SUMMONS
-from .. import boss_logic
+from .. import boss_logic, locations
 from ..boss_logic import BOSS_NEEDS, BOSS_TIER, ELEMENTS, MECHAMOG_SCAN, awakening, has_capability
 from ..data import CAPABILITIES
-from ..items import CLASSIFICATIONS, FILLER_CATEGORIES, FRAGMENT_NAME, HEALING_SKILLS, HEALING_VISIONS, additions, item_name_groups
+from ..items import CLASSIFICATIONS, FILLER_CATEGORIES, FRAGMENT_NAME, HEALING_VISIONS, additions, item_name_groups
 from ..locations import GOAL_EVENT, LOCATION_KEY_TO_ID, SEPHIROTH, VICTORY, chosen_bosses
 from ..options import ExcludedRegions, ExtraMagicite, FinalBossFragments, Goal, StartingContinent, TabletShardsRequired
 from . import FFResonanceTestBase
@@ -2032,6 +2033,7 @@ RAIN_LEVEL_9, RAIN_LEVEL_12 = "Rain Level 9", "Rain Level 12"   # the start only
 MECHABO_QUEST_SKILLS = 6
 FINA_RAISE_LEVEL = 23
 WITCHING_HOUR = "Archwitch Fina: Witching Hour"
+HEALING_SKILLS = [s for s in PARTY_SKILLS if "item" in s and {"heal", "cleanse"} & set(s["caps"])]
 
 
 def skill_locations(cutoff: int, members) -> set[str]:
@@ -2166,6 +2168,57 @@ class TestPartySkillsHealerWithoutVisions(FFResonanceTestBase):
         heals = {ITEMS[s["item"]]["name"] for s in HEALING_SKILLS if s["unit"] == 1003 and s["level"] <= SKILL_CUTOFF}
         self.assertEqual(len(early), 1)
         self.assertIn(next(iter(early)), heals)
+
+
+# Round 191 (idea 28, chaos): the skills are dealt out among the members.
+ARCHWITCH, WITCHING_HOUR_SKILL = 1006, 408090
+
+
+class TestChaosPartySkills(FFResonanceTestBase):
+    options = {"shuffle_party_skills": "chaos", "include_bosses": True, "shuffle_visions": True}
+
+    def test_every_slot_is_dealt_one_of_the_slots_skills(self) -> None:
+        deal = self.world.skill_deal
+        slots = [s for s in PARTY_SKILLS if "key" in s and s["level"] <= SKILL_CUTOFF]
+        self.assertEqual(set(deal), {s["key"] for s in slots})
+        self.assertEqual(sorted(deal.values()), sorted(s["skill"] for s in slots))
+        self.assertTrue(any(deal[s["key"]] != s["skill"] for s in slots), "something moved")
+
+    def test_no_member_is_dealt_a_skill_twice(self) -> None:
+        for unit in boss_logic.PARTY_MEMBERS:
+            dealt = [s["skill"] for s in self.world.dealt_skills.values() if s["unit"] == unit]
+            self.assertEqual(len(dealt), len(set(dealt)), unit)
+
+    def test_witching_hour_stays_with_archwitch_fina(self) -> None:
+        self.assertEqual(self.world.skill_deal[f"skill:{ARCHWITCH}:{WITCHING_HOUR_SKILL}"], WITCHING_HOUR_SKILL)
+
+    def test_the_pool_has_each_slots_dealt_skill_for_its_member(self) -> None:
+        pool = [item.name for item in self.multiworld.itempool if item.player == self.player]
+        for s in self.world.dealt_skills.values():
+            self.assertIn(ITEMS[s["item"]]["name"], pool)
+            self.assertEqual(ITEMS[s["item"]]["name"].split(": ")[0], ITEMS[UNIT_ITEM_BASE + s["unit"]]["name"])
+
+    def test_a_dealt_heal_counts_for_its_new_member(self) -> None:
+        heal = next(s for s in self.world.dealt_skills.values()
+                    if "heal" in s["caps"] and s["skill"] not in {p["skill"] for p in PARTY_SKILLS
+                                                                  if p["unit"] == s["unit"]})
+        self.collect_by_name([ITEMS[UNIT_ITEM_BASE + heal["unit"]]["name"], ITEMS[heal["item"]]["name"]])
+        self.assertTrue(has_capability(self.world, self.multiworld.state, "heal", heal["level"]))
+
+    def test_the_slot_data_rebuilds_the_deal(self) -> None:
+        sent = json.loads(json.dumps(self.world.fill_slot_data()["party_skill_deal"]))
+        before = list(self.world.party_skills)
+        locations.apply_skill_deal(self.world, {key: int(skill) for key, skill in sent.items()})
+        self.assertEqual(self.world.party_skills, before)
+
+
+class TestChaosProgressivePartySkills(FFResonanceTestBase):
+    options = {"shuffle_party_skills": "chaos", "party_skill_items": "progressive"}
+
+    def test_a_member_gets_a_copy_for_each_slot(self) -> None:
+        pool = [item.name for item in self.multiworld.itempool if item.player == self.player]
+        fina = [s for s in PARTY_SKILLS if s["unit"] == 1003 and "key" in s and s["level"] <= SKILL_CUTOFF]
+        self.assertEqual(pool.count("Progressive Fina Skill"), len(fina))
 
 
 class TestPartySkillsOffByDefault(FFResonanceTestBase, real_defaults=True):

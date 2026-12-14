@@ -62,11 +62,16 @@ GEAR_ITEMS = {info["game_id"]: info["name"] for info in ITEMS.values()
 
 
 # Idea 28 (round 189): with party skills shuffled, a capability counts from the skills that give it,
-# each held once its item is in (data.PARTY_SKILLS).
-SKILLS_BY_CAPABILITY: dict[str, list[dict]] = {}
-for _skill in PARTY_SKILLS:
-    for _capability in _skill["caps"]:
-        SKILLS_BY_CAPABILITY.setdefault(_capability, []).append(_skill)
+# each held once its item is in: data.PARTY_SKILLS, or with chaos the seed's deal (world.party_skills).
+def skills_by_capability(skills: list[dict]) -> dict[str, list[dict]]:
+    by_capability: dict[str, list[dict]] = {}
+    for skill in skills:
+        for capability in skill["caps"]:
+            by_capability.setdefault(capability, []).append(skill)
+    return by_capability
+
+
+SKILLS_BY_CAPABILITY = skills_by_capability(PARTY_SKILLS)
 
 
 def skills_shuffled(world: FFResonanceWorld) -> bool:
@@ -77,6 +82,10 @@ def skill_shuffled(world: FFResonanceWorld, skill: dict) -> bool:
     """A Mechabo quest's skill is shuffled with the option; a level skill only up to the cutoff."""
     return (skills_shuffled(world) and not skill.get("limit_burst")
             and skill["level"] <= world.options.party_skill_level_cutoff.value)
+
+
+def chaos_skills(world: FFResonanceWorld) -> bool:
+    return world.options.shuffle_party_skills.value == world.options.shuffle_party_skills.option_chaos
 
 
 def progressive_skills(world: FFResonanceWorld) -> bool:
@@ -276,7 +285,7 @@ def has_capability(world: FFResonanceWorld, state: CollectionState, capability: 
     party = party_in_hand(world, state)
     if skills_shuffled(world):
         if any(skill["unit"] in party and skill["level"] <= level and skill_held(world, state, skill)
-               for skill in SKILLS_BY_CAPABILITY.get(capability, ())):
+               for skill in world.skills_by_capability.get(capability, ())):
             return True
     elif capability == MECHAMOG_SCAN:
         return mechamog_scan(world, state)

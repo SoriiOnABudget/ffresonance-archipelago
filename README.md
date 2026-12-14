@@ -23,7 +23,7 @@ To report a bug or send feedback, use the template in the [Playtester guide](doc
 
 DeathLink is optional (`death_link` in the player options): a party wiped out in a battle kills the other DeathLink players, and their deaths hit your party in a battle, at once or when your next one starts. `death_link_mode` picks the hit: Execution (you lose the battle), Doom, or a loss of a share of max HP on the next enemy's turn (`death_link_hp_loss`). The skill shows as "DeathLink: <name>" in battle. A battle lost to a DeathLink has no Retry: you load a save.
 
-Party skills can be shuffled too (`shuffle_party_skills`, off by default). Each skill a character learns by level becomes a check, sent when they reach that level, and they can only use the skill once its item comes in. Limit Bursts always stay with their character. `party_skill_level_cutoff` (40 by default) leaves skills learned past that level alone, and `party_skill_items` picks one item per skill or one progressive item per character.
+Party skills can be shuffled too (`shuffle_party_skills`, off by default). Each skill a character learns by level becomes a check, sent when they reach that level, and they can only use the skill once its item comes in. Limit Bursts always stay with their character. `party_skill_level_cutoff` (40 by default) leaves skills learned past that level alone, and `party_skill_items` picks one item per skill or one progressive item per character. With `shuffle_party_skills: chaos`, the skills are dealt out among the characters first, so Sakura might learn Rain's Tackle. After a battle, the Level Up window lists what each skill check holds in place of the skill's name.
 
 ## Requirements
 

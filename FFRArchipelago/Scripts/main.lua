@@ -570,6 +570,7 @@ local function newSession(key)
     seedCfg.partymembers, seedCfg.visions, seedCfg.arena, seedCfg.arms, seedCfg.shops = nil, nil, nil, nil, nil
     seedCfg.espers, seedCfg.esperitems, seedCfg.ships, seedCfg.restock, seedCfg.shopPrices = nil, nil, nil, nil, nil
     seedCfg.startGil, seedCfg.skills, seedCfg.skillcutoff, seedCfg.skillitems = nil, nil, nil, nil
+    seedCfg.skillDeal = nil
     game.blankRadarParts, game.blankAdamantite = false, false
     state.deathlink.reset()
     if save.apObj ~= nil and save.apObj == save.obj and save.autoDone then save.reskip = true end
@@ -628,6 +629,14 @@ local function readInbox(initial)
             seedCfg[f[2]] = tonumber(f[3]) or 0
         elseif f[1] == "cfg" and f[2] == "restock" then
             seedCfg.restock = f[3] ~= "0"
+        elseif f[1] == "cfg" and f[2] == "skilldeal" then
+            -- Round 191 (idea 28, chaos): "1001:401080=403090,...": unit:slot skill=dealt skill.
+            seedCfg.skillDeal = {}
+            for unit, slot, skill in (f[3] or ""):gmatch("(%d+):(%d+)=(%d+)") do
+                unit = tonumber(unit)
+                seedCfg.skillDeal[unit] = seedCfg.skillDeal[unit] or {}
+                seedCfg.skillDeal[unit][tonumber(slot)] = tonumber(skill)
+            end
         elseif f[1] == "cfg" and f[2] == "shopprices" then
             -- Round 163: "1:1=120,1:4=340": shop:item=gil.
             seedCfg.shopPrices = {}
@@ -3863,20 +3872,53 @@ state.heldSkills = function(limit)
             copies[it.id] = (copies[it.id] or 0) + 1
         end
     end
+    -- Round 191 (chaos): a slot teaches the skill dealt to it (cfg skilldeal).
+    local deal = (seedCfg.skills or 0) >= 2 and seedCfg.skillDeal or {}
     for unit, n in pairs(copies) do
         held[unit] = held[unit] or {}
         for _, s in ipairs(game.PARTY_SKILLS[unit] and game.PARTY_SKILLS[unit].skills or {}) do
-            if s.order and s.order <= n then held[unit][s.skill] = true end
+            if s.order and s.order <= n then held[unit][(deal[unit] or {})[s.skill] or s.skill] = true end
         end
     end
     return held
+end
+-- Round 191 (the user): the battle result's Level Up window shows each skill location's scout
+-- (game.LEVELUP). Sets its cutoff (nil: off, or not the seed's save) and the scouts' labels, and
+-- registers its hooks.
+state.levelUpSetup = function(cutoff)
+    local L = game.LEVELUP
+    L.cutoff = cutoff
+    L.report = state.levelUpReport
+    if not cutoff then return end
+    local spans, n = {}, 0
+    for key, s in pairs(state.scouts) do
+        if key:find("^skill:") then
+            spans[key] = { show = s.own and s.item or (s.player .. "'s " .. s.item), text = s.item, flags = s.flags }
+            n = n + 1
+        end
+    end
+    L.spans = spans
+    local made = game.LevelUpHooks()
+    if #made > 0 then log("level up: hooks registered (" .. table.concat(made, ", ") .. "), " .. n .. " skill scouts") end
+end
+state.levelUpReport = function(line) log("level up: " .. line) end
+-- The fast tick's part: colours a few of the rows labelled since (the first colouring is logged).
+state.levelUpFast = function()
+    if #game.LEVELUP.pending == 0 then return end
+    state.mark("fast: level up")
+    local okColors, lines = pcall(game.LevelUpColors)
+    if not okColors then lines = { "colours failed: " .. tostring(lines) } end
+    for _, line in ipairs(lines) do
+        if not line:find("^coloured") or not state.levelUpColoured then log("level up: " .. line) end
+        if line:find("^coloured") then state.levelUpColoured = true end
+    end
 end
 -- Puts the shuffled skills received in items 0 .. limit - 1 on their members, and takes the others
 -- off (game.SyncPartySkills).
 state.learnSkills = function(limit)
     local cutoff = state.skillCutoff()
     if not cutoff then return "ok", "skills are not shuffled" end
-    local added, removed = game.SyncPartySkills(state.heldSkills(limit), cutoff)
+    local added, removed = game.SyncPartySkills(state.heldSkills(limit), cutoff, (seedCfg.skills or 0) >= 2)
     if not added then return "ok", "no save loaded: learned once one is" end
     if #added > 0 then log("skills: learned " .. table.concat(added, ", ")) end
     if #removed > 0 then log("skills: taken off (not received yet) " .. table.concat(removed, ", ")) end
@@ -4480,9 +4522,10 @@ seedExtrasTick = function()
     state.mark("extras: story skills")
     if state.ticks % STATUS_EVERY == state.STATUS_AT.skills then
         local cutoff = seedSave and state.skillCutoff() or nil
-        local okRows, rows = pcall(game.LevelTableRows, seedSave and true or false, cutoff,
-            cutoff and state.heldSkills(state.applied) or nil)
+        local okRows, rows = pcall(game.LevelTableRows, seedSave and true or false, cutoff)
         if okRows and rows > 0 then log("skills: " .. rows .. " level table slots written (" .. (seedSave and "the seed's" or "the game's") .. ")") end
+        local okLevelUp, levelUpErr = pcall(state.levelUpSetup, cutoff)
+        if not okLevelUp then log("level up: " .. tostring(levelUpErr)) end
         if cutoff and game.OnField() then
             local okLearn, learned = pcall(state.learnSkills, state.applied)
             if not okLearn then log("skills: " .. tostring(learned)) end
@@ -5486,6 +5529,7 @@ local function fastTick()
         state.mark("fast: shop")
         pcall(state.shopFast)
     end
+    pcall(state.levelUpFast)
     if game.SUMMON_POPUP.pending then
         state.mark("fast: summon pop-up")
         local okClose, line = pcall(game.SummonPopupClose, log)

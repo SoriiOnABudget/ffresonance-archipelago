@@ -910,6 +910,20 @@ def main() -> None:
         items[s["item"]] = {"name": f"{units[s['unit']]['name']}: {s['name']}", "kind": "skill",
                             "game_id": s["unit"] * 1_000_000 + s["skill"], "count": 1,
                             "category": "skill" if s["caps"] else "minor_skill"}
+    # Round 191 (idea 28, chaos): any member can be dealt any level or story skill, so each has an
+    # item for each. A skill's capabilities are the same on any member.
+    skill_caps: dict[int, set[str]] = collections.defaultdict(set)
+    dealable = {}
+    for s in party_skills:
+        if "key" in s:
+            skill_caps[s["skill"]].update(s["caps"])
+            dealable.setdefault(s["skill"], s)
+    for unit in PARTY_MEMBER_IDS:
+        for skill, s in dealable.items():
+            ap_id = SKILL_ITEM_BASE + unit * 1_000_000 + skill
+            items.setdefault(ap_id, {"name": f"{units[unit]['name']}: {s['name']}", "kind": "skill",
+                                     "game_id": unit * 1_000_000 + skill, "count": 1,
+                                     "category": "skill" if skill_caps[skill] else "minor_skill"})
     for unit in PARTY_MEMBER_IDS:
         items[PROGRESSIVE_SKILL_BASE + unit] = {"name": f"Progressive {units[unit]['name']} Skill", "kind": "progskill",
                                                 "game_id": unit, "count": 1, "category": "skill"}

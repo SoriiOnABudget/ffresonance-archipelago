@@ -37,9 +37,10 @@
 --     cfg goal <kind> <shards> <shards needed>    the goal (final_boss | tablet_shards), for the Archipelago page
 --     cfg checks <done> <total>                   the slot's locations checked, for the Archipelago page
 --     cfg deathlink <0|1>                         DeathLink on or off (the last line counts)
---     cfg skills <0|1>                            party skills are shuffled (round 189, idea 28)
+--     cfg skills <0|1|2>                          party skills are shuffled (round 189, idea 28); 2: chaos
 --     cfg skillcutoff <level>                     skills learned past this level are not shuffled
 --     cfg skillitems <0|1>                        1: progressive skill items
+--     cfg skilldeal <unit:slot=skill,...>         chaos (cfg skills 2): the skill dealt to each slot
 --     scout <base64>                              what a location holds: key, item, player, flags, own
 --
 --   ap_alive.txt  client -> game, rewritten every few seconds while the client is connected to its slot
