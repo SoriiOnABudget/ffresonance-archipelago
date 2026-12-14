@@ -2800,6 +2800,14 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 
 **Results (the user, 2026-12-11, mod 0d3c9a47):** passed. Talking to the receptionist, the menu's first battle shows the Archipelago item from the first frame, and every battle after it too. Nothing is left open for v0.34.0.
 
+## Round 191 (the user, 2026-12-14: scouted rewards in the Level Up window, chaos party skills, idea 28; built: mod 1.1.1 build a1e641b6, apworld build cba5b5a0)
+
+Mostly passed. The log showed both builds. The rest of the chaos checks (progressive items, Universal Tracker) carry over to round 192.
+
+- The Level Up window showed each skill slot's scout, colored and named for the receiving slot. Levels reached in the battle were marked New, rows past the cutoff kept their skill, and no member learned a skill that hadn't been received.
+- The colors came in one row at a time each time the window opened, and leaving the window early left them loading in the background, with the field stuttering tick by tick. The user asked for it to be instant, like the other scouts. The log showed why it was so slow: `level up: hooks registered` came 12 times in the session (after map loads and battles), and every copy of each hook ran. Each list was filled 12 times and each row was queued 12 times ("156 scouted rows" for Lasswell's 13 slots). The fast tick's coloring then cost 50 to 70 ms a tick (`fast: level up 87x 1950 ms`). Fixed in round 192: the hooks are registered once, and each row is colored in its entry's hook as the list is built.
+- Chaos mode: skills that started on another member showed on the member named in the item and worked ("Rain: Gentleman's Gambit", "Fina: Blighted Gloom", "Lid: Absolving Hailstorm", "Rain: Drain"). No member showed a skill that hadn't been received.
+
 ## Round 190 (the user, 2026-12-14: skills in the Level Up window, finer level logic, two probes, idea 28; built: mod 1.1.1 build 607e19a5, apworld build bb272613)
 
 All passed. The log showed both builds and `skills: 107 level table slots written (the seed's)`. Skill checks went out at level ups and joins.

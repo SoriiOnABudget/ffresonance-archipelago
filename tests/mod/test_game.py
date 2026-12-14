@@ -2278,6 +2278,13 @@ lvLines = {{}}
 G.LEVELUP.cutoff, G.LEVELUP.report = {CUTOFF}, function(line) lvLines[#lvLines + 1] = line end
 G.LEVELUP.spans = {{ ["skill:{FINA}:{CURE}"] = {{ show = "Alice's Hookshot", text = "Hookshot", flags = 1 }} }}
 """)
+L.execute("""
+lvColoured, lvRealColour = {}, G.ColourBlock
+G.ColourBlock = function(C, block, how, spans, say, out, seen, owner)
+  lvColoured[#lvColoured + 1] = next(spans) .. " on " .. owner.GetFullName()
+  out[#out + 1] = "coloured: " .. next(spans)
+end
+""")
 L.execute("G.LEVELUP.fill(lvList)")
 assert L.eval(f"{cure_slots}[1]") == CURE and L.eval(f"{fina_slots}[1]") == HOLY, "filled for the list"
 assert L.eval("lvList.m_NewAbilityList[2]") == CURE and L.eval("lvList.m_NewAbilityList[3]") is None, \
@@ -2285,14 +2292,25 @@ assert L.eval("lvList.m_NewAbilityList[2]") == CURE and L.eval("lvList.m_NewAbil
 L.execute(f"G.LEVELUP.label(lvEntry, {FINA}, {CURE_LEVEL}, {CURE})")
 L.execute(f"G.LEVELUP.label(lvEntry, {FINA}, {HOLY_LEVEL}, {HOLY})")
 assert L.eval("lvBlock.text") == "Alice's Hookshot", "Holy is not scouted: its name stays"
-assert L.eval("#G.LEVELUP.pending") == 1 and L.eval("G.LEVELUP.byShow[\"Alice's Hookshot\"].text") == "Hookshot"
+# Round 191 part two: the row is coloured in the hook, as the list is built, not on later ticks.
+assert L.eval("#lvColoured") == 1 and L.eval("lvColoured[1]") == "Alice's Hookshot on Widget Entry_1"
 L.execute("G.LEVELUP.empty()")
 assert L.eval(f"{cure_slots}[1]") == NO_SKILL and L.eval(f"{fina_slots}[1]") == NO_SKILL, "emptied once built"
-assert L.eval("G.LEVELUP.unit") is None and "1 scouted rows" in L.eval("lvLines[2]")
+assert L.eval("G.LEVELUP.unit") is None and "1 scouted rows, 1 coloured in" in L.eval("lvLines[2]")
 L.execute("lvBlock.text = nil")
 L.execute(f"G.LEVELUP.label(lvEntry, {FINA}, {CURE_LEVEL}, {CURE})")
 assert L.eval("lvBlock.text") is None, "no list being built: the entry is left alone"
-L.execute("G.LEVELUP.pending, G.LEVELUP.cutoff = {}, nil")
+L.execute("G.ColourBlock, G.LEVELUP.cutoff = lvRealColour, nil")
+# Round 191 part two: the hooks are registered once, however often the setup runs (the first build
+# registered them again after each map load, and every copy ran).
+L.execute("""
+lvHooks, lvFind, lvRegister = 0, StaticFindObject, RegisterHook
+StaticFindObject = function() return { IsValid = function() return true end } end
+RegisterHook = function() lvHooks = lvHooks + 1 end
+""")
+assert L.eval("#G.LevelUpHooks()") == 3 and L.eval("#G.LevelUpHooks()") == 0
+assert L.eval("lvHooks") == 3
+L.execute("StaticFindObject, RegisterHook = lvFind, lvRegister")
 assert L.eval(f"G.LevelTableRows(true, {HOLY_LEVEL - 1})") == 1 and L.eval(f"{fina_slots}[1]") == HOLY, "Holy past the cutoff"
 assert L.eval("G.LevelTableRows(false, nil)") == 2, "Cure and Holy put back off the seed's save"
 assert L.eval(f"{cure_slots}[1]") == CURE and L.eval(f"{fina_slots}[1]") == NO_SKILL

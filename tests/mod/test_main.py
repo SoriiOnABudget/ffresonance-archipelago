@@ -2860,7 +2860,7 @@ G.PARTY_SKILLS = {{ [1001] = {{ levels = "Rain", skills = {{ {{ skill = {RAIN_FI
 function G.SyncPartySkills(held, cutoff, chaos) G.synced[#G.synced + 1] = {{ held = held, cutoff = cutoff, chaos = chaos }}; return {{}}, {{}} end
 function G.SkillsReached(cutoff) G.reachedCutoff = cutoff; return G.reachedKeys end
 function G.LevelTableRows(on, cutoff, showUnit) G.rows = {{ on = on, cutoff = cutoff or false, showUnit = showUnit or false }}; return 0 end
-G.hookCalls, G.LEVELUP = 0, {{ pending = {{}} }}
+G.hookCalls, G.LEVELUP = 0, {{}}
 function G.LevelUpHooks() G.hookCalls = G.hookCalls + 1; return {{}} end
 function G.GrantStoryAbilities(cutoff) G.storyCutoff = cutoff or false; return {{}} end
 G.map = 2030"""

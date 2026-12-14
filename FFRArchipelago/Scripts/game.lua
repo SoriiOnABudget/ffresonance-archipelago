@@ -6325,13 +6325,17 @@ end
 -- function runs after its body, so the SetNewAbilityList hook fills the member's shuffled slots
 -- before the list is built, and the CreateAbilityList hook empties them once it is. Both run in one
 -- call on the game thread, so the game gives no skill from them. Each entry's SetUnitLevelParameter
--- hook writes the scout in place of the skill's name; the colour comes on the fast tick, a few rows
--- a pass (G.LevelUpColors), as each coloured row is slow to make (G.SHOP_COLORS.MAX_NEW).
+-- hook writes the scout in place of the skill's name and colours it there, as the list is built
+-- (round 191 part two: colouring a few rows each fast tick showed them coming in one by one, and
+-- went on after the window closed).
+-- The hooks are registered once. Round 191's first build registered them again each time the class
+-- read a new address, as after a map load, and every copy ran: a list was filled and labelled 12
+-- times, and the queue of rows to colour made the field stutter. A script hook keeps running for the
+-- class loaded again.
 -- A slot reached in this battle is marked New (m_NewAbilityList, from the result's addSkillList,
 -- which the emptied rows left out). Main sets `cutoff` (nil: off or not the seed's save), `spans`
 -- (location key -> { show, text, flags }) and `report`.
-G.LEVELUP = { cutoff = nil, spans = {}, report = function() end, unit = nil, pending = {}, byShow = {},
-              rows = {}, MAX_NEW = 3, fontFromBlock = true,
+G.LEVELUP = { cutoff = nil, spans = {}, report = function() end, unit = nil, rows = {}, fontFromBlock = true,
               LOOK = { size = 18, spacing = 4, shadow = 0.5, offset = { X = 2, Y = 1 }, justify = 0 },
               HOOKS = {
                   { class = "/Game/UI/Battle/Result/Widget/Page/LevelUp/Detail/UnitAbility/WBP_Btl_Result_UnitAbilityList.WBP_Btl_Result_UnitAbilityList_C",
@@ -6358,7 +6362,7 @@ function G.LEVELUP.fill(list)
         unit, before, after = Int(d.UnitId), Int(d.beforeBattleLevel), Int(d.afterBattleLevel)
     end)
     if not (unit and G.PARTY_SKILLS[unit]) then return end
-    L.unit, L.rows, L.byShow, L.pending = unit, {}, {}, {}
+    L.unit, L.rows, L.labels, L.coloured, L.notes, L.ms = unit, {}, 0, 0, {}, 0
     local okRows, written = pcall(G.LevelTableRows, true, L.cutoff, unit)
     local marked = 0
     for _, slot in ipairs(L.slots(unit, L.cutoff)) do
@@ -6373,10 +6377,12 @@ end
 function G.LEVELUP.empty()
     local L = G.LEVELUP
     if L.unit == nil then return end
-    local labels = L.labels or 0
-    L.unit, L.labels = nil, 0
+    local labels, coloured, notes, ms = L.labels or 0, L.coloured or 0, L.notes or {}, L.ms or 0
+    L.unit, L.labels, L.coloured, L.notes = nil, 0, 0, {}
     local ok, written = pcall(G.LevelTableRows, true, L.cutoff)
-    L.report(labels .. " scouted rows; " .. (ok and written or ("failed: " .. tostring(written))) .. " slots emptied again")
+    L.report(labels .. " scouted rows, " .. coloured .. " coloured in " .. ms .. " ms; "
+             .. (ok and written or ("failed: " .. tostring(written))) .. " slots emptied again"
+             .. (#notes > 0 and (" (" .. table.concat(notes, "; ") .. ")") or ""))
 end
 function G.LEVELUP.label(entry, unit, level, skill)
     local L = G.LEVELUP
@@ -6388,24 +6394,21 @@ function G.LEVELUP.label(entry, unit, level, skill)
     local block
     pcall(function() block = entry.SkillName_Text end)
     if not (block and Alive(block)) then return end
-    if pcall(function() block:SetText(FText(span.show)) end) then
-        L.labels = (L.labels or 0) + 1
-        L.byShow[span.show] = span
-        L.pending[#L.pending + 1] = { block = G.PathOf(block), owner = G.PathOf(entry) }
+    if not pcall(function() block:SetText(FText(span.show)) end) then return end
+    L.labels = (L.labels or 0) + 1
+    local t0, out = os.clock(), {}
+    local ok, err = pcall(G.ColourBlock, L, block, "property", { [span.show] = span }, nil, out, {}, entry)
+    L.ms = (L.ms or 0) + math.floor((os.clock() - t0) * 1000 + 0.5)
+    if not ok then out[#out + 1] = "colour failed: " .. tostring(err) end
+    for _, line in ipairs(out) do
+        if line:find("^coloured") then L.coloured = L.coloured + 1 else L.notes[#L.notes + 1] = line end
     end
 end
--- Registers the three hooks, loading the two classes; again for a class loaded again since (a new
--- address: see G.ArenaColorHook). Returns the hooks registered now, as text.
+-- Registers the three hooks once each, loading the two classes. Returns the hooks registered now.
 function G.LevelUpHooks()
-    local L, made, at = G.LEVELUP, {}, {}
+    local L, made = G.LEVELUP, {}
     for _, h in ipairs(L.HOOKS) do
-        local addr = at[h.class]
-        if addr == nil then
-            local cls = Find(h.class) or G.LoadObject(h.class)
-            pcall(function() addr = cls:GetAddress() end)
-            at[h.class] = addr or false
-        end
-        if addr and addr ~= h.at then
+        if not h.hooked and (Find(h.class) or G.LoadObject(h.class)) then
             local ok = pcall(RegisterHook, h.class .. ":" .. h.fn, function(self, ...)
                 local args = { ... }
                 local okRun, err = pcall(function()
@@ -6420,26 +6423,12 @@ function G.LevelUpHooks()
                 if not okRun then L.report(h.fn .. " hook failed: " .. tostring(err)) end
             end)
             if ok then
-                h.at = addr
+                h.hooked = true
                 made[#made + 1] = h.fn
             end
         end
     end
     return made
-end
--- Colours up to MAX_NEW of the rows labelled since. Returns the log's lines.
-function G.LevelUpColors()
-    local L, out, seen = G.LEVELUP, {}, {}
-    for _ = 1, L.MAX_NEW do
-        local p = table.remove(L.pending, 1)
-        if not p then break end
-        local block = Find(p.block)
-        local owner = Find(p.owner)
-        if block and Alive(block) and owner and Alive(owner) then
-            G.ColourBlock(L, block, "property", L.byShow, nil, out, seen, owner)
-        end
-    end
-    return out
 end
 
 -- Returns the names of the skills added now. A story skill the seed shuffles (`cutoff`) comes as an

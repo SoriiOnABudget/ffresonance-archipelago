@@ -3902,17 +3902,6 @@ state.levelUpSetup = function(cutoff)
     if #made > 0 then log("level up: hooks registered (" .. table.concat(made, ", ") .. "), " .. n .. " skill scouts") end
 end
 state.levelUpReport = function(line) log("level up: " .. line) end
--- The fast tick's part: colours a few of the rows labelled since (the first colouring is logged).
-state.levelUpFast = function()
-    if #game.LEVELUP.pending == 0 then return end
-    state.mark("fast: level up")
-    local okColors, lines = pcall(game.LevelUpColors)
-    if not okColors then lines = { "colours failed: " .. tostring(lines) } end
-    for _, line in ipairs(lines) do
-        if not line:find("^coloured") or not state.levelUpColoured then log("level up: " .. line) end
-        if line:find("^coloured") then state.levelUpColoured = true end
-    end
-end
 -- Puts the shuffled skills received in items 0 .. limit - 1 on their members, and takes the others
 -- off (game.SyncPartySkills).
 state.learnSkills = function(limit)
@@ -5529,7 +5518,6 @@ local function fastTick()
         state.mark("fast: shop")
         pcall(state.shopFast)
     end
-    pcall(state.levelUpFast)
     if game.SUMMON_POPUP.pending then
         state.mark("fast: summon pop-up")
         local okClose, line = pcall(game.SummonPopupClose, log)
