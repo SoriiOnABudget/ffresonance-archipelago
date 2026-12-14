@@ -186,6 +186,25 @@ L.eval(f"M.Gate({{ [{AMELIA}] = {{ [1] = true }} }})")
 assert L.eval('M.slots["Amelia1"]') is None
 print("gate ok")
 
+# ---- round 201, chaos: every row gets its dealt skills in its filled slots, kinds kept, the
+# unawakened row too; an un-received row's stand-in is the first active of the dealt unawakened row;
+# nil puts every row back, the unawakened ones included
+DUAL_GUNS = 1443
+L = runtime()
+DEAL = f"{{ [{AMELIA}] = {{ {{ {FIRA}, {DUAL_GUNS} }}, {{ {FIRE}, {RAPID_FIRE} }}, {{}}, {{}} }} }}"
+assert L.eval(f"M.Gate({{}}, {DEAL})") > 0
+assert tuple(L.eval('slot("Amelia0", 1)')) == (1, FIRA) and tuple(L.eval('slot("Amelia0", 2)')) == (2, DUAL_GUNS), "the dealt kit, kinds kept"
+assert tuple(L.eval('slot("Amelia1", 1)')) == (1, FIRA), "the stand-in is the dealt kit's first active"
+assert tuple(L.eval('slot("Amelia1", 2)'))[0] == 0
+assert tuple(L.eval('slot("Tronn0", 1)')) == (1, FIRE), "a Vision with no deal keeps the game's"
+L.eval(f"M.Gate({{ [{AMELIA}] = {{ [1] = true }} }}, {DEAL})")
+assert tuple(L.eval('slot("Amelia1", 1)')) == (1, FIRE) and tuple(L.eval('slot("Amelia1", 2)')) == (1, RAPID_FIRE), "its item: the dealt skills"
+assert L.eval(f"M.Gate({{ [{AMELIA}] = {{ [1] = true }} }}, {DEAL})") == 0
+assert L.eval(f"M.Gate(nil, {DEAL})") > 0, "another save: the deal is ignored"
+assert tuple(L.eval('slot("Amelia0", 1)')) == (1, FIRE) and tuple(L.eval('slot("Amelia0", 2)')) == (2, MP_UP)
+assert tuple(L.eval('slot("Amelia1", 1)')) == (1, RAPID_FIRE) and tuple(L.eval('slot("Amelia1", 2)')) == (1, FIRA)
+print("chaos ok")
+
 # ---- round 198, the checks: each awakening the moogle gave, up to 3
 L = runtime()
 assert list(L.eval("M.Reached()").values()) == []

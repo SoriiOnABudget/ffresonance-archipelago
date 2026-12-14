@@ -7,7 +7,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Callable
 
 from .data import (AIRSHIP_AREA, AIRSHIP_ITEM, AWAKEN_ITEM_BASE, BOSSES, CAPABILITIES, ITEMS, PARTY_SKILLS,
-                   PROGRESSION, PROGRESSIVE_SKILL_BASE, SIDE_QUESTS, UNIT_ITEM_BASE)
+                   PROGRESSION, PROGRESSIVE_SKILL_BASE, SIDE_QUESTS, UNIT_ITEM_BASE, VISION_SKILL_CAPS)
 
 if TYPE_CHECKING:
     from BaseClasses import CollectionState
@@ -106,8 +106,36 @@ def skill_held(world: FFResonanceWorld, state: CollectionState, skill: dict) -> 
     return state.has(name, world.player, skill["order"] if progressive_skills(world) and "order" in skill else 1)
 
 
+# Round 201 (idea 28, chaos): what the Visions give, capability -> {Vision AP id: the lowest level that
+# gives it}: data.CAPABILITIES, or with chaos the seed's deal (world.vision_sources).
+VISION_SOURCES = {capability: sources["vision"] for capability, sources in CAPABILITIES.items()}
+
+
+def vision_sources(rows: dict[int, list[list[int]]]) -> dict[str, dict[int, int]]:
+    """capability -> {Vision AP id: lowest level}, from each Vision's skills at levels 0 to 3."""
+    sources: dict[str, dict[int, int]] = {}
+    for vision, levels in rows.items():
+        for level, skills in enumerate(levels):
+            for skill in skills:
+                for capability in VISION_SKILL_CAPS.get(skill, ()):
+                    by_vision = sources.setdefault(capability, {})
+                    ap_id = vision * 1000 + 1
+                    by_vision[ap_id] = min(level, by_vision.get(ap_id, level))
+    return sources
+
+
+def healing_visions(world: FFResonanceWorld) -> list[int]:
+    """Round 104: the Visions that heal or cleanse unawakened; round 201: as the seed deals them."""
+    return sorted({ap_id for capability in ("heal", "cleanse")
+                   for ap_id, needed in world.vision_sources.get(capability, {}).items() if needed == 0})
+
+
 def awakening_shuffled(world: FFResonanceWorld) -> bool:
     return world.options.shuffle_vision_awakening.value != world.options.shuffle_vision_awakening.option_off
+
+
+def chaos_awakening(world: FFResonanceWorld) -> bool:
+    return world.options.shuffle_vision_awakening.value == world.options.shuffle_vision_awakening.option_chaos
 
 
 def progressive_awakening(world: FFResonanceWorld) -> bool:
@@ -122,7 +150,7 @@ def awakening_item(world: FFResonanceWorld, vision: int, level: int) -> int:
 def awakening_held(world: FFResonanceWorld, state: CollectionState, vision: int, level: int) -> bool:
     """Idea 28 (round 198): with awakening shuffled, a level's item is in. Round 199: its skills also
     need the Vision awakened that far (the mod clears only the rows not received). The unawakened kit
-    (level 0) is never shuffled."""
+    (level 0) needs no item, even when chaos deals it."""
     if level == 0:
         return True
     name = ITEMS[awakening_item(world, vision, level)]["name"]
@@ -321,7 +349,7 @@ def has_capability(world: FFResonanceWorld, state: CollectionState, capability: 
     shuffled = awakening_shuffled(world)
     if any(needed <= awake and state.has(ITEMS[ap_id]["name"], world.player)
            and (not shuffled or awakening_held(world, state, ap_id, needed))
-           for ap_id, needed in sources["vision"].items()):
+           for ap_id, needed in world.vision_sources.get(capability, {}).items()):
         return True
     if gear_from_pool(world):
         return any(party.intersection(gear["who"]) and state.has(GEAR_ITEMS[item], world.player)

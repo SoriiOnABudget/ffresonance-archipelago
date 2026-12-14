@@ -94,6 +94,10 @@ class FFResonanceWorld(World):
         # Round 198: the Visions whose awakenings are locations, in the order their Magicite is
         # counted (locations.awakening_rule); empty with awakening not shuffled.
         self.awakening_order: list[int] = []
+        # Round 201 (chaos): each Vision's skills as dealt, by level (locations.apply_vision_deal), and
+        # what the Visions give in a boss fight, as dealt or as the game has them.
+        self.vision_deal: dict[int, list[list[int]]] = {}
+        self.vision_sources = boss_logic.VISION_SOURCES
 
     @staticmethod
     def interpret_slot_data(slot_data: dict[str, Any]) -> dict[str, Any]:
@@ -140,6 +144,8 @@ class FFResonanceWorld(World):
         if boss_logic.awakening_shuffled(self):
             self.awakening_order = locations.awakening_visions(self)
             self.random.shuffle(self.awakening_order)
+        if boss_logic.chaos_awakening(self):
+            locations.apply_vision_deal(self, locations.deal_vision_skills(self))
 
     def take_slot_data(self, slot_data: Mapping[str, Any]) -> None:
         """A tracker's rebuild: the seed's own rolls and options, from its slot data. A key an older
@@ -156,6 +162,8 @@ class FFResonanceWorld(World):
         self.awakening_order = list(slot_data.get("awakening_order", []))
         if slot_data.get("party_skill_deal"):
             locations.apply_skill_deal(self, {key: int(skill) for key, skill in slot_data["party_skill_deal"].items()})
+        if slot_data.get("vision_skill_deal"):
+            locations.apply_vision_deal(self, {int(vision): rows for vision, rows in slot_data["vision_skill_deal"].items()})
 
     def create_regions(self) -> None:
         locations.create_regions_and_locations(self)
@@ -196,6 +204,8 @@ class FFResonanceWorld(World):
             "party_skill_deal": self.skill_deal,
             # Round 198 (idea 28): the Visions whose awakenings are locations, in their Magicite order.
             "awakening_order": self.awakening_order,
+            # Round 201 (chaos): each Vision's skills as dealt, levels 0 to 3, in slot order.
+            "vision_skill_deal": self.vision_deal,
             # Round 193 (idea 9): the music shuffle's seed for the mod (cfg music), 0 when off. Rolled
             # only with the option on, so other seeds roll as before.
             # Round 195: the mode by name (per_track or every_area); older seeds sent True (per_track).

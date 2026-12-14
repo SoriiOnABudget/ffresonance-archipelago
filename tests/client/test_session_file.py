@@ -128,6 +128,17 @@ async def main():
     ctx.write_config(ctx.slot_data)
     new_lines = open(in_path, encoding="utf-8").read().splitlines()
     assert "cfg\tawaken\t1" in new_lines, new_lines
+    # Round 201 (chaos): each Vision's dealt skills, levels split by "/", slots by "."; JSON keys are strings
+    os.remove(in_path)
+    ctx.slot_data = {"open_world": True, "starting_party": [1004, 1005], "shuffle_vision_awakening": 2,
+                     "vision_skill_deal": {"13024": [[220010], [], [220020, 1443], [1250]],
+                                           "13017": [[220210, 1275], [414200], [220030], [220230]]}}
+    ctx.start_session()
+    ctx.write_config(ctx.slot_data)
+    new_lines = open(in_path, encoding="utf-8").read().splitlines()
+    assert "cfg\tawaken\t2" in new_lines, new_lines
+    assert ("cfg\tawakendeal\t13017=220210.1275/414200/220030/220230,13024=220010//220020.1443/1250"
+            in new_lines), new_lines
     print("ok  ap_in.txt written again after a delete")
 
 

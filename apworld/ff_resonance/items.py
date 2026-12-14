@@ -9,7 +9,7 @@ from Options import OptionError
 from . import boss_logic
 from .data import (ADAMANTITE_ITEM, AIRSHIP_ITEM, BOSSES, CAPABILITIES, CHOCOBO_ITEM, CONTINENT_UNLOCKS, ESPER_ITEMS,
                    FILLER_VALUE, FORGE, FRAGMENT_ITEM, GAIA_HAMMER_ITEM, ITEMS, MAGICITE_ITEMS, PARTY_SKILLS, POOL_ADDITIONS,
-                   PROGRESSION, RADAR_ITEM, RADAR_PARTS, UNIT_ITEM_BASE)
+                   PROGRESSION, RADAR_ITEM, RADAR_PARTS, UNIT_ITEM_BASE, VISION_SKILL_CAPS)
 
 if TYPE_CHECKING:
     from .world import FFResonanceWorld
@@ -87,6 +87,15 @@ def create_item(world: FFResonanceWorld, name: str) -> FFResonanceItem:
         return FFResonanceItem(name, ItemClassification.progression, ap_id, world.player)
     if name in POOL_GEAR and boss_logic.gear_from_pool(world):
         return FFResonanceItem(name, ItemClassification.progression, ap_id, world.player)
+    if ITEMS[ap_id]["kind"] == "awaken" and world.vision_deal:
+        # Round 201 (chaos): an awakening item is progression when the levels it switches on hold a
+        # dealt skill the boss logic counts.
+        vision, level = divmod(ITEMS[ap_id]["game_id"], 10)
+        rows = world.vision_deal[vision]
+        counted = any(VISION_SKILL_CAPS.get(skill) for row in (rows[1:] if level == 0 else rows[level:level + 1])
+                      for skill in row)
+        return FFResonanceItem(name, ItemClassification.progression if counted else ItemClassification.useful,
+                               ap_id, world.player)
     return FFResonanceItem(name, CLASSIFICATIONS[ITEMS[ap_id]["category"]], ap_id, world.player)
 
 
@@ -195,7 +204,8 @@ def early_healers(world: FFResonanceWorld) -> list[tuple[str, int]]:
     shuffled, and with party skills shuffled a starting member's healing skill (round 189, the user).
     A progressive skill needs as many copies as its place in the member's order, so only each starting
     member's first healing skill counts then."""
-    healers = [(ITEMS[ap_id]["name"], 1) for ap_id in HEALING_VISIONS] if world.options.shuffle_visions else []
+    healers = ([(ITEMS[ap_id]["name"], 1) for ap_id in boss_logic.healing_visions(world)]
+               if world.options.shuffle_visions else [])
     first: set[int] = set()
     for skill in world.party_skills:
         if (skill["unit"] not in world.starting_party or not boss_logic.skill_shuffled(world, skill)

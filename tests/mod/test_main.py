@@ -2921,7 +2921,7 @@ local A = package.loaded.awakening
 function A.setup() end
 function A.Tick() return 0 end
 function A.Command() return "" end
-function A.Gate(held) A.gates[#A.gates + 1] = held or false; return 0 end
+function A.Gate(held, deal) A.gates[#A.gates + 1] = held or false; A.deal = deal or false; return 0 end
 function A.Reached() return A.reached end"""
 inbox(f"seed\tS198:0:1\ncfg\topenworld\t1\ncfg\tawaken\t1\n"
       f"item\t0\tawaken\t{AMELIA * 10}\t1\tProgressive Amelia Awakening\n"
@@ -2938,6 +2938,21 @@ last = gates[len(gates)]
 assert last[AMELIA][1] and last[AMELIA][2] and not last[AMELIA][3], "two progressive copies: levels 1 and 2"
 assert last[ONION_KNIGHT][3] and not last[ONION_KNIGHT][1], "one level's own item"
 assert "check\tawaken:13017:1\n" in read("ap_out.txt")
+assert L.eval("package.loaded.awakening.deal") is False, "vanilla: no deal"
+# Round 201 (chaos): cfg awakendeal reaches the gate as deal[vision][level + 1], slots in order.
+FIRE, FIRA, STONE, DUAL_GUNS = 220010, 220020, 220210, 1443
+inbox(f"seed\tS201:0:1\ncfg\topenworld\t1\ncfg\tawaken\t2\n"
+      f"cfg\tawakendeal\t{AMELIA}={FIRA}.{DUAL_GUNS}/{FIRE}.{STONE}/{STONE}/{FIRE},{ONION_KNIGHT}={FIRE}///\n", "w")
+L, G = boot5("SD_201", "0", {}, FAKE_AWAKENING)
+L.globals().G = G
+L.execute(SCALE_STUB)
+G.chests = L.table()
+G.story, G.map = 8000, 2030
+tick(24)
+deal = L.eval("package.loaded.awakening.deal")
+assert list(deal[AMELIA][1].values()) == [FIRA, DUAL_GUNS] and list(deal[AMELIA][2].values()) == [FIRE, STONE]
+assert list(deal[AMELIA][4].values()) == [FIRE]
+assert list(deal[ONION_KNIGHT][1].values()) == [FIRE] and len(deal[ONION_KNIGHT][2]) == 0 and len(deal[ONION_KNIGHT]) == 4
 inbox("seed\tS198off:0:1\ncfg\topenworld\t1\n", "w")
 L, G = boot5("SD_198_off", "0", {}, FAKE_AWAKENING)
 L.globals().G = G

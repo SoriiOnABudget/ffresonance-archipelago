@@ -13,7 +13,7 @@ from test.general import gen_steps
 from ..data import ADAMANTITE_ITEM, AIRSHIP_ITEM, AWAKENINGS, FORGE, BOSSES, CHESTS, FILLER_VALUE, FRAGMENTS, GIFTS, CHOCOBO_ITEM, MAGICITE_ITEMS, NO_ROUTE, POOL_ADDITIONS, RADAR, RADAR_ITEM, RADAR_PARTS, RADAR_PART_CHESTS, CONTINENT_UNLOCKS, CRYSTALS, FRAGMENT_ITEM, ITEMS, NO_BOX, PARTY_SKILLS, SIDE_QUESTS, TABLET_SHINIES, PROGRESSION, SHINIES, SHUFFLE_ID_LIMIT, UNIT_ITEM_BASE, SHIPS, ARENA_BATTLES, SHOPS, SUMMONS
 from .. import boss_logic, locations
 from ..boss_logic import BOSS_NEEDS, BOSS_TIER, ELEMENTS, MECHAMOG_SCAN, awakening, has_capability
-from ..data import CAPABILITIES
+from ..data import CAPABILITIES, VISION_ROWS, VISION_SKILL_CAPS
 from ..items import CLASSIFICATIONS, FILLER_CATEGORIES, FRAGMENT_NAME, HEALING_VISIONS, additions, item_name_groups
 from ..locations import GOAL_EVENT, LOCATION_KEY_TO_ID, SEPHIROTH, VICTORY, chosen_bosses
 from ..options import ExcludedRegions, ExtraMagicite, FinalBossFragments, Goal, StartingContinent, TabletShardsRequired
@@ -2248,6 +2248,9 @@ VISIONS, AWAKEN_LEVELS = 26, 3
 UNSHUFFLED_VISIONS = 18   # Tronn, Leah and the 16 sanctums; quests off, and Sephiroth is no location
 ONION_KNIGHT, ONION_KNIGHT_SLOW = "Onion Knight", "immune_slow"
 MAGICITE_NAMES = [ITEMS[ap_id]["name"] for ap_id in MAGICITE_ITEMS]
+# Round 201 (chaos): slot kinds in VISION_ROWS, and Amelia's Dual Guns, a passive that stays hers.
+ACTIVE, PASSIVE = 1, 2
+AMELIA, DUAL_GUNS = 13017, 1443
 
 
 def awakening_names(world) -> list[str]:
@@ -2335,6 +2338,72 @@ class TestVisionAwakeningUnshuffledVisions(FFResonanceTestBase, real_defaults=Tr
         self.assertEqual(len(self.world.awakening_order), UNSHUFFLED_VISIONS)
         self.assertEqual(len(awakening_names(self.world)), UNSHUFFLED_VISIONS * AWAKEN_LEVELS)
         self.assertNotIn("Sephiroth Awakening 1", awakening_names(self.world))
+
+
+class TestVisionAwakeningChaos(FFResonanceTestBase, real_defaults=True):
+    """Round 201 (idea 28): chaos deals every Vision skill over every Vision's slots."""
+    options = {"shuffle_vision_awakening": "chaos", "shuffle_visions": True}
+
+    def dealt(self) -> dict[int, list[list[int]]]:
+        return self.world.vision_deal
+
+    def test_each_row_keeps_its_kinds_and_the_pool_is_the_games(self) -> None:
+        deal = self.dealt()
+        self.assertEqual(set(deal), set(VISION_ROWS))
+        for kind in (ACTIVE, PASSIVE):
+            game = sorted(skill for levels in VISION_ROWS.values() for row in levels for k, skill in row if k == kind)
+            dealt = sorted(deal[vision][level][i] for vision, levels in VISION_ROWS.items()
+                           for level, row in enumerate(levels) for i, (k, _) in enumerate(row) if k == kind)
+            self.assertEqual(dealt, game)
+        for vision, levels in VISION_ROWS.items():
+            self.assertEqual([len(row) for row in deal[vision]], [len(row) for row in levels])
+
+    def test_no_vision_gets_a_skill_twice_and_the_pinned_passives_stay(self) -> None:
+        for vision, levels in self.dealt().items():
+            skills = [skill for row in levels for skill in row]
+            self.assertEqual(len(skills), len(set(skills)), vision)
+            for level, row in enumerate(VISION_ROWS[vision]):
+                for i, (_, skill) in enumerate(row):
+                    if skill in locations.PINNED_VISION_SKILLS.get(vision, ()):
+                        self.assertEqual(levels[level][i], skill)
+        self.assertIn(DUAL_GUNS, self.dealt()[AMELIA][0])
+
+    def test_the_deal_moves_skills(self) -> None:
+        moved = sum(dealt != game for vision, levels in VISION_ROWS.items()
+                    for level, row in enumerate(levels) for (_, game), dealt in zip(row, self.dealt()[vision][level]))
+        self.assertGreater(moved, len(VISION_ROWS))
+
+    def test_a_dealt_capability_counts_on_its_new_vision(self) -> None:
+        capability, ap_id = next((cap, ap_id) for cap, by_vision in sorted(self.world.vision_sources.items())
+                                 for ap_id, level in sorted(by_vision.items()) if level == 0 and cap not in ELEMENTS)
+        self.assertFalse(has_capability(self.world, self.multiworld.state, capability, MAX_LEVEL))
+        self.collect_by_name([ITEMS[ap_id]["name"]])
+        self.assertTrue(has_capability(self.world, self.multiworld.state, capability, MAX_LEVEL))
+
+    def test_an_awakening_item_is_progression_by_its_dealt_skills(self) -> None:
+        for ap_id in PROGRESSION["vision"]:
+            vision = ap_id // 1000
+            counted = any(VISION_SKILL_CAPS.get(skill) for row in self.dealt()[vision][1:] for skill in row)
+            item = self.world.create_item(f"Progressive {ITEMS[ap_id]['name']} Awakening")
+            self.assertEqual(item.advancement, counted, ITEMS[ap_id]["name"])
+
+    def test_early_healers_follow_the_deal(self) -> None:
+        healers = {ap_id for ap_id in PROGRESSION["vision"]
+                   if any({"heal", "cleanse"} & set(VISION_SKILL_CAPS.get(skill, ())) for skill in self.dealt()[ap_id // 1000][0])}
+        self.assertEqual(set(boss_logic.healing_visions(self.world)), healers)
+
+    def test_the_tracker_rebuilds_the_deal_from_slot_data(self) -> None:
+        json.dumps(self.world.fill_slot_data())
+        rebuilt = TestTrackerRebuild.rebuilt(self).worlds[1]
+        self.assertEqual(rebuilt.vision_deal, self.dealt())
+        self.assertEqual(rebuilt.vision_sources, self.world.vision_sources)
+
+
+class TestVisionSources(unittest.TestCase):
+    def test_the_games_rows_give_the_games_capabilities(self) -> None:
+        rows = {vision: [[skill for _, skill in row] for row in levels] for vision, levels in VISION_ROWS.items()}
+        self.assertEqual(boss_logic.vision_sources(rows),
+                         {cap: by_vision for cap, by_vision in boss_logic.VISION_SOURCES.items() if by_vision})
 
 
 class TestVisionAwakeningOffByDefault(FFResonanceTestBase, real_defaults=True):

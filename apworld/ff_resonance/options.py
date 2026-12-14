@@ -408,10 +408,14 @@ class ShuffleVisionAwakening(Choice):
     awakening's skills need its item as well as the stars: until the item arrives, that level holds
     only a copy of one of the Vision's own skills. The skills a Vision has before any awakening are
     never shuffled.
+    chaos: as vanilla, but every Vision skill is dealt out among the Visions first, the skills they
+    have before any awakening too. Actives go to active slots and passives to passive slots. A passive
+    that only works with its own Vision's skills, such as Amelia's Dual Guns, stays on its Vision.
     """
     display_name = "Shuffle Vision Awakening"
     option_off = 0
     option_vanilla = 1
+    option_chaos = 2
     default = 0
 
 

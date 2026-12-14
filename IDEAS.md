@@ -258,6 +258,12 @@ Step 1 needs none of the Vision answers and can ship alone.
 
 **Round 200: a stand-in skill.** An un-received row keeps slot 1, holding a copy of the Vision's first unawakened active skill, so the game still sees an awakening there. The other slots are cleared. Passed in round 200 (mod build dcf193a1, apworld build 659007f7): one star and one check per Magicite, and the item restores the row. Vanilla is done; chaos is next.
 
+**Round 201: chaos.** `shuffle_vision_awakening: chaos` (2).
+- `locations.deal_vision_skills` deals all 26 Visions' skills, levels 0 to 3 (`data.VISION_ROWS`, new), over every Vision's filled slots. Actives go to active slots and passives to passive slots, so each row keeps its kinds and every Vision keeps an active at level 0 for the stand-in. No Vision gets a skill twice.
+- Pinned (the user: Dual Guns "is for her skills specifically"): `PINNED_VISION_SKILLS`, the passives whose description (dump/text, `ST_PassiveSkillDescription`) names their own Vision's skills or traits. Examples are Amelia's Dual Guns and Trigger-Happy, Zidane's Steal passives, Noctis's Warp-Strike ones, Bartz's Spellblade pair, and Charlotte's Throw Down the Gauntlet with the Knight of the Sacred Frost it needs. 34 of the 187 passive slots.
+- Logic: `world.vision_sources` (capability -> Vision -> lowest level), rebuilt from the deal with `data.VISION_SKILL_CAPS` (new). `has_capability` and `early_healing_vision` (`boss_logic.healing_visions`) read it. An awakening item is progression when its dealt levels hold a counted skill.
+- Slot data `vision_skill_deal` (the tracker rebuilds it); the client sends `cfg awakendeal` ("vision=level 0 skills/1/2/3", slots by "."). `awakening.Gate(held, deal)` writes every row's dealt skills, the unawakened row too, and takes the stand-in from the dealt level 0.
+
 - Decided with the user (2026-12-14): one switch, `mixed_skill_chaos`, on top of the two shuffles. It deals party and Vision skills from one pool and turns both shuffles on in chaos mode, whatever they say, so one setting is enough.
 
 ## 30. Libra options

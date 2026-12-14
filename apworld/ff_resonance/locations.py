@@ -8,9 +8,10 @@ from Options import OptionError
 from .data import (ADAMANTITE_ITEM, AIRSHIP_AREA, AIRSHIP_ITEM, AWAKENINGS, BOSSES, CHESTS, CONTINENT_UNLOCKS, FORGE, FRAGMENTS,
                    GAIA_HAMMER_ITEM, GIFTS, PARTY_SKILLS, RADAR, RADAR_ITEM, SHIPS, ARENA_BATTLES, SHOPS, SUMMONS,
                    RADAR_PART_CHESTS, CRYSTALS, FINAL_AREA, ITEMS, MAGICITE_ITEMS, OPEN_AREA, PROGRESSION, SHINIES,
-                   SIDE_QUESTS, TABLET_SHINIES, UNIT_ITEM_BASE)
+                   SIDE_QUESTS, TABLET_SHINIES, UNIT_ITEM_BASE, VISION_ROWS)
 from .boss_logic import (PARTY_MEMBERS, TIER_NEEDS, awakening_item, awakening_shuffled, boss_rule, has_airship,
-                         party_in_hand, skill_item, skill_shuffled, skills_by_capability, skills_shuffled)
+                         party_in_hand, skill_item, skill_shuffled, skills_by_capability, skills_shuffled,
+                         vision_sources)
 
 # Each Arena rank's location, by the fight it is keyed to: its rank.
 ARENA_RANK = {int(b["key"].split(":")[1]): b["arena"] for b in BOSSES if b["kind"] == "arena"}
@@ -195,6 +196,77 @@ def apply_skill_deal(world: FFResonanceWorld, deal: dict[str, int]) -> None:
                                    "caps": sorted(SKILL_CAPS[skill]), "item": s["item"] - s["skill"] + skill})
     world.dealt_skills = {s["key"]: s for s in world.party_skills if s.get("key") in deal}
     world.skills_by_capability = skills_by_capability(world.party_skills)
+
+
+# Round 201 (idea 28, chaos; the user): passives that work only with their own Vision's skills or
+# traits stay on it (dump/text, ST_PassiveSkillDescription): Amelia's Dual Guns ("When attacking with
+# Amelia's skills ..."), Zidane's Steal passives, Noctis's Warp-Strike ones, and so on. Charlotte's
+# Throw Down the Gauntlet works under her Knight of the Sacred Frost, and Sephiroth's One-Winged Angel
+# raises his Jenova Cells, so those pairs stay together.
+PINNED_VISION_SKILLS: dict[int, set[int]] = {
+    13017: {1443, 1444},          # Amelia: Dual Guns, Trigger-Happy
+    13024: {1406},                # Tronn: True Stagger
+    13027: {1446},                # Victoria: Victori-ous Elixir
+    13033: {1448},                # Camille: Alluvial Edge
+    13060: {1450, 1451, 1463},    # Charlotte: Shield of Grandshelt, Throw Down the Gauntlet, Knight of the Sacred Frost
+    13062: {1454},                # Wilhelm: Bastion
+    13080: {1447},                # Aileen: Screwdriver
+    13102: {1410, 1411, 1412},    # Onion Knight: Job Change, Late Bloomer, Chuck
+    13103: {1413, 1457},          # Cecil: Paladin's Code, Dark Sword
+    13105: {1415, 1416},          # Bartz: Spellblade Wielder, Spellblade Mastery
+    13108: {1417},                # Terra: Unlock Magic
+    13110: {1420},                # Cloud: Broadsword Mastery
+    13113: {1490, 1492},          # Sephiroth: Jenova Cells, One-Winged Angel
+    13116: {1423},                # Squall: Lone Lion
+    13118: {1056, 1387, 1426},    # Zidane: Discerning Eye, Treasure Hunter, Thievery
+    13123: {1432, 1433},          # Shantotto: The Federation's Fiend, Play Rough
+    13124: {1435, 1436},          # Vaan: One for the Road, Wings of Freedom
+    13125: {1439},                # Lightning: Odin's Blessing
+    13127: {1441},                # Y'shtola: Scion Sorceress
+    13128: {1361, 1466},          # Noctis: Deft Warp, Warp Crit
+    13130: {1442},                # Clive: Clive's Limit Break
+}
+
+
+def deal_vision_skills(world: FFResonanceWorld) -> dict[int, list[list[int]]]:
+    """Chaos: every Vision's skills, levels 0 to 3, dealt at random over every Vision's slots (Vision ->
+    the skill in each filled slot, by level). Actives go to active slots and passives to passive
+    slots, so each row keeps its kinds and every Vision keeps an active at level 0 (the mod's stand-in).
+    No Vision gets a skill twice; the pinned passives stay put."""
+    deal = {vision: [[skill for _, skill in row] for row in levels] for vision, levels in VISION_ROWS.items()}
+    for kind in (1, 2):
+        spots = [(vision, level, i) for vision, levels in sorted(VISION_ROWS.items())
+                 for level, row in enumerate(levels) for i, (k, skill) in enumerate(row)
+                 if k == kind and skill not in PINNED_VISION_SKILLS.get(vision, ())]
+        skills = [VISION_ROWS[vision][level][i][1] for vision, level, i in spots]
+        world.random.shuffle(skills)
+        by_vision: dict[int, list[int]] = {}
+        for n, (vision, _, _) in enumerate(spots):
+            by_vision.setdefault(vision, []).append(n)
+
+        def clashes(n: int) -> bool:
+            vision = spots[n][0]
+            return (skills[n] in PINNED_VISION_SKILLS.get(vision, ())
+                    or sum(skills[m] == skills[n] for m in by_vision[vision]) > 1)
+
+        for _ in range(DEAL_TRIES):
+            bad = [n for n in range(len(spots)) if clashes(n)]
+            if not bad:
+                break
+            for n in bad:
+                m = world.random.randrange(len(spots))
+                skills[n], skills[m] = skills[m], skills[n]
+        if any(clashes(n) for n in range(len(spots))):
+            raise OptionError(f"{world.player_name}: the Vision skills could not be dealt with no Vision "
+                              f"getting one twice. Try shuffle_vision_awakening: vanilla.")
+        for (vision, level, i), skill in zip(spots, skills):
+            deal[vision][level][i] = skill
+    return deal
+
+
+def apply_vision_deal(world: FFResonanceWorld, deal: dict[int, list[list[int]]]) -> None:
+    world.vision_deal = deal
+    world.vision_sources = vision_sources(deal)
 
 
 def skill_level_rule(world: FFResonanceWorld, unit: int, level: int):

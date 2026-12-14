@@ -23,6 +23,8 @@
 -- it, and a Shard spent on it (the mod's IsVisionUpgrade answer keeps the screen open) saved no
 -- star. So an un-received row keeps slot 1, holding a copy of the Vision's first unawakened active
 -- skill (every Vision has one), and only the other slots are cleared.
+-- Round 201 (chaos): `Gate` also takes the seed's deal and writes each row's dealt skills, the
+-- unawakened row's too. Slot kinds stay, so an active always lands at level 0 for the stand-in.
 --
 -- main.lua gives the module (setup):
 --   G       game.lua's table: G.TableFamily, G.Int, G.SaveData, G.UnitEntry
@@ -42,7 +44,7 @@ local G, hooks = nil, nil
 M.writes = {}
 M.gated = false               -- whether Gate wrote the seed's values, which another save must lose
 M.slots = {}                  -- row name -> the game's slots, { { kind, skill }, ... }, read before Gate clears any
-M.standIn = {}                -- vision -> the first active skill of its unawakened row, kept in an un-received row
+M.standIn = {}                -- vision -> the stand-in an un-received row keeps (the last Gate's)
 local calls, lastKey = 0, nil
 
 local function log(text)
@@ -151,46 +153,64 @@ local function GameSlots(name, row)
     return M.slots[name]
 end
 
-local function KeepStandIn(row)
-    local vision = G.Int(row.ID)
-    if M.standIn[vision] then return end
-    for i = 1, #row.detailData do
-        local d = row.detailData[i]
-        if G.Int(d.parameterType) == M.KIND_OF.active then
-            M.standIn[vision] = G.Int(d.params[1])
-            return
+-- Round 201 (chaos): the slots a row should have. The game's, or with a deal (deal[vision][level + 1],
+-- the dealt skills in slot order) the dealt skill in each filled slot, its kind kept.
+local function Wanted(game, dealt)
+    if not dealt then return game end
+    local slots, k = {}, 0
+    for i, slot in ipairs(game) do
+        slots[i] = slot
+        if slot[1] ~= 0 and dealt[k + 1] then
+            k = k + 1
+            slots[i] = { slot[1], dealt[k] }
         end
     end
+    return slots
 end
 
-function M.Gate(held)
+local function DealtRow(deal, vision, level)
+    return deal and deal[vision] and deal[vision][level + 1]
+end
+
+-- held: see above. deal (chaos, round 201): { [vision] = { level 0 skills, level 1, 2, 3 } }; every
+-- row, the unawakened one too, gets its dealt skills, and an un-received row's stand-in is the first
+-- active of the Vision's dealt unawakened row. With held nil the deal is ignored.
+function M.Gate(held, deal)
     if not G or not held and not M.gated then return 0 end
+    if not held then deal = nil end
     local written = 0
     for _, dt in ipairs(Tables()) do
-        pcall(function()
-            dt:ForEachRow(function(_, row)
-                if G.Int(row.Level) == 0 then KeepStandIn(row) end
-            end)
-        end)
+        local standIn = {}
         pcall(function()
             dt:ForEachRow(function(name, row)
-                local level = G.Int(row.Level)
-                if level < 1 then return end
-                name = NameOf(name)
-                if G.Int(row.masteryPoint) ~= level then
+                local game = GameSlots(NameOf(name), row)
+                if not game or G.Int(row.Level) ~= 0 then return end
+                local vision = G.Int(row.ID)
+                for _, slot in ipairs(Wanted(game, DealtRow(deal, vision, 0))) do
+                    if slot[1] == M.KIND_OF.active then
+                        standIn[vision] = slot[2]
+                        return
+                    end
+                end
+            end)
+        end)
+        M.standIn = standIn
+        pcall(function()
+            dt:ForEachRow(function(name, row)
+                local level, vision = G.Int(row.Level), G.Int(row.ID)
+                local game = GameSlots(NameOf(name), row)
+                if level >= 1 and G.Int(row.masteryPoint) ~= level then
                     row.masteryPoint = level
                     written = written + 1
                 end
-                local game = GameSlots(name, row)
                 if not game then return end
-                local on = not held or (held[G.Int(row.ID)] or {})[level]
-                local standIn = M.standIn[G.Int(row.ID)]
-                for i, slot in ipairs(game) do
+                local on = level == 0 or not held or (held[vision] or {})[level]
+                for i, slot in ipairs(Wanted(game, DealtRow(deal, vision, level))) do
                     local d = row.detailData[i]
                     local kind, skill = slot[1], slot[2]
                     if not on then
                         kind, skill = 0, nil
-                        if i == 1 and standIn then kind, skill = M.KIND_OF.active, standIn end
+                        if i == 1 and standIn[vision] then kind, skill = M.KIND_OF.active, standIn[vision] end
                     end
                     if G.Int(d.parameterType) ~= kind then
                         d.parameterType = kind

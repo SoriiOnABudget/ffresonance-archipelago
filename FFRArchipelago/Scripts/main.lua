@@ -575,7 +575,7 @@ local function newSession(key)
     seedCfg.partymembers, seedCfg.visions, seedCfg.arena, seedCfg.arms, seedCfg.shops = nil, nil, nil, nil, nil
     seedCfg.espers, seedCfg.esperitems, seedCfg.ships, seedCfg.restock, seedCfg.shopPrices = nil, nil, nil, nil, nil
     seedCfg.startGil, seedCfg.skills, seedCfg.skillcutoff, seedCfg.skillitems = nil, nil, nil, nil
-    seedCfg.skillDeal, seedCfg.awaken = nil, nil
+    seedCfg.skillDeal, seedCfg.awaken, seedCfg.awakenDeal = nil, nil, nil
     game.blankRadarParts, game.blankAdamantite = false, false
     state.deathlink.reset()
     state.music.reset()
@@ -642,6 +642,19 @@ local function readInbox(initial)
                 unit = tonumber(unit)
                 seedCfg.skillDeal[unit] = seedCfg.skillDeal[unit] or {}
                 seedCfg.skillDeal[unit][tonumber(slot)] = tonumber(skill)
+            end
+        elseif f[1] == "cfg" and f[2] == "awakendeal" then
+            -- Round 201 (idea 28, chaos): "13017=220010.220210/414200.220020/.../...,13024=...": each
+            -- Vision's dealt skills, levels 0 to 3 split by "/", slots by ".". deal[vision][level + 1].
+            seedCfg.awakenDeal = {}
+            for vision, levels in (f[3] or ""):gmatch("(%d+)=([%d./]+)") do
+                local rows = {}
+                for row in (levels .. "/"):gmatch("([%d.]*)/") do
+                    local skills = {}
+                    for skill in row:gmatch("%d+") do skills[#skills + 1] = tonumber(skill) end
+                    rows[#rows + 1] = skills
+                end
+                seedCfg.awakenDeal[tonumber(vision)] = rows
             end
         elseif f[1] == "cfg" and f[2] == "shopprices" then
             -- Round 163: "1:1=120,1:4=340": shop:item=gil.
@@ -3919,7 +3932,11 @@ end
 -- Gives back the rows of the awakenings received in items 0 .. limit - 1 and clears the rest (awakening.Gate).
 state.gateAwakenings = function(limit)
     if (seedCfg.awaken or 0) < 1 then return "ok", "awakening is not shuffled" end
-    return "ok", state.awakening.Gate(state.heldAwakenings(limit)) .. " slots written"
+    return "ok", state.awakening.Gate(state.heldAwakenings(limit), state.awakenDeal()) .. " slots written"
+end
+-- Round 201 (chaos): the seed's dealt Vision skills (cfg awakendeal), nil unless chaos.
+state.awakenDeal = function()
+    return (seedCfg.awaken or 0) >= 2 and seedCfg.awakenDeal or nil
 end
 -- Round 191 (the user): the battle result's Level Up window shows each skill location's scout
 -- (game.LEVELUP). Sets its cutoff (nil: off, or not the seed's save) and the scouts' labels, and
@@ -4580,11 +4597,12 @@ seedExtrasTick = function()
     end
     -- Round 198 (idea 28): with Vision awakening shuffled, each awakening the moogle gives sends its
     -- check. Round 199: a level's skills need its item as well as the stars; the rows of levels not
-    -- received are cleared. The game's rows come back with any other save.
+    -- received are cleared. Round 201: with chaos, the rows hold the dealt skills. The game's rows
+    -- come back with any other save.
     state.mark("extras: awakening")
     if state.ticks % STATUS_EVERY == state.STATUS_AT.awaken then
         local on = seedSave and (seedCfg.awaken or 0) >= 1
-        local okGate, rows = pcall(state.awakening.Gate, on and state.heldAwakenings(state.applied) or nil)
+        local okGate, rows = pcall(state.awakening.Gate, on and state.heldAwakenings(state.applied) or nil, state.awakenDeal())
         if not okGate then log("awakening: " .. tostring(rows)) end
         if okGate and rows > 0 then log("awakening: " .. rows .. " slots written (" .. (on and "the seed's" or "the game's") .. ")") end
         if on and game.OnField() then
