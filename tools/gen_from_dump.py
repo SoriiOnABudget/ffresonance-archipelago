@@ -307,6 +307,27 @@ def party_skills():
     write_tsv("party_skills.tsv", ["unit", "level", "skill", "name", "kind", "source"], rows)
 
 
+def vision_awakening():
+    """Every Vision's skills by awakening level (DT_VisionAwakeningMasteryData, idea 28). Level 0 is
+    the unawakened kit; levels 1 to 3 each cost one Magicite item. `slot` is the skill's place in
+    its row's detailData (1-based, as Lua reads it), which the mod writes in place."""
+    active = {r["ID"]: r for r in table_rows("Skill/DT_SkillData").values()}
+    passive = {r["ID"]: r for r in table_rows("Skill/DT_PassiveSkillData").values()}
+    names = {r["ID"]: text(r.get("Name")) for r in table_rows("Item/Vision/DT_VisionItemData").values()}
+    rows = []
+    for r in table_rows("Item/Vision/DT_VisionAwakeningMasteryData").values():
+        for slot, d in enumerate(r["detailData"], 1):
+            kind = enum(d["parameterType"])
+            if kind not in ("ActiveSkill", "PassiveSkill"):
+                continue
+            skill_id = d["params"][0]
+            skill = (active if kind == "ActiveSkill" else passive).get(skill_id, {})
+            rows.append([r["ID"], names.get(r["ID"], ""), r["Level"], r["masteryPoint"], slot,
+                         "active" if kind == "ActiveSkill" else "passive", skill_id, text(skill.get("Name"))])
+    rows.sort(key=lambda r: (r[0], r[2], r[4]))
+    write_tsv("vision_awakening.tsv", ["vision", "vision_name", "level", "mastery", "slot", "kind", "skill", "name"], rows)
+
+
 # ---------------------------------------------------------------- chests
 
 CHEST_COLUMNS = ["row", "mapId", "ID", "ItemId", "ItemNum", "Money", "IsTrap", "battleGroupId"]
@@ -817,6 +838,7 @@ def main():
     shops()
     capabilities()
     party_skills()
+    vision_awakening()
     field_rows, box_rows, starts = actors(by_key)
     chest_rows = chests(box_rows)
     quests(starts)

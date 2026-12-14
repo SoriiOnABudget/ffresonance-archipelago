@@ -30,6 +30,8 @@ On DeathLink's held queue (round 180), or the same battle-start hook. Bad Breath
 
 Chaos mode is done (rounds 191 and 192, v1.1.1: every shuffled skill is dealt over the members' level slots). Next, in this order: Vision awakening levels, then synchro Master Skills (IDEAS.md idea 28).
 
+Vision awakening started in round 197 with a probe (`ffrap_awake`). Then vanilla (198) and chaos (199). Decided with the user (2026-12-14): 78 locations, progressive items per Vision by default, and chaos deals the level 0 kits too.
+
 ### 4. More locations and pool options
 
 Each behind its own option, off by default, as new location groups have been since v0.33.0:

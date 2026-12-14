@@ -1,0 +1,162 @@
+"""The Vision awakening probe (round 197, IDEAS.md idea 28): awakening.lua against a fake table and save.
+
+The fakes follow the dump: DT_VisionAwakeningMasteryData rows (VISION_MASTERY_DATA) have ID, Level,
+masteryPoint and eight detailData slots, each a parameterType number (None 0, ActiveSkill 1,
+PassiveSkill 2) and a params array; the save's visionList entries have ID and awakeningPoint, and a
+member's entry has equipVisionId.
+
+A probe write changes one field in place and keeps the game's value; reset puts every value back;
+a table the game loads again gets the probe's values again; the list command logs the save's
+Visions, what each member wears, and the owned Visions' rows."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import paths  # noqa: E402
+
+from lupa import lua54  # noqa: E402
+
+SCRIPTS = str(paths.SCRIPTS).replace("\\", "/")
+AMELIA, TRONN = 13017, 13024
+RAPID_FIRE, FIRA, FIRE, MP_UP = 414200, 220020, 220010, 1275
+RAIN, FINA = 1001, 1003
+
+FAKES = r"""
+function Array(items)
+    local a = {}
+    for i, v in ipairs(items) do a[i] = v end
+    return setmetatable(a, { __index = { GetArrayNum = function(self) return #self end } })
+end
+local function Slots(list)
+    local out = {}
+    for i = 1, 8 do
+        local s = list[i]
+        out[i] = s and { parameterType = s[1], params = Array({ s[2], -1 }) } or { parameterType = 0, params = Array({ -1, -1 }) }
+    end
+    return Array(out)
+end
+function makeTable()
+    tableCount = (tableCount or 0) + 1
+    local rows = {
+        { name = "Amelia0", row = { ID = AMELIA, Level = 0, masteryPoint = 0, detailData = Slots({ { 1, FIRE }, { 2, MP_UP } }) } },
+        { name = "Amelia1", row = { ID = AMELIA, Level = 1, masteryPoint = 1, detailData = Slots({ { 1, RAPID_FIRE }, { 1, FIRA } }) } },
+        { name = "Tronn0", row = { ID = TRONN, Level = 0, masteryPoint = 0, detailData = Slots({ { 1, FIRE } }) } },
+    }
+    local dt = { rows = rows, addr = tableCount }
+    function dt:GetAddress() return self.addr end
+    function dt:IsValid() return true end
+    function dt:ForEachRow(fn) for _, r in ipairs(self.rows) do fn(r.name, r.row) end end
+    return dt
+end
+DT = makeTable()
+function StaticFindObject(path)
+    if path:find("DT_VisionAwakeningMasteryData", 1, true) then return DT end
+    return nil
+end
+SAVE = {
+    visionList = Array({ { ID = AMELIA, awakeningPoint = 0 } }),
+    units = { [RAIN] = { UnitId = RAIN, equipVisionId = AMELIA }, [FINA] = { UnitId = FINA, equipVisionId = 0 } },
+}
+G = {
+    TableFamily = function(root) return { root } end,
+    Int = function(v) if type(v) == "number" then return v end return nil end,
+    SaveData = function() return SAVE end,
+    UnitEntry = function(sd, unit) return sd.units[unit] end,
+}
+logged = {}
+M = require("awakening")
+M.setup({ G = G, log = function(t) logged[#logged + 1] = t end })
+function row(name)
+    for _, r in ipairs(DT.rows) do if r.name == name then return r.row end end
+end
+function slot(name, i)
+    local d = row(name).detailData[i]
+    return d.parameterType, d.params[1]
+end
+"""
+
+
+def runtime():
+    L = lua54.LuaRuntime(unpack_returned_tuples=True)
+    L.execute(f'package.path = "{SCRIPTS}/?.lua;" .. package.path')
+    L.execute(f"AMELIA, TRONN = {AMELIA}, {TRONN} FIRE, FIRA, RAPID_FIRE, MP_UP = {FIRE}, {FIRA}, {RAPID_FIRE}, {MP_UP}"
+              f" RAIN, FINA = {RAIN}, {FINA}")
+    L.execute(FAKES)
+    return L
+
+
+def logged(L):
+    return list(L.eval("logged").values())
+
+
+def has(L, text):
+    return any(text in x for x in logged(L))
+
+
+def command(L, line):
+    words = "{" + ", ".join(f'"{w}"' for w in line.split()) + "}"
+    return L.eval(f"M.Command({words})")
+
+
+# ---- the list: owned Visions with their awakening, each member's Vision, and the owned rows
+L = runtime()
+assert command(L, "") == "awakening: 2 rows to the log"
+assert has(L, f"owned (awakeningPoint): {AMELIA}=0")
+assert has(L, f"equipped: {RAIN}:{AMELIA}, {FINA}:0")
+assert has(L, f"{AMELIA} L1 mp1: A{RAPID_FIRE} A{FIRA} - - - - - -")
+assert not has(L, f"{TRONN} L0"), "a Vision the save does not own is left out"
+assert command(L, str(TRONN)) == "awakening: 1 rows to the log", "one Vision by id, owned or not"
+print("list ok")
+
+# ---- masteryPoint and Level: written in place, and put back by reset
+L = runtime()
+assert command(L, f"mastery {AMELIA} 1 0").endswith(": 1 rows")
+assert L.eval('row("Amelia1").masteryPoint') == 0
+assert L.eval('row("Amelia0").masteryPoint') == 0 and L.eval('row("Amelia1").Level') == 1
+command(L, f"level {AMELIA} 1 3")
+assert L.eval('row("Amelia1").Level') == 3
+assert command(L, f"mastery {AMELIA} 1 4").endswith(": 0 rows"), "Level 1 is gone, so no row matches"
+assert command(L, "reset") == "awakening: 2 values put back"
+assert L.eval('row("Amelia1").masteryPoint') == 1 and L.eval('row("Amelia1").Level') == 1
+assert L.eval("#M.writes") == 0
+print("mastery ok")
+
+# ---- a slot: the skill, and its kind when asked; an empty slot can take one
+L = runtime()
+command(L, f"skill {AMELIA} 1 1 {FIRE}")
+assert tuple(L.eval('slot("Amelia1", 1)')) == (1, FIRE)
+command(L, f"skill {AMELIA} 1 3 {MP_UP} passive")
+assert tuple(L.eval('slot("Amelia1", 3)')) == (2, MP_UP), "an empty slot gets the passive"
+assert L.eval('row("Amelia1").detailData[3].params[2]') == -1, "the second param is left alone"
+assert command(L, f"skill {AMELIA} 1 2 {FIRE} magic").startswith("awakening: kind is")
+command(L, "reset")
+assert tuple(L.eval('slot("Amelia1", 1)')) == (1, RAPID_FIRE)
+assert tuple(L.eval('slot("Amelia1", 3)')) == (0, -1), "the empty slot is empty again"
+print("slot ok")
+
+# ---- the save's awakeningPoint
+L = runtime()
+assert command(L, f"point {AMELIA} 2").endswith(": done")
+assert L.eval("SAVE.visionList[1].awakeningPoint") == 2
+assert command(L, f"point {TRONN} 2").endswith(": not owned")
+print("point ok")
+
+# ---- the tick: nothing without probe writes; the values again after the game loads the table again
+L = runtime()
+assert L.eval("M.Tick()") == 0
+command(L, f"mastery {AMELIA} 1 0")
+L.eval("M.Tick()")
+assert L.eval("M.Tick()") == 0, "the same table: no writes between holds"
+L.execute("DT = makeTable()")
+assert L.eval('row("Amelia1").masteryPoint') == 1
+assert L.eval("M.Tick()") == 1
+assert L.eval('row("Amelia1").masteryPoint') == 0, "the reloaded table has the probe's value"
+assert has(L, "table loaded again")
+command(L, "reset")
+assert L.eval('row("Amelia1").masteryPoint') == 1 and L.eval("M.Tick()") == 0
+print("tick ok")
+
+# ---- usage
+L = runtime()
+assert command(L, "what").startswith("Usage: ffrap_awake")
+print("usage ok")

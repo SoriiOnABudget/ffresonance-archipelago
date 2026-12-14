@@ -43,6 +43,7 @@
 --   ffrap_find <text>            game classes, functions and fields matching the text, to find_<text>.txt
 --   ffrap_deathlink [status|test [name]]  DeathLink (deathlink.lua): its state, or one received now
 --   ffrap_skills [unit]|take|give <unit> <skill>  round 189: members' skill lists to the log, or one skill off or on
+--   ffrap_awake [vision]|mastery|level|skill|point|reset  round 197: Vision awakening rows and probe writes (awakening.lua)
 --   ffrap_blank [on|off]         chests that are Archipelago locations give nothing instead
 --   ffrap_sync                   report every known location the save says is looted
 --   ffrap_bind                   link the loaded save to the client's session (also /bind in the client)
@@ -62,7 +63,7 @@
 -- follows the save slots the linked game is saved to. While any other save is loaded, the mod
 -- grants nothing, reports nothing and leaves the chests vanilla.
 
-local VERSION = "1.1.2"
+local VERSION = "1.1.3"
 local PROTOCOL = 3        -- the bridge protocol; 3 adds DeathLink (deathlink.lua). The apworld's MOD_PROTOCOL is the oldest it takes
 
 local MOD_DIR = (debug.getinfo(1, "S").source:gsub("^@", ""):gsub("\\", "/"):match("^(.*/)Scripts/[^/]+$"))
@@ -223,6 +224,7 @@ state.STATUS_AT = { scale = 0, status = 2, level = 4, settings = 5, blank = 7, s
 state.cards = require("cards")
 state.deathlink = require("deathlink")   -- DeathLink
 state.music = require("music")           -- the music shuffle (idea 9)
+state.awakening = require("awakening")   -- Vision awakening (idea 28, step 3)
 state.cardsOn = true   -- ffrap_cards off leaves the cards as the game draws them
 
 -- Round 77: a crash about a second after a map change, in a game-thread Lua loop (FName::ToString
@@ -2751,6 +2753,9 @@ local function tick()
             -- music.lua writes the tables only when something changed.
             state.mark("music")
             pcall(state.music.Tick, sessionSave() and true or false)
+            -- Round 197: the awakening probe's values again after a table reload (none unless typed).
+            state.mark("awakening")
+            pcall(state.awakening.Tick)
             state.mark("settings")
             if state.ticks % STATUS_EVERY == state.STATUS_AT.settings then pcall(settingsTick) end
             -- Round 117: one tick in two carried every slow step (25 to 40 ms on the user's desktop,
@@ -3942,6 +3947,11 @@ command("ffrap_skills", function(p)
     local cutoff = state.skillCutoff()
     log("skills: shuffle " .. (cutoff and ("on, cutoff " .. cutoff .. (seedCfg.skillitems == 1 and ", progressive" or "")) or "off"))
     notify("skills: listed in the log")
+end)
+
+-- Round 197 probe (idea 28, Vision awakening): see M.Command in awakening.lua.
+command("ffrap_awake", function(p)
+    notify(state.awakening.Command(p))
 end)
 
 -- DeathLink: ffrap_deathlink [status | test [name] | mode <death|doom|hp> [percent]]. status: whether
@@ -5500,6 +5510,8 @@ state.deathlink.setup({
 })
 -- The music shuffle (music.lua, idea 9): game.lua's tables and the log.
 state.music.setup({ G = game, log = log })
+-- Vision awakening (awakening.lua, idea 28): round 197 is its probe, ffrap_awake.
+state.awakening.setup({ G = game, log = log })
 loadState()
 state.cards.load(MOD_DIR .. "ap_saves.txt")
 loadSeen()

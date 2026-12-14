@@ -106,12 +106,17 @@ def make_dump(root):
         "C02_MechaboLvUp_03": {"AbilitySettings": {"UnitSettings": [{"UnitId": 1004, "AddAbilities": [404110]}]}},
         "C02_Other": {"AbilitySettings": {"UnitSettings": [{"UnitId": 1004, "AddAbilities": [404120]}]}},
     }})
+    # Round 197 (idea 28): Amelia's awakening 1 has a passive after an empty slot.
     write(root, f"{T}/Item/Vision/DT_VisionAwakeningMasteryData.json", {"Rows": {
-        "amelia0": {"ID": 13017, "Level": 0, "detailData": [
+        "amelia0": {"ID": 13017, "Level": 0, "masteryPoint": 0, "detailData": [
             {"parameterType": "eVisionMasteryParameterType::ActiveSkill", "params": [220210, -1]},
             {"parameterType": "eVisionMasteryParameterType::None", "params": [-1, -1]}]},
+        "amelia1": {"ID": 13017, "Level": 1, "masteryPoint": 1, "detailData": [
+            {"parameterType": "eVisionMasteryParameterType::None", "params": [-1, -1]},
+            {"parameterType": "eVisionMasteryParameterType::PassiveSkill", "params": [1250, -1]}]},
     }})
-    write(root, f"{T}/Item/Vision/DT_VisionItemData.json", {"Rows": {"cloud": item(13110, "Cloud", "Equipment")}})
+    write(root, f"{T}/Item/Vision/DT_VisionItemData.json", {"Rows": {"cloud": item(13110, "Cloud", "Equipment"),
+                                                                     "amelia": item(13017, "Amelia", "Equipment")}})
     write(root, f"{T}/Item/DT_ValuableItemData.json", {"Rows": {"jade": item(20005, "White Jade Stone", "Valuable")}})
     write(root, f"{T}/Item/DT_ArtifactItemData.json", {"Rows": {}})
     write(root, f"{T}/Event/Data/CollectMedal/DT_TalkEvent_CollectMedal.json", {"Rows": {
@@ -241,7 +246,7 @@ def make_data(root):
     data = Path(root) / "data"
     data.mkdir()
     (data / "item_names.tsv").write_text(
-        "id\tname\n1\tPotion\n3\tEther\n9500\t名前\n10100\tBroadsword\n12034\tInsulated Gloves\n13110\tCloud\n20005\tWhite Jade\n99\tGone\n",
+        "id\tname\n1\tPotion\n3\tEther\n9500\t名前\n10100\tBroadsword\n12034\tInsulated Gloves\n13017\tAmelia\n13110\tCloud\n20005\tWhite Jade\n99\tGone\n",
         encoding="utf-8")
     (data / "chests.tsv").write_text(
         "row\tmapId\tID\tItemId\tItemNum\tMoney\tIsTrap\tbattleGroupId\n"
@@ -272,7 +277,7 @@ def main():
         game = data / "game"
 
         items = {r["id"]: r for r in tsv(game / "items.tsv")}
-        assert list(items) == ["1", "3", "9500", "10100", "12034", "13110", "20005"], list(items)
+        assert list(items) == ["1", "3", "9500", "10100", "12034", "13017", "13110", "20005"], list(items)
         assert items["3"]["name"] == "Ether", items["3"]              # stripped
         assert items["9500"]["name"] == "名前", items["9500"]          # missing English -> Japanese
         assert items["10100"]["detail"] == "Sword" and items["10100"]["table"] == "equipment"
@@ -283,6 +288,7 @@ def main():
 
         caps = [(r["source"], r["id"], r["level"], r["capability"], r["who"]) for r in tsv(game / "capabilities.tsv")]
         assert caps == [("party", "1003", "3", "heal", ""), ("vision", "13017", "0", "earth_magic", ""),
+                        ("vision", "13017", "1", "resist_lightning", ""),
                         ("gear", "12034", "0", "resist_lightning", "1003,1004")], caps
 
         skills = [(r["unit"], r["level"], r["skill"], r["name"], r["kind"], r["source"]) for r in tsv(game / "party_skills.tsv")]
@@ -292,6 +298,11 @@ def main():
                           ("1003", "40", "210190", "Holy", "skill", "story"),
                           ("1004", "0", "404110", "Mechabo Tackle", "skill", "quest"),
                           ("1004", "30", "404030", "Enterprise Airstrike", "limit_burst", "story")], skills
+
+        awake = [(r["vision"], r["vision_name"], r["level"], r["mastery"], r["slot"], r["kind"], r["skill"], r["name"])
+                 for r in tsv(game / "vision_awakening.tsv")]
+        assert awake == [("13017", "Amelia", "0", "0", "1", "active", "220210", "Stone"),
+                         ("13017", "Amelia", "1", "1", "2", "passive", "1250", "Resist Lightning")], awake
 
         maps = {r["key"]: r["id"] for r in tsv(game / "maps.tsv")}
         assert maps == {"Wld": "1000", "01Gra_40": "3000", "01Gra_41": "3001", "01Gra_02": "2011"}, maps

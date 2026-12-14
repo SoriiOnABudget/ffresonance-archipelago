@@ -1,0 +1,249 @@
+-- awakening.lua: Vision awakening for FFRArchipelago (IDEAS.md idea 28, step 3).
+--
+-- DT_VisionAwakeningMasteryData (row struct VISION_MASTERY_DATA) has four rows per Vision: Level 0
+-- is the unawakened kit, Levels 1 to 3 are the awakenings bought at the moogle with Magicite. Each
+-- row has `masteryPoint` (equal to Level in every shipped row) and eight `detailData` slots, each a
+-- `parameterType` (eVisionMasteryParameterType: None 0, ActiveSkill 1, PassiveSkill 2) and a
+-- `params` array whose first element is the skill. The save keeps each owned Vision's awakening as
+-- `visionList[i].awakeningPoint`, and each member's Vision as `unitParameterList[i].equipVisionId`.
+-- data/game/vision_awakening.tsv lists every row's skills.
+--
+-- Round 197 is the probe (`ffrap_awake`), off unless typed. It answers whether a row's skills
+-- follow its `masteryPoint` (an item could then switch a level on by writing 0, or off by writing
+-- 4), and whether a skill written into a slot works in battle (chaos mode). Writes go in place,
+-- one field at a time (CLAUDE.md: never a Lua table over an array of structs), are kept with the
+-- game's value, and are written again if the game loads the table again.
+--
+-- main.lua gives the module (setup):
+--   G       game.lua's table: G.TableFamily, G.Int, G.SaveData, G.UnitEntry
+--   log(text)
+
+local M = {}
+
+M.TABLE = "/Game/Datatable/Item/Vision/DT_VisionAwakeningMasteryData.DT_VisionAwakeningMasteryData"
+M.KINDS = { [0] = "-", [1] = "A", [2] = "P", [3] = "C", [4] = "M", [5] = "B" }
+M.KIND_OF = { active = 1, passive = 2, none = 0 }
+M.HOLD_TICKS = 30             -- calls between writing the probe's values again with no reload seen
+M.MEMBERS = { 1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008 }
+
+local G, hooks = nil, nil
+-- Probe writes, in order: { row = name, vision =, level =, field = "masteryPoint"|"Level"|"slot",
+-- slot =, kind =, value =, orig = (the game's value), origKind = }.
+M.writes = {}
+local calls, lastKey = 0, nil
+
+local function log(text)
+    if hooks and hooks.log then pcall(hooks.log, "awakening: " .. text) end
+end
+
+function M.setup(h)
+    hooks = h
+    G = h and h.G
+end
+
+local function Tables()
+    local ok, root = pcall(StaticFindObject, M.TABLE)
+    if not (ok and root and root:IsValid()) then return {} end
+    return G.TableFamily(root)
+end
+
+local function NameOf(name)
+    if type(name) == "string" then return name end
+    local ok, s = pcall(function() return name:ToString() end)
+    return ok and s or tostring(name)
+end
+
+-- Calls fn(name, row) for each row of `dt` whose name is `rowName`, or whose ID and Level are
+-- `vision` and `level` when no name is given.
+local function EachRow(dt, vision, level, rowName, fn)
+    pcall(function()
+        dt:ForEachRow(function(name, row)
+            local n = NameOf(name)
+            if rowName and n == rowName or not rowName and G.Int(row.ID) == vision and G.Int(row.Level) == level then
+                fn(n, row)
+            end
+        end)
+    end)
+end
+
+local function SlotText(d)
+    local kind, skill
+    pcall(function() kind = G.Int(d.parameterType) end)
+    pcall(function() skill = G.Int(d.params[1]) end)
+    if kind == 0 or kind == nil then return "-" end
+    return (M.KINDS[kind] or tostring(kind)) .. tostring(skill)
+end
+
+-- One row as text: "13017 L1 mp1: A414200 A220020 ... -".
+function M.RowText(row)
+    local parts = {}
+    pcall(function()
+        local list = row.detailData
+        for i = 1, #list do parts[#parts + 1] = SlotText(list[i]) end
+    end)
+    return string.format("%s L%s mp%s: %s", tostring(G.Int(row.ID)), tostring(G.Int(row.Level)),
+        tostring(G.Int(row.masteryPoint)), table.concat(parts, " "))
+end
+
+-- The save's owned Visions as { [id] = awakeningPoint }, and each member's Vision as
+-- { [unit] = id }; nil with no save.
+function M.SaveState()
+    local sd = G.SaveData()
+    if not sd then return nil end
+    local owned, worn = {}, {}
+    pcall(function()
+        local list = sd.visionList
+        for i = 1, #list do owned[G.Int(list[i].ID)] = G.Int(list[i].awakeningPoint) end
+    end)
+    for _, unit in ipairs(M.MEMBERS) do
+        local entry = G.UnitEntry(sd, unit)
+        if entry then pcall(function() worn[unit] = G.Int(entry.equipVisionId) end) end
+    end
+    return owned, worn
+end
+
+-- Writes one probe value into a row; returns the game's value before it.
+local function Apply(row, w)
+    local before, beforeKind
+    if w.field == "slot" then
+        local d = row.detailData[w.slot]
+        before, beforeKind = G.Int(d.params[1]), G.Int(d.parameterType)
+        if w.kind and beforeKind ~= w.kind then d.parameterType = w.kind end
+        if before ~= w.value then d.params[1] = w.value end
+    else
+        before = G.Int(row[w.field])
+        if before ~= w.value then row[w.field] = w.value end
+    end
+    return before, beforeKind
+end
+
+-- Records and writes a probe value. Returns the rows written.
+function M.Set(w)
+    local written = 0
+    for _, dt in ipairs(Tables()) do
+        EachRow(dt, w.vision, w.level, nil, function(name, row)
+            local ok, before, beforeKind = pcall(Apply, row, w)
+            if not ok then
+                log("write failed: " .. tostring(before))
+                return
+            end
+            if not w.row then w.row, w.orig, w.origKind = name, before, beforeKind end
+            written = written + 1
+            log("now " .. M.RowText(row))
+        end)
+    end
+    if w.row then table.insert(M.writes, w) end
+    return written
+end
+
+-- Puts back every row the probe wrote, last write first. Returns the values put back.
+function M.Reset()
+    local back = 0
+    for i = #M.writes, 1, -1 do
+        local w = M.writes[i]
+        local undo = { field = w.field, slot = w.slot, value = w.orig, kind = w.origKind }
+        for _, dt in ipairs(Tables()) do
+            EachRow(dt, nil, nil, w.row, function(_, row)
+                if pcall(Apply, row, undo) then back = back + 1 end
+            end)
+        end
+    end
+    M.writes = {}
+    return back
+end
+
+-- Each tick: the probe's values again after the game loads the table again (a new address), or
+-- every HOLD_TICKS calls.
+function M.Tick()
+    if not G or #M.writes == 0 then return 0 end
+    calls = calls + 1
+    local tables = Tables()
+    local key = {}
+    for i, dt in ipairs(tables) do
+        local ok, addr = pcall(function() return dt:GetAddress() end)
+        key[i] = ok and tostring(addr) or "?"
+    end
+    key = table.concat(key, ",")
+    if key == lastKey and calls % M.HOLD_TICKS ~= 0 then return 0 end
+    if key ~= lastKey and lastKey ~= nil then log("table loaded again: writing the probe's values again") end
+    lastKey = key
+    local written = 0
+    for _, w in ipairs(M.writes) do
+        for _, dt in ipairs(tables) do
+            EachRow(dt, nil, nil, w.row, function(_, row)
+                if pcall(Apply, row, w) then written = written + 1 end
+            end)
+        end
+    end
+    return written
+end
+
+-- `ffrap_awake` (round 197 probe). Returns the line for the screen.
+--   ffrap_awake [vision]                                 the save's Visions and the rows to the log
+--   ffrap_awake mastery|level <vision> <level> <value>   a row's masteryPoint or Level
+--   ffrap_awake skill <vision> <level> <slot> <skill> [active|passive|none]   one slot's skill
+--   ffrap_awake point <vision> <n>                       the save's awakeningPoint for a Vision
+--   ffrap_awake reset                                    the game's rows back
+function M.Command(p)
+    local what = p[1]
+    local n = {}
+    for i = 2, 6 do n[i] = tonumber(p[i]) end
+    if (what == "mastery" or what == "level") and n[2] and n[3] and n[4] then
+        local w = { vision = n[2], level = n[3], field = what == "mastery" and "masteryPoint" or "Level", value = n[4] }
+        local rows = M.Set(w)
+        return string.format("awakening: %s of %d level %d = %d: %d rows", w.field, n[2], n[3], n[4], rows)
+    elseif what == "skill" and n[2] and n[3] and n[4] and n[5] then
+        local kind = p[6] and M.KIND_OF[p[6]] or nil
+        if p[6] and not kind then return "awakening: kind is active, passive or none" end
+        local w = { vision = n[2], level = n[3], field = "slot", slot = n[4], value = n[5], kind = kind }
+        local rows = M.Set(w)
+        return string.format("awakening: %d level %d slot %d = %d: %d rows", n[2], n[3], n[4], n[5], rows)
+    elseif what == "point" and n[2] and n[3] then
+        local sd = G.SaveData()
+        local done = false
+        pcall(function()
+            local list = sd.visionList
+            for i = 1, #list do
+                if G.Int(list[i].ID) == n[2] then
+                    list[i].awakeningPoint = n[3]
+                    done = G.Int(list[i].awakeningPoint) == n[3]
+                end
+            end
+        end)
+        return string.format("awakening: %d awakeningPoint = %d: %s", n[2], n[3], done and "done" or "not owned")
+    elseif what == "reset" then
+        return "awakening: " .. M.Reset() .. " values put back"
+    elseif what ~= nil and not tonumber(what) then
+        return "Usage: ffrap_awake [vision] | mastery|level <vision> <level> <value> | skill <vision> <level> <slot> <skill> [active|passive|none] | point <vision> <n> | reset"
+    end
+    local only = tonumber(what)
+    local owned, worn = M.SaveState()
+    if owned then
+        local list = {}
+        for id, point in pairs(owned) do list[#list + 1] = id .. "=" .. tostring(point) end
+        table.sort(list)
+        log("owned (awakeningPoint): " .. table.concat(list, ", "))
+        local members = {}
+        for _, unit in ipairs(M.MEMBERS) do
+            if worn[unit] then members[#members + 1] = unit .. ":" .. tostring(worn[unit]) end
+        end
+        log("equipped: " .. table.concat(members, ", "))
+    else
+        log("no save loaded")
+    end
+    local rows = 0
+    local tables = Tables()
+    if tables[1] then
+        tables[1]:ForEachRow(function(_, row)
+            local id = G.Int(row.ID)
+            if only and id == only or not only and owned and owned[id] then
+                log(M.RowText(row))
+                rows = rows + 1
+            end
+        end)
+    end
+    log(#tables .. " tables, " .. #M.writes .. " probe writes held")
+    return "awakening: " .. rows .. " rows to the log"
+end
+
+return M

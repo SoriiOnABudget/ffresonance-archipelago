@@ -3239,6 +3239,7 @@ local function UnitEntry(sd, unitId)
     end)
     return found
 end
+G.UnitEntry = UnitEntry   -- awakening.lua
 
 -- Writes one field and reads it back. Returns true when the value read back is `want`.
 local function Put(target, field, want)

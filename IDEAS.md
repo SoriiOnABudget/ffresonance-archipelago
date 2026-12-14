@@ -225,6 +225,21 @@ Per-character synchro (the "Clive, Lasswell, MRP 2" layer). Each `visionList` en
 
 Step 1 needs none of the Vision answers and can ship alone.
 
+**Vision awakening, decided with the user (2026-12-14), before step 3:**
+- Each Vision's awakenings 1 to 3 are locations, 78 in all ("Amelia Awakening 2"). The check is sent when the Vision's `awakeningPoint` goes up in the save, which the moogle does when the player spends the Magicite.
+- The items are progressive per Vision by default ("Progressive Amelia Awakening"), since awakenings come in order. One item per level is the other choice.
+- `shuffle_vision_awakening`: off (the default), vanilla or chaos.
+- Vanilla: each Vision keeps its level 0 kit (its unawakened skills), and levels 1 to 3 come from the items.
+- Chaos is all chaos (the user): the level 0 kits are dealt too, so a Vision may start with skills from another. `early_healing_vision` must then look at the dealt level 0 heals.
+- The plan, in rounds: the probe (197), vanilla (198), chaos (199), then synchro Master Skills.
+
+**Counts (2026-12-14, `data/game/vision_awakening.tsv`):** 505 skills over the 26 Visions' 104 rows (318 active, 187 passive), 145 of them at level 0. A row has 8 slots and uses at most 7. A Vision has 16 to 22 skills over its four rows. Every shipped row's `masteryPoint` equals its `Level`. Some passives belong to a Vision's weapon (Amelia's Dual Guns), which chaos must look at. A Vision's `finishBlowSkill` (`DT_VisionItemData`) is not in these rows and stays.
+
+**Round 197 (mod build 36beef41, apworld build 3f837b4a): the probe, off unless typed.**
+- `gen_from_dump.vision_awakening` writes `data/game/vision_awakening.tsv` (Vision, level, masteryPoint, slot, active or passive, skill, name).
+- `FFRArchipelago/Scripts/awakening.lua` holds Vision awakening, out of `main.lua` and `game.lua`. For now it is `ffrap_awake` only: it lists the save's Visions with their `awakeningPoint`, each member's `equipVisionId` and the rows. It also writes a row's `masteryPoint` or `Level`, one slot's skill (and its kind), or a Vision's `awakeningPoint`. Each write is one field in place and keeps the game's value; `reset` puts them back, and a reloaded table gets them again.
+- What the probe must answer: whether a row's skills follow its `masteryPoint`, so an item can switch a level on (0) or off (4) with one integer; whether the moogle's screen still works with the rows changed; and whether a skill written into a slot works in battle, from another Vision or from a party member, and a passive into an empty slot.
+
 ## 30. Libra options
 
 **Idea(s):** Users have expressed interest in a "Librasanity" option, which basically means there's a check in the multiworld for scanning each enemy. This would introduce a bunch of extra locations, which would need lots of filler to be populated (gil, consumables, magicite, etc.). To help this out, I would want to introduce some supporting stuff:
