@@ -62,6 +62,7 @@ Small items to pick up when a round has room:
 - Archipelago page layout: headings and framed rows (38). Nice, not needed.
 - The two missing gifts, `1407` and `1409` (43).
 - Dragon's Maw's lag, seen by one tester (55).
+- No battles on a Dirnado start until a save and load (72). A known issue for now; fix it after the 1.1 feature work.
 - A longer play on UE4SS v4, for other reads that hand back an object (61).
 - Test the Nexus "Change field Leader" mod, Party Members Only version, with ours, and list it in the README if it works (50, way 1). Its permissions do not let us take its code.
 - Remove the old autosave prologue-skip fallback once the direct open start (`ffrap_newstart`, v0.32.0) has full playtest mileage (52).

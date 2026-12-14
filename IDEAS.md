@@ -250,6 +250,8 @@ Along the same lines, I would also want an option for players to start with all 
 
 **Round 186 results and round 187 (mod build 49cb9d82): the hp mode on the enemy's turn.** With the swap, an Elemental cast Knockdown on its own turn and the damage stayed (about 20% each, still there a minute later); Missile swapped the same way. Round 187 builds the hp mode on it: the strike writes Knockdown's row and arms the swap, and the hit lands on the next enemy's turn. Until then the battle is still the player's (Retry kept, a wipe of their own is sent). A battle that ends, or a Retry, before any enemy acts passes the DeathLink on to the next battle. The lease disarms the swap with the row. Death and doom stay on `ActivateSkill`, as their effects stay. Dirnado: an Olderion start gets battles at once, so the missing battles are a Dirnado start's alone; its encounter table has no conditions.
 
+**Round 187 results and round 188 (mod build d29bddc0): hp_loss works, and the skill says DeathLink.** Every hp check passed in round 187: the loss stays, a Retry or a won battle before an enemy acts passes it on, a wiping hit ends the battle with no Retry and nothing sent, and the next battle's enemies have their own skills. Once the second enemy cast it, not the first: a held DeathLink arms about 2 s into the battle, so an enemy acting before then goes first. Round 188 (the user): the battle's skill banner (`WBP_Btl_SkillMsg`) reads "DeathLink: <name>" for the DeathLink's skill in all three modes. A post hook on its Blueprint `SetMsgData` rewrites its `Text` when it matches the skill's name, read from `ST_SkillName` (`SkillName<id>`) through `KismetTextLibrary.TextFromStringTable`, once per strike. The Dirnado start moved to idea 72.
+
 **The probe (built in round 172, mod 1.1.0 build f386c208, tested in round 172; `ffrap_dlprobe`, each step logged before it runs):** the `CPP_BFL_Unit` signatures; set one member's field HP, then all; open the menu; walk into a battle; play the copied game over row on the field. In a battle: whether `SetPlayableUnitHitPoint` or the save row reaches the battle unit, and whether a debug call does anything, as a way around the memory scan.
 
 ## 45. Quest second rewards, and stat bonuses as items
@@ -388,3 +390,13 @@ Along the same lines, I would also want an option for players to start with all 
 **Idea (the user, 2026-12-11):** as with skills (idea 28), a yaml option for gear: fully shuffled (today), or progressive, so a first chest cannot hold end-game gear. Progressive gear would come in tiers per slot or weapon type, each copy giving the next tier.
 
 **To find out:** how to group the gear into lines (weapon types, armor slots) and order each line (`data/game/` item stats), what to do with unique gear outside any line (Ribbons, quest rewards, Chamber of Arms awakenings), and how the boss tiers' gear needs change when gear comes in order. Logic would need the Airship and whatever brings the radar counter to 23. Check that the ship still shows on a seed's save when the counter is reached through received radar items, and that the stand-in sale does not hold the radar quest back.
+
+## 72. No battles on a Dirnado start until the map loads again
+
+**Found (the user, rounds 182 to 187):** on a new game that starts at Dirnado, no random battles come on the world map, on foot or on a chocobo. A map change (into Dirnado and back) or saving and loading the save fixes it. Olderion starts get battles at once.
+
+**Known:** the encounter boxes holding the player (3101, 3102), the region (4000), the walker's threshold and ratio, and the arrival data read the same before and after the fix. Boxes 3101 and 3102 and their table (`DT_04Dir_Wld_01_Encount`, no conditions) look like Olderion's. After a map change the map lists 28 encounter boxes and 0 rate boxes in place of 124 and 2. The mod moves the player from the new game's spot (17214, 20957, region 1000) to Dirnado (13190, 3210) with `K2_SetActorLocation`, as it does for Olderion.
+
+**Decided (the user, 2026-12-14):** a known issue for now, with the workaround (save, then load). Fix it after the 1.1 feature work.
+
+**To find out:** what a map load resets that a teleport within the world map does not, and why only Dirnado needs it. One fix to try: reload the map once after a Dirnado start, as a save and load does.

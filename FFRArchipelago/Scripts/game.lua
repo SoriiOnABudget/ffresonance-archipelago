@@ -1727,8 +1727,9 @@ function G.DeathLinkSkillBack()
 end
 
 -- Step 1: the first living enemy casts the mode's skill (G.DL_STRIKES) on the party; for hp,
--- Knockdown at `pct` percent. Returns true and the caster's name, or false and why.
-function G.DeathLinkStrike(mode, pct)
+-- Knockdown at `pct` percent. `say` gets the skill banner's lines. Returns true and the caster's
+-- name, or false and why.
+function G.DeathLinkStrike(mode, pct, say)
     local strike = G.DL_STRIKES[mode]
     if not strike then return false, "no mode " .. tostring(mode) end
     local party, enemies = G.BattleSides()
@@ -1745,6 +1746,8 @@ function G.DeathLinkStrike(mode, pct)
     for _, m in ipairs(party) do
         if not m.dead then targets[#targets + 1] = m.unit end
     end
+    local noLabel = G.SkillLabelArm(strike.skill, say)
+    if noLabel and say then say("no DeathLink label: " .. noLabel) end
     if mode == "hp" then
         local why = WriteStrikeRow(strike.skill, pct)
         if why then return false, "Knockdown's row: " .. why end
@@ -1979,6 +1982,7 @@ function G.DeathLinkLeaseTick()
     lines[#lines + 1] = G.RetryLock(false)
     lines[#lines + 1] = G.DeathLinkSkillBack()
     lines[#lines + 1] = G.SkillSwapDisarm()
+    G.SkillLabelDisarm()
     if #lines == 0 then return nil end
     return table.concat(lines, "; ")
 end
@@ -10994,6 +10998,70 @@ function G.DLProbeWatchDecide(on, say)
     end)
     w.hooked = ok
     return ok and "decide watch on" or ("could not hook: " .. tostring(err))
+end
+
+-- Round 188 (the user): a DeathLink's skill shows as "DeathLink: <name>" in the battle's skill
+-- banner. The banner, WBP_Btl_SkillMsg, writes its Text in its Blueprint SetMsgData from the message
+-- it is given, and a hook on a Blueprint function runs after the body, so the hook rewrites the Text
+-- before it is drawn. Skill names live in ST_SkillName as SkillName<id>; the name is read from it in
+-- the game's language, and the first banner with that name after a strike gets the prefix.
+P.skillLabel = {
+    HOOK = "/Game/UI/Battle/SkillMessage/WBP_Btl_SkillMsg.WBP_Btl_SkillMsg_C:SetMsgData",
+    TABLE = "/Game/Datatable/Strings/ST_Skill/ST_SkillName.ST_SkillName",
+    PREFIX = "DeathLink: ",
+    hooked = false, id = nil, name = nil, say = function() end,
+}
+
+-- The skill's name in the game's language, or nil.
+function G.SkillName(id)
+    local name
+    pcall(function()
+        local ktl = Find("/Script/Engine.Default__KismetTextLibrary")
+        name = ktl:TextFromStringTable(FName(P.skillLabel.TABLE), "SkillName" .. id):ToString()
+    end)
+    if type(name) ~= "string" or name == "" or name:find("MISSING", 1, true) then return nil end
+    return name
+end
+
+-- The banner's text, rewritten when it is the armed skill's name. Returns the new text, or nil.
+function G.SkillLabelFor(text)
+    local L = P.skillLabel
+    if not (L.id and L.name and text == L.name) then return nil end
+    L.id = nil
+    return L.PREFIX .. text
+end
+
+-- Registers the banner hook once its class is loaded (it loads with the battle UI). Returns true
+-- once registered.
+function G.SkillLabelHook()
+    local L = P.skillLabel
+    if L.hooked then return true end
+    if not Find(L.HOOK:match("^(.-):")) then return false end
+    L.hooked = pcall(RegisterHook, L.HOOK, function(self)
+        if not L.id then return end
+        local tb, text
+        pcall(function() tb = self:get().Text end)
+        if not (tb and Alive(tb)) then return end
+        pcall(function() text = tb:GetText():ToString() end)
+        local label = G.SkillLabelFor(text)
+        if label and pcall(function() tb:SetText(FText(label)) end) then L.say("banner: " .. label) end
+    end)
+    return L.hooked
+end
+
+-- Arms the prefix for skill `id`'s next banner. Returns nil, or why it is not armed.
+function G.SkillLabelArm(id, say)
+    local L = P.skillLabel
+    L.say = say or L.say
+    local name = G.SkillName(id)
+    if not name then return "no name for skill " .. id end
+    if not G.SkillLabelHook() then return "the banner's class is not loaded" end
+    L.id, L.name = id, name
+    return nil
+end
+
+function G.SkillLabelDisarm()
+    P.skillLabel.id = nil
 end
 
 -- Round 186. Damage from a skill the mod casts with ActivateSkill comes back (round 184): it skips

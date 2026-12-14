@@ -734,4 +734,49 @@ assert L.eval(f'callHook("{set_skill}", "BP_BtlUnitAI_007Thief_C", {THIEF_STEAL}
 assert any("swap: BP_BtlUnitAI_007Thief_C's skill" in t for t in L.eval("swapLog").values())
 print("ok  swap: the next enemy's own skill and its targets become the swapped skill, once")
 
+# Round 188: the first banner with the DeathLink skill's name after a strike reads "DeathLink: <name>",
+# with the name from ST_SkillName in the game's language; once per strike, and none after the lease
+BANNER = "/Game/UI/Battle/SkillMessage/WBP_Btl_SkillMsg.WBP_Btl_SkillMsg_C:SetMsgData"
+EXECUTION_NAME = "Execution"
+L.execute("""
+local oldFind = StaticFindObject
+bannerLoaded, labelLog = false, {}
+local ktl = live({}, "/Script/Engine.Default__KismetTextLibrary")
+function ktl:TextFromStringTable(tableId, key)
+  assert(tableId:ToString() == "/Game/Datatable/Strings/ST_Skill/ST_SkillName.ST_SkillName")
+  local names = { SkillName571040 = "Knockdown", SkillName503140 = "Execution" }
+  return fname(names[key] or "<MISSING STRING TABLE ENTRY>")
+end
+function StaticFindObject(p)
+  if p == "/Script/Engine.Default__KismetTextLibrary" then return ktl end
+  if p == "/Game/UI/Battle/SkillMessage/WBP_Btl_SkillMsg.WBP_Btl_SkillMsg_C" and bannerLoaded then return live({}, p) end
+  return oldFind(p)
+end
+function FText(s) return fname(s) end
+function labelSay(t) labelLog[#labelLog + 1] = t end
+function banner(text)
+  local shown = text
+  local tb = live({}, "/Battle/BannerText")
+  function tb:GetText() return fname(shown) end
+  function tb:SetText(x) shown = x:ToString() end
+  hooks["BANNER"]({ get = function() return { Text = tb } end })
+  return shown
+end
+""".replace("BANNER", BANNER))
+assert L.eval(f"G.SkillLabelArm({KNOCKDOWN}, labelSay)") == "the banner's class is not loaded"
+L.execute("bannerLoaded = true")
+assert L.eval("G.SkillLabelArm(999, labelSay)") == "no name for skill 999"
+assert L.eval(f"G.SkillLabelArm({KNOCKDOWN}, labelSay)") is None
+assert L.eval('banner("Fire")') == "Fire", "another skill's banner is left alone"
+assert L.eval('banner("Knockdown")') == "DeathLink: Knockdown"
+assert L.eval('banner("Knockdown")') == "Knockdown", "one banner per strike"
+assert list(L.eval("labelLog").values()) == ["banner: DeathLink: Knockdown"]
+L.execute("casts = {}")
+L.execute("onField = false")
+assert L.eval('G.DeathLinkStrike("death", 0, labelSay)') == (True, "Goblin")
+assert L.eval(f'banner("{EXECUTION_NAME}")') == f"DeathLink: {EXECUTION_NAME}", "the strike arms the banner"
+L.eval('G.DeathLinkStrike("death", 0, labelSay)')
+L.eval("G.DeathLinkLeaseTick()")
+assert L.eval(f'banner("{EXECUTION_NAME}")') == EXECUTION_NAME, "disarmed when the lease ends"
+print("ok  banner: a DeathLink's skill reads DeathLink: <name> once per strike")
 print("game.lua battle side: ok")

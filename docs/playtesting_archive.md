@@ -2800,6 +2800,22 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 
 **Results (the user, 2026-12-11, mod 0d3c9a47):** passed. Talking to the receptionist, the menu's first battle shows the Archipelago item from the first frame, and every battle after it too. Nothing is left open for v0.34.0.
 
+## Round 187 (the user, 2026-12-14: hp_loss on the enemy's own turn, idea 41; a Dirnado start's battles, idea 72; built: mod 1.1.0 build 49cb9d82, apworld unchanged, c422c9ff)
+
+**Built:** the hp mode writes Knockdown's row and arms the swap; the hit lands on the next enemy's own turn. A battle that ends, or a Retry, before any enemy acts passes the DeathLink on.
+
+**Results (the user, 2026-12-14; the log was not kept):**
+- Build 49cb9d82.
+- `ffrap_deathlink test` in a battle at full HP: the next enemy cast Knockdown, and the loss stayed for the rest of the battle.
+- A Retry before any enemy acted worked, and the DeathLink waited for the next battle.
+- `ffrap_deathlink test` on the field: the next battle's second enemy cast Knockdown, not the first. It worked as expected when it came. Not seen again. The likely cause: a held DeathLink arms about 2 s into a battle (`START_TICKS`), so an enemy that acts in those first seconds goes before it. That is as designed.
+- A battle won before any enemy acted passed it on to the next battle, and that battle's enemy cast it.
+- A Knockdown that knocked out the whole party ended the battle with Retry greyed out, and nothing was sent.
+- The next battle had its normal enemy skills.
+- **Dirnado start:** saving and loading the save, without moving, made battles come. Any reload of the map fixes it.
+
+**What it means:** hp_loss works. The user asked that a DeathLink's skill read "DeathLink: <name>" in battle (round 188). The Dirnado start is a known issue with a workaround (save and load), to fix after the feature work (idea 72).
+
 ## Round 186 (the user, 2026-12-14: Knockdown on the enemy's own turn, idea 41; built: mod 1.1.0 build 530f407b, apworld unchanged, c422c9ff)
 
 **Built:** `ffrap_dlprobe swap <skill>` pre-hooks `CPP_BtlUnitAI.SetSkill` and `SetTargetRandom` and rewrites the skill id once, on the next enemy's turn, so the battle runs the skill as that enemy's own action.
