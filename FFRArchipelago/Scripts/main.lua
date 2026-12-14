@@ -217,10 +217,11 @@ local state = {
 -- Round 120: every step run once in STATUS_EVERY came on the same tick (26 to 30 ms on the laptop,
 -- every 5 s). Each has its own tick of the ten now; settings and the chest blanking take odd ticks,
 -- away from the locks and the loot scan.
-state.STATUS_AT = { scale = 0, status = 2, level = 4, settings = 5, blank = 7, skills = 9 }
+state.STATUS_AT = { scale = 0, status = 2, music = 3, level = 4, settings = 5, blank = 7, skills = 9 }
 -- Round 128 (IDEAS.md idea 11): which Archipelago game each save slot holds, for the slot cards.
 state.cards = require("cards")
 state.deathlink = require("deathlink")   -- DeathLink
+state.music = require("music")           -- the music shuffle (idea 9)
 state.cardsOn = true   -- ffrap_cards off leaves the cards as the game draws them
 
 -- Round 77: a crash about a second after a map change, in a game-thread Lua loop (FName::ToString
@@ -568,6 +569,7 @@ local function newSession(key)
     seedCfg.startGil = nil
     game.blankRadarParts, game.blankAdamantite = false, false
     state.deathlink.reset()
+    state.music.reset()
     if save.apObj ~= nil and save.apObj == save.obj and save.autoDone then save.reskip = true end
     save.obj = nil     -- judge the loaded save again for this session
     saveState()
@@ -654,6 +656,8 @@ local function readInbox(initial)
             end
         elseif f[1] == "cfg" and state.deathlink.config(f[2], f[3] or "") then
             -- DeathLink's switch (cfg deathlink); deathlink.lua keeps it.
+        elseif f[1] == "cfg" and state.music.config(f[2], f[3] or "") then
+            -- The music shuffle's seed (cfg music); music.lua keeps it.
         elseif f[1] == "sync" then
             if not initial then state.syncPending = true end
         elseif f[1] == "bind" then
@@ -2728,6 +2732,10 @@ local function tick()
             -- DeathLink, with the seed's save only.
             state.mark("deathlink")
             if sessionSave() then pcall(state.deathlink.tick) end
+            -- Round 189 (idea 9): the music shuffle, written with the seed's save only and put back
+            -- for any other.
+            state.mark("music")
+            if state.ticks % STATUS_EVERY == state.STATUS_AT.music then pcall(state.music.Tick, sessionSave() and true or false) end
             state.mark("settings")
             if state.ticks % STATUS_EVERY == state.STATUS_AT.settings then pcall(settingsTick) end
             -- Round 117: one tick in two carried every slow step (25 to 40 ms on the user's desktop,
@@ -5379,6 +5387,8 @@ state.deathlink.setup({
     defend = function() return game.DeathLinkDefend(function(step) log("deathlink: " .. step) end) end,
     lease = function(grey) return game.DeathLinkLease(grey) end,
 })
+-- The music shuffle (music.lua, idea 9): game.lua's tables and the log.
+state.music.setup({ G = game, log = log })
 loadState()
 state.cards.load(MOD_DIR .. "ap_saves.txt")
 loadSeen()

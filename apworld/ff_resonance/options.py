@@ -398,6 +398,16 @@ class DeathLinkHpLoss(Range):
     default = 30
 
 
+class MusicShuffle(Toggle):
+    """
+    Shuffles the game's music. Each track is swapped for another one, the same one wherever it
+    plays: map music among map music, and battle music among battle music. The seed picks the
+    swaps. A map's new music starts the next time you enter it. Only your Archipelago save is
+    changed; your own saves keep the game's music.
+    """
+    display_name = "Music Shuffle"
+
+
 @dataclass
 class FFResonanceOptions(PerGameCommonOptions):
     goal: Goal
@@ -442,6 +452,7 @@ class FFResonanceOptions(PerGameCommonOptions):
     death_link: FFRDeathLink
     death_link_mode: DeathLinkMode
     death_link_hp_loss: DeathLinkHpLoss
+    music_shuffle: MusicShuffle
 
 
 option_groups = [
@@ -455,4 +466,5 @@ option_groups = [
     OptionGroup("Sanities", [Shopsanity, ShopPriceMin, ShopPriceMax, RestockShop]),
     OptionGroup("Items", [ShufflePartyMembers, ShuffleVisions, ShuffleKeyItems, ShuffleSummons, ExtraMagicite, EarlyHealingVision]),
     OptionGroup("Death Link", [FFRDeathLink, DeathLinkMode, DeathLinkHpLoss]),
+    OptionGroup("Cosmetics", [MusicShuffle]),
 ]

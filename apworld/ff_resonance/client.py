@@ -421,6 +421,9 @@ class FFResonanceContext(BaseContext):
             wanted.append(("cfg", "startgil", int(slot_data["starting_gil"])))
         if slot_data.get("starting_continent"):
             wanted.append(("cfg", "continent", str(slot_data["starting_continent"]).lower()))
+        # Round 189 (idea 9): the music shuffle's seed. Nothing is written for a seed without it.
+        if slot_data.get("music_shuffle") and int(slot_data.get("music_seed", 0)):
+            wanted.append(("cfg", "music", int(slot_data["music_seed"])))
         party = slot_data.get("starting_party") or []
         if party:
             wanted.append(("cfg", "party", ",".join(str(unit) for unit in party)))

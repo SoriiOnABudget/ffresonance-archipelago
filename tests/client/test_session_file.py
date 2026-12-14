@@ -62,6 +62,13 @@ async def main():
     items = [line.split("\t")[1] for line in lines if line.startswith("item\t")]
     assert items == ["0", "1"], "every item again, from index 0: " + str(items)
 
+    assert not any(l.startswith("cfg\tmusic\t") for l in lines), "round 189: no music line without the option"
+    os.remove(in_path)
+    ctx.slot_data = {"open_world": True, "music_shuffle": True, "music_seed": 4242}
+    ctx.start_session()
+    ctx.write_config(ctx.slot_data)
+    assert "cfg\tmusic\t4242" in open(in_path, encoding="utf-8").read().splitlines(), "round 189: the music seed"
+
     # Round 155: espers and shuffle_summons map to cfg espers / cfg esperitems, and no questbosses
     for shuffle_summons in (1, 0):
         os.remove(in_path)

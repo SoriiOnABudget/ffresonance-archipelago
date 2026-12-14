@@ -174,4 +174,8 @@ class FFResonanceWorld(World):
             "starting_continent": self.starting_continent,
             "starting_gil": self.options.starting_gil.value,
             "shop_prices": self.shop_prices,
+            # Round 189 (idea 9): the music shuffle's seed for the mod (cfg music), 0 when off. Rolled
+            # only with the option on, so other seeds roll as before.
+            "music_shuffle": bool(self.options.music_shuffle),
+            "music_seed": self.random.randint(1, 2147483646) if self.options.music_shuffle else 0,
         }

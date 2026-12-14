@@ -44,6 +44,10 @@ The chapter-by-chapter progression (party, vehicles, gates, Visions, Espers) is 
 
 **From a tester (2026-11-26):** with cosmetics or music in the seed, a menu in game to roll them again or change them. The Archipelago page in the main menu (archived ideas 38 and 39) could hold it.
 
+**Round 189 (a contributor, 2026-12-14; mod build 94b12489, apworld build 1c8c5700):** the `music_shuffle` option (off by default, group Cosmetics). The world rolls a seed into slot data (`music_seed`), the client writes `cfg music <seed>`, and `music.lua` remaps each track to another track of its own pool, the same one wherever it plays: map music among map music (`DT_MapData`, row struct `MAP_DATA`), battle music among battle music (`DT_BattleGroup`). Rows with no music are left alone. It writes the seed's save only, checks the tables again every 10 ticks (the game reloads them), and puts the shipped values back for any other save.
+- The field names are still a guess. No usmap or dump was at hand, so the mod finds them itself: any number, name or text field (one struct deep) whose name holds bgm, music, sound, song, track or cue. It logs what it finds once per game start (`music: probe:` lines): the first two rows of each table, every loaded data table with such a field, and the classes, functions and fields named for bgm or music.
+- If the music is not in these tables (a soft reference to a sound asset, say), the probe's names show where a hook on the play call could go instead.
+
 ## 10. Conflicts with other mods
 
 **Idea:** know where this mod can clash with others, say so to the player, and avoid the clashes we can.

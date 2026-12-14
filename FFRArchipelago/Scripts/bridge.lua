@@ -36,6 +36,7 @@
 --     cfg goal <kind> <shards> <shards needed>    the goal (final_boss | tablet_shards), for the Archipelago page
 --     cfg checks <done> <total>                   the slot's locations checked, for the Archipelago page
 --     cfg deathlink <0|1>                         DeathLink on or off (the last line counts)
+--     cfg music <seed>                            the music shuffle's seed (music.lua, round 189); none or 0: off
 --     scout <base64>                              what a location holds: key, item, player, flags, own
 --
 --   ap_alive.txt  client -> game, rewritten every few seconds while the client is connected to its slot
@@ -62,7 +63,7 @@ local B = {}
 -- Round 74: the mod's version changes once per release, so its build (an FNV-1a hash of its
 -- scripts) tells test installs apart. Carriage returns are skipped: a CRLF and an LF copy match.
 -- tests/mod/test_main.py checks it against a Python copy of the same hash.
-B.SCRIPTS = { "main.lua", "game.lua", "bridge.lua", "field_items.lua", "quests.lua", "gifts.lua", "cards.lua", "shops.lua", "deathlink.lua" }
+B.SCRIPTS = { "main.lua", "game.lua", "bridge.lua", "field_items.lua", "quests.lua", "gifts.lua", "cards.lua", "shops.lua", "deathlink.lua", "music.lua" }
 
 function B.build(dir)
     if B.buildId then return B.buildId end
