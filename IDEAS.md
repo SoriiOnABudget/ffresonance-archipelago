@@ -231,7 +231,7 @@ Step 1 needs none of the Vision answers and can ship alone.
 - `shuffle_vision_awakening`: off (the default), vanilla or chaos.
 - Vanilla: each Vision keeps its level 0 kit (its unawakened skills), and levels 1 to 3 come from the items.
 - Chaos is all chaos (the user): the level 0 kits are dealt too, so a Vision may start with skills from another. `early_healing_vision` must then look at the dealt level 0 heals.
-- The plan, in rounds: the probe (197), vanilla (198), chaos (199), then synchro Master Skills.
+- The plan, in rounds: the probe (197), vanilla (198, fixed in 199), chaos (200), mixed chaos, then synchro Master Skills.
 
 **Counts (2026-12-14, `data/game/vision_awakening.tsv`):** 505 skills over the 26 Visions' 104 rows (318 active, 187 passive), 145 of them at level 0. A row has 8 slots and uses at most 7. A Vision has 16 to 22 skills over its four rows. Every shipped row's `masteryPoint` equals its `Level`. Some passives belong to a Vision's weapon (Amelia's Dual Guns), which chaos must look at. A Vision's `finishBlowSkill` (`DT_VisionItemData`) is not in these rows and stays.
 
@@ -250,7 +250,10 @@ Step 1 needs none of the Vision answers and can ship alone.
 - 78 locations, "Amelia Awakening 1" to 3 (`awaken:<vision>:<level>`), only for the Visions the seed gives: all 26 with visions shuffled, else 18 to 25 (Sephiroth never). The check is the save's `awakeningPoint` reaching the level (`awakening.Reached`).
 - Items: "Progressive Amelia Awakening" (AP id 970,000,000 + vision * 10) or "Amelia: Awakening 2" (+ level). Progression when the level's rows hold a capability the boss logic counts.
 - Logic: an awakening needs its Vision and one Magicite of each tier up to it. The moogle takes the Magicite, so the Vision k-th in a per-seed order (`awakening_order`, in slot data for the tracker) needs k of each tier. The pool gets enough Magicite for every Vision, in place of filler. Boss logic counts a Vision's awakened skills from the items, not from Magicite.
-- Mod: `cfg awaken`, item kind `awaken` (vision * 10 + level, 0 for progressive). `awakening.Gate` writes `masteryPoint` 0 for a held level and 4 for the rest each second on the seed's save, and puts the game's values back once for any other save.
+- Mod: `cfg awaken`, item kind `awaken` (vision * 10 + level, 0 for progressive). `awakening.Gate` wrote `masteryPoint` 0 for a held level and 4 for the rest.
+- Round 198 in game: one Shard took Firion from no stars to three, with all three checks and skills. The moogle raises `awakeningPoint` to the next row's `masteryPoint`, so the 4 let it jump past every row.
+
+**Round 199 (mod build 4ff7a165, apworld build b71be65c): the game's stars.** Decided with the user: the check needs the stars (Magicite at the moogle), and an awakening's skills need its item as well. `masteryPoint` stays the game's. `awakening.Gate` clears the slots (parameterType None) of each awakening row whose item has not arrived and puts the game's slots back once it has; it keeps each row's game slots as first read. Boss logic counts a Vision's awakening from the item and the Magicite (`boss_logic.awakening`) together.
 
 - Decided with the user (2026-12-14): one switch, `mixed_skill_chaos`, on top of the two shuffles. It deals party and Vision skills from one pool and turns both shuffles on in chaos mode, whatever they say, so one setting is enough.
 

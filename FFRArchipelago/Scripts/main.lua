@@ -3916,10 +3916,10 @@ state.heldAwakenings = function(limit)
     end
     return held
 end
--- Switches on the awakenings received in items 0 .. limit - 1 and off the rest (awakening.Gate).
+-- Gives back the rows of the awakenings received in items 0 .. limit - 1 and clears the rest (awakening.Gate).
 state.gateAwakenings = function(limit)
     if (seedCfg.awaken or 0) < 1 then return "ok", "awakening is not shuffled" end
-    return "ok", state.awakening.Gate(state.heldAwakenings(limit)) .. " rows written"
+    return "ok", state.awakening.Gate(state.heldAwakenings(limit)) .. " slots written"
 end
 -- Round 191 (the user): the battle result's Level Up window shows each skill location's scout
 -- (game.LEVELUP). Sets its cutoff (nil: off, or not the seed's save) and the scouts' labels, and
@@ -4578,15 +4578,15 @@ seedExtrasTick = function()
         end
         if okSummons and #summons > 0 then log("summons: added " .. table.concat(summons, ", ")) end
     end
-    -- Round 198 (idea 28): with Vision awakening shuffled, each awakening's skills are on once its item
-    -- is in, whatever the moogle did, and each awakening the moogle gives sends its check. The game's
-    -- rows come back with any other save.
+    -- Round 198 (idea 28): with Vision awakening shuffled, each awakening the moogle gives sends its
+    -- check. Round 199: a level's skills need its item as well as the stars; the rows of levels not
+    -- received are cleared. The game's rows come back with any other save.
     state.mark("extras: awakening")
     if state.ticks % STATUS_EVERY == state.STATUS_AT.awaken then
         local on = seedSave and (seedCfg.awaken or 0) >= 1
         local okGate, rows = pcall(state.awakening.Gate, on and state.heldAwakenings(state.applied) or nil)
         if not okGate then log("awakening: " .. tostring(rows)) end
-        if okGate and rows > 0 then log("awakening: " .. rows .. " rows written (" .. (on and "the seed's" or "the game's") .. ")") end
+        if okGate and rows > 0 then log("awakening: " .. rows .. " slots written (" .. (on and "the seed's" or "the game's") .. ")") end
         if on and game.OnField() then
             local okKeys, keys = pcall(state.awakening.Reached)
             for _, key in ipairs(okKeys and keys or {}) do

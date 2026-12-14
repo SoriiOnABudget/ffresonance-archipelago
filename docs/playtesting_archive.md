@@ -2800,6 +2800,14 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 
 **Results (the user, 2026-12-11, mod 0d3c9a47):** passed. Talking to the receptionist, the menu's first battle shows the Archipelago item from the first frame, and every battle after it too. Nothing is left open for v0.34.0.
 
+## Round 198 (the user, 2026-12-14: Vision awakening, vanilla, idea 28; built: mod 1.1.3 build 37903158, apworld build 0b746d75)
+
+Stopped at the first awakening. A new seed on UE4SS v4.0.0 with `shuffle_vision_awakening: vanilla`; the log showed both builds and `awakening: 78 rows written (the seed's)`.
+- One Magicite Shard at the moogle took Firion (13101) from no stars to three. All three checks went out in the same second (`awaken:13101:1` to `:3`), and all three levels' skills worked, with no awakening item received.
+- Why: the gate wrote `masteryPoint` 4 to switch a level off. The moogle raises `awakeningPoint` to the next row's `masteryPoint`, not by one, so Firion's went from 0 to 4, past every row. The moogle and the stars read the same field the gate used as a switch.
+
+**Decided with the user:** an awakening's check needs the stars (Magicite turned in at the moogle), as the game gives them. Its skills need its item too: a level whose item has not arrived has its row cleared, and the game grays out the levels above the stars as it always does. A cleared row shows empty, not grayed, which is fine.
+
 ## Round 197 (the user, 2026-12-14: the Vision awakening probe, idea 28; built: mod 1.1.3 build 36beef41, apworld build 3f837b4a)
 
 All passed, ticked on the checklist. A new seed on UE4SS v4.0.0, with V Ayaka (13051), worn by Rain, and W Amelia (13017).

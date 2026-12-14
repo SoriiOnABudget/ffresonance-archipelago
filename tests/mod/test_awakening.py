@@ -7,8 +7,8 @@ member's entry has equipVisionId.
 
 A probe write changes one field in place and keeps the game's value; reset puts every value back;
 a table the game loads again gets the probe's values again; the list command logs the save's
-Visions, what each member wears, and the owned Visions' rows. Round 198: the gate switches each
-awakening row on or off by its item, and the reached awakenings are check keys."""
+Visions, what each member wears, and the owned Visions' rows. Round 198: the reached awakenings are
+check keys. Round 199: the gate clears the rows whose item has not arrived."""
 import sys
 from pathlib import Path
 
@@ -28,7 +28,7 @@ function Array(items)
     for i, v in ipairs(items) do a[i] = v end
     return setmetatable(a, { __index = { GetArrayNum = function(self) return #self end } })
 end
-local function Slots(list)
+function Slots(list)
     local out = {}
     for i = 1, 8 do
         local s = list[i]
@@ -157,19 +157,30 @@ command(L, "reset")
 assert L.eval('row("Amelia1").masteryPoint') == 1 and L.eval("M.Tick()") == 0
 print("tick ok")
 
-# ---- round 198, the gate: a held awakening's row on (masteryPoint 0), the others off (4), the
-# unawakened kit untouched; nil puts the game's values back once, and a reloaded table is written again
+# ---- round 199, the gate: a level not held has its row's slots cleared, a held one has the game's
+# slots; masteryPoint stays the game's (the moogle reads it), and round 198's 4 is put back; the
+# unawakened kit is untouched; nil puts the game's slots back once; a reloaded table is cleared again
 L = runtime()
-L.execute('DT.rows[#DT.rows + 1] = { name = "Amelia2", row = { ID = AMELIA, Level = 2, masteryPoint = 2, detailData = Array({}) } }')
+L.execute('DT.rows[#DT.rows + 1] = { name = "Amelia2", row = { ID = AMELIA, Level = 2, masteryPoint = 2, detailData = Slots({ { 2, MP_UP } }) } }')
+L.execute('row("Amelia2").masteryPoint = 4')
 assert L.eval("M.Gate(nil)") == 0, "nothing to put back before the seed's values"
-assert L.eval(f"M.Gate({{ [{AMELIA}] = {{ [2] = true }} }})") == 2
-assert L.eval('row("Amelia1").masteryPoint') == 4 and L.eval('row("Amelia2").masteryPoint') == 0
-assert L.eval('row("Amelia0").masteryPoint') == 0 and L.eval('row("Tronn0").masteryPoint') == 0
+assert L.eval(f"M.Gate({{ [{AMELIA}] = {{ [2] = true }} }})") > 0
+assert tuple(L.eval('slot("Amelia1", 1)'))[0] == 0 and tuple(L.eval('slot("Amelia1", 2)'))[0] == 0, "level 1 not held: cleared"
+assert tuple(L.eval('slot("Amelia2", 1)')) == (2, MP_UP), "level 2 held: the game's slots"
+assert L.eval('row("Amelia1").masteryPoint') == 1 and L.eval('row("Amelia2").masteryPoint') == 2, "the game's thresholds"
+assert tuple(L.eval('slot("Amelia0", 1)')) == (1, FIRE), "the unawakened kit is left alone"
 assert L.eval(f"M.Gate({{ [{AMELIA}] = {{ [2] = true }} }})") == 0, "no write when nothing changed"
+L.eval(f"M.Gate({{ [{AMELIA}] = {{ [1] = true, [2] = true }} }})")
+assert tuple(L.eval('slot("Amelia1", 1)')) == (1, RAPID_FIRE) and tuple(L.eval('slot("Amelia1", 2)')) == (1, FIRA), "its item arrived"
 L.execute("DT = makeTable()")
-assert L.eval("M.Gate({})") == 1 and L.eval('row("Amelia1").masteryPoint') == 4, "the reloaded table gated again"
-assert L.eval("M.Gate(nil)") == 1 and L.eval('row("Amelia1").masteryPoint') == 1, "the game's value back"
+assert L.eval("M.Gate({})") > 0 and tuple(L.eval('slot("Amelia1", 1)'))[0] == 0, "the reloaded table cleared again"
+assert L.eval("M.Gate(nil)") > 0 and tuple(L.eval('slot("Amelia1", 1)')) == (1, RAPID_FIRE), "the game's slots back"
 assert L.eval("M.Gate(nil)") == 0 and not L.eval("M.gated")
+# A row first read with every slot empty (cleared by an earlier load of the mod) is not kept as the game's.
+L = runtime()
+L.execute('for i = 1, 8 do row("Amelia1").detailData[i].parameterType = 0 end')
+L.eval(f"M.Gate({{ [{AMELIA}] = {{ [1] = true }} }})")
+assert L.eval('M.slots["Amelia1"]') is None
 print("gate ok")
 
 # ---- round 198, the checks: each awakening the moogle gave, up to 3

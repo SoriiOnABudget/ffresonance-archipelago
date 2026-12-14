@@ -14,9 +14,11 @@
 -- one field at a time (CLAUDE.md: never a Lua table over an array of structs), are kept with the
 -- game's value, and are written again if the game loads the table again.
 --
--- Round 198 (vanilla, the probe passed): with awakening shuffled, `Gate` writes each awakening row's
--- `masteryPoint`: 0 once its item is in (on, however far the Vision is awakened), 4 until then (off,
--- past the last awakening). `Reached` lists the awakenings the moogle gave, as check keys.
+-- Round 198 (vanilla): `Reached` lists the awakenings the moogle gave, as check keys. Round 199:
+-- with awakening shuffled, `Gate` clears the slots of each awakening row whose item has not arrived
+-- (parameterType None) and puts the game's slots back once it has. `masteryPoint` stays the game's:
+-- the moogle raises `awakeningPoint` to the next row's `masteryPoint`, and round 198's off value (4)
+-- took a Vision from no stars to three with one Shard. So a level's skills need its item and the stars.
 --
 -- main.lua gives the module (setup):
 --   G       game.lua's table: G.TableFamily, G.Int, G.SaveData, G.UnitEntry
@@ -27,7 +29,6 @@ local M = {}
 M.TABLE = "/Game/Datatable/Item/Vision/DT_VisionAwakeningMasteryData.DT_VisionAwakeningMasteryData"
 M.KINDS = { [0] = "-", [1] = "A", [2] = "P", [3] = "C", [4] = "M", [5] = "B" }
 M.KIND_OF = { active = 1, passive = 2, none = 0 }
-M.OFF = 4                     -- a masteryPoint no awakening reaches
 M.HOLD_TICKS = 30             -- calls between writing the probe's values again with no reload seen
 M.MEMBERS = { 1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008 }
 
@@ -36,6 +37,7 @@ local G, hooks = nil, nil
 -- slot =, kind =, value =, orig = (the game's value), origKind = }.
 M.writes = {}
 M.gated = false               -- whether Gate wrote the seed's values, which another save must lose
+M.slots = {}                  -- row name -> the game's slots, { { kind, skill }, ... }, read before Gate clears any
 local calls, lastKey = 0, nil
 
 local function log(text)
@@ -125,23 +127,52 @@ function M.Reached()
     return keys
 end
 
--- Round 198: each awakening row's masteryPoint, from held = { [vision] = { [level] = true } }: 0 for
--- a held level, OFF for the rest. With held nil, the game's values (masteryPoint is Level in every
--- shipped row), once, after the seed's. Every row each call, as the game can load the table again.
--- Returns the rows written.
+-- Round 199: the gate. held = { [vision] = { [level] = true } }: each awakening row (Level 1 to 3)
+-- of a level not held has its slots cleared, and a held one has the game's slots. With held nil,
+-- every row gets the game's slots back, once, after the seed's. masteryPoint is put back to Level
+-- (its value in every shipped row) in case round 198's build wrote it. Every row each call, as the
+-- game can load the table again. Returns the slots and fields written.
+local function GameSlots(name, row)
+    if M.slots[name] then return M.slots[name] end
+    local slots, any = {}, false
+    for i = 1, #row.detailData do
+        local d = row.detailData[i]
+        slots[i] = { G.Int(d.parameterType) or 0, G.Int(d.params[1]) }
+        any = any or slots[i][1] ~= 0
+    end
+    -- A row read with every slot empty was cleared before this was kept (a reloaded mod): wait for
+    -- the game to load the table again rather than keep it empty.
+    if any then M.slots[name] = slots end
+    return M.slots[name]
+end
+
 function M.Gate(held)
     if not G or not held and not M.gated then return 0 end
     local written = 0
     for _, dt in ipairs(Tables()) do
         pcall(function()
-            dt:ForEachRow(function(_, row)
+            dt:ForEachRow(function(name, row)
                 local level = G.Int(row.Level)
                 if level < 1 then return end
-                local want = level
-                if held then want = (held[G.Int(row.ID)] or {})[level] and 0 or M.OFF end
-                if G.Int(row.masteryPoint) ~= want then
-                    row.masteryPoint = want
+                name = NameOf(name)
+                if G.Int(row.masteryPoint) ~= level then
+                    row.masteryPoint = level
                     written = written + 1
+                end
+                local game = GameSlots(name, row)
+                if not game then return end
+                local on = not held or (held[G.Int(row.ID)] or {})[level]
+                for i, slot in ipairs(game) do
+                    local d = row.detailData[i]
+                    local kind = on and slot[1] or 0
+                    if G.Int(d.parameterType) ~= kind then
+                        d.parameterType = kind
+                        written = written + 1
+                    end
+                    if on and slot[1] ~= 0 and G.Int(d.params[1]) ~= slot[2] then
+                        d.params[1] = slot[2]
+                        written = written + 1
+                    end
                 end
             end)
         end)

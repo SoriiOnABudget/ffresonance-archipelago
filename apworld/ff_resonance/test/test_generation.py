@@ -2294,9 +2294,14 @@ class TestVisionAwakening(FFResonanceTestBase, real_defaults=True):
             self.collect(self.world.create_item(MAGICITE_NAMES[0]))
         self.assertTrue(last_one.can_reach(self.multiworld.state))
 
-    def test_an_awakenings_skills_count_only_once_its_item_is_in(self) -> None:
-        self.collect_by_name([ONION_KNIGHT] + MAGICITE_NAMES)
-        self.assertFalse(has_capability(self.world, self.multiworld.state, ONION_KNIGHT_SLOW, MAX_LEVEL))
+    def test_an_awakenings_skills_need_its_item_and_the_magicite(self) -> None:
+        """Round 199: the mod clears a row not received, and the game still asks for the stars."""
+        self.collect_by_name([ONION_KNIGHT])
+        self.collect(self.world.create_item(f"Progressive {ONION_KNIGHT} Awakening"))
+        self.assertFalse(has_capability(self.world, self.multiworld.state, ONION_KNIGHT_SLOW, MAX_LEVEL), "no Magicite")
+        self.remove(self.world.create_item(f"Progressive {ONION_KNIGHT} Awakening"))
+        self.collect_by_name(MAGICITE_NAMES)
+        self.assertFalse(has_capability(self.world, self.multiworld.state, ONION_KNIGHT_SLOW, MAX_LEVEL), "no item")
         self.collect(self.world.create_item(f"Progressive {ONION_KNIGHT} Awakening"))
         self.assertTrue(has_capability(self.world, self.multiworld.state, ONION_KNIGHT_SLOW, MAX_LEVEL))
 
@@ -2317,7 +2322,7 @@ class TestVisionAwakeningOnePerLevel(FFResonanceTestBase, real_defaults=True):
         self.assertNotIn(f"Progressive {ONION_KNIGHT} Awakening", pool)
 
     def test_the_levels_own_item_switches_it_on(self) -> None:
-        self.collect_by_name([ONION_KNIGHT, f"{ONION_KNIGHT}: Awakening 2"])
+        self.collect_by_name([ONION_KNIGHT, f"{ONION_KNIGHT}: Awakening 2"] + MAGICITE_NAMES)
         self.assertFalse(has_capability(self.world, self.multiworld.state, ONION_KNIGHT_SLOW, MAX_LEVEL))
         self.collect_by_name([f"{ONION_KNIGHT}: Awakening 1"])
         self.assertTrue(has_capability(self.world, self.multiworld.state, ONION_KNIGHT_SLOW, MAX_LEVEL))
