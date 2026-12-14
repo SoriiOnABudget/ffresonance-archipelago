@@ -169,7 +169,7 @@ Per-character synchro (the "Clive, Lasswell, MRP 2" layer). Each `visionList` en
 
 **Counts (2026-12-14, from `dump/`):** the 8 level tables hold 127 skills, 15 of them Limit Bursts (`belongCommandList` 10; two per member, one for Lid). With the story's Holy and The Power Within (Enterprise Airstrike is a Limit Burst and stays), 114 skills are shuffled; Archwitch Fina's Witching Hour and End Witching Hour (both level 6) go as one item, which makes 113 locations. Eight are past level 40, so the default cutoff leaves 105. Meteor (220350) is in two tables, Archwitch Fina's (55) and Sakura's (56): one item for each member. The Mechabo skills learned at level 1 (Kick, Escape) are in Lid's table; the quests' rows give the rest.
 
-**Built (round 189, mod build c428e6d4, apworld build ee87a27a): party skills, vanilla.** In testing.
+**Built (round 189, mod build c428e6d4, apworld build ee87a27a): party skills, vanilla.** Passed in round 189 on two seeds (one item per skill, then progressive), but for the battle menu probe.
 - Options: `shuffle_party_skills` (off, vanilla; chaos can be its next value), `party_skill_level_cutoff` (1 to 61, 40), `party_skill_items` (one_per_skill, progressive).
 - Data: `gen_from_dump.party_skills` writes `data/game/party_skills.tsv` (every level, story and Mechabo quest skill, Limit Bursts marked). `gen_apworld_data` makes `PARTY_SKILLS` in `data.py` and `FFRArchipelago/Scripts/skills.lua`.
 - Locations `skill:<unit>:<skill>` ("Rain Level 3: Tackle"), for members who can join. Each needs its member and the continents (and Airship) of the boss tier at its level: to 20 tier A, to 39 B, to 49 C, past that D.
@@ -177,7 +177,20 @@ Per-character synchro (the "Clive, Lasswell, MRP 2" layer). Each `visionList` en
 - Boss logic: with skills shuffled, a capability counts from each skill that gives it once its item is in (a progressive one with as many copies as its place). Limit Bursts and skills past the cutoff count by level as before. Mechamog Scan is its item.
 - `early_healing_vision` picks from the healing Visions (visions shuffled) and the starting members' healing skills (skills shuffled; with progressive items, each member's first, with that many copies).
 - The mod: `G.LevelTableRows` (was `StoryLevelRows`) clears shuffled skills from the level tables and puts them back on a save not linked to the seed. `G.SyncPartySkills` puts received skills on each member and takes the rest off, every status pass and when an item comes. `G.SkillsReached` sends a skill's check once a joined member's level reaches it. `ffrap_skills` is the probe.
-- To find out in round 189: whether a battle works with a member's last command a skill taken off (`btlCmdData`), and whether `-1` slots in the middle of a level row upset the Level Up screen.
+- `-1` slots in the middle of a level row did not upset the Level Up screen (round 189).
+
+**Round 190 (the user's asks after round 189; mod build 607e19a5, apworld build bb272613):**
+- The battle result's Level Up window lists a member's level table (`WBP_Btl_Result_UnitAbilityList` calls `GetUnitLevelUpSkills`). A received skill now goes back in its level row (`G.LevelTableRows(on, cutoff, held)`, `state.heldSkills`), so the list shows it. The game may give it again when the member reaches its level, so `G.SyncPartySkills` brings a skill listed twice down to once. The log names Archwitch Fina, not her table ("Darkfina").
+- Logic: round 189 put levels 1 to 20 in boss tier A, all in sphere 1, so an item needed to go on could sit at level 20. Archipelago's `progression_balancing` works by sphere and cannot tell them apart. Decided (the user): one more continent each ten levels (`SKILL_LEVEL_CONTINENTS`): to 10 the start only, 11 to 20 one more, up to 41 to 49 with four more, past 49 tier D.
+- Location names are the level only, "Rain Level 3", since chaos mode moves the skills (the user). Lid's two level 1 skills are "Lid Level 1 (1)" and "(2)".
+- Two probes in the test plan: the battle menu after a member's last-used skill is taken off, and one member using another's skill.
+
+**Chaos mode, the plan (2026-12-14):**
+- `DT_SkillData` ties 61 of the 120 shuffled skills (Mechabo quest skills included) to their member: `mimicableUnitId` is the member, and the row is named for them (`フィーナ_AB小いのり`, Pray). The other 59 are spells the Visions teach too (Fire, Cure, Protect), which anyone can cast. A few member-named rows have no `mimicableUnitId` (The Power Within, Witching Hour, Hide, Overclock).
+- Round 190's probe 2 gives members another's tied skills. If they work, every shuffled skill moves; if not, the tied ones stay with their member and only the Vision spells move.
+- The shuffle is a deal of skills over the members' level slots at generation: each member keeps as many skills as before, nobody gets one twice (Meteor is in two tables), Limit Bursts stay. A location stays its slot ("Sakura Level 6"); the item is the skill on its new member ("Sakura: Tackle"). Progressive items follow the new slots' levels.
+- The mod writes each received skill into its new member's level row, so the Level Up window lists it at that level, and `SyncPartySkills` works from the deal (slot data) instead of `skills.lua`'s owners.
+- Logic counts a skill's capability for its new member. `early_healing_vision` looks at the starting members' dealt heals.
 
 **Suggested order:**
 1. Party skills, vanilla (round 189).

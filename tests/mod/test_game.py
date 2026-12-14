@@ -2251,6 +2251,13 @@ cure_slots = f'finaLevels["{CURE_LEVEL}"].AddSkills'
 assert L.eval(f"G.LevelTableRows(true, {CUTOFF})") == 1, "Cure's slot cleared; Holy is shuffled, so not written"
 assert L.eval(f"{cure_slots}[1]") == NO_SKILL and L.eval(f"{fina_slots}[1]") == NO_SKILL
 assert L.eval(f"G.LevelTableRows(true, {CUTOFF})") == 0, "once"
+# Round 190 (the user): a received skill goes back in its row, for the Level Up window's list.
+held_cure_holy = f"{{ [{FINA}] = {{ [{CURE}] = true, [{HOLY}] = true }} }}"
+assert L.eval(f"G.LevelTableRows(true, {CUTOFF}, {held_cure_holy})") == 2
+assert L.eval(f"{cure_slots}[1]") == CURE and L.eval(f"{fina_slots}[1]") == HOLY
+assert L.eval(f"G.LevelTableRows(true, {CUTOFF}, {held_cure_holy})") == 0, "once"
+assert L.eval(f"G.LevelTableRows(true, {CUTOFF})") == 2, "out again when not held"
+assert L.eval(f"{cure_slots}[1]") == NO_SKILL and L.eval(f"{fina_slots}[1]") == NO_SKILL
 assert L.eval(f"G.LevelTableRows(true, {HOLY_LEVEL - 1})") == 1 and L.eval(f"{fina_slots}[1]") == HOLY, "Holy past the cutoff"
 assert L.eval("G.LevelTableRows(false, nil)") == 2, "Cure and Holy put back off the seed's save"
 assert L.eval(f"{cure_slots}[1]") == CURE and L.eval(f"{fina_slots}[1]") == NO_SKILL
@@ -2261,7 +2268,7 @@ local function skillList(...)
   return {{ Empty = function(self) for i = #self, 1, -1 do self[i] = nil end end, ... }}
 end
 skillSD = {{ unitParameterList = {{
-  {{ UnitId = {FINA}, activeSkillIdList = skillList({SHINING_ARROW}, {CURE}, {HOLY_RAY}) }},
+  {{ UnitId = {FINA}, activeSkillIdList = skillList({SHINING_ARROW}, {CURE}, {HOLY_RAY}, {CURE}) }},
   {{ UnitId = {ARCHWITCH}, activeSkillIdList = skillList({WITCHING_HOUR}, {END_WITCHING_HOUR}) }} }} }}
 skillLevels, skillJoined = {{ [{FINA}] = {CURE_LEVEL} }}, {{ [{FINA}] = 0, [{ARCHWITCH}] = 1 }}
 savedSaveData, savedUnitLevel, savedJoin = G.SaveData, G.UnitLevel, G.UnitJoinStatus
@@ -2275,11 +2282,11 @@ function skillIds(i)
 end
 """)
 added, removed = L.execute(f"return G.SyncPartySkills({{ [{FINA}] = {{ [{CURE}] = true }} }}, {CUTOFF})")
-assert len(added) == 0 and sorted(removed.values()) == ["Darkfina: Witching Hour", "Fina: Shining Arrow"], list(removed.values())
-assert L.eval("skillIds(1)") == f"{CURE},{HOLY_RAY}", "the Limit Burst stays"
+assert len(added) == 0 and sorted(removed.values()) == ["Archwitch Fina: Witching Hour", "Fina: Shining Arrow"], list(removed.values())
+assert L.eval("skillIds(1)") == f"{CURE},{HOLY_RAY}", "the Limit Burst stays, and Cure (given twice) once"
 assert L.eval("skillIds(2)") == "", "End Witching Hour goes with Witching Hour"
 added, removed = L.execute(f"return G.SyncPartySkills({{ [{FINA}] = {{ [{CURE}] = true }}, [{ARCHWITCH}] = {{ [{WITCHING_HOUR}] = true }} }}, {CUTOFF})")
-assert list(added.values()) == ["Darkfina: Witching Hour"] and len(removed) == 0
+assert list(added.values()) == ["Archwitch Fina: Witching Hour"] and len(removed) == 0
 assert L.eval("skillIds(2)") in (f"{WITCHING_HOUR},{END_WITCHING_HOUR}", f"{END_WITCHING_HOUR},{WITCHING_HOUR}")
 added, removed = L.execute(f"return G.SyncPartySkills({{}}, nil)")
 assert len(added) == 0 and len(removed) == 0 and L.eval("skillIds(1)") == f"{CURE},{HOLY_RAY}", "no shuffle: nothing touched"

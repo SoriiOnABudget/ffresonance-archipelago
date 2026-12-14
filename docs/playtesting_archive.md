@@ -2800,6 +2800,30 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 
 **Results (the user, 2026-12-11, mod 0d3c9a47):** passed. Talking to the receptionist, the menu's first battle shows the Archipelago item from the first frame, and every battle after it too. Nothing is left open for v0.34.0.
 
+## Round 189 (the user, 2026-12-14: shuffled party skills, vanilla mode, idea 28; built: mod 1.1.1 build c428e6d4, apworld build ee87a27a)
+
+**Built:** `shuffle_party_skills` (vanilla), `party_skill_level_cutoff` (40) and `party_skill_items` (one per skill, or progressive). Each skill a member learns by level is a location, sent when the member reaches that level, and the skill is an item. Limit Bursts stay. Lid's six Mechabo quest skills are items too. `early_healing_vision` can place a starting member's healing skill. The probe is `ffrap_skills`.
+
+**Results (the user, 2026-12-14, two seeds on UE4SS v4.0.0: one item per skill, then progressive):**
+- Both builds showed in the log.
+- On a new game each starting member had only their Limit Bursts, and the checks for every skill up to their level went out (`check skill:1005:405060` and the like).
+- A battle with only Limit Bursts worked: the command menu, Attack and Items.
+- Received skills showed in the item feed and the Abilities menu and worked in battle (`skills: learned Darkfina: Death`, Fina's Shell, Rain's Protect).
+- Level ups: the Level Up screen did not list a shuffled skill, the member did not learn it, and its check went out. Level 6 to 14 sent ten checks at once.
+- Archwitch Fina, received later, joined without her shuffled skills, and her checks up to her level went out.
+- Received skills stayed after saving, going to the title and loading.
+- A plain New Game learned skills as usual (`107 level table slots written (the game's)`).
+- Progressive: Rain's first two were Fire, then Tackle. Archwitch Fina's four were Dark Pain, Drain, Syphon and Witching Hour, which brought End Witching Hour with it.
+- Not run: the battle menu probe. The steps were confusing (the user): they asked to take a skill off by hand while saying the mod puts it back.
+
+**The user's asks:**
+- List received skills in the battle result's Level Up window, as the base game lists learned skills.
+- Clearer probe steps.
+- Every level a member can reach was in logic at once (levels 1 to 20 used boss tier A), so an item needed to go on could sit at a high level. Decided: one more continent each ten levels, and location names without the skill ("Rain Level 3"), since chaos mode moves the skills.
+- Chaos mode next.
+
+**Found off-line:** the Level Up window's list is the member's level table (`WBP_Btl_Result_UnitAbilityList.CreateAbilityList` calls `GetUnitLevelUpSkills`), with "New" on the skills of the levels just gained (`BTL_RESULT_UNIT_DATA.addSkillList`, `extraAddSkillList`). `DT_SkillData` ties 61 of the 120 shuffled skills to their member (`mimicableUnitId`, and rows named after the member, such as `フィーナ_AB小いのり` for Pray). The other 59 are spells the Visions also teach.
+
 ## Round 188 (the user, 2026-12-14: the DeathLink banner, idea 41; built: mod 1.1.0 build d29bddc0, apworld unchanged, c422c9ff)
 
 **Built:** the battle's skill banner (`WBP_Btl_SkillMsg`) reads "DeathLink: <name>" for a DeathLink's skill, once per strike.

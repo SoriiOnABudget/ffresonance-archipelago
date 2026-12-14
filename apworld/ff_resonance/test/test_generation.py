@@ -2026,8 +2026,9 @@ class TestShopsOff(FFResonanceTestBase):
 SKILL_CUTOFF = 40
 LIMIT_BURST_GROUP_HEAL_LEVEL = 25
 FINA_CURE, FINA_CURE_ORDER = "Fina: Cure", 2
-FINA_CURE_LOCATION = "Fina Level 3: Cure"
-RAIN_LEVEL_26 = "Rain Level 26: Soul of Valiance"   # tier B: two continents
+FINA_CURE_LOCATION = "Fina Level 3"
+RAIN_LEVEL_26 = "Rain Level 26"   # round 190: the start's continent and two more
+RAIN_LEVEL_9, RAIN_LEVEL_12 = "Rain Level 9", "Rain Level 12"   # the start only; one more
 MECHABO_QUEST_SKILLS = 6
 FINA_RAISE_LEVEL = 23
 WITCHING_HOUR = "Archwitch Fina: Witching Hour"
@@ -2066,11 +2067,16 @@ class TestPartySkills(FFResonanceTestBase):
         self.collect_by_name(["Fina"])
         self.assertTrue(cure.can_reach(self.multiworld.state))
 
-    def test_a_later_level_needs_its_tiers_continents(self) -> None:
-        skill = self.multiworld.get_location(RAIN_LEVEL_26, self.player)
-        self.assertFalse(skill.can_reach(self.multiworld.state))
+    def test_a_later_level_needs_more_continents(self) -> None:
+        level_9, level_12, level_26 = (self.multiworld.get_location(name, self.player)
+                                       for name in (RAIN_LEVEL_9, RAIN_LEVEL_12, RAIN_LEVEL_26))
+        self.assertTrue(level_9.can_reach(self.multiworld.state))
+        self.assertFalse(level_12.can_reach(self.multiworld.state))
         self.collect_by_name(["Lanzelt Unlock"])
-        self.assertTrue(skill.can_reach(self.multiworld.state))
+        self.assertTrue(level_12.can_reach(self.multiworld.state))
+        self.assertFalse(level_26.can_reach(self.multiworld.state))
+        self.collect_by_name(["Kolobos Unlock"])
+        self.assertTrue(level_26.can_reach(self.multiworld.state))
 
     def test_a_shuffled_skill_counts_only_once_received(self) -> None:
         self.collect_by_name(["Fina"])

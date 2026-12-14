@@ -6251,29 +6251,34 @@ end
 -- Round 122 (the user): each story skill also goes in its owner's level table, in the row of its
 -- level, so the Level Up screen lists it with the rest and the game gives it at that level. Those
 -- rows have no skills (-1 in every slot). Round 189 (idea 28): a shuffled skill leaves its row (its
--- slot -1), so the game never gives it and the Level Up screen does not list it. With `on` false (a
--- save not linked to the seed) every row is the game's again. `cutoff` is the seed's skill shuffle's
--- (nil: off). Returns the number of slots written.
+-- slot -1), so the game never gives it and the Level Up screen does not list it. Round 190 (the
+-- user): one received (`held[unit][skill]`) goes back in its row, so the battle result's Level Up
+-- window lists it with the rest; that window's list is the level table (GetUnitLevelUpSkills). With
+-- `on` false (a save not linked to the seed) every row is the game's again. `cutoff` is the seed's
+-- skill shuffle's (nil: off). Returns the number of slots written.
 G.LEVEL_TABLE = "/Game/Datatable/Unit/LevelParameter/Playable/DT_UnitLevelParameter%s.DT_UnitLevelParameter%s"
-function G.LevelTableRows(on, cutoff)
+function G.LevelTableRows(on, cutoff, held)
     local shuffle = on and cutoff or nil
+    held = held or {}
+    local function out(unit, s)
+        return s ~= nil and G.SkillShuffled(s, shuffle) and not (held[unit] and held[unit][s.skill])
+    end
     local wanted = {}    -- level table name -> { { level =, skill =, present = } }
     local function want(levels, level, skill, present)
         wanted[levels] = wanted[levels] or {}
         table.insert(wanted[levels], { level = level, skill = skill, present = present })
     end
     for _, a in ipairs(G.STORY_ABILITIES) do
-        local s = G.SkillOf(a.unit, a.skill)
-        want(a.levels, a.level, a.skill, on and not (s and G.SkillShuffled(s, shuffle)))
+        want(a.levels, a.level, a.skill, on and not out(a.unit, G.SkillOf(a.unit, a.skill)))
     end
     -- The shuffled skills' slots are read only while a shuffle is on, and once more after, to put
     -- them back: about 120 rows a pass.
     local tables = shuffle ~= nil or G.skillRowsOut
     G.skillRowsOut = shuffle ~= nil
-    for _, m in pairs(tables and G.PARTY_SKILLS or {}) do
+    for unit, m in pairs(tables and G.PARTY_SKILLS or {}) do
         for _, s in ipairs(m.skills) do
             if s.level > 0 and not s.story then
-                local present = not G.SkillShuffled(s, shuffle)
+                local present = not out(unit, s)
                 want(m.levels, s.level, s.skill, present)
                 for _, also in ipairs(s.also or {}) do want(m.levels, s.level, also, present) end
             end
@@ -6325,7 +6330,9 @@ end
 -- when `held[unit][skill]`, and takes them off when not. That also undoes every other way the game
 -- gives one: a level reached, a member who joins at a level, a Mechabo quest's row. A list with a
 -- skill to take off is emptied and filled again, one id at a time (CLAUDE.md: Empty and one append
--- at the end work on v4). Returns the names added and the names taken off, or nil with no save.
+-- at the end work on v4). A skill in a list twice goes down to once: with a received skill back in
+-- its level row (round 190), the game can give it again at that level. Returns the names added and
+-- the names taken off, or nil with no save.
 function G.SyncPartySkills(held, cutoff)
     local sd = G.SaveData()
     if not sd then return nil end
@@ -6341,16 +6348,20 @@ function G.SyncPartySkills(held, cutoff)
                     for _, also in ipairs(s.also or {}) do into[also] = false end
                 end
             end
+            local member = UNIT_NAMES[unit] or m.levels
             pcall(function()
                 local list = entry.activeSkillIdList
                 local keep, present, gone = {}, {}, false
                 for i = 1, #list do
                     local id = Int(list[i])
-                    present[id] = true
-                    if drop[id] ~= nil then
+                    if present[id] then
                         gone = true
-                        if drop[id] then removed[#removed + 1] = m.levels .. ": " .. drop[id] end
+                    elseif drop[id] ~= nil then
+                        present[id] = true
+                        gone = true
+                        if drop[id] then removed[#removed + 1] = member .. ": " .. drop[id] end
                     else
+                        present[id] = true
                         keep[#keep + 1] = id
                     end
                 end
@@ -6359,7 +6370,7 @@ function G.SyncPartySkills(held, cutoff)
                     for _, id in ipairs(keep) do AppendOnce(list, id) end
                 end
                 for id, name in pairs(want) do
-                    if not present[id] and AppendOnce(list, id) and name then added[#added + 1] = m.levels .. ": " .. name end
+                    if not present[id] and AppendOnce(list, id) and name then added[#added + 1] = member .. ": " .. name end
                 end
             end)
         end

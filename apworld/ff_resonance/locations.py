@@ -47,9 +47,12 @@ for _unit in PARTY_MEMBERS:
     location_name_groups[f"{ITEMS[UNIT_ITEM_BASE + _unit]['name']} Skills"] = {
         loc["name"] for loc in SKILL_LOCATIONS if loc["skill"]["unit"] == _unit}
 
-# A skill's level is fair with as many continents (and the Airship) as the boss tier whose fights
-# are at that level: tier A's bosses are at levels 4 to 20, B's to 39, C's to 49 (data/bosses.tsv).
-SKILL_LEVEL_TIERS = ((20, "A"), (39, "B"), (49, "C"))
+# Round 190 (the user): a skill's level needs one more continent each ten levels, so an item needed
+# to go on is not put at a level the player has no reason to reach yet. The start's unlock counts:
+# levels to 10 need only it, 11 to 20 one more, up to 41 to 49 with four more. Past 49, tier D's
+# continents and the Airship. Round 189 used the boss tiers, which left levels 1 to 20 all in
+# sphere 1.
+SKILL_LEVEL_CONTINENTS = ((10, 1), (20, 2), (30, 3), (40, 4), (49, 5))
 
 # Sephiroth takes negligible damage at midgame levels even at minimum scaling, so priority_bosses
 # avoids placing required items on him.
@@ -104,9 +107,9 @@ def chosen_skills(world: FFResonanceWorld) -> list[dict]:
 
 
 def skill_level_rule(world: FFResonanceWorld, unit: int, level: int):
-    """The member in the party, and the continents and Airship of the boss tier at that level."""
-    tier = next((tier for most, tier in SKILL_LEVEL_TIERS if level <= most), "D")
-    _, continents, wants_airship = TIER_NEEDS[tier]
+    """The member in the party, and the continents (SKILL_LEVEL_CONTINENTS) for that level."""
+    _, continents, wants_airship = next(((0, count, False) for most, count in SKILL_LEVEL_CONTINENTS if level <= most),
+                                        TIER_NEEDS["D"])
     player = world.player
     return lambda state: (unit in party_in_hand(world, state)
                           and state.has_group("Continent Unlocks", player, continents)

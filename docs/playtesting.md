@@ -2,26 +2,37 @@
 
 Only open items that still need to be tested in game live here. Once tested, record the results in [docs/playtesting_archive.md](playtesting_archive.md) and remove completed items from this file. Automated suite tests are documented in [tests/README.md](../tests/README.md).
 
-Current builds: mod and world `1.1.1` (mod build `c428e6d4`, apworld build `ee87a27a`), on the game as updated on 2026-12-10. The last release is v1.1.0 (tester pre-release, tag `1.1.0`, from 99a58a7, 2026-12-14).
+Current builds: mod and world `1.1.1` (mod build `607e19a5`, apworld build `bb272613`), on the game as updated on 2026-12-10. The last release is v1.1.0 (tester pre-release, tag `1.1.0`, from 99a58a7, 2026-12-14).
 
 Install: copy `Scripts` and the apworld from `dist`. Send the `[FFRAP]` lines of `UE4SS.log`. If the game crashes, send `Mods/FFRArchipelago/ap_trace.txt`, the crash folder, and the log before starting the game again.
 
 ## Open
 
-### Round 189: shuffled party skills (idea 28, vanilla mode)
+### Round 190: skills in the Level Up window, finer level logic, and two probes (idea 28)
 
-Install `Scripts` (it has a new file, `skills.lua`) and the apworld. Generate a seed with `shuffle_party_skills: vanilla` and the rest at their defaults (cutoff 40, one item per skill). Fina in the starting party helps: her Cure is a good skill to watch.
+Install `Scripts` and the apworld, and generate a new seed with `shuffle_party_skills: vanilla` (the location names changed, so an old seed's checks won't match). Skill locations are now just "Rain Level 3". Levels up to 10 are in logic from the start; each ten levels after that needs one more continent.
 
-- [ ] The log shows `version 1.1.1 (build c428e6d4)`, and the client shows apworld build `ee87a27a`.
-- [ ] After the Archipelago new game, each starting member has only their Limit Bursts in the Abilities menu. The log has `skills: taken off (not received yet)` and a `check skill:<unit>:<skill>` line for each skill up to the member's level.
-- [ ] A battle with members who have no skills but their Limit Bursts: the command menu works, Attack and Items work, and a Limit Burst works once its gauge is full. Nothing hangs.
-- [ ] A skill item received (from the multiworld, or `/send <you> Fina: Cure` on the server) shows in the item feed. The member has it in the Abilities menu and can use it in battle.
-- [ ] A level up past a shuffled skill's level: the Level Up screen does not list it, the member does not learn it, and its check goes out.
-- [ ] A member received later joins without their shuffled skills (and with any you already received for them), and every skill check up to their level goes out.
-- [ ] Save, go back to the title and load: received skills stay, the others stay gone.
-- [ ] A plain New Game (not the seed's): characters learn their skills by level as usual, and the Level Up screen lists them.
-- [ ] Probe for the battle menu: give a member a skill, use it in a battle so it is their last command, then take it off in the console with `ffrap_skills take <unit> <skill>` (Rain is 1001, Fina 1003; the mod logs each member's lists with `ffrap_skills`). On a seed with skills shuffled, take one you have not received, or the mod gives it back. In the next battle, open that member's command menu. Does it work? Send the `skills:` lines.
-- [ ] If you can: a second seed with `party_skill_items: progressive`. The first Progressive Rain Skill teaches Fire, the second Tackle.
-- [ ] If Archwitch Fina is in the seed: her Witching Hour item gives both Witching Hour and End Witching Hour.
+- [ ] The log shows `version 1.1.1 (build 607e19a5)`, and the client shows apworld build `bb272613`.
+- [ ] After a battle with a level up, the Level Up window's skill list shows the skills you've received for that member, each at its level, along with their Limit Bursts. Skills you haven't received aren't in it.
+- [ ] A skill received before the member reaches its level: when they reach it, the Level Up window may mark it New. Check the Abilities menu: it's listed once, not twice.
 
-**Dirnado start** is a known issue for now (idea 72): save, then load that save, and battles come.
+**Probe 1, the battle menu after a skill goes away.** The mod takes a skill off a member when it's one of theirs you haven't received. I want to know whether the battle menu copes when that skill was the last one the member used. Use a save you don't mind losing.
+
+1. On your seed's save, on the field, open the console and give Rain Cure: `ffrap_skills give 1001 210010`. Cure isn't one of Rain's own skills, so the mod leaves it on him until you take it off.
+2. Get into a battle. Have Rain cast Cure, and make it the last thing he does in that battle.
+3. After the battle, on the field, take it off: `ffrap_skills take 1001 210010`. The log shows Rain's lists after it.
+4. Start another battle. On Rain's turn, open his command menu, then his skill list. Pick something and use it.
+
+- [ ] Does Rain's menu open where it should, and can he act? Send the `skills:` lines and say where the cursor was.
+
+**Probe 2, one member using another's skill (for chaos mode).** About half the skills are tied to their member in the game's data (Fina's Pray, Rain's Tackle). Chaos mode can only move those if another member can use them. Save first: a battle may hang or crash. `ffrap_skills give <member> <skill>` gives one, and `ffrap_skills take <member> <skill>` takes it off again (the mod leaves another member's skill alone). Members: Rain 1001, Lasswell 1002, Fina 1003, Lid 1004, Nichol 1005, Archwitch Fina 1006, Jake 1007, Sakura 1008. The member before the skill gets it, so swap in whoever is in your party:
+
+| Give | Command | What it tests |
+|---|---|---|
+| Rain's Tackle to Fina | `ffrap_skills give 1003 401080` | a small physical skill |
+| Rain's Banishing Raid to Nichol | `ffrap_skills give 1005 401050` | a big animated one |
+| Fina's Pray to Rain | `ffrap_skills give 1001 403090` | a support skill |
+| Lid's Mechabo Kick to Jake | `ffrap_skills give 1007 404080` | Lid's mech, which others don't have |
+| Sakura's Stygian Scythe to Lasswell | `ffrap_skills give 1002 407070` | a magic attack |
+
+- [ ] For each one you try: does it show in the battle menu, does its animation play, does it do its job (damage, buff), and does the battle go on afterward? A short note per skill is plenty. If one hangs or crashes, send the log and `ap_trace.txt`.

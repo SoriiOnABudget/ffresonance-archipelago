@@ -724,9 +724,17 @@ def read_party_skills(units: dict[int, dict]) -> list[dict]:
         if r["source"] != "quest":
             order[unit] += 1
             entry.update({"order": order[unit], "key": f"skill:{unit}:{skill}",
-                          "location": f"{member} Level {level}: {entry['name']}",
+                          "location": f"{member} Level {level}",
                           "id": SKILL_LOCATION_BASE + unit * 1_000_000 + skill})
         skills.append(entry)
+    # Round 190 (the user): a location is named for the level only ("Rain Level 3"), right in chaos
+    # mode too. Lid learns two at level 1, numbered in level-table order.
+    same_level = collections.Counter(s["location"] for s in skills if "location" in s)
+    numbered = collections.Counter()
+    for s in skills:
+        if same_level[s.get("location")] > 1:
+            numbered[s["location"]] += 1
+            s["location"] += f" ({numbered[s['location']]})"
     return skills
 
 

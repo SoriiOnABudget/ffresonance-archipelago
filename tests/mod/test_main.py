@@ -2859,7 +2859,7 @@ G.PARTY_SKILLS = {{ [1001] = {{ levels = "Rain", skills = {{ {{ skill = {RAIN_FI
   {{ skill = {RAIN_TACKLE}, level = 3, order = 2 }}, {{ skill = {RAIN_PROVOKE}, level = 6, order = 3 }} }} }} }}
 function G.SyncPartySkills(held, cutoff) G.synced[#G.synced + 1] = {{ held = held, cutoff = cutoff }}; return {{}}, {{}} end
 function G.SkillsReached(cutoff) G.reachedCutoff = cutoff; return G.reachedKeys end
-function G.LevelTableRows(on, cutoff) G.rows = {{ on = on, cutoff = cutoff or false }}; return 0 end
+function G.LevelTableRows(on, cutoff, held) G.rows = {{ on = on, cutoff = cutoff or false, held = held or false }}; return 0 end
 function G.GrantStoryAbilities(cutoff) G.storyCutoff = cutoff or false; return {{}} end
 G.map = 2030"""
 inbox(f"seed\tS189:0:1\ncfg\topenworld\t1\ncfg\tskills\t1\ncfg\tskillcutoff\t{SKILL_CUTOFF}\ncfg\tskillitems\t1\n"
@@ -2878,6 +2878,7 @@ assert last.held[1003][FINA_CURE % 1000000] and last.held[1001][RAIN_FIRE] and l
 assert not last.held[1001][RAIN_PROVOKE], "two copies: the first two"
 assert "check\tskill:1003:210010\n" in read("ap_out.txt") and G.reachedCutoff == SKILL_CUTOFF
 assert G.rows.on is True and G.rows.cutoff == SKILL_CUTOFF and G.storyCutoff == SKILL_CUTOFF
+assert G.rows.held[1003][FINA_CURE % 1000000], "round 190: received skills back in the level rows"
 inbox("seed\tS189off:0:1\ncfg\topenworld\t1\n", "w")
 L, G = boot5("SD_189_off", "0", {})
 L.globals().G = G
@@ -2887,7 +2888,7 @@ G.chests = L.table()
 G.story = 8000
 tick(12)
 assert len(G.synced) == 0 and G.reachedCutoff is None and "skill:" not in read("ap_out.txt")
-assert G.rows.on is True and G.rows.cutoff is False
+assert G.rows.on is True and G.rows.cutoff is False and G.rows.held is False
 print("party skills: ok")
 
 # Round 108 (the key item audit): with the key items in the pool, the man by Sian's inn is rewritten

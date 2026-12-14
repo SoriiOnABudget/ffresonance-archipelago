@@ -3848,12 +3848,10 @@ state.skillCutoff = function()
     if (seedCfg.skills or 0) < 1 then return nil end
     return seedCfg.skillcutoff or 61
 end
--- Puts the shuffled skills received in items 0 .. limit - 1 on their members, and takes the others
--- off (game.SyncPartySkills). A "skill" item's id is unit * 1000000 + skill; a "progskill" item's is
--- the unit, and n of them are the member's first n skills in level order (skills.lua's `order`).
-state.learnSkills = function(limit)
-    local cutoff = state.skillCutoff()
-    if not cutoff then return "ok", "skills are not shuffled" end
+-- The shuffled skills received in items 0 .. limit - 1, as held[unit][skill]. A "skill" item's id is
+-- unit * 1000000 + skill; a "progskill" item's is the unit, and n of them are the member's first n
+-- skills in level order (skills.lua's `order`).
+state.heldSkills = function(limit)
     local held, copies = {}, {}
     for i = 0, limit - 1 do
         local it = state.items[i]
@@ -3871,7 +3869,14 @@ state.learnSkills = function(limit)
             if s.order and s.order <= n then held[unit][s.skill] = true end
         end
     end
-    local added, removed = game.SyncPartySkills(held, cutoff)
+    return held
+end
+-- Puts the shuffled skills received in items 0 .. limit - 1 on their members, and takes the others
+-- off (game.SyncPartySkills).
+state.learnSkills = function(limit)
+    local cutoff = state.skillCutoff()
+    if not cutoff then return "ok", "skills are not shuffled" end
+    local added, removed = game.SyncPartySkills(state.heldSkills(limit), cutoff)
     if not added then return "ok", "no save loaded: learned once one is" end
     if #added > 0 then log("skills: learned " .. table.concat(added, ", ")) end
     if #removed > 0 then log("skills: taken off (not received yet) " .. table.concat(removed, ", ")) end
@@ -4475,7 +4480,8 @@ seedExtrasTick = function()
     state.mark("extras: story skills")
     if state.ticks % STATUS_EVERY == state.STATUS_AT.skills then
         local cutoff = seedSave and state.skillCutoff() or nil
-        local okRows, rows = pcall(game.LevelTableRows, seedSave and true or false, cutoff)
+        local okRows, rows = pcall(game.LevelTableRows, seedSave and true or false, cutoff,
+            cutoff and state.heldSkills(state.applied) or nil)
         if okRows and rows > 0 then log("skills: " .. rows .. " level table slots written (" .. (seedSave and "the seed's" or "the game's") .. ")") end
         if cutoff and game.OnField() then
             local okLearn, learned = pcall(state.learnSkills, state.applied)
