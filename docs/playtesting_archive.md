@@ -2800,6 +2800,19 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 
 **Results (the user, 2026-12-11, mod 0d3c9a47):** passed. Talking to the receptionist, the menu's first battle shows the Archipelago item from the first frame, and every battle after it too. Nothing is left open for v0.34.0.
 
+## Round 188 (the user, 2026-12-14: the DeathLink banner, idea 41; built: mod 1.1.0 build d29bddc0, apworld unchanged, c422c9ff)
+
+**Built:** the battle's skill banner (`WBP_Btl_SkillMsg`) reads "DeathLink: <name>" for a DeathLink's skill, once per strike.
+
+**Results (the user, 2026-12-14, two logs on a Dirnado start, UE4SS v4.0.0):**
+- Build d29bddc0.
+- **hp (50%):** `banner: DeathLink: Knockdown`, then `BP_BtlUnitAI_016GoblinGuard_C uses Knockdown as its action`, and Nichol 170 -> 85 and Rain 270 -> 135. The game then crashed in that battle while the user updated graphics drivers, which was not the mod. The banner line came 0.2 s before the cast line: the banner shows inside the enemy's turn, and the tick sees the cast after it.
+- **doom:** the banner hook registered when the battle UI loaded, `Thief Boss casts Doom`, Retry greyed out, `banner: DeathLink: Doom`.
+- **death:** `Footpad casts Execution`, `banner: DeathLink: Execution`, then Defend through a new value and `Defend: decided`.
+- The enemies' own skills kept their names.
+
+**What it means:** all three modes, the banner and the Retry lock work. The DeathLink feature is done. The option text and the README now say that hp_loss lands on the next enemy's turn, and they mention the banner.
+
 ## Round 187 (the user, 2026-12-14: hp_loss on the enemy's own turn, idea 41; a Dirnado start's battles, idea 72; built: mod 1.1.0 build 49cb9d82, apworld unchanged, c422c9ff)
 
 **Built:** the hp mode writes Knockdown's row and arms the swap; the hit lands on the next enemy's own turn. A battle that ends, or a Retry, before any enemy acts passes the DeathLink on.

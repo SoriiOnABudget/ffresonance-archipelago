@@ -252,6 +252,8 @@ Along the same lines, I would also want an option for players to start with all 
 
 **Round 187 results and round 188 (mod build d29bddc0): hp_loss works, and the skill says DeathLink.** Every hp check passed in round 187: the loss stays, a Retry or a won battle before an enemy acts passes it on, a wiping hit ends the battle with no Retry and nothing sent, and the next battle's enemies have their own skills. Once the second enemy cast it, not the first: a held DeathLink arms about 2 s into the battle, so an enemy acting before then goes first. Round 188 (the user): the battle's skill banner (`WBP_Btl_SkillMsg`) reads "DeathLink: <name>" for the DeathLink's skill in all three modes. A post hook on its Blueprint `SetMsgData` rewrites its `Text` when it matches the skill's name, read from `ST_SkillName` (`SkillName<id>`) through `KismetTextLibrary.TextFromStringTable`, once per strike. The Dirnado start moved to idea 72.
 
+**Round 188 results: done.** The banner read DeathLink: Knockdown, Doom and Execution in round 188, and each mode ended as it should. DeathLink is feature-complete for 1.1. Left: the `ffrap_dlprobe` probes (rounds 172 to 186) can be trimmed before the release, and the PR #1 replies go out when main is pushed.
+
 **The probe (built in round 172, mod 1.1.0 build f386c208, tested in round 172; `ffrap_dlprobe`, each step logged before it runs):** the `CPP_BFL_Unit` signatures; set one member's field HP, then all; open the menu; walk into a battle; play the copied game over row on the field. In a battle: whether `SetPlayableUnitHitPoint` or the save row reaches the battle unit, and whether a debug call does anything, as a way around the memory scan.
 
 ## 45. Quest second rewards, and stat bonuses as items

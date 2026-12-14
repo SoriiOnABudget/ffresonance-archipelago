@@ -375,9 +375,9 @@ class DeathLinkMode(Choice):
     death: an enemy casts Execution on your party, and you lose the battle.
     doom: an enemy casts Doom on your party. Each member falls after three of their own turns
     unless you win the battle first. Nullify Doom protects a member.
-    hp_loss: an enemy's attack takes death_link_hp_loss percent of each member's max HP. A member
-    with less HP than that is knocked out.
-    When a DeathLink costs you the battle, Retry is greyed out on the game over screen, so you load
+    hp_loss: the next enemy to act uses Knockdown, which takes death_link_hp_loss percent of each
+    member's max HP. A member with less HP than that is knocked out.
+    The skill's name shows as "DeathLink: <name>" in the battle. When a DeathLink costs you the battle, Retry is greyed out on the game over screen, so you load
     a save or go back to the title.
     """
     display_name = "Death Link Mode"
