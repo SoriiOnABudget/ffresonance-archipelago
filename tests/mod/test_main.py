@@ -2929,6 +2929,7 @@ function A.Gate(held, deal, moogle)
     return 0
 end
 function A.Reached() return A.reached end
+function A.RefreshCosts() A.costs = (A.costs or 0) + 1 return 1 end
 function A.Stars(heldNow) A.starred = heldNow() return 1 end"""
 inbox(f"seed\tS198:0:1\ncfg\topenworld\t1\ncfg\tawaken\t1\n"
       f"item\t0\tawaken\t{AMELIA * 10}\t1\tProgressive Amelia Awakening\n"
@@ -2975,6 +2976,7 @@ assert L.eval("package.loaded.awakening.moogleArg") is True, "the slow tick keep
 G.shown = None
 L.execute("fastFn()")
 assert L.eval("package.loaded.awakening.moogleArg") is False and L.eval("package.loaded.awakening.moogle") is False
+assert L.eval("package.loaded.awakening.costs") == 1, "round 204: the cards' prices, as the screen opens only"
 # Round 203: the fast tick draws the star rows with what is received.
 assert L.eval("package.loaded.awakening.starred") is not None
 # The pop-up hooks whose class is not loaded are looked for once in 10 fast ticks, not each time.

@@ -10,8 +10,8 @@ from .data import (ADAMANTITE_ITEM, AIRSHIP_AREA, AIRSHIP_ITEM, AWAKENINGS, BOSS
                    RADAR_PART_CHESTS, CRYSTALS, FINAL_AREA, ITEMS, MAGICITE_ITEMS, OPEN_AREA, PROGRESSION, SHINIES,
                    SIDE_QUESTS, TABLET_SHINIES, UNIT_ITEM_BASE, VISION_ROWS)
 from .boss_logic import (PARTY_MEMBERS, TIER_NEEDS, awakening_item, awakening_shuffled, boss_rule, has_airship,
-                         party_in_hand, skill_item, skill_shuffled, skills_by_capability, skills_shuffled,
-                         vision_sources)
+                         party_in_hand, reaches_continents, skill_item, skill_shuffled, skills_by_capability,
+                         skills_shuffled, vision_sources)
 
 # Each Arena rank's location, by the fight it is keyed to: its rank.
 ARENA_RANK = {int(b["key"].split(":")[1]): b["arena"] for b in BOSSES if b["kind"] == "arena"}
@@ -54,7 +54,7 @@ for _unit in PARTY_MEMBERS:
 # to go on is not put at a level the player has no reason to reach yet. The start's unlock counts:
 # levels to 10 need only it, 11 to 20 one more, up to 41 to 49 with four more. Past 49, tier D's
 # continents and the Airship. Round 189 used the boss tiers, which left levels 1 to 20 all in
-# sphere 1.
+# sphere 1. Round 204: the continents are ones the player can get to (reaches_continents).
 SKILL_LEVEL_CONTINENTS = ((10, 1), (20, 2), (30, 3), (40, 4), (49, 5))
 
 # Sephiroth takes negligible damage at midgame levels even at minimum scaling, so priority_bosses
@@ -273,9 +273,8 @@ def skill_level_rule(world: FFResonanceWorld, unit: int, level: int):
     """The member in the party, and the continents (SKILL_LEVEL_CONTINENTS) for that level."""
     _, continents, wants_airship = next(((0, count, False) for most, count in SKILL_LEVEL_CONTINENTS if level <= most),
                                         TIER_NEEDS["D"])
-    player = world.player
     return lambda state: (unit in party_in_hand(world, state)
-                          and state.has_group("Continent Unlocks", player, continents)
+                          and reaches_continents(world, state, continents)
                           and (not wants_airship or has_airship(world, state)))
 
 

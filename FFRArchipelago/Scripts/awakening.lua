@@ -33,6 +33,9 @@
 -- the stars of every level whose `masteryPoint` is met, so a received level counted as awakened in
 -- the menus and not at the moogle. `Stars` draws both facts on every star row instead: gold from the
 -- save's `awakeningPoint`, and a small blue star on top for an awakening whose item has arrived.
+-- Round 204: the star rows' grid holds a spacer between two stars, and the first one ended the loop, so
+-- only star 1 was drawn. A card in a Vision list gives its star row a level and no Vision, so its Vision
+-- is the card's. Every row now shows three stars, as the hidden ones read as a fault.
 --
 -- main.lua gives the module (setup):
 --   G       game.lua's table: G.TableFamily, G.Int, G.SaveData, G.UnitEntry, G.Alive, G.Shown,
@@ -51,6 +54,7 @@ M.SCREEN = "WBP_VisionUpgradeLayout_C"   -- the moogle's awakening screen
 M.moogle = false                         -- whether it was open at the last look
 M.STARS = "WBP_VisionAwakeningLevel_C"   -- a row of three stars, the same widget in every menu
 M.LIST = "WBP_VisionAwakeningMasterList_C"   -- a Vision's skills by awakening, a star row above each level
+M.COST = "WBP_VisionUpGradeCost_C"       -- a card's price of the next awakening, at the moogle
 M.MARK, M.MARK_SIZE = "FFRAP_Received", 40   -- our blue star's name, and the size the game draws a star
 M.LIT, M.UNLIT, M.SHOWN = 4, 2, 3        -- ESlateVisibility: what the game gives a star on or off; ours
 
@@ -262,8 +266,9 @@ local function VisionIn(widget, field)
 end
 
 -- The Vision a star row is for, and for a row above a level's skills that level. A row for the Vision
--- itself has the Vision's view model. One in the skill list has none, only the level the game set, and
--- its Vision is the list's, found through the widget trees it was made in.
+-- itself has the Vision's view model, or is in a widget that has it (a list's card). One in the skill
+-- list has only the level the game set, and its Vision is the list's. Both are found through the widget
+-- trees the row was made in.
 local function StarRow(w)
     local vision = VisionIn(w, "CPP_VM_Vision")
     if vision then return vision, nil end
@@ -272,8 +277,11 @@ local function StarRow(w)
         local ok, outer = pcall(function() return at:GetOuter() end)
         if not (ok and G.Alive(outer)) then return nil end
         at = outer
+        vision = VisionIn(at, "CPP_VM_Vision")
         if ClassOf(at) == M.LIST then
-            return VisionIn(at, "CPP_VM_VisionMasteryList") or VisionIn(at, "CPP_VM_Vision"), G.Int(w.Level) or 0
+            return VisionIn(at, "CPP_VM_VisionMasteryList") or vision, G.Int(w.Level) or 0
+        elseif vision then
+            return vision, nil
         end
     end
     return nil
@@ -304,7 +312,7 @@ end
 -- Draws every star row on screen (round 203). heldNow: a function giving the received awakenings as
 -- Gate takes them, called only when a row is on screen. The game sets its stars again as lists scroll
 -- and menus open, so this runs on the fast tick and writes only what differs. A row above a level's
--- skills shows that many stars and hides the rest. Returns the rows drawn.
+-- skills marks that many stars and leaves the rest gray. Returns the rows drawn.
 function M.Stars(heldNow)
     local ok, all = pcall(FindAllOf, M.STARS)
     if not ok or not all then return 0 end
@@ -332,14 +340,17 @@ function M.Stars(heldNow)
             end
             local okRow, err = pcall(function()
                 local grid = w.WBP_DirectionGridPanel.WidgetTree.RootWidget
-                for i = 1, grid:GetChildrenCount() do
-                    local entry = grid:GetChildAt(i - 1)
-                    local received = (held[vision] or {})[i] == true
-                    SetVisible(entry.Image_Star, i <= (owned[vision] or 0) and M.LIT or M.UNLIT)
-                    local mark = Mark(entry, received and function() return Texture(w) end)
-                    if mark then SetVisible(mark, received and M.SHOWN or M.UNLIT) end
-                    local opacity = (not level or i <= level) and 1 or 0
-                    if entry.RenderOpacity ~= opacity then entry:SetRenderOpacity(opacity) end
+                local star = 0
+                for i = 0, grid:GetChildrenCount() - 1 do
+                    local entry = grid:GetChildAt(i)
+                    if G.Alive(entry.Image_Star) then   -- a spacer has none
+                        star = star + 1
+                        local inRow = not level or star <= level
+                        local received = inRow and (held[vision] or {})[star] == true
+                        SetVisible(entry.Image_Star, inRow and star <= (owned[vision] or 0) and M.LIT or M.UNLIT)
+                        local mark = Mark(entry, received and function() return Texture(w) end)
+                        if mark then SetVisible(mark, received and M.SHOWN or M.UNLIT) end
+                    end
                 end
             end)
             if okRow then
@@ -351,6 +362,18 @@ function M.Stars(heldNow)
         end
     end
     return drawn
+end
+
+-- The moogle's list is made before the fast tick puts the game's levels back, so its cards have the
+-- price of an awakening past the received ones. The widget's own function reads it again (round 204).
+function M.RefreshCosts()
+    local ok, all = pcall(FindAllOf, M.COST)
+    if not ok or not all then return 0 end
+    local done = 0
+    for _, w in ipairs(all) do
+        if G.Alive(w) and G.Alive(w.CPP_VM_Vision) and pcall(function() w:SyncUpGradeCost() end) then done = done + 1 end
+    end
+    return done
 end
 
 -- Writes one probe value into a row; returns the game's value before it.

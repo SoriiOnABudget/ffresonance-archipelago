@@ -248,8 +248,10 @@ FAR_SIDE = {
     # Past her is Gronoa's south-west plateau at z 1275 to 1710: the Town of Duggle (door 38), Gronoa
     # Shrine (39), Sanctissimus Shrine (40), Necromonarch Cave (99) and World Map Shinies 161 to 166.
     # Gaberada's side is low, at z 610 to 880. The airship cannot land on the plateau (the tester).
-    9039: {"doors": {38, 39, 40, 99}, "maps": set(), "keys": {f"shiny:1000:{uid}" for uid in range(161, 167)},
-           "airship": False},
+    # Round 204 (the user): Odin's Shadow waits there too, at (16685, -17063), z 1329, and Bahamut's
+    # trial (9914) needs him beaten.
+    9039: {"doors": {38, 39, 40, 99}, "maps": set(),
+           "keys": {f"shiny:1000:{uid}" for uid in range(161, 167)} | {"boss:9913", "boss:9914"}, "airship": False},
     # Ignis at the top of Mt. Reizan (map 3260, z 5082) stands by its upper door (world-map door 29);
     # all its chests are below him. Past him is Pharm's plateau at z 1110 to 1350: Lake Ryusei
     # (door 30), the Wandering Lands (64) and the Forest Path (65, 66). Not known whether the airship

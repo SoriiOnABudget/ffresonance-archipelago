@@ -3941,7 +3941,8 @@ state.moogleFast = function()
     if open == state.awakening.moogle then return end
     state.awakening.moogle = open
     local rows = state.awakening.Gate(state.heldAwakenings(state.applied), state.awakenDeal(), open)
-    log("awakening: the moogle's screen " .. (open and "opened" or "closed") .. ", " .. rows .. " fields written")
+    local costs = open and ", " .. state.awakening.RefreshCosts() .. " prices read again" or ""
+    log("awakening: the moogle's screen " .. (open and "opened" or "closed") .. ", " .. rows .. " fields written" .. costs)
 end
 -- Round 203: each star row shows what is awakened (gold) and what is received (blue), see Stars.
 state.heldNow = function() return state.heldAwakenings(state.applied) end

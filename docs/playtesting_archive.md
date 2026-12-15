@@ -2800,6 +2800,24 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 
 **Results (the user, 2026-12-11, mod 0d3c9a47):** passed. Talking to the receptionist, the menu's first battle shows the Archipelago item from the first frame, and every battle after it too. Nothing is left open for v0.34.0.
 
+## Round 203 (the user, 2026-12-15: the stars show what's awakened and what's received, idea 28; built: mod 1.1.3 build 7b3ca2f5, apworld build 793c1113)
+
+Partly passed ("The stars look great!"). A Gronoa start on foot, on UE4SS v4.0.0. The builds, the star's animation at the moogle and another save's stars (no blue ones) were ticked. Screenshots and the log showed three star problems:
+- The line above the unawakened skills had no first star, and showed the other two gray.
+- The cards in the Equipment list and the moogle's list kept the game's gold star, whatever the Vision had.
+- Camille, with two awakenings received, had one blue star. Her second was gold in the Equipment menu and gray at the moogle.
+
+The causes, from the dump and the log (`star row not drawn: ... attempt to call a TrivialObject value (method 'GetVisibility')`):
+- `WBP_DirectionGridPanel` puts a spacer between two stars, so its second child has no `Image_Star`. The error ended the row there, and only star 1 was ever drawn. UE4SS v4 gives a `TrivialObject` for a property the class does not have. The test's fake row had no spacers.
+- A card (`WBP_VisionPanel_C`) calls its star row's `SetLevel` and gives it no Vision. The Vision's view model is on the card.
+- Found on the way: the moogle's cards had the price of an awakening past the received ones (a Magicite, green, for a Vision with no star), as the list is made before the fast tick puts the game's levels back.
+
+Two logic problems:
+- Four unlocks and no Airship, on a continent with no port or bridge, put bosses in logic that the party could not beat. The tiers counted unlocks, not continents the player can get to.
+- World Map: Odin's Shadow was in logic before Lux. He stands on her plateau (16685, -17063, z 1329).
+
+**Fix, round 204:** `awakening.Stars` skips the spacers, takes a card's Vision from the widgets around the row, and leaves the stars past a level's own gray where it hid them. The cards' prices are read again as the moogle's screen opens (`SyncUpGradeCost`). `boss_logic.reaches_continents` counts the continents in reach, for boss tiers and party skill levels. Odin's Shadow and Bahamut are past Lux (`FAR_SIDE`).
+
 ## Round 202 (the user, 2026-12-15: an awakening's item works without the stars, idea 28; built: mod 1.1.3 build 51e16bdd, apworld build 793c1113)
 
 Passed, every check ticked ("this all seems to work functionally now"). The round 201 seed, on UE4SS v4.0.0; the log showed both builds and `awakening: 507 slots written (the seed's)`.

@@ -407,6 +407,24 @@ class TestAirshipItemFromMysidia(FFResonanceTestBase):
         self.assertFalse(state.can_reach_region("Lanzelt", self.player))
 
 
+class TestGronoaOnFoot(FFResonanceTestBase):
+    """Round 204 (the user's seed): on foot from Gronoa with four unlocks and no Airship, bosses past the
+    party were in logic. An unlock counts once its continent can be reached, and Gronoa has no port."""
+    options = {"start_with_airship": False, "starting_continent": "gronoa", "include_bosses": True,
+               "shuffle_party_skills": "vanilla"}
+
+    def test_only_continents_in_reach_count(self) -> None:
+        lux = self.multiworld.get_location("Rugged Mountain Path: Lux", self.player)
+        rain_level_12 = self.multiworld.get_location(RAIN_LEVEL_12, self.player)
+        self.collect_all_but(["Airship"])
+        self.assertTrue(self.multiworld.state.can_reach_region("Gronoa", self.player))
+        self.assertFalse(lux.can_reach(self.multiworld.state), "every unlock, and one continent")
+        self.assertFalse(rain_level_12.can_reach(self.multiworld.state))
+        self.collect_by_name(["Airship"])
+        self.assertTrue(lux.can_reach(self.multiworld.state))
+        self.assertTrue(rain_level_12.can_reach(self.multiworld.state))
+
+
 class TestAirshipItemRealDefaults(FFResonanceTestBase, real_defaults=True):
     """Round 69: the full pool (shinies, crystals, bosses) fills with the airship off, from Pharm."""
     options = {"start_with_airship": False, "starting_continent": "pharm"}
@@ -1825,6 +1843,19 @@ class TestEspers(FFResonanceTestBase):
         self.assertFalse(titan.can_reach(self.multiworld.state))
         self.collect_by_name([GAIA_HAMMER])
         self.assertTrue(titan.can_reach(self.multiworld.state))
+
+    def test_odin_is_past_lux(self) -> None:
+        """Round 204 (the user): Odin's Shadow stands on Gronoa's plateau, past Lux. Four members are
+        enough for him and not for her."""
+        odin = self.fight(ODIN)
+        fragment = self.multiworld.get_location(f"{odin.name} - Crystal Fragment", self.player)
+        self.collect_all_but(["Jake", "Lid", "Sakura", "Archwitch Fina"])
+        self.assertTrue(boss_logic.boss_rule(self.world, ODIN)(self.multiworld.state))
+        self.assertFalse(odin.can_reach(self.multiworld.state))
+        self.assertFalse(fragment.can_reach(self.multiworld.state))
+        self.collect_by_name(["Jake"])
+        self.assertTrue(odin.can_reach(self.multiworld.state))
+        self.assertTrue(fragment.can_reach(self.multiworld.state))
 
     def test_the_hammer_is_one_progression_item(self) -> None:
         hammers = [i for i in self.multiworld.itempool if i.player == self.player and i.name == GAIA_HAMMER]

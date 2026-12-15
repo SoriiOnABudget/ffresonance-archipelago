@@ -245,17 +245,18 @@ function Widget(cls, t)
         t.kids[#t.kids + 1] = c
         return { SetHorizontalAlignment = function() end, SetVerticalAlignment = function() end }
     end
-    function t:SetRenderOpacity(v) t.RenderOpacity = v writes = writes + 1 end
     return t
 end
--- A star row as the game leaves it: `lit` gold stars, for a Vision's view model or a list's level.
+-- A star row as the game leaves it: `lit` gold stars, for a Vision's view model or a list's level,
+-- with the game's spacer between two stars.
 function StarRow(lit, vision, level, list)
     local grid = Widget("GridPanel")
     for i = 1, 3 do
         local gold = Widget("Image", { name = "Image_Star", vis = i <= lit and LIT or UNLIT })
         local overlay = Widget("Overlay", { kids = { Widget("Image", { name = "Image_BG" }), gold } })
-        grid.kids[i] = Widget("WBP_VisionAwakeningLevelEntry_C",
-            { Image_Star = gold, RenderOpacity = 1, WidgetTree = { RootWidget = overlay } })
+        if i > 1 then grid.kids[#grid.kids + 1] = Widget("Spacer") end
+        grid.kids[#grid.kids + 1] = Widget("WBP_VisionAwakeningLevelEntry_C",
+            { Image_Star = gold, WidgetTree = { RootWidget = overlay } })
     end
     return Widget("WBP_VisionAwakeningLevel_C", {
         Level = level, outer = list and Widget("WidgetTree", { outer = list }),
@@ -266,20 +267,29 @@ end
 function SkillList(vision)
     return Widget("WBP_VisionAwakeningMasterList_C", { CPP_VM_VisionMasteryList = { VisionId = vision } })
 end
-writes, loads, helds, onScreen = 0, 0, 0, {}
-function FindAllOf(cls) return cls == "WBP_VisionAwakeningLevel_C" and onScreen or nil end
+-- A card in a Vision list: the game sets its star row's level, and only the card has the Vision.
+function Card(lit, vision)
+    local panel = Widget("WBP_VisionPanel_C", { CPP_VM_Vision = { VisionId = vision } })
+    return StarRow(lit, nil, lit, panel)
+end
+writes, loads, helds, onScreen, costs = 0, 0, 0, {}, {}
+function FindAllOf(cls)
+    return cls == "WBP_VisionAwakeningLevel_C" and onScreen or cls == "WBP_VisionUpGradeCost_C" and costs or nil
+end
 G.Alive = function(o) return o ~= nil end
 G.Shown = function(w) return not w.template end
 G.LoadTexture = function(path) loads = loads + 1 if noFile then return nil, "could not load " .. path end return { path = path } end
 G.NewImage = function(tex, tree, prefix) return Widget("Image", { name = prefix .. "_1", tex = tex }) end
 M.setup({ G = G, log = function(t) logged[#logged + 1] = t end, star = "Assets/star_received.png" })
--- Each star of a row: "-" hidden, else "g" for gold and "b" for a blue star, or "." for neither.
+-- Each star of a row: "g" for gold and "b" for a blue star, or "." for neither.
 function Look(w)
     local out = {}
-    for i, entry in ipairs(w.WBP_DirectionGridPanel.WidgetTree.RootWidget.kids) do
-        local mark = entry.WidgetTree.RootWidget.kids[3]
-        local text = (entry.Image_Star.vis == LIT and "g" or "") .. (mark and mark.vis == SHOWN and "b" or "")
-        out[i] = entry.RenderOpacity == 0 and "-" or text == "" and "." or text
+    for _, entry in ipairs(w.WBP_DirectionGridPanel.WidgetTree.RootWidget.kids) do
+        if entry.Image_Star then
+            local mark = entry.WidgetTree.RootWidget.kids[3]
+            local text = (entry.Image_Star.vis == LIT and "g" or "") .. (mark and mark.vis == SHOWN and "b" or "")
+            out[#out + 1] = text == "" and "." or text
+        end
     end
     return table.concat(out, " ")
 end
@@ -311,12 +321,22 @@ assert L.eval("Look(card)") == "gb g ."
 L.execute(f"card.CPP_VM_Vision.VisionId = {TRONN}")
 L.eval(f"M.Stars({RECEIVED_ONE})")
 assert L.eval("Look(card)") == ". . .", "a Vision with neither: no stars left from the last one"
-# The skill list: each level's row has that many stars, with the same marks, and none for the unawakened kit.
+# Round 204: two received show two blue stars, and a card's star row takes the card's Vision.
+BOTH = f"Held({{ [{AMELIA}] = {{ [1] = true, [2] = true }} }})"
+L = stars(awakened=0)
+L.execute(f"row, card, other = StarRow(2, {AMELIA}), Card(2, {AMELIA}), Card(1, {TRONN}) onScreen = {{ row, card, other }}")
+assert L.eval(f"M.Stars({BOTH})") == 3
+assert [L.eval(f"Look({w})") for w in ("row", "card", "other")] == ["b b .", "b b .", ". . ."]
+# The moogle's cards read their price again, but not a template with no Vision.
+L.execute("synced = 0 local sync = function() synced = synced + 1 end "
+          "costs = { { CPP_VM_Vision = {}, SyncUpGradeCost = sync }, { SyncUpGradeCost = sync } }")
+assert L.eval("M.RefreshCosts()") == 1 and L.eval("synced") == 1
+# The skill list: each level's row marks that many stars and leaves the rest gray.
 L = stars(awakened=1)
 L.execute(f"list = SkillList({AMELIA}) onScreen = {{}} "
           "for level = 0, 3 do onScreen[level + 1] = StarRow(level, nil, level, list) end")
 assert L.eval(f"M.Stars(Held({{ [{AMELIA}] = {{ [2] = true }} }}))") == 4
-assert [L.eval(f"Look(onScreen[{i}])") for i in range(1, 5)] == ["- - -", "g - -", "g b -", "g b ."]
+assert [L.eval(f"Look(onScreen[{i}])") for i in range(1, 5)] == [". . .", "g . .", "g b .", "g b ."]
 assert L.eval("loads") == 1, "one texture for every mark made in a pass"
 # Nothing on screen costs nothing more, and a Blueprint's template is left alone.
 L = stars(awakened=1)

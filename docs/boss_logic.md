@@ -14,7 +14,7 @@ A boss is in logic when all of these hold (`boss_rule`):
 2. **Its tier's baseline** (`TIER_BASELINE`): from tier B a heal, from tier C a group heal or a revive.
 3. **The boss's own needs** (`BOSS_NEEDS`): its weaknesses, and a way through its worst attack. A boss not listed needs its baseline only.
 
-| Tier | Party members | Visions | Continents unlocked | Airship | Baseline |
+| Tier | Party members | Visions | Continents in reach | Airship | Baseline |
 |---|---|---|---|---|---|
 | A | any | any | any | no | none |
 | B | 3 | 3 | 2 | no | `heal` |
@@ -24,8 +24,9 @@ A boss is in logic when all of these hold (`boss_rule`):
 - Party members count the starting party plus the members received. With `shuffle_party_members` off, a size the seed cannot reach counts as the most it has.
 - Visions match the party size the boss asks for, after the two rules around it (one more for a boss that acts twice, and the most the seed's party can reach). Each party member wears one Vision, and a Vision adds much of a member's power. Round 167 (the user): a tester met Behemoth in logic with every tier need met but no Vision, and could not beat him. A seed always has at least 18 Visions (the two starters and 16 sanctums when they are not shuffled), so the count never needs lowering.
 - A boss that acts twice a turn (or more) needs one party member more than its tier, up to five (`MULTI_ACTION`, round 74). A tester's two-member party died on turn one or two against them. Behemoth acts twice and needs five as tier D (round 167).
+- A continent counts once the player can get to it (`reaches_continents`, round 204, the user): its unlock, and the Airship or a way on foot (the two bridges and the ferry ports). Until then the unlocks were counted. On foot from Gronoa, which has no port or bridge, four unlocks put tier C in logic with one continent to level on. From Gronoa, Pharm or Mysidia, tiers B and C now wait for the Airship too. The party skills' levels count continents the same way.
 - `Airship` holds with `start_with_airship` on.
-- Some places sit behind a boss (`after_boss` and `past_boss` in the data): the Crystal Tower's third section and the goal behind Behemoth, the Sanctissimus Shrine's chain (each boss needs the ones before it), Fina's Psyche, the Colosseum's shop slots behind the Arena ranks, and on foot the rest of Dirnado behind Liquid Thunder (or the Airship).
+- Some places sit behind a boss (`after_boss` and `past_boss` in the data): the Crystal Tower's third section and the goal behind Behemoth, the Sanctissimus Shrine's chain (each boss needs the ones before it), Fina's Psyche, Gronoa's south-west plateau behind Lux (Odin's Shadow among it since round 204, and so Bahamut), the Colosseum's shop slots behind the Arena ranks, and on foot the rest of Dirnado behind Liquid Thunder (or the Airship).
 
 ## 2. How a capability counts
 

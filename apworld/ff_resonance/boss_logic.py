@@ -6,8 +6,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Callable
 
-from .data import (AIRSHIP_AREA, AIRSHIP_ITEM, AWAKEN_ITEM_BASE, BOSSES, CAPABILITIES, ITEMS, PARTY_SKILLS,
-                   PROGRESSION, PROGRESSIVE_SKILL_BASE, SIDE_QUESTS, UNIT_ITEM_BASE, VISION_SKILL_CAPS)
+from .data import (AIRSHIP_AREA, AIRSHIP_ITEM, AWAKEN_ITEM_BASE, BOSSES, CAPABILITIES, CONTINENT_UNLOCKS, ITEMS,
+                   PARTY_SKILLS, PROGRESSION, PROGRESSIVE_SKILL_BASE, SIDE_QUESTS, UNIT_ITEM_BASE, VISION_SKILL_CAPS)
 
 if TYPE_CHECKING:
     from BaseClasses import CollectionState
@@ -18,7 +18,7 @@ AIRSHIP = ITEMS[AIRSHIP_ITEM]["name"]
 ELEMENTS = ("fire", "ice", "wind", "earth", "lightning", "water", "light", "dark")
 PARTY_MEMBERS = [ap_id - UNIT_ITEM_BASE for ap_id in PROGRESSION["party"]]
 
-# Party size, continents unlocked, and Airship requirement per tier (docs/boss_logic.md).
+# Party size, continents the player can get to, and Airship requirement per tier (docs/boss_logic.md).
 TIER_NEEDS = {"A": (0, 0, False), "B": (3, 2, False), "C": (4, 4, False), "D": (5, 6, True)}
 # Round 73 (the user): Behemoth, level 52 in the game, is tier B once the Sworn Six's assist hits deal
 # 1 damage (game.BehemothPatch). A location since round 137 (data/bosses.tsv). Round 162 (a tester):
@@ -311,6 +311,13 @@ def has_airship(world: FFResonanceWorld, state: CollectionState) -> bool:
     return bool(world.options.start_with_airship) or state.has(AIRSHIP, world.player)
 
 
+def reaches_continents(world: FFResonanceWorld, state: CollectionState, count: int) -> bool:
+    """Round 204 (the user): an unlock counts once its continent can be reached. On foot from Gronoa,
+    four unlocks and no Airship put tier C bosses in logic with one continent to level on. Only for
+    location rules: an entrance's rule would need an indirect condition for each continent."""
+    return sum(state.can_reach_region(continent, world.player) for continent in CONTINENT_UNLOCKS) >= count
+
+
 def awakening(world: FFResonanceWorld, state: CollectionState) -> int:
     level = 0
     for name in AWAKENING_ITEMS:
@@ -376,9 +383,9 @@ def boss_rule(world: FFResonanceWorld, group: int):
 
     def beat(state: CollectionState) -> bool:
         if not (state.has_group("Party Members", player, extra)
-                and state.has_group("Continent Unlocks", player, continents)
                 and state.has_group("Visions", player, members)
-                and (not airship or state.has(AIRSHIP, player))):
+                and (not airship or state.has(AIRSHIP, player))
+                and reaches_continents(world, state, continents)):
             return False
         has = lambda capability: has_capability(world, state, capability, level)
         return baseline(has) and needs(has)
