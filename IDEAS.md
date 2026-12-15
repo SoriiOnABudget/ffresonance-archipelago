@@ -200,7 +200,7 @@ More on synchro (2026-12-15, off-line, after round 204). The game calls the leve
 - Full generation with the largest settings (each character, cutoff 9, both chaos modes) makes 1,845 locations and fills in about a second.
 - Known and left: a Vision moved to another member leaves the old wearer's skill in the new one's menu list until the next battle. It can't be used.
 
-**Round 207 (mod build 52cc031d): the checks and skills in the Mastery Bonuses list (the user's ask). To be tested in game.**
+**Round 207 (mod build 52cc031d): the checks and skills in the Mastery Bonuses list (the user's ask). Passed (2026-12-15).**
 - The first build (c814cf61) froze the game as the list opened: its hook loaded the lock icon (see the lesson in CLAUDE.md). What a draw needs is now loaded on the tick.
 - The list (`WBP_VisionSynchroMasteryList`) is the same widget in the equipment menu, at the moogle and in the battle result. The game builds it from the table: the Master Skill, then each filled slot by rank.
 - So `GateRanks` gives it lines to draw on: a stat of +0 (`BaseParameter`, params `[11, 0]`, "AP+0") in each shuffled rank, and in rank 0 for each skill not received.
@@ -208,7 +208,14 @@ More on synchro (2026-12-15, off-line, after round 204). The game calls the leve
 - Instant: the list is hidden for two frames after it is filled. Hooks on `SetSynchroLevel` and on its event graph draw the rows before it is shown.
 - The member comes from the list's view model (`CPP_VM_Vision.RankProgression.UnitId`), so the lines are right for a member who isn't wearing the Vision.
 - The list doesn't scroll, and 14 lines fit. A longer one is drawn smaller (15 lines at cutoff 7, 16 at 9).
-- Not known until it is tested: whether the game keeps a +0 stat in the list, and whether the hook on the event graph runs.
+- The game keeps a +0 stat as a row, and both hooks run.
+
+**Round 208 (mod build 1f9b19bb): the user's asks after round 207. To be tested in game.**
+- The lock is drawn at twice its size (`L.LOCK_ZOOM`, a render scale, so the text stays put).
+- The Level Up window's scouts have the Archipelago logo (`G.LEVELUP.logo`, drawn by `G.IconLine` from `G.ColourBlock`). The logo marks a check in a list that also has the game's own rows.
+- Checks for Mastery Ranks, awakenings and skill levels go out as they are reached. `state.checksDue` asks the fast tick to look once: a battle result's Mastery Bonuses or Level Up list was drawn, the field came back, or the moogle's screen is open (each half second). The look every 5 seconds stays as the fallback.
+- Not built: the Awakening Level tab shows no scouts, only the stars, so it has nowhere for the logo. Its three checks could have lines as the Mastery Ranks have.
+- Not built: a shop's scouted names hide the game's icon and leave its space empty. The logo would fit there.
 
 **Decided with the user (2026-12-11), for the 1.1 line:**
 - Limit Bursts are never shuffled, in either mode: each member keeps their own. Every other skill is shuffled, the level 1 spells too.
@@ -269,7 +276,7 @@ Step 1 needs none of the Vision answers and can ship alone.
 - `shuffle_vision_awakening`: off (the default), vanilla or chaos.
 - Vanilla: each Vision keeps its level 0 kit (its unawakened skills), and levels 1 to 3 come from the items.
 - Chaos is all chaos (the user): the level 0 kits are dealt too, so a Vision may start with skills from another. `early_healing_vision` must then look at the dealt level 0 heals.
-- The plan, in rounds: the probe (197), vanilla (198, fixed in 199 and 200), chaos (201), the Mastery Ranks (probe in 205, vanilla in 206, their list in 207), then mixed chaos.
+- The plan, in rounds: the probe (197), vanilla (198, fixed in 199 and 200), chaos (201), the Mastery Ranks (probe in 205, vanilla in 206, their list in 207 and 208), then mixed chaos.
 
 **Counts (2026-12-14, `data/game/vision_awakening.tsv`):** 505 skills over the 26 Visions' 104 rows (318 active, 187 passive), 145 of them at level 0. A row has 8 slots and uses at most 7. A Vision has 16 to 22 skills over its four rows. Every shipped row's `masteryPoint` equals its `Level`. Some passives belong to a Vision's weapon (Amelia's Dual Guns), which chaos must look at. A Vision's `finishBlowSkill` (`DT_VisionItemData`) is not in these rows and stays.
 

@@ -26,6 +26,7 @@
 --   log(text), mark(step)   the log, and ap_trace.txt, which says where a crash was
 --   info()     nil unless the save is the seed's and its ranks are shuffled, else { cutoff =, each =,
 --              held = (held[unit][vision][rank]), scout = function(key) -> { show, text, flags } or nil }
+--   result()   called when a battle result's list is drawn: a rank was just reached
 --   logo, star the paths of the Archipelago logo's and the blue star's PNG
 
 local L = {}
@@ -36,6 +37,7 @@ L.LOCK = "/Game/UI/Textures/Icon/menu/ICON_MenuIcon_Lock_ability.ICON_MenuIcon_L
 L.LINE = "FFRAP_Rank"
 L.LOOK = { spacing = 4, shadow = 0.5, offset = { X = 2, Y = 1 }, justify = 0 }
 L.ICON = 32
+L.LOCK_ZOOM = 2            -- the lock fills about a third of its texture (round 208)
 L.FONT = 24                -- when the game's own size does not read
 L.LONG = 44                -- characters that fit a row at the game's size; a longer name is drawn smaller
 L.FITS = 14                -- rows that fit the window, which does not scroll
@@ -84,6 +86,7 @@ local function WriteLine(row, texture, text, span)
         if look.size <= 0 then look.size = L.FONT end
         if #text > L.LONG then look.size = math.floor(look.size * L.LONG / #text) end
         for k, v in pairs(L.LOOK) do look[k] = v end
+        look.iconZoom = texture.zoom
         line = G.IconLine(base.WidgetTree, L.LINE, texture.get(), L.ICON, text, span, look)
         local slot = line and base.ContentSlot:AddChildToOverlay(line)
         if not (slot and slot:IsValid()) then error("no line for " .. text) end
@@ -109,9 +112,9 @@ end
 
 -- Textures are loaded for a draw only when a line is made: nothing is kept between ticks.
 local function Textures(list)
-    local function Once(name, load)
+    local function Once(name, load, zoom)
         local texture
-        return { name = name, get = function()
+        return { name = name, zoom = zoom, get = function()
             texture = texture or load()
             return texture
         end }
@@ -119,7 +122,7 @@ local function Textures(list)
     return {
         check = Once("check", function() return (G.LoadTexture(hooks.logo, list)) end),
         received = Once("received", function() return (G.LoadTexture(hooks.star, list)) end),
-        locked = Once("locked", function() return G.LoadedObject(L.LOCK) end),
+        locked = Once("locked", function() return G.LoadedObject(L.LOCK) end, L.LOCK_ZOOM),
     }
 end
 
@@ -201,6 +204,9 @@ function L.Draw(list)
     local menu, scale = list:GetPathMenu(), math.min(1, L.FITS / math.max(rows, 1))
     menu:SetRenderTransformPivot({ X = 0.5, Y = 0 })
     menu:SetRenderScale({ X = scale, Y = scale })
+    local result
+    pcall(function() result = G.Int(list.m_ResultVisionData.UnitId) end)
+    if result and result > 0 then hooks.result() end
     return string.format("%d for %s: %d rows, %d of %d skills received, %d of %d checks reached",
         vision, tostring(unit), rows, received, skills, done, checks)
 end

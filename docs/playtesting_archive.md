@@ -2800,6 +2800,20 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 
 **Results (the user, 2026-12-11, mod 0d3c9a47):** passed. Talking to the receptionist, the menu's first battle shows the Archipelago item from the first frame, and every battle after it too. Nothing is left open for v0.34.0.
 
+## Round 207, second build (the user, 2026-12-15: the Mastery Bonuses list, idea 28; built: mod 1.1.3 build 52cc031d, apworld unchanged, d8d364ab)
+
+Passed ("Oh that is awesome, nice job!"), on UE4SS v4.0.0. The log had no errors.
+- The freeze is gone: the list opened each time. Loading the icon and the names on the tick was the fix.
+- The lines were there as the window opened, with no flicker and no "AP+0", so the game keeps a +0 stat as a row and both hooks run. The log's draws took 1 to 8 ms, most of them 3.
+- 15 rows fit. The items, colors, lit and dim lines were right, and changed with the member.
+- The battle result (Mastery Rank Up) shows the same lines, with New on the checks just reached.
+- The moogle's screen, the members' AP and their stats were as before.
+
+The user's asks, for round 208:
+- The lock icon a little bigger. It was about 8 pixels high in a 26 pixel slot, as its texture is mostly empty.
+- The Archipelago logo for the shuffled party skills and awakenings too, to be consistent.
+- The checks out faster, for awakenings too. In the log the player was back on the field at 17:16:22, the checks went out at 17:16:29, and their items came a second later.
+
 ## Round 207, first build (the user, 2026-12-15: the Mastery Bonuses list, idea 28; built: mod 1.1.3 build c814cf61, apworld unchanged, d8d364ab)
 
 Failed, on UE4SS v4.0.0: opening a Vision's skill menu froze the game. There was no crash report and no error in the log, and it had to be closed from the Task Manager.

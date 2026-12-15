@@ -2769,6 +2769,7 @@ local function tick()
             if state.ticks % STATUS_EVERY == state.STATUS_AT.scale then pcall(scaleTick) end
             state.mark("fight")
             pcall(state.fightTick)
+            pcall(state.fieldBack)
             -- DeathLink, with the seed's save only.
             state.mark("deathlink")
             if sessionSave() then pcall(state.deathlink.tick) end
@@ -3995,6 +3996,40 @@ state.rankInfo = function()
         end,
     }
 end
+-- The checks a member's level, a Vision's awakenings and its MRP have reached. Each is looked for every
+-- STATUS_EVERY ticks. Round 208 (the user: these were slow to go out, up to 5 s): checksDue asks the
+-- fast tick for all of them once, as a battle's result is shown, as the field comes back, and each
+-- half second in the moogle's screen.
+state.REACHED = {
+    skills = function()
+        local cutoff = state.skillCutoff()
+        return cutoff and game.SkillsReached(cutoff)
+    end,
+    awaken = function() return (seedCfg.awaken or 0) >= 1 and state.awakening.Reached() end,
+    ranks = function()
+        return (seedCfg.ranks or 0) >= 1 and state.awakening.RanksReached(seedCfg.rankcutoff or 9, seedCfg.rankeach == 1)
+    end,
+}
+state.sendReached = function(kind)
+    local ok, keys = pcall(state.REACHED[kind])
+    for _, key in ipairs(ok and keys or {}) do
+        if report("check", key) then log("check " .. key) end
+    end
+end
+state.checksFast = function()
+    if state.awakening.moogle and state.fastTicks % state.MOOGLE_EVERY == 0 then state.checksDue = true end
+    if not state.checksDue then return end
+    state.checksDue = false
+    state.mark("fast: checks reached")
+    for kind in pairs(state.REACHED) do state.sendReached(kind) end
+end
+-- Once a tick: the field came back after a battle, a menu or a scene.
+state.fieldBack = function()
+    local onField = game.OnField()
+    if onField and state.offField then state.checksDue = true end
+    state.offField = not onField
+end
+state.fastTicks, state.MOOGLE_EVERY = 0, 5     -- fast ticks between looks while the moogle's screen is open
 -- A Vision or a Master Skill changed hands: its rows for the new user at once, as the player may look
 -- at them or start a battle next.
 state.ranksFast = function()
@@ -4007,7 +4042,7 @@ end
 -- registers its hooks.
 state.levelUpSetup = function(cutoff)
     local L = game.LEVELUP
-    L.cutoff = cutoff
+    L.cutoff, L.logo = cutoff, LOGO_PATH
     L.report = state.levelUpReport
     if not cutoff then return end
     local spans, n = {}, 0
@@ -4021,7 +4056,10 @@ state.levelUpSetup = function(cutoff)
     local made = game.LevelUpHooks()
     if #made > 0 then log("level up: hooks registered (" .. table.concat(made, ", ") .. "), " .. n .. " skill scouts") end
 end
-state.levelUpReport = function(line) log("level up: " .. line) end
+state.levelUpReport = function(line)
+    state.checksDue = true
+    log("level up: " .. line)
+end
 -- Puts the shuffled skills received in items 0 .. limit - 1 on their members, and takes the others
 -- off (game.SyncPartySkills).
 state.learnSkills = function(limit)
@@ -4648,10 +4686,7 @@ seedExtrasTick = function()
         if cutoff and game.OnField() then
             local okLearn, learned = pcall(state.learnSkills, state.applied)
             if not okLearn then log("skills: " .. tostring(learned)) end
-            local okKeys, keys = pcall(game.SkillsReached, cutoff)
-            for _, key in ipairs(okKeys and keys or {}) do
-                if report("check", key) then log("check " .. key) end
-            end
+            state.sendReached("skills")
         end
         local okSkills, added = false, {}
         if seedSave then okSkills, added = pcall(game.GrantStoryAbilities, cutoff) end
@@ -4675,12 +4710,7 @@ seedExtrasTick = function()
             state.awakening.moogle)
         if not okGate then log("awakening: " .. tostring(rows)) end
         if okGate and rows > 0 then log("awakening: " .. rows .. " slots written (" .. (on and "the seed's" or "the game's") .. ")") end
-        if on and game.OnField() then
-            local okKeys, keys = pcall(state.awakening.Reached)
-            for _, key in ipairs(okKeys and keys or {}) do
-                if report("check", key) then log("check " .. key) end
-            end
-        end
+        if on and game.OnField() then state.sendReached("awaken") end
     end
     -- Round 206 (idea 28): the same for the Mastery Ranks.
     state.mark("extras: mastery ranks")
@@ -4696,10 +4726,7 @@ seedExtrasTick = function()
         if on and game.OnField() then
             local okList, made = pcall(state.masteryList.Register)
             if okList and #made > 0 then log("mastery list: hooks registered (" .. table.concat(made, ", ") .. ")") end
-            local okKeys, keys = pcall(state.awakening.RanksReached, seedCfg.rankcutoff or 9, seedCfg.rankeach == 1)
-            for _, key in ipairs(okKeys and keys or {}) do
-                if report("check", key) then log("check " .. key) end
-            end
+            state.sendReached("ranks")
         end
     end
     state.mark("extras: key items")
@@ -5662,6 +5689,7 @@ state.music.setup({ G = game, log = log })
 -- Vision awakening (awakening.lua, idea 28): round 197 is its probe, ffrap_awake.
 state.awakening.setup({ G = game, log = log, star = MOD_DIR .. "Assets/star_received.png" })
 state.masteryList.setup({ G = game, awakening = state.awakening, log = log, mark = state.mark, info = state.rankInfo,
+    result = function() state.checksDue = true end,
     logo = LOGO_PATH, star = MOD_DIR .. "Assets/star_received.png" })
 loadState()
 state.cards.load(MOD_DIR .. "ap_saves.txt")
@@ -5737,6 +5765,8 @@ local function fastTick()
         state.mark("fast: mastery ranks")
         pcall(state.ranksFast)
     end
+    state.fastTicks = state.fastTicks + 1
+    state.checksFast()
     state.mark("fast: pop-up hooks")
     if (game.POPUP_COLORS.instant or (seedCfg.esperitems or 0) >= 1 or (seedCfg.arms or 0) >= 1)
         and not game.POPUP_COLORS.allHooked and state.popupHooksDue() then

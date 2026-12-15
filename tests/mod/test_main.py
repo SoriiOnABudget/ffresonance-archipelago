@@ -2885,7 +2885,7 @@ assert "check\tskill:1003:210010\n" in read("ap_out.txt") and G.reachedCutoff ==
 assert G.rows.on is True and G.rows.cutoff == SKILL_CUTOFF and G.storyCutoff == SKILL_CUTOFF
 assert G.rows.showUnit is False, "the level rows keep their shuffled slots out"
 # Round 191 (the user): the Level Up window shows each skill location's scout.
-assert G.LEVELUP.cutoff == SKILL_CUTOFF and G.hookCalls > 0
+assert G.LEVELUP.cutoff == SKILL_CUTOFF and G.hookCalls > 0 and G.LEVELUP.logo.endswith("archipelago_logo.png")
 assert G.LEVELUP.spans["skill:1003:210010"].show == "Alice's Hookshot"
 assert G.LEVELUP.spans["skill:1001:401080"].show == "Tent", "one's own item has no owner"
 inbox("seed\tS189off:0:1\ncfg\topenworld\t1\n", "w")
@@ -2940,7 +2940,7 @@ function A.RefreshCosts() A.costs = (A.costs or 0) + 1 return 1 end
 function A.Stars(heldNow) A.starred = heldNow() return 1 end
 local List = {}
 package.loaded.mastery_list = List
-function List.setup(h) List.info = h.info end
+function List.setup(h) List.info, List.result = h.info, h.result end
 function List.Prepare() List.prepared = List.registered == nil or List.prepared end
 function List.Register() List.registered = (List.registered or 0) + 1 return {} end"""
 inbox(f"seed\tS198:0:1\ncfg\topenworld\t1\ncfg\tawaken\t1\n"
@@ -2983,6 +2983,9 @@ L.execute("fastFn()")
 assert len(L.eval("package.loaded.awakening.gates")) == n + 1 and L.eval("package.loaded.awakening.moogleArg") is True
 L.execute("fastFn()")
 assert len(L.eval("package.loaded.awakening.gates")) == n + 1, "still open: once"
+# Round 208: an awakening given there sends its check within half a second
+L.execute("table.insert(package.loaded.awakening.reached, 'awaken:13017:2') for i = 1, 5 do fastFn() end")
+assert "check\tawaken:13017:2\n" in read("ap_out.txt")
 tick(10)
 assert L.eval("package.loaded.awakening.moogleArg") is True, "the slow tick keeps the game's values while it is open"
 G.shown = None
@@ -3039,6 +3042,21 @@ hookshot = info.scout("rank:13017:5")
 assert (hookshot.show, hookshot.text, hookshot.flags) == ("Alice's Hookshot", "Hookshot", 1)
 assert info.scout("rank:13017:1").show == "Tent" and info.scout("rank:13017:3") is None
 assert list(L.eval("package.loaded.awakening.reachedArgs").values()) == [RANK_CUTOFF, False]
+# Round 208: checks go out on the next fast tick when something says one may be there, not up to 5 s on
+L.execute("package.loaded.awakening.ranksReached = { 'rank:13017:5', 'rank:13017:7' } fastFn()")
+assert "rank:13017:7" not in read("ap_out.txt"), "the fast tick does not look by itself"
+L.execute("package.loaded.mastery_list.result() fastFn()")
+assert "check\trank:13017:7\n" in read("ap_out.txt"), "a battle result's list was drawn"
+L.execute("""table.insert(package.loaded.awakening.ranksReached, "rank:13017:3")
+stubField = G.OnField
+function G.OnField() return false end""")
+tick(1)
+L.execute("fastFn() G.OnField = stubField")
+assert "rank:13017:3" not in read("ap_out.txt")
+tick(1)
+L.execute("fastFn()")
+assert "check\trank:13017:3\n" in read("ap_out.txt"), "back on the field"
+rank_gates = L.eval("package.loaded.awakening.rankGates")
 n = len(rank_gates)
 L.execute("package.loaded.awakening.seen = '1004:13017' fastFn()")
 assert len(L.eval("package.loaded.awakening.rankGates")) == n, "everyone's items: no user to follow"

@@ -2282,10 +2282,13 @@ L.execute("""
 lvColoured, lvRealColour = {}, G.ColourBlock
 G.ColourBlock = function(C, block, how, spans, say, out, seen, owner)
   lvColoured[#lvColoured + 1] = next(spans) .. " on " .. owner.GetFullName()
+  lvLogo = C.logoTexture
   out[#out + 1] = "coloured: " .. next(spans)
 end
 """)
-L.execute("G.LEVELUP.fill(lvList)")
+L.execute("""lvTextures, lvLoadTexture = 0, G.LoadTexture
+G.LoadTexture = function(path) lvTextures = lvTextures + 1 return { path = path } end
+G.LEVELUP.logo = "logo.png" G.LEVELUP.fill(lvList)""")
 assert L.eval(f"{cure_slots}[1]") == CURE and L.eval(f"{fina_slots}[1]") == HOLY, "filled for the list"
 assert L.eval("lvList.m_NewAbilityList[2]") == CURE and L.eval("lvList.m_NewAbilityList[3]") is None, \
     "only Cure was reached in this battle"
@@ -2294,7 +2297,9 @@ L.execute(f"G.LEVELUP.label(lvEntry, {FINA}, {HOLY_LEVEL}, {HOLY})")
 assert L.eval("lvBlock.text") == "Alice's Hookshot", "Holy is not scouted: its name stays"
 # Round 191 part two: the row is coloured in the hook, as the list is built, not on later ticks.
 assert L.eval("#lvColoured") == 1 and L.eval("lvColoured[1]") == "Alice's Hookshot on Widget Entry_1"
-L.execute("G.LEVELUP.empty()")
+assert L.eval("lvLogo.path") == "logo.png" and L.eval("lvTextures") == 1, "the Archipelago logo, loaded once a list (round 208)"
+L.execute("G.LEVELUP.empty() G.LoadTexture, G.LEVELUP.logo = lvLoadTexture, nil")
+assert L.eval("G.LEVELUP.logoTexture") is None, "no texture is kept past its list"
 assert L.eval(f"{cure_slots}[1]") == NO_SKILL and L.eval(f"{fina_slots}[1]") == NO_SKILL, "emptied once built"
 assert L.eval("G.LEVELUP.unit") is None and "1 scouted rows, 1 coloured in" in L.eval("lvLines[2]")
 L.execute("lvBlock.text = nil")
@@ -4963,6 +4968,28 @@ assert owner.ColorAndOpacity.SpecifiedColor.R is None, "the owner's name keeps t
 plain = L.eval('G.IconLine(lineTree, "FFRAP_Rank", nil, 32, "Chakra", nil, { size = 24 })')
 assert len(plain.kids) == 1 and plain.kids[1].text == "Chakra", "no icon, no span"
 assert L.eval(f"G.SkillName({PASSIVE_ID}, true)") == "Skilled Disruptor" and L.eval(f"G.SkillName({PASSIVE_ID})") is None
+# Round 208: ColourBlock puts the logo before a scout when its table has one, and a long name is smaller
+LONG_SCOUT = "A" * 80
+L.execute(f"""
+local parent = {{ IsValid = function() return true end, GetClass = function() return {{ GetFName = function() return {{ ToString = function() return "SizeBox" end }} end }} end }}
+function parent:SetContent(w) self.content = w return {{ IsValid = function() return true end, SetHorizontalAlignment = function() end, SetVerticalAlignment = function() end }} end
+local label = "{LONG_SCOUT}"
+local block = {{ IsValid = function() return true end, HasAnyInternalFlags = function() return false end, HasAnyFlags = function() return false end,
+  GetFullName = function() return "Text Entry_2.SkillName_Text" end, GetParent = function() return parent end, GetOuter = function() return lineTree end,
+  GetVisibility = function() return 0 end, GetText = function() return {{ ToString = function() return label end }} end, Font = {{ Size = 24 }} }}
+lineBlocks = {{ rows = {{}}, fontFromBlock = true, LOOK = {{ size = 18 }}, ICON = 32, LONG = 40, logoTexture = {{}} }}
+lineSay = {{}}
+G.ColourBlock(lineBlocks, block, "property", {{ [label] = {{ show = label, text = label, flags = 1 }} }}, nil, lineSay, {{}}, nil)
+lineShown = parent.content""")
+shown = L.eval("lineShown")
+assert L.eval("lineSay[1]").startswith("coloured: ") and len(shown.kids) == 2 and shown.kids[1].size.X == 32
+size = shown.kids[2].Font.Size or shown.kids[2].kids[1].Font.Size
+assert size == 12, size
+zoomed = L.eval("""(function() local zoomMade = StaticConstructObject
+StaticConstructObject = function(...) local w = zoomMade(...) w.SetRenderScale = function(self, s) self.zoom = s.X end return w end
+local line = G.IconLine(lineTree, "FFRAP_Rank", lineTexture, 32, "Chakra", nil, { size = 24, iconZoom = 2 })
+StaticConstructObject = zoomMade return line end)()""")
+assert zoomed.kids[1].zoom == 2 and zoomed.kids[1].size.X == ICON_SIZE, "drawn larger in the same space"
 # In a hook on a Blueprint function, LoadObject gives only what is in memory: a load there hangs the game
 L.execute("""
 lineLoads, linePrevLoad = 0, LoadAsset

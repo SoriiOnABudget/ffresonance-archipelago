@@ -2195,6 +2195,7 @@ function G.IconLine(tree, prefix, tex, size, text, span, look)
     local icon = tex and G.NewImage(tex, tree, prefix .. "Icon", size, size)
     local name = feed.row(text, span, look, tree) or feed.text(text, look, tree)
     if icon then
+        if look.iconZoom then icon:SetRenderScale({ X = look.iconZoom, Y = look.iconZoom }) end
         local slot = box:AddChildToHorizontalBox(icon)
         slot:SetPadding({ Left = 0, Top = 0, Right = 8, Bottom = 0 })
         slot:SetVerticalAlignment(2)
@@ -2889,7 +2890,13 @@ function G.ColourBlock(C, block, how, spans, say, out, seen, owner)
     end
     -- Round 138 (the user): the shop list's own icon stayed beside the Archipelago item's name.
     local icon = Q.iconOf and Q.iconOf(parent)
-    row = parent and feed.row(spans[text].show or text, spans[text], look, tree)
+    local shown = spans[text].show or text
+    if parent and Q.logoTexture then
+        if #shown > Q.LONG then look.size = math.floor(look.size * Q.LONG / #shown) end
+        row = G.IconLine(tree, "FFRAP_Scout", Q.logoTexture, Q.ICON, shown, spans[text], look)
+    else
+        row = parent and feed.row(shown, spans[text], look, tree)
+    end
     -- Round 94: a NamedSlot holds one child, so AddChild failed, but UE4SS hands back a null
     -- object, which Lua takes as true: the block was hidden and the row went nowhere.
     local function valid(o)
@@ -6374,7 +6381,9 @@ end
 -- A slot reached in this battle is marked New (m_NewAbilityList, from the result's addSkillList,
 -- which the emptied rows left out). Main sets `cutoff` (nil: off or not the seed's save), `spans`
 -- (location key -> { show, text, flags }) and `report`.
-G.LEVELUP = { cutoff = nil, spans = {}, report = function() end, unit = nil, rows = {}, fontFromBlock = true,
+-- Round 208 (the user): each scout has the Archipelago logo before it, as in the Mastery Bonuses
+-- list. `logo` is its path. The texture is loaded for one list and let go with it.
+G.LEVELUP = { logo = nil, logoTexture = nil, ICON = 32, LONG = 40, cutoff = nil, spans = {}, report = function() end, unit = nil, rows = {}, fontFromBlock = true,
               LOOK = { size = 18, spacing = 4, shadow = 0.5, offset = { X = 2, Y = 1 }, justify = 0 },
               HOOKS = {
                   { class = "/Game/UI/Battle/Result/Widget/Page/LevelUp/Detail/UnitAbility/WBP_Btl_Result_UnitAbilityList.WBP_Btl_Result_UnitAbilityList_C",
@@ -6401,7 +6410,7 @@ function G.LEVELUP.fill(list)
         unit, before, after = Int(d.UnitId), Int(d.beforeBattleLevel), Int(d.afterBattleLevel)
     end)
     if not (unit and G.PARTY_SKILLS[unit]) then return end
-    L.unit, L.rows, L.labels, L.coloured, L.notes, L.ms = unit, {}, 0, 0, {}, 0
+    L.unit, L.rows, L.labels, L.coloured, L.notes, L.ms, L.logoTexture = unit, {}, 0, 0, {}, 0, nil
     local okRows, written = pcall(G.LevelTableRows, true, L.cutoff, unit)
     local marked = 0
     for _, slot in ipairs(L.slots(unit, L.cutoff)) do
@@ -6417,7 +6426,7 @@ function G.LEVELUP.empty()
     local L = G.LEVELUP
     if L.unit == nil then return end
     local labels, coloured, notes, ms = L.labels or 0, L.coloured or 0, L.notes or {}, L.ms or 0
-    L.unit, L.labels, L.coloured, L.notes = nil, 0, 0, {}
+    L.unit, L.labels, L.coloured, L.notes, L.logoTexture = nil, 0, 0, {}, nil
     local ok, written = pcall(G.LevelTableRows, true, L.cutoff)
     L.report(labels .. " scouted rows, " .. coloured .. " coloured in " .. ms .. " ms; "
              .. (ok and written or ("failed: " .. tostring(written))) .. " slots emptied again"
@@ -6436,6 +6445,7 @@ function G.LEVELUP.label(entry, unit, level, skill)
     if not pcall(function() block:SetText(FText(span.show)) end) then return end
     L.labels = (L.labels or 0) + 1
     local t0, out = os.clock(), {}
+    if L.logo and not L.logoTexture then L.logoTexture = G.LoadTexture(L.logo, entry) end
     local ok, err = pcall(G.ColourBlock, L, block, "property", { [span.show] = span }, nil, out, {}, entry)
     L.ms = (L.ms or 0) + math.floor((os.clock() - t0) * 1000 + 0.5)
     if not ok then out[#out + 1] = "colour failed: " .. tostring(err) end
@@ -6450,6 +6460,7 @@ function G.LevelUpHooks()
         if not h.hooked and (Find(h.class) or G.LoadObject(h.class)) then
             local ok = pcall(RegisterHook, h.class .. ":" .. h.fn, function(self, ...)
                 local args = { ... }
+                G.inScriptHook = true
                 local okRun, err = pcall(function()
                     local w = self:get()
                     if h.run == "label" then
@@ -6459,6 +6470,7 @@ function G.LevelUpHooks()
                         L[h.run](w)
                     end
                 end)
+                G.inScriptHook = false
                 if not okRun then L.report(h.fn .. " hook failed: " .. tostring(err)) end
             end)
             if ok then

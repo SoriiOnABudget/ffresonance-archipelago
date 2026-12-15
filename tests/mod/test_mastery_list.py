@@ -76,6 +76,7 @@ function Rows()
         Row(1, 5, 11, 0), Row(2, 5, 9, 5), Row(3, 5, 11, 0), Row(5, 5, 11, 0), Row(9, 2, 1340, -1) }
 end
 inMemory = {}
+results = 0
 made, loads, logged, marks, registered = 0, {}, {}, {}, {}
 G = {
     Alive = function(o) return o ~= nil end,
@@ -95,7 +96,7 @@ G = {
     end,
     IconLine = function(tree, prefix, tex, size, text, span, look)
         made = made + 1
-        return Widget(prefix .. "_" .. made, { path = "line" .. made, icon = tex and tex.path or "none", text = text, flags = span and span.flags,
+        return Widget(prefix .. "_" .. made, { path = "line" .. made, icon = tex and tex.path or "none", zoom = look.iconZoom, text = text, flags = span and span.flags,
                                                size = look.size })
     end,
 }
@@ -116,7 +117,7 @@ info = { cutoff = CUTOFF, each = true, held = { [RAIN] = { [CAMILLE] = { [3] = t
 function RegisterHook(path, fn) registered[path:match(":(.+)$")] = fn end
 M = require("mastery_list")
 M.setup({ G = G, awakening = A, log = function(t) logged[#logged + 1] = t end, mark = function(s) marks[#marks + 1] = s end, info = function() return info end,
-          logo = "logo", star = "star" })
+          result = function() results = results + 1 end, logo = "logo", star = "star" })
 M.Prepare()
 function Draw(list) registered.SetSynchroLevel({ get = function() return list end }) end
 -- A row as "icon text" for our line or "game" for the game's name, then its rank label, lit or dim.
@@ -179,6 +180,9 @@ RAINS = [
 assert look(L) == RAINS, look(L)
 assert L.eval("list.children[5].WBP_MasteryEntryBase.ContentSlot.children[2].flags") == PROGRESSION, "the item's color"
 assert L.eval("list.menu.scale") == 1
+line = "list.children[%d].WBP_MasteryEntryBase.ContentSlot.children[2].zoom"
+assert L.eval(line % 2) == L.eval("M.LOCK_ZOOM") > 1 and L.eval(line % 5) is None, "only the lock is enlarged"
+assert L.eval("results") == 0, "a menu's list reaches nothing new"
 assert L.eval("#logged") == 1 and "1 of 3 skills received, 2 of 3 checks reached" in L.eval("logged[1]")
 print("each member ok")
 
@@ -227,6 +231,7 @@ list = List(-1, Rows())
 list.m_ResultVisionData.UnitId = RAIN
 Draw(list)""")
 assert look(L)[2] == "game | MR 3 | lit | cost"
+assert L.eval("results") == 1, "main.lua looks for the checks now"
 print("battle result ok")
 
 # ---- the lock icon freed by the game: the line is drawn without it, and the next tick loads it again
