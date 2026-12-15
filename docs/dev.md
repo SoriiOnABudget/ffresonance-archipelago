@@ -171,6 +171,7 @@ These run in the UE4SS console (`ConsoleEnablerMod`). They're for development an
 | `ffrap_openstart [on\|off\|dock\|air\|event\|at x y z\|now [slot]]` | Configure or trigger the open-world start probe |
 | `ffrap_chats [done]` | List Active Time Chats on the loaded save, or mark all played |
 | `ffrap_visions` | Log the first vision's synchro keys |
+| `ffrap_mastery [vision]\|point <vision> <unit> <n>\|skill <vision> <rank> <slot> <skill> [kind]\|mastery <vision> <rank> <n>\|reset` | Probe (round 205): list a Vision's Mastery Rank rows and members' MRP, write a member's MRP into the save, or change a rank's skill or threshold |
 | `ffrap_lock [on\|off\|open <continent\|all>\|close <continent\|all>]` | Toggle or test continent landing/crossing locks |
 | `ffrap_title [list\|add\|refuse <type\|off>]` | List title menu entries, add the Archipelago entry, or set what the entry becomes with no client (Load Game; `off` lets it start a game) |
 | `ffrap_perf` | Log how long each loop, step and object search took since the last summary (also logged every 2 minutes) |

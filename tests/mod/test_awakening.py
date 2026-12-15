@@ -9,7 +9,8 @@ A probe write changes one field in place and keeps the game's value; reset puts 
 a table the game loads again gets the probe's values again; the list command logs the save's
 Visions, what each member wears, and the owned Visions' rows. Round 198: the reached awakenings are
 check keys. Round 199: the gate clears the rows whose item has not arrived. Round 203: the star rows
-on screen show the save's awakenings in gold and the received ones with a blue star."""
+on screen show the save's awakenings in gold and the received ones with a blue star. Round 205:
+ffrap_mastery does the same over the Mastery Rank rows, and writes a member's MRP into the save."""
 import sys
 from pathlib import Path
 
@@ -350,6 +351,65 @@ L.eval(f"M.Stars({RECEIVED_ONE})")
 assert L.eval("Look(card)") == ". . ." and L.eval("loads") == 1
 assert sum("could not load Assets/star_received.png" in x for x in logged(L)) == 1
 print("stars ok")
+
+# ---- round 205, the Mastery Ranks: the same command over their own table, and a member's MRP. The
+# save's synchroPoints is a map, read with ForEach and written with Add
+RANKS = r"""
+local function Map(values)
+    local m = {}
+    function m:ForEach(fn)
+        for k, v in pairs(values) do fn({ get = function() return k end }, { get = function() return v end }) end
+    end
+    function m:Add(k, v) values[k] = v end
+    return m
+end
+SAVE.visionList[1].synchroPoints = Map({ [RAIN] = 40, [FINA] = 0 })
+function makeRanks()
+    tableCount = tableCount + 1
+    local rows = {
+        { name = "Rank0", row = { ID = AMELIA, Level = 0, masteryPoint = 0, detailData = Slots({}) } },
+        { name = "Amelia1", row = { ID = AMELIA, Level = 1, masteryPoint = 10, detailData = Slots({ { 2, MP_UP } }) } },
+    }
+    return setmetatable({ rows = rows, addr = tableCount }, { __index = DT })
+end
+RANK_DT = makeRanks()
+local find = StaticFindObject
+function StaticFindObject(path)
+    if path:find("DT_VisionSynchroMasteryData", 1, true) then return RANK_DT end
+    return find(path)
+end
+function rank(i) local d = RANK_DT.rows[i].row.detailData[1] return d.parameterType, d.params[1] end
+"""
+
+
+def ranks(L, line):
+    words = "{" + ", ".join(f'"{w}"' for w in line.split()) + "}"
+    return L.eval(f"M.Command({words}, true)")
+
+
+L = runtime()
+L.execute(RANKS)
+assert ranks(L, "") == "mastery: 2 rows to the log"
+assert has(L, f"mastery: owned (MRP by member): {AMELIA}:{RAIN}=40"), "members with no MRP are left out"
+assert has(L, f"mastery: {AMELIA} L1 mp10: P{MP_UP}")
+assert ranks(L, f"point {AMELIA} {FINA} 95").endswith("= 95 MRP: done")
+ranks(L, "")
+assert has(L, f"{AMELIA}:{FINA}=95, {AMELIA}:{RAIN}=40") or has(L, f"{AMELIA}:{RAIN}=40, {AMELIA}:{FINA}=95")
+assert ranks(L, f"point {TRONN} {FINA} 95").endswith(": not owned")
+
+command(L, f"mastery {AMELIA} 1 0")
+ranks(L, f"skill {AMELIA} 1 1 -1 none")
+ranks(L, f"skill {AMELIA} 0 1 {MP_UP} passive")
+assert tuple(L.eval("rank(2)")) == (0, -1) and tuple(L.eval("rank(1)")) == (2, MP_UP)
+assert tuple(L.eval('slot("Amelia1", 1)')) == (1, RAPID_FIRE), "the awakening row of the same name is left alone"
+L.eval("M.Tick()")
+L.execute("RANK_DT = makeRanks()")
+assert L.eval("M.Tick()") == 3 and tuple(L.eval("rank(2)")) == (0, -1), "the reloaded ranks get the probe's values"
+assert ranks(L, "reset") == "mastery: 2 values put back"
+assert tuple(L.eval("rank(2)")) == (2, MP_UP) and tuple(L.eval("rank(1)")) == (0, -1)
+assert L.eval("#M.writes") == 1 and L.eval('row("Amelia1").masteryPoint') == 0, "the awakening probe's write stays"
+assert ranks(L, "what").startswith("Usage: ffrap_mastery")
+print("mastery ranks ok")
 
 # ---- usage
 L = runtime()

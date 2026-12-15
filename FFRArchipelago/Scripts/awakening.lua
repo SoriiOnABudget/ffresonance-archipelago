@@ -36,6 +36,11 @@
 -- Round 204: the star rows' grid holds a spacer between two stars, and the first one ended the loop, so
 -- only star 1 was drawn. A card in a Vision list gives its star row a level and no Vision, so its Vision
 -- is the card's. Every row now shows three stars, as the hidden ones read as a fault.
+-- Round 205 is the probe for Mastery Ranks (`ffrap_mastery`), off unless typed. They sit in
+-- DT_VisionSynchroMasteryData, with the same row struct: Level 0 to 9, five slots, and `masteryPoint`
+-- is the MRP a rank needs. The save keeps MRP per Vision and member, in `visionList[i].synchroPoints`.
+-- A Vision has one wearer at a time, so the shared rows could follow the wearer's items. Rank 0 has
+-- no skills and five free slots, one for each rank with a skill (1, 3, 5, 7 and 9).
 --
 -- main.lua gives the module (setup):
 --   G       game.lua's table: G.TableFamily, G.Int, G.SaveData, G.UnitEntry, G.Alive, G.Shown,
@@ -46,8 +51,9 @@
 local M = {}
 
 M.TABLE = "/Game/Datatable/Item/Vision/DT_VisionAwakeningMasteryData.DT_VisionAwakeningMasteryData"
+M.MASTERY = "/Game/Datatable/Item/Vision/DT_VisionSynchroMasteryData.DT_VisionSynchroMasteryData"
 M.KINDS = { [0] = "-", [1] = "A", [2] = "P", [3] = "C", [4] = "M", [5] = "B" }
-M.KIND_OF = { active = 1, passive = 2, none = 0 }
+M.KIND_OF = { active = 1, passive = 2, master = 4, none = 0 }
 M.HOLD_TICKS = 30             -- calls between writing the probe's values again with no reload seen
 M.MEMBERS = { 1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008 }
 M.SCREEN = "WBP_VisionUpgradeLayout_C"   -- the moogle's awakening screen
@@ -59,7 +65,7 @@ M.MARK, M.MARK_SIZE = "FFRAP_Received", 40   -- our blue star's name, and the si
 M.LIT, M.UNLIT, M.SHOWN = 4, 2, 3        -- ESlateVisibility: what the game gives a star on or off; ours
 
 local G, hooks = nil, nil
--- Probe writes, in order: { row = name, vision =, level =, field = "masteryPoint"|"Level"|"slot",
+-- Probe writes, in order: { table = path, row = name, vision =, level =, field = "masteryPoint"|"Level"|"slot",
 -- slot =, kind =, value =, orig = (the game's value), origKind = }.
 M.writes = {}
 M.gated = false               -- whether Gate wrote the seed's values, which another save must lose
@@ -67,8 +73,8 @@ M.slots = {}                  -- row name -> the game's slots, { { kind, skill }
 M.standIn = {}                -- vision -> the stand-in an un-received row keeps (the last Gate's)
 local calls, lastKey = 0, nil
 
-local function log(text)
-    if hooks and hooks.log then pcall(hooks.log, "awakening: " .. text) end
+local function log(text, label)
+    if hooks and hooks.log then pcall(hooks.log, (label or "awakening") .. ": " .. text) end
 end
 
 function M.setup(h)
@@ -76,8 +82,8 @@ function M.setup(h)
     G = h and h.G
 end
 
-local function Tables()
-    local ok, root = pcall(StaticFindObject, M.TABLE)
+local function Tables(path)
+    local ok, root = pcall(StaticFindObject, path or M.TABLE)
     if not (ok and root and root:IsValid()) then return {} end
     return G.TableFamily(root)
 end
@@ -394,7 +400,7 @@ end
 -- Records and writes a probe value. Returns the rows written.
 function M.Set(w)
     local written = 0
-    for _, dt in ipairs(Tables()) do
+    for _, dt in ipairs(Tables(w.table)) do
         EachRow(dt, w.vision, w.level, nil, function(name, row)
             local ok, before, beforeKind = pcall(Apply, row, w)
             if not ok then
@@ -410,19 +416,24 @@ function M.Set(w)
     return written
 end
 
--- Puts back every row the probe wrote, last write first. Returns the values put back.
-function M.Reset()
-    local back = 0
+-- Puts back every row the probe wrote in the table at `path`, last write first. Returns the values
+-- put back.
+function M.Reset(path)
+    local back, kept = 0, {}
     for i = #M.writes, 1, -1 do
         local w = M.writes[i]
-        local undo = { field = w.field, slot = w.slot, value = w.orig, kind = w.origKind }
-        for _, dt in ipairs(Tables()) do
-            EachRow(dt, nil, nil, w.row, function(_, row)
-                if pcall(Apply, row, undo) then back = back + 1 end
-            end)
+        if w.table == path then
+            local undo = { field = w.field, slot = w.slot, value = w.orig, kind = w.origKind }
+            for _, dt in ipairs(Tables(path)) do
+                EachRow(dt, nil, nil, w.row, function(_, row)
+                    if pcall(Apply, row, undo) then back = back + 1 end
+                end)
+            end
+        else
+            table.insert(kept, 1, w)
         end
     end
-    M.writes = {}
+    M.writes = kept
     return back
 end
 
@@ -431,11 +442,12 @@ end
 function M.Tick()
     if not G or #M.writes == 0 then return 0 end
     calls = calls + 1
-    local tables = Tables()
     local key = {}
-    for i, dt in ipairs(tables) do
-        local ok, addr = pcall(function() return dt:GetAddress() end)
-        key[i] = ok and tostring(addr) or "?"
+    for _, path in ipairs({ M.TABLE, M.MASTERY }) do
+        for _, dt in ipairs(Tables(path)) do
+            local ok, addr = pcall(function() return dt:GetAddress() end)
+            key[#key + 1] = ok and tostring(addr) or "?"
+        end
     end
     key = table.concat(key, ",")
     if key == lastKey and calls % M.HOLD_TICKS ~= 0 then return 0 end
@@ -443,7 +455,7 @@ function M.Tick()
     lastKey = key
     local written = 0
     for _, w in ipairs(M.writes) do
-        for _, dt in ipairs(tables) do
+        for _, dt in ipairs(Tables(w.table)) do
             EachRow(dt, nil, nil, w.row, function(_, row)
                 if pcall(Apply, row, w) then written = written + 1 end
             end)
@@ -452,27 +464,57 @@ function M.Tick()
     return written
 end
 
--- `ffrap_awake` (round 197 probe). Returns the line for the screen.
+-- The MRP of each member with a Vision, as { [unit] = points }, from its `visionList` entry.
+local function MasteryPoints(entry)
+    local points = {}
+    pcall(function()
+        entry.synchroPoints:ForEach(function(unit, n) points[G.Int(unit:get())] = G.Int(n:get()) end)
+    end)
+    return points
+end
+
+-- Writes one member's MRP with a Vision into the save. Returns whether it reads back.
+local function SetMasteryPoints(vision, unit, n)
+    local done = false
+    pcall(function()
+        local list = G.SaveData().visionList
+        for i = 1, #list do
+            if G.Int(list[i].ID) == vision and MasteryPoints(list[i])[unit] then
+                list[i].synchroPoints:Add(unit, n)
+                done = MasteryPoints(list[i])[unit] == n
+            end
+        end
+    end)
+    return done
+end
+
+-- `ffrap_awake` (round 197 probe), and `ffrap_mastery` (round 205) with `ranks` true, which takes the
+-- same words for the Mastery Rank rows. Returns the line for the screen.
 --   ffrap_awake [vision]                                 the save's Visions and the rows to the log
 --   ffrap_awake mastery|level <vision> <level> <value>   a row's masteryPoint or Level
 --   ffrap_awake skill <vision> <level> <slot> <skill> [active|passive|none]   one slot's skill
 --   ffrap_awake point <vision> <n>                       the save's awakeningPoint for a Vision
+--   ffrap_mastery point <vision> <unit> <n>              the save's MRP for a member with a Vision
 --   ffrap_awake reset                                    the game's rows back
-function M.Command(p)
+function M.Command(p, ranks)
+    local path, label = ranks and M.MASTERY or M.TABLE, ranks and "mastery" or "awakening"
     local what = p[1]
     local n = {}
     for i = 2, 6 do n[i] = tonumber(p[i]) end
     if (what == "mastery" or what == "level") and n[2] and n[3] and n[4] then
-        local w = { vision = n[2], level = n[3], field = what == "mastery" and "masteryPoint" or "Level", value = n[4] }
+        local w = { table = path, vision = n[2], level = n[3], field = what == "mastery" and "masteryPoint" or "Level", value = n[4] }
         local rows = M.Set(w)
-        return string.format("awakening: %s of %d level %d = %d: %d rows", w.field, n[2], n[3], n[4], rows)
+        return string.format("%s: %s of %d level %d = %d: %d rows", label, w.field, n[2], n[3], n[4], rows)
     elseif what == "skill" and n[2] and n[3] and n[4] and n[5] then
         local kind = p[6] and M.KIND_OF[p[6]] or nil
-        if p[6] and not kind then return "awakening: kind is active, passive or none" end
-        local w = { vision = n[2], level = n[3], field = "slot", slot = n[4], value = n[5], kind = kind }
+        if p[6] and not kind then return label .. ": kind is active, passive, master or none" end
+        local w = { table = path, vision = n[2], level = n[3], field = "slot", slot = n[4], value = n[5], kind = kind }
         local rows = M.Set(w)
-        return string.format("awakening: %d level %d slot %d = %d: %d rows", n[2], n[3], n[4], n[5], rows)
-    elseif what == "point" and n[2] and n[3] then
+        return string.format("%s: %d level %d slot %d = %d: %d rows", label, n[2], n[3], n[4], n[5], rows)
+    elseif what == "point" and ranks and n[2] and n[3] and n[4] then
+        local done = SetMasteryPoints(n[2], n[3], n[4])
+        return string.format("mastery: %d with %d = %d MRP: %s", n[3], n[2], n[4], done and "done" or "not owned")
+    elseif what == "point" and not ranks and n[2] and n[3] then
         local sd = G.SaveData()
         local done = false
         pcall(function()
@@ -486,38 +528,49 @@ function M.Command(p)
         end)
         return string.format("awakening: %d awakeningPoint = %d: %s", n[2], n[3], done and "done" or "not owned")
     elseif what == "reset" then
-        return "awakening: " .. M.Reset() .. " values put back"
+        return label .. ": " .. M.Reset(path) .. " values put back"
     elseif what ~= nil and not tonumber(what) then
-        return "Usage: ffrap_awake [vision] | mastery|level <vision> <level> <value> | skill <vision> <level> <slot> <skill> [active|passive|none] | point <vision> <n> | reset"
+        return "Usage: " .. (ranks and "ffrap_mastery" or "ffrap_awake")
+            .. " [vision] | mastery|level <vision> <level> <value> | skill <vision> <level> <slot> <skill> [active|passive|master|none] | point <vision> "
+            .. (ranks and "<unit> " or "") .. "<n> | reset"
     end
     local only = tonumber(what)
     local owned, worn = M.SaveState()
     if owned then
         local list = {}
-        for id, point in pairs(owned) do list[#list + 1] = id .. "=" .. tostring(point) end
+        if ranks then
+            local visions = G.SaveData().visionList
+            for i = 1, #visions do
+                for unit, n in pairs(MasteryPoints(visions[i])) do
+                    if n and n > 0 then list[#list + 1] = G.Int(visions[i].ID) .. ":" .. unit .. "=" .. n end
+                end
+            end
+        else
+            for id, point in pairs(owned) do list[#list + 1] = id .. "=" .. tostring(point) end
+        end
         table.sort(list)
-        log("owned (awakeningPoint): " .. table.concat(list, ", "))
+        log("owned (" .. (ranks and "MRP by member" or "awakeningPoint") .. "): " .. table.concat(list, ", "), label)
         local members = {}
         for _, unit in ipairs(M.MEMBERS) do
             if worn[unit] then members[#members + 1] = unit .. ":" .. tostring(worn[unit]) end
         end
-        log("equipped: " .. table.concat(members, ", "))
+        log("equipped: " .. table.concat(members, ", "), label)
     else
-        log("no save loaded")
+        log("no save loaded", label)
     end
     local rows = 0
-    local tables = Tables()
+    local tables = Tables(path)
     if tables[1] then
         tables[1]:ForEachRow(function(_, row)
             local id = G.Int(row.ID)
             if only and id == only or not only and owned and owned[id] then
-                log(M.RowText(row))
+                log(M.RowText(row), label)
                 rows = rows + 1
             end
         end)
     end
-    log(#tables .. " tables, " .. #M.writes .. " probe writes held")
-    return "awakening: " .. rows .. " rows to the log"
+    log(#tables .. " tables, " .. #M.writes .. " probe writes held", label)
+    return label .. ": " .. rows .. " rows to the log"
 end
 
 return M

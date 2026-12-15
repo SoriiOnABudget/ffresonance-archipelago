@@ -175,6 +175,20 @@ Per-character synchro (the "Clive, Lasswell, MRP 2" layer). Each `visionList` en
 
 More on synchro (2026-12-15, off-line, after round 204). The game calls the levels Mastery Ranks. Ranks 1, 3, 5, 7 and 9 give skills (130 in all: 92 passives, 38 actives), and 2, 4, 6 and 8 give stats. Rank 9 also gives stats and the Master Skill, "Spirit of Amelia": "Activates all of Amelia's Mastery Rank abilities" (`DT_MasterSkillData`, with `isRemovable` and an `equipCost` of 100, so it looks like a passive the member equips). Points for ranks 1, 3, 5, 7 and 9 are mostly 10, 95, 395, 1195 and 4195 to 5245. The skill ranks alone are 130 locations if any member counts, 1,040 if each of the eight members has their own.
 
+**Mastery Ranks, decided with the user (2026-12-15):**
+- A yaml option picks who earns the checks: any character (the first one to reach a rank sends "Camille Mastery Rank 3") or each character on their own ("Camille Mastery Rank 3 (Lasswell)"). Both get built; the user wants the second for very long seeds.
+- A rank cutoff option, 7 by default. Ranks past it are not locations and give their skills as in the base game. At 7 that is 104 checks with any character and 832 with each; at 9 it is 130 and 1,040.
+- Only the ranks with a skill (1, 3, 5, 7 and 9) count. The stat ranks stay the game's.
+- The masteries come before mixed chaos, so its pool can hold their skills.
+
+**How each character can have their own (off-line, 2026-12-15).** The ranks' rows are shared by the whole party, but the game lets one member at a time wear a Vision ("{VisionName} is currently equipped by {Name}"). So a Vision's rows can follow its wearer: the mod writes the rows for the items that member has, and writes them again when the Vision changes hands. The Master Skill may break this, as it works with the Vision off.
+
+**Round 205 (mod build 19353ae2): the Mastery Rank probe, off unless typed.** `ffrap_mastery` takes the same words as `ffrap_awake`, over `DT_VisionSynchroMasteryData`, and its `point` writes one member's MRP into the save. What it must answer:
+- Whether clearing a rank's slot takes its skill away and leaves the rank alone, and whether the battle's rank-up window copes with a cleared row.
+- Whether a skill written into rank 0 works with no MRP. Rank 0 is empty in every Vision and has five slots, one for each rank with a skill, so a received skill could sit there and never touch the rank the member earned. (`masteryPoint` 0 on the rank's own row would probably raise the rank shown, as it did the stars in round 202.)
+- Whether the skills change at once when the rows do, and when the Vision changes hands.
+- What the Master Skill does with the Vision off, and whether it follows the rows.
+
 **Decided with the user (2026-12-11), for the 1.1 line:**
 - Limit Bursts are never shuffled, in either mode: each member keeps their own. Every other skill is shuffled, the level 1 spells too.
 - A yaml option sets a level cutoff. A skill learned past it is not a location, and the member learns it as in the base game. The highest useful cutoff is the highest level any member learns a skill at (61), which shuffles them all.
@@ -223,7 +237,8 @@ More on synchro (2026-12-15, off-line, after round 204). The game calls the leve
 1. Party skills, vanilla (round 189).
 2. The animation probe, then chaos (rounds 191 and 192, v1.1.1).
 3. Vision awakening.
-4. Synchro, once Master Skills are understood.
+4. Mastery Ranks (synchro).
+5. Mixed chaos.
 
 Step 1 needs none of the Vision answers and can ship alone.
 
@@ -233,7 +248,7 @@ Step 1 needs none of the Vision answers and can ship alone.
 - `shuffle_vision_awakening`: off (the default), vanilla or chaos.
 - Vanilla: each Vision keeps its level 0 kit (its unawakened skills), and levels 1 to 3 come from the items.
 - Chaos is all chaos (the user): the level 0 kits are dealt too, so a Vision may start with skills from another. `early_healing_vision` must then look at the dealt level 0 heals.
-- The plan, in rounds: the probe (197), vanilla (198, fixed in 199 and 200), chaos (201), mixed chaos, then synchro Master Skills.
+- The plan, in rounds: the probe (197), vanilla (198, fixed in 199 and 200), chaos (201), the Mastery Ranks (probe in 205), then mixed chaos.
 
 **Counts (2026-12-14, `data/game/vision_awakening.tsv`):** 505 skills over the 26 Visions' 104 rows (318 active, 187 passive), 145 of them at level 0. A row has 8 slots and uses at most 7. A Vision has 16 to 22 skills over its four rows. Every shipped row's `masteryPoint` equals its `Level`. Some passives belong to a Vision's weapon (Amelia's Dual Guns), which chaos must look at. A Vision's `finishBlowSkill` (`DT_VisionItemData`) is not in these rows and stays.
 
@@ -273,7 +288,7 @@ Step 1 needs none of the Vision answers and can ship alone.
 
 **Round 204: every star (mod build 7244e689, apworld build 663f4af4).** The star row's grid has a spacer between two stars, which ended the drawing, and a list card has the Vision where its star row has only a level. Both are handled, every row keeps its three stars, and the moogle's cards read their price again as its screen opens. The same round's logic fixes: an unlock counts toward a boss tier or a party skill's level only once its continent can be reached (`boss_logic.reaches_continents`), and Odin's Shadow and Bahamut are behind Lux. The stars passed in round 204; the logic waits for a later run.
 
-- Decided with the user (2026-12-14): one switch, `mixed_skill_chaos`, on top of the two shuffles. It deals party and Vision skills from one pool and turns both shuffles on in chaos mode, whatever they say, so one setting is enough.
+- Decided with the user (2026-12-14): one switch, `mixed_skill_chaos`, on top of the two shuffles. It comes after the Mastery Ranks (2026-12-15), so its pool can hold their skills too. It deals party and Vision skills from one pool and turns both shuffles on in chaos mode, whatever they say, so one setting is enough.
 
 ## 30. Libra options
 

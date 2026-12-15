@@ -44,6 +44,7 @@
 --   ffrap_deathlink [status|test [name]]  DeathLink (deathlink.lua): its state, or one received now
 --   ffrap_skills [unit]|take|give <unit> <skill>  round 189: members' skill lists to the log, or one skill off or on
 --   ffrap_awake [vision]|mastery|level|skill|point|reset  round 197: Vision awakening rows and probe writes (awakening.lua)
+--   ffrap_mastery [vision]|mastery|level|skill|point|reset  round 205: the same for Mastery Ranks and MRP
 --   ffrap_blank [on|off]         chests that are Archipelago locations give nothing instead
 --   ffrap_sync                   report every known location the save says is looted
 --   ffrap_bind                   link the loaded save to the client's session (also /bind in the client)
@@ -4006,6 +4007,11 @@ end)
 -- Round 197 probe (idea 28, Vision awakening): see M.Command in awakening.lua.
 command("ffrap_awake", function(p)
     notify(state.awakening.Command(p))
+end)
+
+-- Round 205 probe (idea 28, Mastery Ranks): the same command over the ranks' rows.
+command("ffrap_mastery", function(p)
+    notify(state.awakening.Command(p, true))
 end)
 
 -- DeathLink: ffrap_deathlink [status | test [name] | mode <death|doom|hp> [percent]]. status: whether
