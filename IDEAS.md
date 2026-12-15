@@ -200,7 +200,8 @@ More on synchro (2026-12-15, off-line, after round 204). The game calls the leve
 - Full generation with the largest settings (each character, cutoff 9, both chaos modes) makes 1,845 locations and fills in about a second.
 - Known and left: a Vision moved to another member leaves the old wearer's skill in the new one's menu list until the next battle. It can't be used.
 
-**Round 207 (mod build c814cf61): the checks and skills in the Mastery Bonuses list (the user's ask). To be tested in game.**
+**Round 207 (mod build 52cc031d): the checks and skills in the Mastery Bonuses list (the user's ask). To be tested in game.**
+- The first build (c814cf61) froze the game as the list opened: its hook loaded the lock icon (see the lesson in CLAUDE.md). What a draw needs is now loaded on the tick.
 - The list (`WBP_VisionSynchroMasteryList`) is the same widget in the equipment menu, at the moogle and in the battle result. The game builds it from the table: the Master Skill, then each filled slot by rank.
 - So `GateRanks` gives it lines to draw on: a stat of +0 (`BaseParameter`, params `[11, 0]`, "AP+0") in each shuffled rank, and in rank 0 for each skill not received.
 - `mastery_list.lua` writes over those lines: the scout with the Archipelago logo, lit once the rank is reached, and the missing skill's name with a lock. A received skill's line is the game's own, with its rank in place of "MR 0".

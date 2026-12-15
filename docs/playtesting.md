@@ -2,7 +2,7 @@
 
 Only open items that still need to be tested in game live here. Once tested, record the results in [docs/playtesting_archive.md](playtesting_archive.md) and remove completed items from this file. Automated suite tests are documented in [tests/README.md](../tests/README.md).
 
-Current builds: mod and world `1.1.3` (mod build `c814cf61`, apworld build `d8d364ab`), on the game as updated on 2026-12-10. The last release is v1.1.2 (tester pre-release, tag `1.1.2`, from 7b27ae4, 2026-12-14).
+Current builds: mod and world `1.1.3` (mod build `52cc031d`, apworld build `d8d364ab`), on the game as updated on 2026-12-10. The last release is v1.1.2 (tester pre-release, tag `1.1.2`, from 7b27ae4, 2026-12-14).
 
 Install: copy `Scripts`, `Assets` and the apworld from `dist`. Send the `[FFRAP]` lines of `UE4SS.log`. If the game crashes, send `Mods/FFRArchipelago/ap_trace.txt`, the crash folder, and the log before starting the game again.
 
@@ -17,7 +17,8 @@ With Mastery Ranks shuffled, a Vision's Mastery Bonuses list has two kinds of ne
 
 Install: copy `Scripts` from the repo. The apworld and `Assets` didn't change, so your round 206 seed still works.
 
-- [ ] The log shows mod build `c814cf61`, and then `mastery list: hooks registered` once the seed's save has loaded.
+- [ ] The log shows mod build `52cc031d`, and then `mastery list: hooks registered` once the seed's save has loaded.
+- [ ] Opening a Vision's details doesn't freeze the game, as the first build did. If it does, send `Mods/FFRArchipelago/ap_trace.txt` before starting the game again: its last line names the step.
 - [ ] Open a Vision's details for the member who wears it, and go to Mastery Bonuses. The lines are there as the window opens, with no flicker and no "AP+0". Please send a screenshot, and the log's `mastery list:` line.
 - [ ] The whole list fits in the window. It has 15 lines with the cutoff at 7, and the mod draws it a little smaller to make room.
 - [ ] Each check line shows the right item and color. The lines for ranks this member has reached are lit, and the others are dim.

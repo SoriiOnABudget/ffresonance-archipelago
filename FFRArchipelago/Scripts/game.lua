@@ -2108,7 +2108,7 @@ local function StyleLine(tb, look)
     if not fontObject then
         -- Looked up once a session (part six): a blocking load for each line was likely what
         -- made the shop's names take up to 862 ms.
-        if G.systemFontPath == nil then
+        if G.systemFontPath == nil and not G.inScriptHook then
             local system = G.LoadObject(G.SYSTEM_FONT)
             G.systemFontPath = (system and system:IsValid()) and G.PathOf(system) or false
         end
@@ -7533,10 +7533,11 @@ local function AsText(v)
 end
 
 -- Loads an object by path, using KismetSystemLibrary first (LoadAsset crashed once after fast
--- travel in FFRSLib).
+-- travel in FFRSLib). Never loads while G.inScriptHook is set (round 207): UE4SS holds its Lua lock
+-- in a hook on a Blueprint function, the loading thread waits for that lock, and the game hangs.
 local function LoadObject(path)
     local o = Find(path)
-    if o then return o end
+    if o or G.inScriptHook then return o end
     gateStep("LoadAsset_Blocking " .. path)
     pcall(function()
         local ksl = Find("/Script/Engine.Default__KismetSystemLibrary")
@@ -7551,6 +7552,7 @@ local function LoadObject(path)
     return o
 end
 G.LoadObject = LoadObject   -- for functions defined above this point
+G.LoadedObject = Find       -- the object if it is in memory: safe in a hook
 
 -- Loads a cooked Blueprint's generated class (`<pkg>.<name>_C`), trying the class path first and
 -- AssetRegistryHelpers second (as FFRSLib loads BP_PackSection_C).

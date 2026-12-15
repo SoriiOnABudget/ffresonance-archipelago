@@ -4689,6 +4689,10 @@ seedExtrasTick = function()
         local okGate, slots = pcall(on and state.gateRanks or state.awakening.GateRanks, on and state.applied or nil)
         if not okGate then log("mastery: " .. tostring(slots)) end
         if okGate and slots > 0 then log("mastery: " .. slots .. " slots written (" .. (on and "the seed's" or "the game's") .. ")") end
+        if on then
+            local okReady, why = pcall(state.masteryList.Prepare)
+            if not okReady then log("mastery list: " .. tostring(why)) end
+        end
         if on and game.OnField() then
             local okList, made = pcall(state.masteryList.Register)
             if okList and #made > 0 then log("mastery list: hooks registered (" .. table.concat(made, ", ") .. ")") end

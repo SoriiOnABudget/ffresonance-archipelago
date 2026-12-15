@@ -2941,6 +2941,7 @@ function A.Stars(heldNow) A.starred = heldNow() return 1 end
 local List = {}
 package.loaded.mastery_list = List
 function List.setup(h) List.info = h.info end
+function List.Prepare() List.prepared = List.registered == nil or List.prepared end
 function List.Register() List.registered = (List.registered or 0) + 1 return {} end"""
 inbox(f"seed\tS198:0:1\ncfg\topenworld\t1\ncfg\tawaken\t1\n"
       f"item\t0\tawaken\t{AMELIA * 10}\t1\tProgressive Amelia Awakening\n"
@@ -3031,6 +3032,7 @@ assert last.held[0][AMELIA][5] and not last.held[0][AMELIA][1] and last.cutoff =
 assert "check\trank:13017:5\n" in read("ap_out.txt")
 # Round 207: what the Mastery Bonuses list shows
 assert L.eval("package.loaded.mastery_list.registered") > 0
+assert L.eval("package.loaded.mastery_list.prepared") is True, "what a draw needs is loaded before the hooks are there"
 info = L.eval("package.loaded.mastery_list.info()")
 assert info.cutoff == RANK_CUTOFF and info.each is False and info.held[0][AMELIA][5] is True
 hookshot = info.scout("rank:13017:5")

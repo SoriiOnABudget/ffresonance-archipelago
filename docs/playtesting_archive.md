@@ -2800,6 +2800,17 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 
 **Results (the user, 2026-12-11, mod 0d3c9a47):** passed. Talking to the receptionist, the menu's first battle shows the Archipelago item from the first frame, and every battle after it too. Nothing is left open for v0.34.0.
 
+## Round 207, first build (the user, 2026-12-15: the Mastery Bonuses list, idea 28; built: mod 1.1.3 build c814cf61, apworld unchanged, d8d364ab)
+
+Failed, on UE4SS v4.0.0: opening a Vision's skill menu froze the game. There was no crash report and no error in the log, and it had to be closed from the Task Manager.
+- The build check passed: the log had the build and both hooks registered.
+- `ap_trace.txt` had 12 `mastery list` lines and 11 `mastery list done`. The first 11 draws had nothing to show. The 12th, the first with rows, never ended.
+- That draw loaded the lock icon (and could load the passive skills' string table) with `LoadAsset_Blocking`, from a hook on a Blueprint function.
+- UE4SS's source (`LuaMod.cpp` at 30afe5ff): `script_hook` holds `m_thread_actions_mutex` while the Lua callback runs, and the StaticConstructObject callback takes the same mutex on whichever thread makes the object. The game thread waits for the load, and the loading thread waits for the mutex.
+- The freeze fits this in each detail, but no stack was taken, so the next build's test is the proof.
+
+Fixed in build 52cc031d: the icon and the names are loaded on the tick (`mastery_list.Prepare`), `LoadObject` loads nothing while `G.inScriptHook` is set, and the trace marks each kind of line.
+
 ## Round 206 (the user, 2026-12-15: Mastery Ranks shuffled, idea 28; built: mod 1.1.3 build 4444f742, apworld build d8d364ab)
 
 Passed so far, on a seed with `each_character` and the cutoff at 7. The log had no errors.

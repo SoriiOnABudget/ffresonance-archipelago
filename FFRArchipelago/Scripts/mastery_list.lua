@@ -14,9 +14,14 @@
 -- after the body, so a hook on each draws the rows before they are seen, and again if the game lights
 -- them anew. Nothing is kept between draws but the text each line shows, by its path.
 --
+-- A draw must never load an asset. UE4SS holds its Lua lock while a hook on a Blueprint function
+-- runs, and the loading thread takes the same lock for each object it makes: the first build loaded
+-- the lock icon from the hook, and the game hung with no crash. Prepare loads what a draw needs, on
+-- main.lua's tick.
+--
 -- main.lua gives the module (setup):
 --   G          game.lua's table: G.Alive, G.Int, G.PathOf, G.IconLine, G.LoadTexture, G.LoadObject,
---              G.SkillName
+--              G.LoadedObject, G.SkillName, G.inScriptHook
 --   awakening  awakening.lua's table: ranks, KIND_OF, RanksReached, RankUsers
 --   log(text), mark(step)   the log, and ap_trace.txt, which says where a crash was
 --   info()     nil unless the save is the seed's and its ranks are shuffled, else { cutoff =, each =,
@@ -37,6 +42,7 @@ L.FITS = 14                -- rows that fit the window, which does not scroll
 L.COLLAPSED, L.HIDDEN, L.SHOWN = 1, 2, 4
 L.hooked = {}
 L.lines = {}               -- our line's path -> what it shows
+L.names = {}               -- a skill's kind and id -> its name in the game's language
 
 local G, hooks = nil, nil
 local lastSummary = nil
@@ -113,8 +119,25 @@ local function Textures(list)
     return {
         check = Once("check", function() return (G.LoadTexture(hooks.logo, list)) end),
         received = Once("received", function() return (G.LoadTexture(hooks.star, list)) end),
-        locked = Once("locked", function() return G.LoadObject(L.LOCK) end),
+        locked = Once("locked", function() return G.LoadedObject(L.LOCK) end),
     }
+end
+
+local function NameKey(own)
+    return own.kind .. ":" .. own.skill
+end
+
+-- Loads the lock icon, which the game can free again, and reads the skills' names. Run on a tick,
+-- never from a hook.
+function L.Prepare()
+    local A = hooks.awakening
+    G.LoadObject(L.LOCK)
+    for _, ranks in pairs(A.ranks) do
+        for _, own in pairs(ranks) do
+            local key = NameKey(own)
+            L.names[key] = L.names[key] or G.SkillName(own.skill, own.kind == A.KIND_OF.passive)
+        end
+    end
 end
 
 -- Draws the list's rows. Returns a line for the log, or nil when there is nothing to draw.
@@ -143,6 +166,7 @@ function L.Draw(list)
             local rank, detail = G.Int(row.MasteryLevel), row["Mastery Detail Data"]
             local kind, amount = G.Int(detail.parameterType), G.Int(detail.params[2])
             if kind ~= KIND.master and rank == 0 and order[skills + 1] then
+                hooks.mark("mastery list: skill line")
                 skills = skills + 1
                 rank = order[skills]
                 local own, mine = known[rank], held[rank] == true
@@ -152,13 +176,14 @@ function L.Draw(list)
                     ClearLine(row)
                 else
                     WriteLine(row, mine and textures.received or textures.locked,
-                        G.SkillName(own.skill, own.kind == KIND.passive) or ("Mastery Rank " .. rank))
+                        L.names[NameKey(own)] or ("Mastery Rank " .. rank))
                     row.WBP_SkillEquipCost:SetVisibility(L.HIDDEN)
                 end
                 -- "MR 0" in the game's language, with the rank of the skill's item.
                 local shown = row.Text_MasteryLevel:GetText():ToString():gsub("%d+", tostring(rank))
                 row.Text_MasteryLevel:SetText(FText(shown))
             elseif kind == KIND.stat and amount == 0 then
+                hooks.mark("mastery list: check line")
                 checks = checks + 1
                 local key = "rank:" .. vision .. ":" .. rank .. (info.each and ":" .. tostring(unit) or "")
                 local lit = reached[key] or rank <= level
@@ -172,6 +197,7 @@ function L.Draw(list)
             end
         end
     end
+    hooks.mark("mastery list: size")
     local menu, scale = list:GetPathMenu(), math.min(1, L.FITS / math.max(rows, 1))
     menu:SetRenderTransformPivot({ X = 0.5, Y = 0 })
     menu:SetRenderScale({ X = scale, Y = scale })
@@ -193,7 +219,9 @@ function L.Register()
             L.hooked[name] = pcall(RegisterHook, L.CLASS .. ":" .. name, function(self)
                 hooks.mark("mastery list")
                 local t0 = os.clock()
+                G.inScriptHook = true
                 local ok, line = pcall(function() return L.Draw(self:get()) end)
+                G.inScriptHook = false
                 Report(ok and line or not ok and "not drawn: " .. tostring(line) or nil, os.clock() - t0)
                 hooks.mark("mastery list done")
             end)

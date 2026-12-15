@@ -75,17 +75,27 @@ function Rows()
     return { Row(9, 4, 1303300, -1), Row(0, 5, 11, 0), Row(0, 1, BLADE_DANCE, -1), Row(0, 5, 11, 0),
         Row(1, 5, 11, 0), Row(2, 5, 9, 5), Row(3, 5, 11, 0), Row(5, 5, 11, 0), Row(9, 2, 1340, -1) }
 end
+inMemory = {}
 made, loads, logged, marks, registered = 0, {}, {}, {}, {}
 G = {
     Alive = function(o) return o ~= nil end,
     Int = function(v) if type(v) == "number" then return v end return nil end,
     PathOf = function(o) return o.path end,
     LoadTexture = function(path) loads[#loads + 1] = path return { path = path } end,
-    LoadObject = function(path) return { path = path } end,
-    SkillName = function(id, passive) return names[id] and names[id] .. (passive and " (passive)" or "") end,
+    -- As in the game: a load from a hook hangs it (round 207), and a string table can need one.
+    LoadObject = function(path)
+        assert(not G.inScriptHook, "loaded " .. path .. " in a hook")
+        inMemory[path] = { path = path }
+        return inMemory[path]
+    end,
+    LoadedObject = function(path) return inMemory[path] end,
+    SkillName = function(id, passive)
+        assert(not G.inScriptHook, "read a name in a hook")
+        return names[id] and names[id] .. (passive and " (passive)" or "")
+    end,
     IconLine = function(tree, prefix, tex, size, text, span, look)
         made = made + 1
-        return Widget(prefix .. "_" .. made, { path = "line" .. made, icon = tex.path, text = text, flags = span and span.flags,
+        return Widget(prefix .. "_" .. made, { path = "line" .. made, icon = tex and tex.path or "none", text = text, flags = span and span.flags,
                                                size = look.size })
     end,
 }
@@ -107,6 +117,7 @@ function RegisterHook(path, fn) registered[path:match(":(.+)$")] = fn end
 M = require("mastery_list")
 M.setup({ G = G, awakening = A, log = function(t) logged[#logged + 1] = t end, mark = function(s) marks[#marks + 1] = s end, info = function() return info end,
           logo = "logo", star = "star" })
+M.Prepare()
 function Draw(list) registered.SetSynchroLevel({ get = function() return list end }) end
 -- A row as "icon text" for our line or "game" for the game's name, then its rank label, lit or dim.
 function Look(list)
@@ -217,6 +228,14 @@ list.m_ResultVisionData.UnitId = RAIN
 Draw(list)""")
 assert look(L)[2] == "game | MR 3 | lit | cost"
 print("battle result ok")
+
+# ---- the lock icon freed by the game: the line is drawn without it, and the next tick loads it again
+L = runtime()
+L.execute("M.Register() inMemory = {} list = List(RAIN, Rows()) Draw(list)")
+assert look(L)[1] == "none Chakra | MR 1 | dim" and "not drawn" not in L.eval("logged[1]")
+L.execute("M.Prepare() list = List(RAIN, Rows()) Draw(list)")
+assert look(L)[1] == f"{LOCK} Chakra | MR 1 | dim" and L.eval("G.inScriptHook") is False
+print("no load in a hook ok")
 
 # ---- a long list is drawn smaller, as it does not scroll, and a long name too
 L = runtime()

@@ -4963,5 +4963,15 @@ assert owner.ColorAndOpacity.SpecifiedColor.R is None, "the owner's name keeps t
 plain = L.eval('G.IconLine(lineTree, "FFRAP_Rank", nil, 32, "Chakra", nil, { size = 24 })')
 assert len(plain.kids) == 1 and plain.kids[1].text == "Chakra", "no icon, no span"
 assert L.eval(f"G.SkillName({PASSIVE_ID}, true)") == "Skilled Disruptor" and L.eval(f"G.SkillName({PASSIVE_ID})") is None
+# In a hook on a Blueprint function, LoadObject gives only what is in memory: a load there hangs the game
+L.execute("""
+lineLoads, linePrevLoad = 0, LoadAsset
+function LoadAsset() lineLoads = lineLoads + 1 end
+G.inScriptHook = true
+lineHeld = G.LoadObject("/Game/UI/NotLoaded.NotLoaded")
+lineLoadsHeld, G.inScriptHook = lineLoads, false
+G.LoadObject("/Game/UI/NotLoaded.NotLoaded")
+LoadAsset = linePrevLoad""")
+assert L.eval("lineHeld") is None and L.eval("lineLoadsHeld") == 0 and L.eval("lineLoads") == 1
 L.execute("StaticFindObject, StaticConstructObject, FText = lineFind, lineMake, lineText")
 print("icon line: ok")
