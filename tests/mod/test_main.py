@@ -2937,7 +2937,11 @@ end
 function A.RankUsers() return { [13017] = 1001 }, A.seen end
 function A.RanksReached(cutoff, each) A.reachedArgs = { cutoff, each } return A.ranksReached end
 function A.RefreshCosts() A.costs = (A.costs or 0) + 1 return 1 end
-function A.Stars(heldNow) A.starred = heldNow() return 1 end"""
+function A.Stars(heldNow) A.starred = heldNow() return 1 end
+local List = {}
+package.loaded.mastery_list = List
+function List.setup(h) List.info = h.info end
+function List.Register() List.registered = (List.registered or 0) + 1 return {} end"""
 inbox(f"seed\tS198:0:1\ncfg\topenworld\t1\ncfg\tawaken\t1\n"
       f"item\t0\tawaken\t{AMELIA * 10}\t1\tProgressive Amelia Awakening\n"
       f"item\t1\tawaken\t{AMELIA * 10}\t1\tProgressive Amelia Awakening\n"
@@ -3005,6 +3009,7 @@ assert L.eval("package.loaded.awakening.starred") is None, "the game's stars"
 assert "awaken:" not in read("ap_out.txt")
 rank_gates = L.eval("package.loaded.awakening.rankGates")
 assert len(rank_gates) > 0 and all(g.held is False for g in rank_gates.values()) and "rank:" not in read("ap_out.txt")
+assert L.eval("package.loaded.mastery_list.registered") is None and L.eval("package.loaded.mastery_list.info()") is None
 print("vision awakening: ok")
 
 # Round 206 (idea 28): Mastery Ranks. A rank item is unit * 1000000 + vision * 10 + rank, unit 0 for
@@ -3012,7 +3017,8 @@ print("vision awakening: ok")
 # uses each Vision; the fast tick runs it again when a Vision changes hands.
 RANK_CUTOFF, LID = 7, 1004
 inbox(f"seed\tS206:0:1\ncfg\topenworld\t1\ncfg\tranks\t1\ncfg\trankeach\t0\ncfg\trankcutoff\t{RANK_CUTOFF}\n"
-      f"item\t0\trank\t{AMELIA * 10 + 5}\t1\tAmelia: Mastery Rank 5\n", "w")
+      f"item\t0\trank\t{AMELIA * 10 + 5}\t1\tAmelia: Mastery Rank 5\n"
+      "scout\trank:13017:5\tHookshot\tAlice\t1\t0\nscout\trank:13017:1\tTent\tRat\t0\t1\n", "w")
 L, G = boot5("SD_206", "0", {}, FAKE_AWAKENING)
 L.globals().G = G
 L.execute(SCALE_STUB)
@@ -3023,6 +3029,13 @@ rank_gates = L.eval("package.loaded.awakening.rankGates")
 last = rank_gates[len(rank_gates)]
 assert last.held[0][AMELIA][5] and not last.held[0][AMELIA][1] and last.cutoff == RANK_CUTOFF and last.users is False
 assert "check\trank:13017:5\n" in read("ap_out.txt")
+# Round 207: what the Mastery Bonuses list shows
+assert L.eval("package.loaded.mastery_list.registered") > 0
+info = L.eval("package.loaded.mastery_list.info()")
+assert info.cutoff == RANK_CUTOFF and info.each is False and info.held[0][AMELIA][5] is True
+hookshot = info.scout("rank:13017:5")
+assert (hookshot.show, hookshot.text, hookshot.flags) == ("Alice's Hookshot", "Hookshot", 1)
+assert info.scout("rank:13017:1").show == "Tent" and info.scout("rank:13017:3") is None
 assert list(L.eval("package.loaded.awakening.reachedArgs").values()) == [RANK_CUTOFF, False]
 n = len(rank_gates)
 L.execute("package.loaded.awakening.seen = '1004:13017' fastFn()")
@@ -4059,7 +4072,7 @@ assert any(f"version {VERSION} (build {build})" in x for x in list(L.eval("logge
 crlf = tempfile.mkdtemp(prefix="ffrap_crlf_")
 os.makedirs(os.path.join(crlf, "Scripts"))
 for name in ("main.lua", "game.lua", "bridge.lua", "field_items.lua", "quests.lua", "gifts.lua", "cards.lua", "shops.lua",
-             "deathlink.lua", "skills.lua", "music.lua", "awakening.lua"):
+             "deathlink.lua", "skills.lua", "music.lua", "awakening.lua", "mastery_list.lua"):
     text = open(os.path.join(WORK, "Scripts", name), "rb").read().replace(b"\r\n", b"\n")
     open(os.path.join(crlf, "Scripts", name), "wb").write(text.replace(b"\n", b"\r\n"))
 B = runtime()

@@ -11,7 +11,9 @@ Visions, what each member wears, and the owned Visions' rows. Round 198: the rea
 check keys. Round 199: the gate clears the rows whose item has not arrived. Round 203: the star rows
 on screen show the save's awakenings in gold and the received ones with a blue star. Round 205:
 ffrap_mastery does the same over the Mastery Rank rows, and writes a member's MRP into the save. Round
-206: the Mastery Rank gate, whose rows follow each Vision's user, and the reached ranks' check keys."""
+206: the Mastery Rank gate, whose rows follow each Vision's user, and the reached ranks' check keys.
+Round 207: the gate's +0 stats, the lines of the Mastery Bonuses list for a check and for a skill not
+received (test_mastery_list.py draws them)."""
 import sys
 from pathlib import Path
 
@@ -412,8 +414,8 @@ assert L.eval("#M.writes") == 1 and L.eval('row("Amelia1").masteryPoint') == 0, 
 assert ranks(L, "what").startswith("Usage: ffrap_mastery")
 print("mastery ranks ok")
 
-# ---- round 206, the Mastery Rank gate: a received rank's skill sits in rank 0, its own row is cleared
-# up to the cutoff, and with each member's items their own the rows are for the Vision's user
+# ---- round 206, the Mastery Rank gate: a received rank's skill sits in rank 0, its own row gives
+# nothing up to the cutoff, and with each member's items their own the rows are for the Vision's user
 BLADE_DANCE, HIT_AND_RUN, SPEED, SPIRIT = 400350, 1334, 9, 1301700
 CUTOFF = 7
 GATED = r"""
@@ -430,12 +432,15 @@ RANK_DT = makeRanks()
 local rain, fina = SAVE.units[RAIN], SAVE.units[FINA]
 rain.equipSkillList, fina.equipSkillList = Array({ -1, -1 }), Array({ -1, -1 })
 SAVE.unitParameterList = Array({ rain, fina })
--- Every filled slot, "rank.slot=kind:skill"; the skill of a cleared one does not matter.
+-- Every filled slot, "rank.slot=kind:skill", or "rank.slot=+0" for a stat that gives nothing.
 function Look()
     local out = {}
     for _, r in ipairs(RANK_DT.rows) do
         for i, d in ipairs(r.row.detailData) do
-            if d.parameterType ~= 0 then out[#out + 1] = r.row.Level .. "." .. i .. "=" .. d.parameterType .. ":" .. d.params[1] end
+            local nothing = d.parameterType == 5 and d.params[1] == M.NOTHING and d.params[2] == 0
+            if d.parameterType ~= 0 then
+                out[#out + 1] = r.row.Level .. "." .. i .. "=" .. (nothing and "+0" or d.parameterType .. ":" .. d.params[1])
+            end
         end
     end
     return table.concat(out, " ")
@@ -444,6 +449,10 @@ end
 STATS = f"2.1=5:{SPEED}"
 RANK_9 = f"9.1=2:{HIT_AND_RUN} 9.2=5:{SPEED} 9.3=4:{SPIRIT}"
 VANILLA = f"1.1=2:{MP_UP} {STATS} 5.1=1:{BLADE_DANCE} {RANK_9}"
+CHECKS = f"1.1=+0 {STATS} 5.1=+0 {RANK_9}"          # up to the cutoff, a check's line for each skill
+NONE = f"0.1=+0 0.3=+0 {CHECKS}"                    # no skill received
+WITH_5 = f"0.1=+0 0.3=1:{BLADE_DANCE} {CHECKS}"
+WITH_1 = f"0.1=2:{MP_UP} 0.3=+0 {CHECKS}"
 
 
 def gated():
@@ -457,22 +466,25 @@ def gated():
 
 L = gated()
 assert L.eval("M.GateRanks(nil)") == 0 and L.eval("Look()") == VANILLA, "nothing gated: the game's rows"
-assert L.eval(f"M.GateRanks({{}}, {CUTOFF})") == 2
-assert L.eval("Look()") == f"{STATS} {RANK_9}", "stat ranks, ranks past the cutoff and the Master Skill stay"
+assert L.eval(f"M.GateRanks({{}}, {CUTOFF})") > 0
+assert L.eval("Look()") == NONE, "stat ranks, ranks past the cutoff and the Master Skill stay"
 RANK_5 = f"{{ [0] = {{ [{AMELIA}] = {{ [5] = true }} }} }}"
 L.eval(f"M.GateRanks({RANK_5}, {CUTOFF})")
-assert L.eval("Look()") == f"0.3=1:{BLADE_DANCE} {STATS} {RANK_9}", "rank 5's own slot in rank 0"
+assert L.eval("Look()") == WITH_5, "rank 5's own slot in rank 0"
+assert L.eval("RANK_DT.rows[1].row.detailData[3].params[2]") == -1, "a skill has no amount"
 assert L.eval(f"M.GateRanks({RANK_5}, {CUTOFF})") == 0, "nothing to change"
 L.execute("RANK_DT = makeRanks()")
 L.eval(f"M.GateRanks({RANK_5}, {CUTOFF})")
-assert L.eval("Look()") == f"0.3=1:{BLADE_DANCE} {STATS} {RANK_9}", "the game loaded the table again"
+assert L.eval("Look()") == WITH_5, "the game loaded the table again"
 assert L.eval("M.GateRanks(nil)") > 0 and L.eval("Look()") == VANILLA, "another save: the game's rows back"
-assert L.eval("M.GateRanks({}, 9)") == 3 and L.eval("Look()") == f"{STATS} 9.2=5:{SPEED} 9.3=4:{SPIRIT}"
+assert L.eval("RANK_DT.rows[2].row.detailData[1].params[2]") == -1, "its params too"
+L.eval("M.GateRanks({}, 9)")
+assert L.eval("Look()") == f"0.1=+0 0.3=+0 0.5=+0 1.1=+0 {STATS} 5.1=+0 9.1=+0 9.2=5:{SPEED} 9.3=4:{SPIRIT}"
 
 # Each member's own items. Rain has rank 5's and Fina rank 1's.
 L = gated()
 OWN = f"{{ [{RAIN}] = {{ [{AMELIA}] = {{ [5] = true }} }}, [{FINA}] = {{ [{AMELIA}] = {{ [1] = true }} }} }}"
-RAINS, FINAS = f"0.3=1:{BLADE_DANCE} {STATS} {RANK_9}", f"0.1=2:{MP_UP} {STATS} {RANK_9}"
+RAINS, FINAS = WITH_5, WITH_1
 
 
 def own(L):
@@ -489,7 +501,7 @@ assert rows == FINAS and seen == f"{RAIN}*{AMELIA} {FINA}:{AMELIA}", "the wearer
 L.execute("SAVE.units[FINA].equipVisionId = 0")
 assert own(L)[0] == RAINS, "nobody wears it: the member with its Master Skill"
 L.execute("SAVE.units[RAIN].equipSkillList[2] = -1")
-assert own(L)[0] == f"{STATS} {RANK_9}", "nobody uses it"
+assert own(L)[0] == NONE, "nobody uses it"
 
 # The checks: ranks with a skill, up to the cutoff, by the MRP the game asks for.
 L = gated()
@@ -500,6 +512,7 @@ assert list(L.eval(f"M.RanksReached({CUTOFF}, true)").values()) == [f"{KEY}:1:{R
 L.execute("SAVE.visionList[1].synchroPoints:Add(RAIN, 4195)")
 assert f"{KEY}:9" in L.eval("M.RanksReached(9, false)").values()
 assert f"{KEY}:9" not in L.eval(f"M.RanksReached({CUTOFF}, false)").values()
+assert len(L.eval(f"M.RanksReached(9, false, {AMELIA})")) == 3 and len(L.eval(f"M.RanksReached(9, false, {TRONN})")) == 0
 print("mastery rank gate ok")
 
 # ---- usage

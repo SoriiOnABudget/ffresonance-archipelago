@@ -2800,6 +2800,21 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 
 **Results (the user, 2026-12-11, mod 0d3c9a47):** passed. Talking to the receptionist, the menu's first battle shows the Archipelago item from the first frame, and every battle after it too. Nothing is left open for v0.34.0.
 
+## Round 206 (the user, 2026-12-15: Mastery Ranks shuffled, idea 28; built: mod 1.1.3 build 4444f742, apworld build d8d364ab)
+
+Passed so far, on a seed with `each_character` and the cutoff at 7. The log had no errors.
+- A rank reached sent the check of the member who reached it (`check rank:13100:1:1004`), and gave no skill.
+- An item's skill worked at once, at any rank, and showed at MR 0 in the Mastery Bonuses list.
+- Rank 3's MRP for one member sent that member's checks and no one else's.
+- Rank 9, past the cutoff, gave its skill and the Master Skill. With the Vision off, the Master Skill still gave the member's received rank skills.
+- A Vision moved from Lid to Fina: Guard, Lid's item, stayed in Fina's skill list in the menu until the next battle. It was not there in the battle, and it was gone from the menu after it. The game makes the menu's list as the Vision is put on, before the fast tick writes the rows for the new wearer. The user: functionally everything works.
+
+The user's asks, for round 207:
+- Each rank's check in the Mastery Bonuses list, with the scouted item, its owner and its color, as the Level Up window has them, and as instant.
+- The received skills easier to see there: a line for the scout and one for the skill, each lit or dim by whether it has been reached or received.
+
+Not tested yet: Universal Tracker, a save that isn't the seed's, and `any_character`.
+
 ## Round 205 (the user, 2026-12-15: the Mastery Rank probe, idea 28; built: mod 1.1.3 build 19353ae2, apworld unchanged, 663f4af4)
 
 Passed ("everything went exactly as expected"), on UE4SS v4.0.0, a new game with Camille received in play and Lid (1004) in place of Rain. The log had no errors.

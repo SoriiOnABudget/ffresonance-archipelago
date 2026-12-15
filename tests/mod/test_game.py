@@ -4920,3 +4920,48 @@ assert any("threshold 0.300" in line for line in report), report
 assert any("shown true, CanSkip true" in line for line in report) and report[-1] == "fast skip written: false", report
 L.execute("FindAllOf = prevFAOskip")
 print("fast skip holds: ok")
+
+# Round 207: an icon and a line for the Mastery Bonuses list (G.IconLine): the owner's name plain, the
+# item's in its color. A passive skill's name comes from its own string table.
+PASSIVE_ID, ICON_SIZE = 1326, 32
+L.execute("""
+lineFind, lineMake, lineText = StaticFindObject, StaticConstructObject, FText
+local lineClass = { IsValid = function() return true end }
+local ktl = { IsValid = function() return true end }
+function ktl:TextFromStringTable(tableId, key)
+  local name = tableId:ToString():find("ST_PassiveSkillName", 1, true) and key == "PassiveSkillName1326" and "Skilled Disruptor"
+  return { ToString = function() return name or "<MISSING STRING TABLE ENTRY>" end }
+end
+function StaticFindObject(path)
+  if path == "/Script/Engine.Default__KismetTextLibrary" then return ktl end
+  if path:find("^/Script/UMG") then return lineClass end
+  return nil
+end
+function FText(s) return { ToString = function() return s end } end
+function StaticConstructObject(cls, outer, name)
+  local w = { nm = name:ToString(), kids = {}, Font = {}, ShadowColorAndOpacity = {}, ShadowOffset = {},
+              ColorAndOpacity = { SpecifiedColor = {} } }
+  function w:IsValid() return true end
+  function w:SetText(t) self.text = t:ToString() end
+  function w:SetBrushFromTexture(t) self.tex = t end
+  function w:SetDesiredSizeOverride(s) self.size = s end
+  function w:AddChildToHorizontalBox(c)
+    self.kids[#self.kids + 1] = c
+    return { IsValid = function() return true end, SetPadding = function() end, SetVerticalAlignment = function() end }
+  end
+  return w
+end
+lineTree, lineTexture = {}, {}
+""")
+line = L.eval(f"""G.IconLine(lineTree, "FFRAP_Rank", lineTexture, {ICON_SIZE}, "Alice's Hookshot",
+    {{ text = "Hookshot", flags = 1 }}, {{ size = 24 }})""")
+assert line.nm.startswith("FFRAP_Rank_") and len(line.kids) == 2 and line.kids[1].size.X == ICON_SIZE
+owner, item = line.kids[2].kids[1], line.kids[2].kids[2]
+progression = L.eval("G.ITEM_COLORS.progression")
+assert (owner.text, item.text) == ("Alice's ", "Hookshot") and item.ColorAndOpacity.SpecifiedColor.R == progression.R
+assert owner.ColorAndOpacity.SpecifiedColor.R is None, "the owner's name keeps the plain color"
+plain = L.eval('G.IconLine(lineTree, "FFRAP_Rank", nil, 32, "Chakra", nil, { size = 24 })')
+assert len(plain.kids) == 1 and plain.kids[1].text == "Chakra", "no icon, no span"
+assert L.eval(f"G.SkillName({PASSIVE_ID}, true)") == "Skilled Disruptor" and L.eval(f"G.SkillName({PASSIVE_ID})") is None
+L.execute("StaticFindObject, StaticConstructObject, FText = lineFind, lineMake, lineText")
+print("icon line: ok")

@@ -226,6 +226,7 @@ state.cards = require("cards")
 state.deathlink = require("deathlink")   -- DeathLink
 state.music = require("music")           -- the music shuffle (idea 9)
 state.awakening = require("awakening")   -- Vision awakening (idea 28, step 3)
+state.masteryList = require("mastery_list")   -- the Mastery Bonuses list (idea 28, round 207)
 state.cardsOn = true   -- ffrap_cards off leaves the cards as the game draws them
 
 -- Round 77: a crash about a second after a map change, in a game-thread Lua loop (FName::ToString
@@ -3983,6 +3984,17 @@ state.gateRanks = function(limit)
     end
     return state.awakening.GateRanks(state.heldRanks(limit), seedCfg.rankcutoff or 9, users)
 end
+-- Round 207: what the Mastery Bonuses list shows (mastery_list.lua), or nil for the game's own.
+state.rankInfo = function()
+    if (seedCfg.ranks or 0) < 1 or not sessionSave() then return nil end
+    return {
+        cutoff = seedCfg.rankcutoff or 9, each = seedCfg.rankeach == 1, held = state.heldRanks(state.applied),
+        scout = function(key)
+            local s = state.scouts[key]
+            return s and { show = s.own and s.item or (s.player .. "'s " .. s.item), text = s.item, flags = s.flags }
+        end,
+    }
+end
 -- A Vision or a Master Skill changed hands: its rows for the new user at once, as the player may look
 -- at them or start a battle next.
 state.ranksFast = function()
@@ -4678,6 +4690,8 @@ seedExtrasTick = function()
         if not okGate then log("mastery: " .. tostring(slots)) end
         if okGate and slots > 0 then log("mastery: " .. slots .. " slots written (" .. (on and "the seed's" or "the game's") .. ")") end
         if on and game.OnField() then
+            local okList, made = pcall(state.masteryList.Register)
+            if okList and #made > 0 then log("mastery list: hooks registered (" .. table.concat(made, ", ") .. ")") end
             local okKeys, keys = pcall(state.awakening.RanksReached, seedCfg.rankcutoff or 9, seedCfg.rankeach == 1)
             for _, key in ipairs(okKeys and keys or {}) do
                 if report("check", key) then log("check " .. key) end
@@ -5643,6 +5657,8 @@ state.deathlink.setup({
 state.music.setup({ G = game, log = log })
 -- Vision awakening (awakening.lua, idea 28): round 197 is its probe, ffrap_awake.
 state.awakening.setup({ G = game, log = log, star = MOD_DIR .. "Assets/star_received.png" })
+state.masteryList.setup({ G = game, awakening = state.awakening, log = log, mark = state.mark, info = state.rankInfo,
+    logo = LOGO_PATH, star = MOD_DIR .. "Assets/star_received.png" })
 loadState()
 state.cards.load(MOD_DIR .. "ap_saves.txt")
 loadSeen()

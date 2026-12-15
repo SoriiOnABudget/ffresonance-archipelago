@@ -2187,6 +2187,22 @@ function feed.row(text, span, look, tree)
     return row
 end
 
+-- Round 207: an icon with `text` after it, for a row of a game list (mastery_list.lua). Made in `tree`
+-- under a name that starts with `prefix`; `span` (or nil) colours the item's name as in feed.row.
+function G.IconLine(tree, prefix, tex, size, text, span, look)
+    G.iconLines = (G.iconLines or 0) + 1
+    local box = StaticConstructObject(Find("/Script/UMG.HorizontalBox"), tree, FName(prefix .. "_" .. G.iconLines))
+    local icon = tex and G.NewImage(tex, tree, prefix .. "Icon", size, size)
+    local name = feed.row(text, span, look, tree) or feed.text(text, look, tree)
+    if icon then
+        local slot = box:AddChildToHorizontalBox(icon)
+        slot:SetPadding({ Left = 0, Top = 0, Right = 8, Bottom = 0 })
+        slot:SetVerticalAlignment(2)
+    end
+    box:AddChildToHorizontalBox(name):SetVerticalAlignment(2)
+    return box
+end
+
 -- Adds a line to the feed; `now` is the caller's clock in seconds. opts.plain leaves out the
 -- styling (font, colour, shadow, justification); opts.span colours the item's name. Returns true,
 -- or false and why not (off the field, say), so the caller can show the text another way.
@@ -11338,16 +11354,19 @@ end
 P.skillLabel = {
     HOOK = "/Game/UI/Battle/SkillMessage/WBP_Btl_SkillMsg.WBP_Btl_SkillMsg_C:SetMsgData",
     TABLE = "/Game/Datatable/Strings/ST_Skill/ST_SkillName.ST_SkillName",
+    PASSIVES = "/Game/Datatable/Strings/ST_Skill/ST_PassiveSkillName.ST_PassiveSkillName",
     PREFIX = "DeathLink: ",
     hooked = false, id = nil, name = nil, say = function() end,
 }
 
--- The skill's name in the game's language, or nil.
-function G.SkillName(id)
+-- The skill's name in the game's language, or nil. Passives have a string table of their own.
+function G.SkillName(id, passive)
     local name
+    local strings = passive and P.skillLabel.PASSIVES or P.skillLabel.TABLE
     pcall(function()
+        if passive then G.LoadObject(strings) end
         local ktl = Find("/Script/Engine.Default__KismetTextLibrary")
-        name = ktl:TextFromStringTable(FName(P.skillLabel.TABLE), "SkillName" .. id):ToString()
+        name = ktl:TextFromStringTable(FName(strings), (passive and "PassiveSkillName" or "SkillName") .. id):ToString()
     end)
     if type(name) ~= "string" or name == "" or name:find("MISSING", 1, true) then return nil end
     return name

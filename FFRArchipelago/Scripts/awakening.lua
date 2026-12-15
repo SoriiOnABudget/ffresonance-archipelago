@@ -46,6 +46,8 @@
 -- Round 206: with Mastery Ranks shuffled, `GateRanks` clears the skill of every rank up to the seed's
 -- cutoff and puts the received ones in rank 0, so an item works at any rank. With each member's items
 -- their own, a Vision's rows follow its user (`RankUsers`). `RanksReached` gives the check keys.
+-- Round 207: the Mastery Bonuses list shows each check and each skill not received yet, so each has a
+-- slot of its own, a stat of +0 that gives nothing (NOTHING). mastery_list.lua draws those lines.
 --
 -- main.lua gives the module (setup):
 --   G       game.lua's table: G.TableFamily, G.Int, G.SaveData, G.UnitEntry, G.Alive, G.Shown,
@@ -58,7 +60,8 @@ local M = {}
 M.TABLE = "/Game/Datatable/Item/Vision/DT_VisionAwakeningMasteryData.DT_VisionAwakeningMasteryData"
 M.MASTERY = "/Game/Datatable/Item/Vision/DT_VisionSynchroMasteryData.DT_VisionSynchroMasteryData"
 M.KINDS = { [0] = "-", [1] = "A", [2] = "P", [3] = "C", [4] = "M", [5] = "B" }
-M.KIND_OF = { active = 1, passive = 2, master = 4, none = 0 }
+M.KIND_OF = { active = 1, passive = 2, master = 4, stat = 5, none = 0 }
+M.NOTHING = 11                -- eUnitParameterType EquipCost: "AP+0", the stat of a +0 slot
 M.HOLD_TICKS = 30             -- calls between writing the probe's values again with no reload seen
 M.MEMBERS = { 1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008 }
 M.SCREEN = "WBP_VisionUpgradeLayout_C"   -- the moogle's awakening screen
@@ -220,6 +223,16 @@ local function WriteSlot(d, kind, skill)
     return written
 end
 
+-- A Mastery Rank slot: a skill, whose second param is -1 in every shipped row, or a stat and its amount.
+local function WriteRank(d, kind, value, amount)
+    local written = WriteSlot(d, kind, value)
+    if G.Int(d.params[2]) ~= amount then
+        d.params[2] = amount
+        written = written + 1
+    end
+    return written
+end
+
 -- held: see above. deal (chaos, round 201): { [vision] = { level 0 skills, level 1, 2, 3 } }; every
 -- row, the unawakened one too, gets its dealt skills, and an un-received row's stand-in is the first
 -- active of the Vision's dealt unawakened row. With held nil the deal is ignored. moogle (round 202):
@@ -318,9 +331,10 @@ function M.RankUsers()
 end
 
 -- held = { [unit] = { [vision] = { [rank] = true } } }, unit 0 for items that work for anyone. users: nil
--- for those, else RankUsers' (each member's own items; a Vision nobody uses shows no skills). With
--- held nil, every row gets the game's skill back, once, after the seed's. Ranks past the cutoff and
--- the stat ranks are never written. Returns the fields written.
+-- for those, else RankUsers' (each member's own items; a Vision nobody uses gives no skills). Each
+-- rank up to the cutoff has a +0 stat in place of its skill, and a +0 stat in rank 0 until the skill is
+-- there (mastery_list.lua draws both). With held nil, every row gets the game's skill back, once, after
+-- the seed's. Ranks past the cutoff and the stat ranks are never written. Returns the fields written.
 function M.GateRanks(held, cutoff, users)
     if not G or not held and not M.ranksGated then return 0 end
     local written = 0
@@ -335,13 +349,22 @@ function M.GateRanks(held, cutoff, users)
                     if users then unit = users[vision] end
                     local mine = held and unit and (held[unit] or {})[vision] or {}
                     for of, own in pairs(known) do
-                        local on = mine[of] and of <= cutoff
-                        written = written + WriteSlot(row.detailData[(of + 1) // 2], on and own.kind or 0, own.skill)
+                        local d = row.detailData[(of + 1) // 2]
+                        if not held or of > cutoff then
+                            written = written + WriteRank(d, 0, nil, -1)
+                        elseif mine[of] then
+                            written = written + WriteRank(d, own.kind, own.skill, -1)
+                        else
+                            written = written + WriteRank(d, M.KIND_OF.stat, M.NOTHING, 0)
+                        end
                     end
                 elseif known[rank] then
                     local own = known[rank]
-                    local off = held and rank <= cutoff
-                    written = written + WriteSlot(row.detailData[1], off and 0 or own.kind, own.skill)
+                    if held and rank <= cutoff then
+                        written = written + WriteRank(row.detailData[1], M.KIND_OF.stat, M.NOTHING, 0)
+                    else
+                        written = written + WriteRank(row.detailData[1], own.kind, own.skill, -1)
+                    end
                 end
             end)
         end)
@@ -567,8 +590,9 @@ local function MasteryPoints(entry)
 end
 
 -- Round 206: the ranks up to the cutoff the save's members have reached, as check keys: "rank:13033:5"
--- once any member has, or with `each` "rank:13033:5:1004" for each member who has.
-function M.RanksReached(cutoff, each)
+-- once any member has, or with `each` "rank:13033:5:1004" for each member who has. `only` is a Vision,
+-- for its keys alone.
+function M.RanksReached(cutoff, each, only)
     local sd = G.SaveData()
     if not sd then return {} end
     local keys, seen = {}, {}
@@ -576,7 +600,7 @@ function M.RanksReached(cutoff, each)
         local list = sd.visionList
         for i = 1, #list do
             local vision = G.Int(list[i].ID)
-            for unit, points in pairs(MasteryPoints(list[i])) do
+            for unit, points in pairs((not only or only == vision) and MasteryPoints(list[i]) or {}) do
                 for rank, own in pairs(M.ranks[vision] or {}) do
                     if rank <= cutoff and points >= own.mrp then
                         local key = "rank:" .. vision .. ":" .. rank .. (each and ":" .. unit or "")
