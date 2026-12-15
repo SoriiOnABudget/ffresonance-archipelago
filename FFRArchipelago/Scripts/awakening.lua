@@ -29,10 +29,16 @@
 -- row now has `masteryPoint` 0, which switches it on with no stars (round 197). While the moogle's
 -- screen is open every row has the game's `masteryPoint` again, so an awakening raises the stars
 -- by one as in round 200: main.lua's fast tick watches the screen (M.SCREEN) and calls the gate.
+-- Round 203 (the user): the stars on screen said different things in different menus. The game lights
+-- the stars of every level whose `masteryPoint` is met, so a received level counted as awakened in
+-- the menus and not at the moogle. `Stars` draws both facts on every star row instead: gold from the
+-- save's `awakeningPoint`, and a small blue star on top for an awakening whose item has arrived.
 --
 -- main.lua gives the module (setup):
---   G       game.lua's table: G.TableFamily, G.Int, G.SaveData, G.UnitEntry
+--   G       game.lua's table: G.TableFamily, G.Int, G.SaveData, G.UnitEntry, G.Alive, G.Shown,
+--           G.LoadTexture, G.NewImage
 --   log(text)
+--   star    the path of the blue star's PNG
 
 local M = {}
 
@@ -43,6 +49,10 @@ M.HOLD_TICKS = 30             -- calls between writing the probe's values again 
 M.MEMBERS = { 1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008 }
 M.SCREEN = "WBP_VisionUpgradeLayout_C"   -- the moogle's awakening screen
 M.moogle = false                         -- whether it was open at the last look
+M.STARS = "WBP_VisionAwakeningLevel_C"   -- a row of three stars, the same widget in every menu
+M.LIST = "WBP_VisionAwakeningMasterList_C"   -- a Vision's skills by awakening, a star row above each level
+M.MARK, M.MARK_SIZE = "FFRAP_Received", 40   -- our blue star's name, and the size the game draws a star
+M.LIT, M.UNLIT, M.SHOWN = 4, 2, 3        -- ESlateVisibility: what the game gives a star on or off; ours
 
 local G, hooks = nil, nil
 -- Probe writes, in order: { row = name, vision =, level =, field = "masteryPoint"|"Level"|"slot",
@@ -235,6 +245,112 @@ function M.Gate(held, deal, moogle)
     end
     M.gated = held ~= nil
     return written
+end
+
+local function ClassOf(o)
+    local ok, name = pcall(function() return o:GetClass():GetFName():ToString() end)
+    return ok and name or nil
+end
+
+local function VisionIn(widget, field)
+    local id
+    pcall(function()
+        local vm = widget[field]
+        if G.Alive(vm) then id = G.Int(vm.VisionId) end
+    end)
+    return id and id > 0 and id or nil
+end
+
+-- The Vision a star row is for, and for a row above a level's skills that level. A row for the Vision
+-- itself has the Vision's view model. One in the skill list has none, only the level the game set, and
+-- its Vision is the list's, found through the widget trees it was made in.
+local function StarRow(w)
+    local vision = VisionIn(w, "CPP_VM_Vision")
+    if vision then return vision, nil end
+    local at = w
+    for _ = 1, 16 do
+        local ok, outer = pcall(function() return at:GetOuter() end)
+        if not (ok and G.Alive(outer)) then return nil end
+        at = outer
+        if ClassOf(at) == M.LIST then
+            return VisionIn(at, "CPP_VM_VisionMasteryList") or VisionIn(at, "CPP_VM_Vision"), G.Int(w.Level) or 0
+        end
+    end
+    return nil
+end
+
+local function SetVisible(widget, vis)
+    if G.Int(widget:GetVisibility()) ~= vis then widget:SetVisibility(vis) end
+end
+
+-- Our blue star in a star's overlay, made when `texture` (a function) gives one; nil when it has none.
+local function Mark(entry, texture)
+    local tree = entry.WidgetTree
+    local overlay = tree.RootWidget
+    for i = 0, overlay:GetChildrenCount() - 1 do
+        local child = overlay:GetChildAt(i)
+        if NameOf(child:GetFName()):find(M.MARK, 1, true) == 1 then return child end
+    end
+    local tex = texture and texture()
+    if not tex then return nil end
+    local img = G.NewImage(tex, tree, M.MARK, M.MARK_SIZE, M.MARK_SIZE)
+    local slot = img and overlay:AddChildToOverlay(img)
+    if not slot then return nil end
+    slot:SetHorizontalAlignment(2)
+    slot:SetVerticalAlignment(2)
+    return img
+end
+
+-- Draws every star row on screen (round 203). heldNow: a function giving the received awakenings as
+-- Gate takes them, called only when a row is on screen. The game sets its stars again as lists scroll
+-- and menus open, so this runs on the fast tick and writes only what differs. A row above a level's
+-- skills shows that many stars and hides the rest. Returns the rows drawn.
+function M.Stars(heldNow)
+    local ok, all = pcall(FindAllOf, M.STARS)
+    if not ok or not all then return 0 end
+    local held, owned, tex, drawn = nil, nil, nil, 0
+    local function Texture(w)
+        if M.starFailed then return nil end
+        if not tex then
+            local why
+            tex, why = G.LoadTexture(hooks.star, w)
+            if not tex then
+                M.starFailed = true
+                log("no blue stars: " .. tostring(why))
+            end
+        end
+        return tex
+    end
+    for _, w in ipairs(all) do
+        local vision, level
+        if G.Alive(w) and G.Shown(w) then vision, level = StarRow(w) end
+        if vision then
+            if not owned then
+                owned = M.SaveState()
+                if not owned then return 0 end
+                held = heldNow()
+            end
+            local okRow, err = pcall(function()
+                local grid = w.WBP_DirectionGridPanel.WidgetTree.RootWidget
+                for i = 1, grid:GetChildrenCount() do
+                    local entry = grid:GetChildAt(i - 1)
+                    local received = (held[vision] or {})[i] == true
+                    SetVisible(entry.Image_Star, i <= (owned[vision] or 0) and M.LIT or M.UNLIT)
+                    local mark = Mark(entry, received and function() return Texture(w) end)
+                    if mark then SetVisible(mark, received and M.SHOWN or M.UNLIT) end
+                    local opacity = (not level or i <= level) and 1 or 0
+                    if entry.RenderOpacity ~= opacity then entry:SetRenderOpacity(opacity) end
+                end
+            end)
+            if okRow then
+                drawn = drawn + 1
+            elseif not M.rowFailed then
+                M.rowFailed = true
+                log("star row not drawn: " .. tostring(err))
+            end
+        end
+    end
+    return drawn
 end
 
 -- Writes one probe value into a row; returns the game's value before it.

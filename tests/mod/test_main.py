@@ -115,6 +115,7 @@ function G.ChestPopupRetag(w)
   return false
 end
 function G.PopupHooks(h)
+  G.popupHookTries = (G.popupHookTries or 0) + 1
   G.popupHookHandlers = h
   G.POPUP_COLORS.allHooked = G.popupAllHooked == true
   return G.popupHookAdded or {}
@@ -2927,7 +2928,8 @@ function A.Gate(held, deal, moogle)
     A.gates[#A.gates + 1] = held or false; A.deal = deal or false; A.moogleArg = moogle or false
     return 0
 end
-function A.Reached() return A.reached end"""
+function A.Reached() return A.reached end
+function A.Stars(heldNow) A.starred = heldNow() return 1 end"""
 inbox(f"seed\tS198:0:1\ncfg\topenworld\t1\ncfg\tawaken\t1\n"
       f"item\t0\tawaken\t{AMELIA * 10}\t1\tProgressive Amelia Awakening\n"
       f"item\t1\tawaken\t{AMELIA * 10}\t1\tProgressive Amelia Awakening\n"
@@ -2973,6 +2975,13 @@ assert L.eval("package.loaded.awakening.moogleArg") is True, "the slow tick keep
 G.shown = None
 L.execute("fastFn()")
 assert L.eval("package.loaded.awakening.moogleArg") is False and L.eval("package.loaded.awakening.moogle") is False
+# Round 203: the fast tick draws the star rows with what is received.
+assert L.eval("package.loaded.awakening.starred") is not None
+# The pop-up hooks whose class is not loaded are looked for once in 10 fast ticks, not each time.
+G.POPUP_COLORS.instant, G.popupHookTries = True, 0
+for _ in range(20):
+    L.execute("fastFn()")
+assert G.popupHookTries == 2, G.popupHookTries
 inbox("seed\tS198off:0:1\ncfg\topenworld\t1\n", "w")
 L, G = boot5("SD_198_off", "0", {}, FAKE_AWAKENING)
 L.globals().G = G
@@ -2982,6 +2991,8 @@ G.story, G.map = 8000, 2030
 tick(24)
 gates = L.eval("package.loaded.awakening.gates")
 assert len(gates) > 0 and all(g is False for g in gates.values()), "the game's rows, with nothing gated"
+L.execute("fastFn()")
+assert L.eval("package.loaded.awakening.starred") is None, "the game's stars"
 assert "awaken:" not in read("ap_out.txt")
 print("vision awakening: ok")
 

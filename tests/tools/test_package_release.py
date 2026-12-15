@@ -15,7 +15,7 @@ import paths  # noqa: E402
 sys.path.insert(0, str(paths.REPO / "tools"))
 import package_release  # noqa: E402
 
-SHIPPED_MOD_FILES = {"FFRArchipelago/enabled.txt", "FFRArchipelago/Assets/archipelago_logo.png",
+SHIPPED_MOD_FILES = {"FFRArchipelago/enabled.txt", "FFRArchipelago/Assets/archipelago_logo.png", "FFRArchipelago/Assets/star_received.png",
                      *(f"FFRArchipelago/Scripts/{name}" for name in package_release.MOD_SCRIPTS)}
 
 out = Path(tempfile.mkdtemp(prefix="ffrap_release_"))

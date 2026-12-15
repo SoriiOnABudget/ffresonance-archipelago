@@ -3934,7 +3934,6 @@ state.gateAwakenings = function(limit)
     if (seedCfg.awaken or 0) < 1 then return "ok", "awakening is not shuffled" end
     return "ok", state.awakening.Gate(state.heldAwakenings(limit), state.awakenDeal(), state.awakening.moogle) .. " slots written"
 end
--- Round 201 (chaos): the seed's dealt Vision skills (cfg awakendeal), nil unless chaos.
 -- Round 202: received awakening rows are on with no stars, except while the moogle's screen is
 -- open (awakening.lua). The gate runs as the screen opens and closes.
 state.moogleFast = function()
@@ -3944,6 +3943,9 @@ state.moogleFast = function()
     local rows = state.awakening.Gate(state.heldAwakenings(state.applied), state.awakenDeal(), open)
     log("awakening: the moogle's screen " .. (open and "opened" or "closed") .. ", " .. rows .. " fields written")
 end
+-- Round 203: each star row shows what is awakened (gold) and what is received (blue), see Stars.
+state.heldNow = function() return state.heldAwakenings(state.applied) end
+-- Round 201 (chaos): the seed's dealt Vision skills (cfg awakendeal), nil unless chaos.
 state.awakenDeal = function()
     return (seedCfg.awaken or 0) >= 2 and seedCfg.awakenDeal or nil
 end
@@ -5580,7 +5582,7 @@ state.deathlink.setup({
 -- The music shuffle (music.lua, idea 9): game.lua's tables and the log.
 state.music.setup({ G = game, log = log })
 -- Vision awakening (awakening.lua, idea 28): round 197 is its probe, ffrap_awake.
-state.awakening.setup({ G = game, log = log })
+state.awakening.setup({ G = game, log = log, star = MOD_DIR .. "Assets/star_received.png" })
 loadState()
 state.cards.load(MOD_DIR .. "ap_saves.txt")
 loadSeen()
@@ -5593,6 +5595,15 @@ if state.seed then bridge.write("seed", state.seed) end
 readInbox(true)
 log("version " .. VERSION .. " (build " .. bridge.build(MOD_DIR) .. ") loaded from " .. MOD_DIR .. ", " .. state.applied .. " items already applied")
 if randomizerWarning then log(randomizerWarning) end
+
+-- A dialog class that is not loaded yet costs about 7 ms to look for, and OpenDialog's own hook looks
+-- again as the first dialog opens (round 203: 24 ms a fast tick until then). So once a second.
+state.popupHooksDue = function()
+    state.popupHookWait = (state.popupHookWait or 0) - 1
+    if state.popupHookWait > 0 then return false end
+    state.popupHookWait = 10
+    return true
+end
 
 -- Fast check (0.1 s): inspect the chest dialog widget and trigger an immediate scan when a pop-up
 -- appears so scout text updates within ~0.1 s rather than waiting for the 1 s tick.
@@ -5639,9 +5650,12 @@ local function fastTick()
     if (seedCfg.awaken or 0) >= 1 then
         state.mark("fast: moogle")
         pcall(state.moogleFast)
+        state.mark("fast: stars")
+        pcall(state.awakening.Stars, state.heldNow)
     end
+    state.mark("fast: pop-up hooks")
     if (game.POPUP_COLORS.instant or (seedCfg.esperitems or 0) >= 1 or (seedCfg.arms or 0) >= 1)
-        and not game.POPUP_COLORS.allHooked then
+        and not game.POPUP_COLORS.allHooked and state.popupHooksDue() then
         local added = game.PopupHooks(state.popupHookHandlers)
         if added and #added > 0 then log("popup hooks: registered " .. table.concat(added, ", ")) end
     end

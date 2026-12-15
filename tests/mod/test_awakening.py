@@ -8,7 +8,8 @@ member's entry has equipVisionId.
 A probe write changes one field in place and keeps the game's value; reset puts every value back;
 a table the game loads again gets the probe's values again; the list command logs the save's
 Visions, what each member wears, and the owned Visions' rows. Round 198: the reached awakenings are
-check keys. Round 199: the gate clears the rows whose item has not arrived."""
+check keys. Round 199: the gate clears the rows whose item has not arrived. Round 203: the star rows
+on screen show the save's awakenings in gold and the received ones with a blue star."""
 import sys
 from pathlib import Path
 
@@ -222,6 +223,113 @@ L.execute(f"SAVE.visionList[2] = {{ ID = {TRONN}, awakeningPoint = 2 }}")
 command(L, f"point {AMELIA} 1")
 assert list(L.eval("M.Reached()").values()) == [f"awaken:{AMELIA}:1", f"awaken:{TRONN}:1", f"awaken:{TRONN}:2"]
 print("reached ok")
+
+# ---- round 203, the stars: three entries a row, each an overlay with the game's gray star and its
+# gold Image_Star, which the game hides or shows
+WIDGETS = r"""
+LIT, UNLIT, SHOWN = 4, 2, 3
+local function fname(s) return { ToString = function() return s end } end
+function Widget(cls, t)
+    t = t or {}
+    t.vis = t.vis or LIT
+    t.kids = t.kids or {}
+    function t:IsValid() return true end
+    function t:GetClass() return { GetFName = function() return fname(cls) end } end
+    function t:GetFName() return fname(t.name or cls) end
+    function t:GetOuter() return t.outer end
+    function t:GetVisibility() return t.vis end
+    function t:SetVisibility(v) t.vis = v writes = writes + 1 end
+    function t:GetChildrenCount() return #t.kids end
+    function t:GetChildAt(i) return t.kids[i + 1] end
+    function t:AddChildToOverlay(c)
+        t.kids[#t.kids + 1] = c
+        return { SetHorizontalAlignment = function() end, SetVerticalAlignment = function() end }
+    end
+    function t:SetRenderOpacity(v) t.RenderOpacity = v writes = writes + 1 end
+    return t
+end
+-- A star row as the game leaves it: `lit` gold stars, for a Vision's view model or a list's level.
+function StarRow(lit, vision, level, list)
+    local grid = Widget("GridPanel")
+    for i = 1, 3 do
+        local gold = Widget("Image", { name = "Image_Star", vis = i <= lit and LIT or UNLIT })
+        local overlay = Widget("Overlay", { kids = { Widget("Image", { name = "Image_BG" }), gold } })
+        grid.kids[i] = Widget("WBP_VisionAwakeningLevelEntry_C",
+            { Image_Star = gold, RenderOpacity = 1, WidgetTree = { RootWidget = overlay } })
+    end
+    return Widget("WBP_VisionAwakeningLevel_C", {
+        Level = level, outer = list and Widget("WidgetTree", { outer = list }),
+        CPP_VM_Vision = vision and { VisionId = vision, IsValid = function() return true end },
+        WBP_DirectionGridPanel = { WidgetTree = { RootWidget = grid } },
+    })
+end
+function SkillList(vision)
+    return Widget("WBP_VisionAwakeningMasterList_C", { CPP_VM_VisionMasteryList = { VisionId = vision } })
+end
+writes, loads, helds, onScreen = 0, 0, 0, {}
+function FindAllOf(cls) return cls == "WBP_VisionAwakeningLevel_C" and onScreen or nil end
+G.Alive = function(o) return o ~= nil end
+G.Shown = function(w) return not w.template end
+G.LoadTexture = function(path) loads = loads + 1 if noFile then return nil, "could not load " .. path end return { path = path } end
+G.NewImage = function(tex, tree, prefix) return Widget("Image", { name = prefix .. "_1", tex = tex }) end
+M.setup({ G = G, log = function(t) logged[#logged + 1] = t end, star = "Assets/star_received.png" })
+-- Each star of a row: "-" hidden, else "g" for gold and "b" for a blue star, or "." for neither.
+function Look(w)
+    local out = {}
+    for i, entry in ipairs(w.WBP_DirectionGridPanel.WidgetTree.RootWidget.kids) do
+        local mark = entry.WidgetTree.RootWidget.kids[3]
+        local text = (entry.Image_Star.vis == LIT and "g" or "") .. (mark and mark.vis == SHOWN and "b" or "")
+        out[i] = entry.RenderOpacity == 0 and "-" or text == "" and "." or text
+    end
+    return table.concat(out, " ")
+end
+function Held(h) return function() helds = helds + 1 return h end end
+"""
+
+
+def stars(awakened):
+    L = runtime()
+    L.execute(WIDGETS)
+    L.execute(f"SAVE.visionList[1].awakeningPoint = {awakened}")
+    return L
+
+
+RECEIVED_ONE = f"Held({{ [{AMELIA}] = {{ [1] = true }} }})"
+# The game counts a received level as a star outside the moogle's screen: the save has none.
+L = stars(awakened=0)
+L.execute(f"card = StarRow(1, {AMELIA}) onScreen = {{ card }}")
+assert L.eval(f"M.Stars({RECEIVED_ONE})") == 1
+assert L.eval("Look(card)") == "b . .", "received, not awakened"
+L.execute("writes = 0")
+L.eval(f"M.Stars({RECEIVED_ONE})")
+assert L.eval("writes") == 0 and L.eval("#card.WBP_DirectionGridPanel.WidgetTree.RootWidget.kids[1].WidgetTree.RootWidget.kids") == 3, "nothing to change"
+# Two awakened and one received: one star with both, one gold alone. The list then shows another Vision there.
+L = stars(awakened=2)
+L.execute(f"card = StarRow(2, {AMELIA}) onScreen = {{ card }}")
+L.eval(f"M.Stars({RECEIVED_ONE})")
+assert L.eval("Look(card)") == "gb g ."
+L.execute(f"card.CPP_VM_Vision.VisionId = {TRONN}")
+L.eval(f"M.Stars({RECEIVED_ONE})")
+assert L.eval("Look(card)") == ". . .", "a Vision with neither: no stars left from the last one"
+# The skill list: each level's row has that many stars, with the same marks, and none for the unawakened kit.
+L = stars(awakened=1)
+L.execute(f"list = SkillList({AMELIA}) onScreen = {{}} "
+          "for level = 0, 3 do onScreen[level + 1] = StarRow(level, nil, level, list) end")
+assert L.eval(f"M.Stars(Held({{ [{AMELIA}] = {{ [2] = true }} }}))") == 4
+assert [L.eval(f"Look(onScreen[{i}])") for i in range(1, 5)] == ["- - -", "g - -", "g b -", "g b ."]
+assert L.eval("loads") == 1, "one texture for every mark made in a pass"
+# Nothing on screen costs nothing more, and a Blueprint's template is left alone.
+L = stars(awakened=1)
+L.execute(f"card = StarRow(3, {AMELIA}) card.template = true onScreen = {{ card }}")
+assert L.eval(f"M.Stars({RECEIVED_ONE})") == 0 and L.eval("helds") == 0 and L.eval("Look(card)") == "g g g"
+# Only Scripts copied, no Assets: the gold stars still follow the save, and the log says why once.
+L = stars(awakened=0)
+L.execute(f"noFile = true card = StarRow(1, {AMELIA}) onScreen = {{ card }}")
+L.eval(f"M.Stars({RECEIVED_ONE})")
+L.eval(f"M.Stars({RECEIVED_ONE})")
+assert L.eval("Look(card)") == ". . ." and L.eval("loads") == 1
+assert sum("could not load Assets/star_received.png" in x for x in logged(L)) == 1
+print("stars ok")
 
 # ---- usage
 L = runtime()

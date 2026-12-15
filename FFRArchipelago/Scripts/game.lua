@@ -1381,7 +1381,36 @@ local LOGO_PREFIX = "FFRAP_Logo"
 local LOGO_ASPECT = 280 / 291   -- the PNG's width over its height
 local LOGO_SCALE = 1.15         -- the logo's height, in text lines
 local LOGO_GAP = 8              -- between the text and the logo
-local logoCount = 0
+
+-- Loads a PNG of the mod's as a texture. ctx: any widget, for the world, when there is no player.
+-- Returns it, or nil and why not.
+function G.LoadTexture(path, ctx)
+    local krl = Find("/Script/Engine.Default__KismetRenderingLibrary")
+    if not krl then return nil, "KismetRenderingLibrary not found" end
+    local tex
+    local ok, err = pcall(function() tex = krl:ImportFileAsTexture2D(PlayerController() or ctx, path) end)
+    if not (ok and tex and tex:IsValid()) then
+        return nil, "could not load " .. path .. (ok and "" or (": " .. tostring(err)))
+    end
+    return tex
+end
+
+-- Makes an Image of the texture in a widget tree, width by height; the caller adds it to a panel.
+-- Returns it, or nil and why not.
+function G.NewImage(tex, tree, prefix, width, height)
+    local imageClass = Find("/Script/UMG.Image")
+    if not (imageClass and tree) then return nil, "no Image class or widget tree" end
+    -- A fresh name each time: constructing over an existing object's name is not safe.
+    G.imagesMade = (G.imagesMade or 0) + 1
+    local img
+    local ok, err = pcall(function()
+        img = StaticConstructObject(imageClass, tree, FName(prefix .. "_" .. G.imagesMade))
+    end)
+    if not (ok and img and img:IsValid()) then return nil, "could not make the Image: " .. tostring(err) end
+    pcall(function() img:SetBrushFromTexture(tex, false) end)
+    pcall(function() img:SetDesiredSizeOverride({ X = width, Y = height }) end)
+    return img
+end
 
 local function VersionBlock(line)
     local ok, all = pcall(FindAllOf, "TextBlock")
@@ -1410,24 +1439,10 @@ function G.TitleLogo(path, line)
         pcall(function() name = parent:GetChildAt(i):GetFName():ToString() end)
         if name and name:find(LOGO_PREFIX, 1, true) == 1 then return "already", name end
     end
-    local krl = Find("/Script/Engine.Default__KismetRenderingLibrary")
-    if not krl then return nil, "KismetRenderingLibrary not found" end
-    local tex
-    local okTex, errTex = pcall(function() tex = krl:ImportFileAsTexture2D(PlayerController() or tb, path) end)
-    if not (okTex and tex and tex:IsValid()) then
-        return nil, "could not load " .. path .. (okTex and "" or (": " .. tostring(errTex)))
-    end
-    local imageClass = Find("/Script/UMG.Image")
+    local tex, whyTex = G.LoadTexture(path, tb)
+    if not tex then return nil, whyTex end
     local tree
     pcall(function() tree = tb:GetOuter() end)
-    if not (imageClass and tree) then return nil, "no Image class or widget tree" end
-    -- A fresh name each time: constructing over an existing object's name is not safe.
-    logoCount = logoCount + 1
-    local img
-    local okNew, errNew = pcall(function()
-        img = StaticConstructObject(imageClass, tree, FName(LOGO_PREFIX .. "_" .. logoCount))
-    end)
-    if not (okNew and img and img:IsValid()) then return nil, "could not make the Image: " .. tostring(errNew) end
     -- The text block's size and line count give the first line's place and height.
     local width, height = 0, 0
     pcall(function()
@@ -1441,8 +1456,8 @@ function G.TitleLogo(path, line)
     local lineHeight = height / lines
     local logoH = math.floor(lineHeight * LOGO_SCALE + 0.5)
     local logoW = math.floor(logoH * LOGO_ASPECT + 0.5)
-    pcall(function() img:SetBrushFromTexture(tex, false) end)
-    pcall(function() img:SetDesiredSizeOverride({ X = logoW, Y = logoH }) end)
+    local img, whyImg = G.NewImage(tex, tree, LOGO_PREFIX, logoW, logoH)
+    if not img then return nil, whyImg end
     local slot
     local okAdd, errAdd = pcall(function() slot = parent:AddChildToOverlay(img) end)
     if not (okAdd and slot) then return nil, "AddChildToOverlay failed: " .. tostring(errAdd) end
@@ -1553,6 +1568,8 @@ local function Shown(w)
     local ok, v = pcall(function() return w:IsVisible() end)
     return ok and v == true
 end
+
+G.Shown = Shown   -- awakening.lua: the star rows
 
 -- Returns the first visible instance of a widget class, filtering out Blueprint template copies.
 local function ShownInstance(className)

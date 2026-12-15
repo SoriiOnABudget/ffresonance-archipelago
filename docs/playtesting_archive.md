@@ -2800,6 +2800,16 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 
 **Results (the user, 2026-12-11, mod 0d3c9a47):** passed. Talking to the receptionist, the menu's first battle shows the Archipelago item from the first frame, and every battle after it too. Nothing is left open for v0.34.0.
 
+## Round 202 (the user, 2026-12-15: an awakening's item works without the stars, idea 28; built: mod 1.1.3 build 51e16bdd, apworld build 793c1113)
+
+Passed, every check ticked ("this all seems to work functionally now"). The round 201 seed, on UE4SS v4.0.0; the log showed both builds and `awakening: 507 slots written (the seed's)`.
+- The moogle's screen was seen each time it opened and closed (`3 fields written`, then 6 with Noctis's items in).
+- Amelia (13017), her level 1 item already in, took one star from one Magicite Shard: `check awaken:13017:1`. Noctis (13128) got all three of his items and then his third star: `check awaken:13128:3`.
+- The problem: the stars did not match from menu to menu. The game's star count (`CPP_VM_Vision:GetAwakeningLevel`) is the highest level whose `masteryPoint` is met, not the save's `awakeningPoint`. A received level has `masteryPoint` 0 outside the moogle's screen, so it counted as a star in the menus and not at the moogle. The user asked for something to tell "you've done" from "you've received".
+- Found in the log: fast ticks of 24 ms until the first dialog of the session. The pop-up hooks looked for `WBP_DialogBox_C` on every fast tick, and a `StaticFindObject` that finds nothing costs about 7 ms. The time was logged as `fast: moogle`, the last step with a name.
+
+**Fix, round 203:** the mod draws the stars itself. Every menu uses one widget for a row of stars (`WBP_VisionAwakeningLevel_C`, three `WBP_VisionAwakeningLevelEntry_C`), so one pass on the fast tick covers them all: gold from the save, and a small blue star (`Assets/star_received.png`) for a received item. The pop-up hooks are looked for once in 10 fast ticks, and have their own name in the log.
+
 ## Round 201 (the user, 2026-12-14: Vision awakening chaos, idea 28; built: mod 1.1.3 build 6df608c4, apworld build fb55a09a)
 
 Mostly passed ("the shuffled chaotic skills are there and working well"). A new seed on UE4SS v4.0.0 with `shuffle_vision_awakening: chaos`; the log showed both builds and `awakening: 504 slots written (the seed's)`.
