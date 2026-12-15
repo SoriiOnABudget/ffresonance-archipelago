@@ -2937,7 +2937,7 @@ end
 function A.RankUsers() return { [13017] = 1001 }, A.seen end
 function A.RanksReached(cutoff, each) A.reachedArgs = { cutoff, each } return A.ranksReached end
 function A.RefreshCosts() A.costs = (A.costs or 0) + 1 return 1 end
-function A.Stars(heldNow) A.starred = heldNow() return 1 end
+function A.Stars(heldNow, scout) A.starred, A.scout = heldNow(), scout return 1 end
 local List = {}
 package.loaded.mastery_list = List
 function List.setup(h) List.info, List.result = h.info, h.result end
@@ -2994,6 +2994,12 @@ assert L.eval("package.loaded.awakening.moogleArg") is False and L.eval("package
 assert L.eval("package.loaded.awakening.costs") == 1, "round 204: the cards' prices, as the screen opens only"
 # Round 203: the fast tick draws the star rows with what is received.
 assert L.eval("package.loaded.awakening.starred") is not None
+# Round 209: and with what each awakening's check holds.
+inbox(f"scout\tawaken:{AMELIA}:2\tLongshot\tRat2\t1\t0\n")
+tick(2)
+scout = L.eval("package.loaded.awakening.scout")
+span = scout(f"awaken:{AMELIA}:2")
+assert (span.show, span.text, span.flags) == ("Rat2's Longshot", "Longshot", 1) and scout(f"awaken:{AMELIA}:3") is None
 # The pop-up hooks whose class is not loaded are looked for once in 10 fast ticks, not each time.
 G.POPUP_COLORS.instant, G.popupHookTries = True, 0
 for _ in range(20):

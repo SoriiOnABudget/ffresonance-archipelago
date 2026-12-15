@@ -4990,6 +4990,27 @@ StaticConstructObject = function(...) local w = zoomMade(...) w.SetRenderScale =
 local line = G.IconLine(lineTree, "FFRAP_Rank", lineTexture, 32, "Chakra", nil, { size = 24, iconZoom = 2 })
 StaticConstructObject = zoomMade return line end)()""")
 assert zoomed.kids[1].zoom == 2 and zoomed.kids[1].size.X == ICON_SIZE, "drawn larger in the same space"
+# Round 209: a ScaleBox that only shrinks its content; a failed slot is an error, not a lost line
+L.execute('''fitMake, fitSlotOk = StaticConstructObject, true
+StaticConstructObject = function(...)
+  local w = fitMake(...)
+  function w:SetStretch(v) self.stretch = v end
+  function w:SetStretchDirection(v) self.direction = v end
+  function w:AddChild(c)
+    self.content = c
+    return { IsValid = function() return fitSlotOk end, SetHorizontalAlignment = function() end, SetVerticalAlignment = function() end }
+  end
+  return w
+end
+fitContent = {}
+fitBox = G.ShrinkToFit(lineTree, "FFRAP_Awaken_13017_1_1", fitContent)
+fitSame, fitSlotOk = fitBox.content == fitContent, false
+fitFailed = not pcall(G.ShrinkToFit, lineTree, "FFRAP_Awaken_13017_1_2", fitContent)
+StaticConstructObject = fitMake''')
+SCALE_TO_FIT, DOWN_ONLY = 2, 1
+fit = L.eval("fitBox")
+assert (fit.nm, fit.stretch, fit.direction) == ("FFRAP_Awaken_13017_1_1", SCALE_TO_FIT, DOWN_ONLY)
+assert L.eval("fitSame") and L.eval("fitFailed")
 # In a hook on a Blueprint function, LoadObject gives only what is in memory: a load there hangs the game
 L.execute("""
 lineLoads, linePrevLoad = 0, LoadAsset

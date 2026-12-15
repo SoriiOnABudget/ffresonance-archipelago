@@ -3985,15 +3985,17 @@ state.gateRanks = function(limit)
     end
     return state.awakening.GateRanks(state.heldRanks(limit), seedCfg.rankcutoff or 9, users)
 end
+-- What a check holds, as a menu's line shows it, or nil with no scout for it.
+state.scoutSpan = function(key)
+    local s = state.scouts[key]
+    return s and { show = s.own and s.item or (s.player .. "'s " .. s.item), text = s.item, flags = s.flags }
+end
 -- Round 207: what the Mastery Bonuses list shows (mastery_list.lua), or nil for the game's own.
 state.rankInfo = function()
     if (seedCfg.ranks or 0) < 1 or not sessionSave() then return nil end
     return {
         cutoff = seedCfg.rankcutoff or 9, each = seedCfg.rankeach == 1, held = state.heldRanks(state.applied),
-        scout = function(key)
-            local s = state.scouts[key]
-            return s and { show = s.own and s.item or (s.player .. "'s " .. s.item), text = s.item, flags = s.flags }
-        end,
+        scout = state.scoutSpan,
     }
 end
 -- The checks a member's level, a Vision's awakenings and its MRP have reached. Each is looked for every
@@ -4046,9 +4048,9 @@ state.levelUpSetup = function(cutoff)
     L.report = state.levelUpReport
     if not cutoff then return end
     local spans, n = {}, 0
-    for key, s in pairs(state.scouts) do
+    for key in pairs(state.scouts) do
         if key:find("^skill:") then
-            spans[key] = { show = s.own and s.item or (s.player .. "'s " .. s.item), text = s.item, flags = s.flags }
+            spans[key] = state.scoutSpan(key)
             n = n + 1
         end
     end
@@ -5687,7 +5689,8 @@ state.deathlink.setup({
 -- The music shuffle (music.lua, idea 9): game.lua's tables and the log.
 state.music.setup({ G = game, log = log })
 -- Vision awakening (awakening.lua, idea 28): round 197 is its probe, ffrap_awake.
-state.awakening.setup({ G = game, log = log, star = MOD_DIR .. "Assets/star_received.png" })
+state.awakening.setup({ G = game, log = log, mark = state.mark, logo = LOGO_PATH,
+    star = MOD_DIR .. "Assets/star_received.png" })
 state.masteryList.setup({ G = game, awakening = state.awakening, log = log, mark = state.mark, info = state.rankInfo,
     result = function() state.checksDue = true end,
     logo = LOGO_PATH, star = MOD_DIR .. "Assets/star_received.png" })
@@ -5759,7 +5762,7 @@ local function fastTick()
         state.mark("fast: moogle")
         pcall(state.moogleFast)
         state.mark("fast: stars")
-        pcall(state.awakening.Stars, state.heldNow)
+        pcall(state.awakening.Stars, state.heldNow, state.scoutSpan)
     end
     if (seedCfg.ranks or 0) >= 1 and seedCfg.rankeach == 1 then
         state.mark("fast: mastery ranks")

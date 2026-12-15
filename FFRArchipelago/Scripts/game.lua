@@ -2204,6 +2204,19 @@ function G.IconLine(tree, prefix, tex, size, text, span, look)
     return box
 end
 
+-- Round 209: `content` in a ScaleBox, which draws it smaller when its slot is narrower, never bigger.
+-- Left and centered down in the slot. The game's shop rows shrink their names the same way.
+function G.ShrinkToFit(tree, name, content)
+    local box = StaticConstructObject(Find("/Script/UMG.ScaleBox"), tree, FName(name))
+    box:SetStretch(2)             -- EStretch: ScaleToFit
+    box:SetStretchDirection(1)    -- EStretchDirection: DownOnly
+    local slot = box:AddChild(content)
+    if not (slot and slot:IsValid()) then error("no slot in the ScaleBox") end
+    slot:SetHorizontalAlignment(1)
+    slot:SetVerticalAlignment(2)
+    return box
+end
+
 -- Adds a line to the feed; `now` is the caller's clock in seconds. opts.plain leaves out the
 -- styling (font, colour, shadow, justification); opts.span colours the item's name. Returns true,
 -- or false and why not (off the field, say), so the caller can show the text another way.

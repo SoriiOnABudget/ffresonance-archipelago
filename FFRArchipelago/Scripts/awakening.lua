@@ -48,12 +48,14 @@
 -- their own, a Vision's rows follow its user (`RankUsers`). `RanksReached` gives the check keys.
 -- Round 207: the Mastery Bonuses list shows each check and each skill not received yet, so each has a
 -- slot of its own, a stat of +0 that gives nothing (NOTHING). mastery_list.lua draws those lines.
+-- Round 209 (the user): in a Vision's skill list, the star row above each awakening's skills also shows
+-- what that awakening's check holds, with the Archipelago logo, in the empty space beside the stars.
 --
 -- main.lua gives the module (setup):
 --   G       game.lua's table: G.TableFamily, G.Int, G.SaveData, G.UnitEntry, G.Alive, G.Shown,
---           G.LoadTexture, G.NewImage
---   log(text)
---   star    the path of the blue star's PNG
+--           G.LoadTexture, G.NewImage, G.IconLine, G.ShrinkToFit
+--   log(text), mark(step)   the log, and ap_trace.txt, which says where a crash was
+--   star, logo              the paths of the blue star's and the Archipelago logo's PNG
 
 local M = {}
 
@@ -71,6 +73,11 @@ M.LIST = "WBP_VisionAwakeningMasterList_C"   -- a Vision's skills by awakening, 
 M.COST = "WBP_VisionUpGradeCost_C"       -- a card's price of the next awakening, at the moogle
 M.MARK, M.MARK_SIZE = "FFRAP_Received", 40   -- our blue star's name, and the size the game draws a star
 M.LIT, M.UNLIT, M.SHOWN = 4, 2, 3        -- ESlateVisibility: what the game gives a star on or off; ours
+M.CHECK = "FFRAP_Awaken"                 -- our check line's name, with its Vision and level after it
+M.CHECK_ICON, M.CHECK_DIM = 32, 0.5
+M.CHECK_LOOK = { size = 20, spacing = 4, shadow = 0.5, offset = { X = 2, Y = 1 }, justify = 0 }
+-- The row is 500 by 50: three stars take 130 on the left, and a thin line is drawn along the bottom.
+M.CHECK_PADDING = { Left = 146, Top = 0, Right = 16, Bottom = 6 }
 
 local G, hooks = nil, nil
 -- Probe writes, in order: { table = path, row = name, vision =, level =, field = "masteryPoint"|"Level"|"slot",
@@ -81,6 +88,7 @@ M.slots = {}                  -- row name -> the game's slots, { { kind, skill }
 M.standIn = {}                -- vision -> the stand-in an un-received row keeps (the last Gate's)
 M.ranksGated = false          -- as `gated`, for GateRanks
 M.ranks = {}                  -- vision -> rank -> the game's { kind =, skill =, mrp = }, read before GateRanks clears any
+M.noTexture = {}              -- the pictures that did not load: path -> true
 M.masters = {}                -- Master Skill -> its Vision (Sephiroth's is not his id * 100, as the others are)
 local calls, lastKey = 0, nil
 
@@ -431,25 +439,60 @@ local function Mark(entry, texture)
     return img
 end
 
+-- What a level's check holds, beside the stars of the row above its skills: lit once the Vision has that
+-- awakening. `span` is nil for a level with no check. The line's name has its Vision and level, so a row
+-- the game uses for another level gets a new one.
+local function CheckLine(w, vision, level, span, lit, logo)
+    local tree = w:GetOuter():GetOuter().WidgetTree
+    local overlay = tree.RootWidget
+    local name, line = string.format("%s_%d_%d_", M.CHECK, vision, level), nil
+    for i = overlay:GetChildrenCount() - 1, 0, -1 do
+        local child = overlay:GetChildAt(i)
+        local childName = NameOf(child:GetFName())
+        if span and childName:find(name, 1, true) == 1 then
+            line = child
+        elseif childName:find(M.CHECK, 1, true) == 1 then
+            child:RemoveFromParent()
+        end
+    end
+    if not span then return end
+    if not line then
+        hooks.mark("awakening: check line")
+        M.linesMade = (M.linesMade or 0) + 1
+        local row = G.IconLine(tree, M.CHECK .. "Row", logo(), M.CHECK_ICON, span.show, span, M.CHECK_LOOK)
+        line = G.ShrinkToFit(tree, name .. M.linesMade, row)
+        line:SetVisibility(M.SHOWN)
+        local slot = overlay:AddChildToOverlay(line)
+        if not (slot and slot:IsValid()) then error("no slot for the line") end
+        slot:SetHorizontalAlignment(0)
+        slot:SetVerticalAlignment(0)
+        slot:SetPadding(M.CHECK_PADDING)
+        hooks.mark("awakening: check line done")
+    end
+    local opacity = lit and 1 or M.CHECK_DIM
+    if line:GetRenderOpacity() ~= opacity then line:SetRenderOpacity(opacity) end
+end
+
 -- Draws every star row on screen (round 203). heldNow: a function giving the received awakenings as
--- Gate takes them, called only when a row is on screen. The game sets its stars again as lists scroll
--- and menus open, so this runs on the fast tick and writes only what differs. A row above a level's
--- skills marks that many stars and leaves the rest gray. Returns the rows drawn.
-function M.Stars(heldNow)
+-- Gate takes them, called only when a row is on screen. scout(key) gives what a check holds, as
+-- { show, text, flags }, or nil. The game sets its stars again as lists scroll and menus open, so this
+-- runs on the fast tick and writes only what differs. A row above a level's skills marks that many
+-- stars, leaves the rest gray, and has the level's check beside them. Returns the rows drawn.
+function M.Stars(heldNow, scout)
     local ok, all = pcall(FindAllOf, M.STARS)
     if not ok or not all then return 0 end
-    local held, owned, tex, drawn = nil, nil, nil, 0
-    local function Texture(w)
-        if M.starFailed then return nil end
-        if not tex then
+    local held, owned, textures, drawn = nil, nil, {}, 0
+    local function Texture(path, w)
+        if M.noTexture[path] then return nil end
+        if not textures[path] then
             local why
-            tex, why = G.LoadTexture(hooks.star, w)
-            if not tex then
-                M.starFailed = true
-                log("no blue stars: " .. tostring(why))
+            textures[path], why = G.LoadTexture(path, w)
+            if not textures[path] then
+                M.noTexture[path] = true
+                log("no picture: " .. tostring(why))
             end
         end
-        return tex
+        return textures[path]
     end
     for _, w in ipairs(all) do
         local vision, level
@@ -470,7 +513,7 @@ function M.Stars(heldNow)
                         local inRow = not level or star <= level
                         local received = inRow and (held[vision] or {})[star] == true
                         SetVisible(entry.Image_Star, inRow and star <= (owned[vision] or 0) and M.LIT or M.UNLIT)
-                        local mark = Mark(entry, received and function() return Texture(w) end)
+                        local mark = Mark(entry, received and function() return Texture(hooks.star, w) end)
                         if mark then SetVisible(mark, received and M.SHOWN or M.UNLIT) end
                     end
                 end
@@ -480,6 +523,15 @@ function M.Stars(heldNow)
             elseif not M.rowFailed then
                 M.rowFailed = true
                 log("star row not drawn: " .. tostring(err))
+            end
+            if level and not M.lineFailed then
+                local span = level >= 1 and scout("awaken:" .. vision .. ":" .. level) or nil
+                local okLine, why = pcall(CheckLine, w, vision, level, span, level <= (owned[vision] or 0),
+                    function() return Texture(hooks.logo, w) end)
+                if not okLine then
+                    M.lineFailed = true   -- a half-made line each 0.1 s would pile up
+                    log("check line not drawn: " .. tostring(why))
+                end
             end
         end
     end

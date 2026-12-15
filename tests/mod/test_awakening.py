@@ -13,7 +13,7 @@ on screen show the save's awakenings in gold and the received ones with a blue s
 ffrap_mastery does the same over the Mastery Rank rows, and writes a member's MRP into the save. Round
 206: the Mastery Rank gate, whose rows follow each Vision's user, and the reached ranks' check keys.
 Round 207: the gate's +0 stats, the lines of the Mastery Bonuses list for a check and for a skill not
-received (test_mastery_list.py draws them)."""
+received (test_mastery_list.py draws them). Round 209: the check beside the stars of each awakening."""
 import sys
 from pathlib import Path
 
@@ -243,11 +243,18 @@ function Widget(cls, t)
     function t:GetOuter() return t.outer end
     function t:GetVisibility() return t.vis end
     function t:SetVisibility(v) t.vis = v writes = writes + 1 end
+    function t:GetRenderOpacity() return t.opacity or 1 end
+    function t:SetRenderOpacity(v) t.opacity = v writes = writes + 1 end
+    function t:RemoveFromParent()
+        for i, kid in ipairs(t.parent.kids) do if kid == t then table.remove(t.parent.kids, i) end end
+    end
     function t:GetChildrenCount() return #t.kids end
     function t:GetChildAt(i) return t.kids[i + 1] end
     function t:AddChildToOverlay(c)
         t.kids[#t.kids + 1] = c
-        return { SetHorizontalAlignment = function() end, SetVerticalAlignment = function() end }
+        c.parent = t
+        return { IsValid = function() return true end, SetHorizontalAlignment = function() end,
+                 SetVerticalAlignment = function() end, SetPadding = function(_, p) c.padding = p end }
     end
     return t
 end
@@ -262,8 +269,11 @@ function StarRow(lit, vision, level, list)
         grid.kids[#grid.kids + 1] = Widget("WBP_VisionAwakeningLevelEntry_C",
             { Image_Star = gold, WidgetTree = { RootWidget = overlay } })
     end
+    -- In the skill list the row is in a heading widget, whose own overlay has room beside the stars.
+    local heading = list and level and Widget("WBP_VisionStatus_AwakeningLevel_C",
+        { outer = list, WidgetTree = { RootWidget = Widget("Overlay", { kids = { Widget("WBP_SubheadSlotPanel_C") } }) } })
     return Widget("WBP_VisionAwakeningLevel_C", {
-        Level = level, outer = list and Widget("WidgetTree", { outer = list }),
+        Level = level, outer = list and Widget("WidgetTree", { outer = heading or list }),
         CPP_VM_Vision = vision and { VisionId = vision, IsValid = function() return true end },
         WBP_DirectionGridPanel = { WidgetTree = { RootWidget = grid } },
     })
@@ -284,7 +294,23 @@ G.Alive = function(o) return o ~= nil end
 G.Shown = function(w) return not w.template end
 G.LoadTexture = function(path) loads = loads + 1 if noFile then return nil, "could not load " .. path end return { path = path } end
 G.NewImage = function(tex, tree, prefix) return Widget("Image", { name = prefix .. "_1", tex = tex }) end
-M.setup({ G = G, log = function(t) logged[#logged + 1] = t end, star = "Assets/star_received.png" })
+G.IconLine = function(tree, prefix, tex, size, text) return Widget("HorizontalBox", { text = text, tex = tex }) end
+G.ShrinkToFit = function(tree, name, content) return Widget("ScaleBox", { name = name, content = content }) end
+M.setup({ G = G, log = function(t) logged[#logged + 1] = t end, mark = function() end,
+          star = "Assets/star_received.png", logo = "Assets/archipelago_logo.png" })
+scouts = {}
+function Scout(key) return scouts[key] and { show = scouts[key], text = scouts[key], flags = 0 } end
+-- The check lines beside a row's stars: the text with * for a logo, in brackets while dim.
+function Checks(w)
+    local out = {}
+    for _, kid in ipairs(w:GetOuter():GetOuter().WidgetTree.RootWidget.kids) do
+        if kid.content then
+            local text = kid.content.text .. (kid.content.tex and "*" or "")
+            out[#out + 1] = kid:GetRenderOpacity() == 1 and text or "(" .. text .. ")"
+        end
+    end
+    return table.concat(out, " ")
+end
 -- Each star of a row: "g" for gold and "b" for a blue star, or "." for neither.
 function Look(w)
     local out = {}
@@ -339,9 +365,31 @@ assert L.eval("M.RefreshCosts()") == 1 and L.eval("synced") == 1
 L = stars(awakened=1)
 L.execute(f"list = SkillList({AMELIA}) onScreen = {{}} "
           "for level = 0, 3 do onScreen[level + 1] = StarRow(level, nil, level, list) end")
-assert L.eval(f"M.Stars(Held({{ [{AMELIA}] = {{ [2] = true }} }}))") == 4
+assert L.eval(f"M.Stars(Held({{ [{AMELIA}] = {{ [2] = true }} }}), Scout)") == 4
 assert [L.eval(f"Look(onScreen[{i}])") for i in range(1, 5)] == [". . .", "g . .", "g b .", "g b ."]
 assert L.eval("loads") == 1, "one texture for every mark made in a pass"
+# Round 209: each awakening's row shows what its check holds, lit once the save has that awakening. The
+# unawakened row has none, and neither has a level with no scout.
+L = stars(awakened=1)
+L.execute(f'''list = SkillList({AMELIA}) onScreen = {{}}
+for level = 0, 3 do onScreen[level + 1] = StarRow(level, nil, level, list) end
+scouts = {{ ["awaken:{AMELIA}:0"] = "Never", ["awaken:{AMELIA}:1"] = "Hookshot", ["awaken:{AMELIA}:2"] = "Alice's Bow" }}''')
+def check_lines(awakening=L):
+    awakening.eval(f"M.Stars({RECEIVED_ONE}, Scout)")
+    return [awakening.eval(f"Checks(onScreen[{i}])") for i in range(1, 5)]
+assert check_lines() == ["", "Hookshot*", "(Alice's Bow*)", ""]
+L.execute("writes, loads = 0, 0")
+assert check_lines() == ["", "Hookshot*", "(Alice's Bow*)", ""] and L.eval("writes + loads") == 0, "nothing to change"
+# The second star arrives, then the game uses the same rows for a Vision with no checks of its own.
+L.execute("SAVE.visionList[1].awakeningPoint = 2")
+assert check_lines() == ["", "Hookshot*", "Alice's Bow*", ""]
+L.execute(f"list.CPP_VM_VisionMasteryList.VisionId = {TRONN}")
+assert check_lines() == ["", "", "", ""]
+# A line that cannot be made is tried once, and the stars are still drawn.
+L.execute(f"list.CPP_VM_VisionMasteryList.VisionId = {AMELIA} tries = 0 "
+          "G.ShrinkToFit = function() tries = tries + 1 error('no slot in the ScaleBox') end")
+assert check_lines() == ["", "", "", ""] == check_lines() and L.eval("tries") == 1
+assert L.eval("Look(onScreen[3])") == "gb g ." and sum("check line not drawn" in x for x in logged(L)) == 1
 # Nothing on screen costs nothing more, and a Blueprint's template is left alone.
 L = stars(awakened=1)
 L.execute(f"card = StarRow(3, {AMELIA}) card.template = true onScreen = {{ card }}")
