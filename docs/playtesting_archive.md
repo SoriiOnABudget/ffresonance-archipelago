@@ -2800,6 +2800,10 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 
 **Results (the user, 2026-12-11, mod 0d3c9a47):** passed. Talking to the receptionist, the menu's first battle shows the Archipelago item from the first frame, and every battle after it too. Nothing is left open for v0.34.0.
 
+## Round 204 (the user, 2026-12-15: every star drawn, and logic that counts continents in reach, idea 28; built: mod 1.1.3 build 7244e689, apworld build 663f4af4)
+
+The star checks passed ("the star stuff looks good now"), all six ticked: both builds in the log and no `star row not drawn` line, two blue stars for a Vision with two items in, the same stars on the list cards, the Awakening Level tab's lines, the moogle's prices, and smooth menus. The two logic checks (continents in reach, Odin's Shadow behind Lux) wait for a later run and stay in `docs/playtesting.md`.
+
 ## Round 203 (the user, 2026-12-15: the stars show what's awakened and what's received, idea 28; built: mod 1.1.3 build 7b3ca2f5, apworld build 793c1113)
 
 Partly passed ("The stars look great!"). A Gronoa start on foot, on UE4SS v4.0.0. The builds, the star's animation at the moogle and another save's stars (no blue ones) were ticked. Screenshots and the log showed three star problems:
