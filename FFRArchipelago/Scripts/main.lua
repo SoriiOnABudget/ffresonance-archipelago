@@ -220,7 +220,7 @@ local state = {
 -- Round 120: every step run once in STATUS_EVERY came on the same tick (26 to 30 ms on the laptop,
 -- every 5 s). Each has its own tick of the ten now; settings and the chest blanking take odd ticks,
 -- away from the locks and the loot scan.
-state.STATUS_AT = { scale = 0, status = 2, awaken = 3, level = 4, settings = 5, blank = 7, skills = 9 }
+state.STATUS_AT = { scale = 0, ranks = 1, status = 2, awaken = 3, level = 4, settings = 5, blank = 7, skills = 9 }
 -- Round 128 (IDEAS.md idea 11): which Archipelago game each save slot holds, for the slot cards.
 state.cards = require("cards")
 state.deathlink = require("deathlink")   -- DeathLink
@@ -551,6 +551,11 @@ local GRANTS = {
     progskill = function() return state.learnSkills(state.applied + 1) end,
     -- Round 198 (idea 28): a Vision's awakening (vision * 10 + level), or its next one (level 0).
     awaken = function() return state.gateAwakenings(state.applied + 1) end,
+    -- Round 206 (idea 28): a Vision's Mastery Rank skill (unit * 1000000 + vision * 10 + rank, unit 0 for all).
+    rank = function()
+        if (seedCfg.ranks or 0) < 1 then return "ok", "Mastery Ranks are not shuffled" end
+        return "ok", state.gateRanks(state.applied + 1) .. " slots written"
+    end,
 }
 
 local function grant(it)
@@ -577,6 +582,7 @@ local function newSession(key)
     seedCfg.espers, seedCfg.esperitems, seedCfg.ships, seedCfg.restock, seedCfg.shopPrices = nil, nil, nil, nil, nil
     seedCfg.startGil, seedCfg.skills, seedCfg.skillcutoff, seedCfg.skillitems = nil, nil, nil, nil
     seedCfg.skillDeal, seedCfg.awaken, seedCfg.awakenDeal = nil, nil, nil
+    seedCfg.ranks, seedCfg.rankeach, seedCfg.rankcutoff = nil, nil, nil
     game.blankRadarParts, game.blankAdamantite = false, false
     state.deathlink.reset()
     state.music.reset()
@@ -632,7 +638,8 @@ local function readInbox(initial)
         elseif f[1] == "cfg" and f[2] == "forge" then
             seedCfg.forge = f[3] == "1"
         elseif f[1] == "cfg" and (f[2] == "arena" or f[2] == "arms" or f[2] == "espers" or f[2] == "esperitems" or f[2] == "ships" or f[2] == "shops"
-                                  or f[2] == "skills" or f[2] == "skillcutoff" or f[2] == "skillitems" or f[2] == "awaken") then
+                                  or f[2] == "skills" or f[2] == "skillcutoff" or f[2] == "skillitems" or f[2] == "awaken"
+                                  or f[2] == "ranks" or f[2] == "rankeach" or f[2] == "rankcutoff") then
             seedCfg[f[2]] = tonumber(f[3]) or 0
         elseif f[1] == "cfg" and f[2] == "restock" then
             seedCfg.restock = f[3] ~= "0"
@@ -3951,6 +3958,38 @@ state.heldNow = function() return state.heldAwakenings(state.applied) end
 state.awakenDeal = function()
     return (seedCfg.awaken or 0) >= 2 and seedCfg.awakenDeal or nil
 end
+-- Round 206 (idea 28): the Mastery Rank items received in items 0 .. limit - 1, as held[unit][vision][rank];
+-- unit 0 for items that work for everyone.
+state.heldRanks = function(limit)
+    local held = {}
+    for i = 0, limit - 1 do
+        local it = state.items[i]
+        if it and it.kind == "rank" then
+            local unit, vision, rank = it.id // 1000000, it.id % 1000000 // 10, it.id % 10
+            held[unit] = held[unit] or {}
+            held[unit][vision] = held[unit][vision] or {}
+            held[unit][vision][rank] = true
+        end
+    end
+    return held
+end
+-- Writes the Mastery Rank rows for the items received in items 0 .. limit - 1 (awakening.GateRanks).
+-- With each member's items their own, the rows are for who uses each Vision now.
+state.gateRanks = function(limit)
+    local users
+    if seedCfg.rankeach == 1 then
+        users, state.rankUsers = state.awakening.RankUsers()
+        if not users then return 0 end
+    end
+    return state.awakening.GateRanks(state.heldRanks(limit), seedCfg.rankcutoff or 9, users)
+end
+-- A Vision or a Master Skill changed hands: its rows for the new user at once, as the player may look
+-- at them or start a battle next.
+state.ranksFast = function()
+    local _, seen = state.awakening.RankUsers()
+    if not seen or seen == state.rankUsers then return end
+    log("mastery: a Vision changed hands, " .. state.gateRanks(state.applied) .. " slots written")
+end
 -- Round 191 (the user): the battle result's Level Up window shows each skill location's scout
 -- (game.LEVELUP). Sets its cutoff (nil: off, or not the seed's save) and the scouts' labels, and
 -- registers its hooks.
@@ -4626,6 +4665,20 @@ seedExtrasTick = function()
         if okGate and rows > 0 then log("awakening: " .. rows .. " slots written (" .. (on and "the seed's" or "the game's") .. ")") end
         if on and game.OnField() then
             local okKeys, keys = pcall(state.awakening.Reached)
+            for _, key in ipairs(okKeys and keys or {}) do
+                if report("check", key) then log("check " .. key) end
+            end
+        end
+    end
+    -- Round 206 (idea 28): the same for the Mastery Ranks.
+    state.mark("extras: mastery ranks")
+    if state.ticks % STATUS_EVERY == state.STATUS_AT.ranks then
+        local on = seedSave and (seedCfg.ranks or 0) >= 1
+        local okGate, slots = pcall(on and state.gateRanks or state.awakening.GateRanks, on and state.applied or nil)
+        if not okGate then log("mastery: " .. tostring(slots)) end
+        if okGate and slots > 0 then log("mastery: " .. slots .. " slots written (" .. (on and "the seed's" or "the game's") .. ")") end
+        if on and game.OnField() then
+            local okKeys, keys = pcall(state.awakening.RanksReached, seedCfg.rankcutoff or 9, seedCfg.rankeach == 1)
             for _, key in ipairs(okKeys and keys or {}) do
                 if report("check", key) then log("check " .. key) end
             end
@@ -5659,6 +5712,10 @@ local function fastTick()
         pcall(state.moogleFast)
         state.mark("fast: stars")
         pcall(state.awakening.Stars, state.heldNow)
+    end
+    if (seedCfg.ranks or 0) >= 1 and seedCfg.rankeach == 1 then
+        state.mark("fast: mastery ranks")
+        pcall(state.ranksFast)
     end
     state.mark("fast: pop-up hooks")
     if (game.POPUP_COLORS.instant or (seedCfg.esperitems or 0) >= 1 or (seedCfg.arms or 0) >= 1)

@@ -431,6 +431,44 @@ class VisionAwakeningItems(Choice):
     default = 0
 
 
+class ShuffleMasteryRanks(Choice):
+    """
+    off: characters earn a Vision's Mastery Rank skills with MRP, as in the base game.
+    vanilla: each Mastery Rank that teaches a skill (1, 3, 5, 7 and 9) is a check, sent when a
+    character reaches it. The skill comes with the rank's item and works at any rank. Until then,
+    the rank teaches nothing. Ranks that raise stats don't change.
+    """
+    display_name = "Shuffle Mastery Ranks"
+    option_off = 0
+    option_vanilla = 1
+    default = 0
+
+
+class MasteryRankChecks(Choice):
+    """
+    any_character: the first character to reach a rank with a Vision sends its check. The rank's
+    item, such as "Camille: Mastery Rank 5", works for everyone who equips that Vision.
+    each_character: every character earns every rank on their own, and each has their own items,
+    such as "Camille: Mastery Rank 5 (Lid)". This is for very long seeds. With every character and
+    Vision in the seed, it adds 832 checks at the default cutoff.
+    """
+    display_name = "Mastery Rank Checks"
+    option_any_character = 0
+    option_each_character = 1
+    default = 0
+
+
+class MasteryRankCutoff(Range):
+    """
+    With shuffle_mastery_ranks on, ranks past this one are not shuffled: characters earn their
+    skills with MRP as usual. Rank 7 takes about 1,200 MRP with a Vision, and rank 9 about 5,000.
+    """
+    display_name = "Mastery Rank Cutoff"
+    range_start = 1
+    range_end = 9
+    default = 7
+
+
 class FFRDeathLink(DeathLink):
     """
     When your whole party falls in a battle, every other player with death_link on dies too. When
@@ -536,6 +574,9 @@ class FFResonanceOptions(PerGameCommonOptions):
     party_skill_items: PartySkillItems
     shuffle_vision_awakening: ShuffleVisionAwakening
     vision_awakening_items: VisionAwakeningItems
+    shuffle_mastery_ranks: ShuffleMasteryRanks
+    mastery_rank_checks: MasteryRankChecks
+    mastery_rank_cutoff: MasteryRankCutoff
     death_link: FFRDeathLink
     death_link_mode: DeathLinkMode
     death_link_hp_loss: DeathLinkHpLoss
@@ -554,6 +595,7 @@ option_groups = [
     OptionGroup("Items", [ShufflePartyMembers, ShuffleVisions, ShuffleKeyItems, ShuffleSummons, ExtraMagicite, EarlyHealingVision]),
     OptionGroup("Party Skills", [ShufflePartySkills, PartySkillLevelCutoff, PartySkillItems]),
     OptionGroup("Vision Awakening", [ShuffleVisionAwakening, VisionAwakeningItems]),
+    OptionGroup("Mastery Ranks", [ShuffleMasteryRanks, MasteryRankChecks, MasteryRankCutoff]),
     OptionGroup("Death Link", [FFRDeathLink, DeathLinkMode, DeathLinkHpLoss]),
     OptionGroup("Cosmetics", [MusicShuffle]),
 ]

@@ -115,6 +115,17 @@ def make_dump(root):
             {"parameterType": "eVisionMasteryParameterType::None", "params": [-1, -1]},
             {"parameterType": "eVisionMasteryParameterType::PassiveSkill", "params": [1250, -1]}]},
     }})
+    # Round 206 (idea 28): a rank with a skill, a stat rank, and rank 9 with a stat and a Master Skill too.
+    write(root, f"{T}/Item/Vision/DT_VisionSynchroMasteryData.json", {"Rows": {
+        "amelia9": {"ID": 13017, "Level": 9, "masteryPoint": 4195, "detailData": [
+            {"parameterType": "eVisionMasteryParameterType::ActiveSkill", "params": [220210, -1]},
+            {"parameterType": "eVisionMasteryParameterType::BaseParameter", "params": [11, 8]},
+            {"parameterType": "eVisionMasteryParameterType::MasterSkill", "params": [1301700, -1]}]},
+        "amelia1": {"ID": 13017, "Level": 1, "masteryPoint": 10, "detailData": [
+            {"parameterType": "eVisionMasteryParameterType::PassiveSkill", "params": [1250, -1]}]},
+        "amelia2": {"ID": 13017, "Level": 2, "masteryPoint": 35, "detailData": [
+            {"parameterType": "eVisionMasteryParameterType::BaseParameter", "params": [9, 5]}]},
+    }})
     write(root, f"{T}/Item/Vision/DT_VisionItemData.json", {"Rows": {"cloud": item(13110, "Cloud", "Equipment"),
                                                                      "amelia": item(13017, "Amelia", "Equipment")}})
     write(root, f"{T}/Item/DT_ValuableItemData.json", {"Rows": {"jade": item(20005, "White Jade Stone", "Valuable")}})
@@ -303,6 +314,10 @@ def main():
                  for r in tsv(game / "vision_awakening.tsv")]
         assert awake == [("13017", "Amelia", "0", "0", "1", "active", "220210", "Stone"),
                          ("13017", "Amelia", "1", "1", "2", "passive", "1250", "Resist Lightning")], awake
+
+        ranks = [(r["vision_name"], r["rank"], r["mrp"], r["kind"], r["name"]) for r in tsv(game / "vision_mastery.tsv")]
+        assert ranks == [("Amelia", "1", "10", "passive", "Resist Lightning"),
+                         ("Amelia", "9", "4195", "active", "Stone")], ranks
 
         maps = {r["key"]: r["id"] for r in tsv(game / "maps.tsv")}
         assert maps == {"Wld": "1000", "01Gra_40": "3000", "01Gra_41": "3001", "01Gra_02": "2011"}, maps

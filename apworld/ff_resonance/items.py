@@ -47,6 +47,8 @@ CLASSIFICATIONS = {
     # Round 198: an awakening whose rows hold something the boss logic counts, and the rest.
     "awakening": ItemClassification.progression,
     "minor_awakening": ItemClassification.useful,
+    # Round 206: no logic reads a Mastery Rank's skill.
+    "mastery": ItemClassification.useful,
 }
 
 item_name_groups: dict[str, set[str]] = {
@@ -60,6 +62,7 @@ item_name_groups: dict[str, set[str]] = {
     "Esper Summons": {i["name"] for i in ITEMS.values() if i["category"] == "esper"},
     "Party Skills": {i["name"] for i in ITEMS.values() if i["category"] in ("skill", "minor_skill")},
     "Vision Awakenings": {i["name"] for i in ITEMS.values() if i["category"] in ("awakening", "minor_awakening")},
+    "Mastery Ranks": {i["name"] for i in ITEMS.values() if i["category"] == "mastery"},
 }
 
 FILLER_NAMES = sorted(item_name_groups["Consumables"])

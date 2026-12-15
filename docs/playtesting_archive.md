@@ -2800,6 +2800,18 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 
 **Results (the user, 2026-12-11, mod 0d3c9a47):** passed. Talking to the receptionist, the menu's first battle shows the Archipelago item from the first frame, and every battle after it too. Nothing is left open for v0.34.0.
 
+## Round 205 (the user, 2026-12-15: the Mastery Rank probe, idea 28; built: mod 1.1.3 build 19353ae2, apworld unchanged, 663f4af4)
+
+Passed ("everything went exactly as expected"), on UE4SS v4.0.0, a new game with Camille received in play and Lid (1004) in place of Rain. The log had no errors.
+- With 394 MRP written, the next battle took Camille to rank 5 with Lid, and Blade Dance came with it.
+- Rank 5's slot cleared: Blade Dance was gone and the rank stayed at 5. Nothing had to be loaded again. Lid's open "all abilities" menu still listed it until he left it, Camille's mastery window did not, and the battle did not have it.
+- Rank 7's slot cleared before it was reached: the rank-up to 7 showed with no skill, and nothing broke.
+- Blade Dance written into rank 0: a member with no MRP had it in battle. Camille's Mastery Bonuses list showed "Blade Dance, MR 0" lit, with the ranks' own skills below it and no line for a cleared rank.
+- `reset` gave the skills back.
+- Rank 9 gave Spirit of Camille (1303300), which goes into `equipSkillList`. With it on and Camille off, Lid still had the rank skills. Clearing rank 5 then took Blade Dance away, so the Master Skill reads the same rows live.
+
+**What it means:** an item's skill can sit in rank 0 and work at any rank, as an awakening's does without the stars (round 202). The rows can follow a Vision's wearer. A Master Skill is a second user of the same rows, so one of the two must go first: round 206 gives the rows to the wearer.
+
 ## Round 204 (the user, 2026-12-15: every star drawn, and logic that counts continents in reach, idea 28; built: mod 1.1.3 build 7244e689, apworld build 663f4af4)
 
 The star checks passed ("the star stuff looks good now"), all six ticked: both builds in the log and no `star row not drawn` line, two blue stars for a Vision with two items in, the same stars on the list cards, the Awakening Level tab's lines, the moogle's prices, and smooth menus. The two logic checks (continents in reach, Odin's Shadow behind Lux) wait for a later run and stay in `docs/playtesting.md`.

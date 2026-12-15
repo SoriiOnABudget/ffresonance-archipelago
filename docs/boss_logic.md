@@ -41,7 +41,7 @@ A boss is in logic when all of these hold (`boss_rule`):
 
 An element alone (`fire`) means either kind of attack (`fire_physical` or `fire_magic`). `any_magic` is magic of any element.
 
-Not counted: consumables, gear from chests or the pool (with shops restocking), Vision Mastery Ranks, `DebuffResistance` effects (Ribbon, Light Veil, Preventive Care), and summons.
+Not counted: consumables, gear from chests or the pool (with shops restocking), Vision Mastery Ranks (shuffled or not, round 206), `DebuffResistance` effects (Ribbon, Light Veil, Preventive Care), and summons.
 
 ## 3. Calls made along the way
 

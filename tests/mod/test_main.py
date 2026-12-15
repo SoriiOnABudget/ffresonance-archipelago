@@ -2929,6 +2929,13 @@ function A.Gate(held, deal, moogle)
     return 0
 end
 function A.Reached() return A.reached end
+A.rankGates, A.ranksReached, A.seen = {}, { "rank:13017:5" }, "1001:13017"
+function A.GateRanks(held, cutoff, users)
+    A.rankGates[#A.rankGates + 1] = { held = held or false, cutoff = cutoff or false, users = users or false }
+    return 0
+end
+function A.RankUsers() return { [13017] = 1001 }, A.seen end
+function A.RanksReached(cutoff, each) A.reachedArgs = { cutoff, each } return A.ranksReached end
 function A.RefreshCosts() A.costs = (A.costs or 0) + 1 return 1 end
 function A.Stars(heldNow) A.starred = heldNow() return 1 end"""
 inbox(f"seed\tS198:0:1\ncfg\topenworld\t1\ncfg\tawaken\t1\n"
@@ -2996,7 +3003,48 @@ assert len(gates) > 0 and all(g is False for g in gates.values()), "the game's r
 L.execute("fastFn()")
 assert L.eval("package.loaded.awakening.starred") is None, "the game's stars"
 assert "awaken:" not in read("ap_out.txt")
+rank_gates = L.eval("package.loaded.awakening.rankGates")
+assert len(rank_gates) > 0 and all(g.held is False for g in rank_gates.values()) and "rank:" not in read("ap_out.txt")
 print("vision awakening: ok")
+
+# Round 206 (idea 28): Mastery Ranks. A rank item is unit * 1000000 + vision * 10 + rank, unit 0 for
+# everyone. The gate gets what is held, the seed's cutoff and, with each member's items their own, who
+# uses each Vision; the fast tick runs it again when a Vision changes hands.
+RANK_CUTOFF, LID = 7, 1004
+inbox(f"seed\tS206:0:1\ncfg\topenworld\t1\ncfg\tranks\t1\ncfg\trankeach\t0\ncfg\trankcutoff\t{RANK_CUTOFF}\n"
+      f"item\t0\trank\t{AMELIA * 10 + 5}\t1\tAmelia: Mastery Rank 5\n", "w")
+L, G = boot5("SD_206", "0", {}, FAKE_AWAKENING)
+L.globals().G = G
+L.execute(SCALE_STUB)
+G.chests = L.table()
+G.story, G.map = 8000, 2030
+tick(24)
+rank_gates = L.eval("package.loaded.awakening.rankGates")
+last = rank_gates[len(rank_gates)]
+assert last.held[0][AMELIA][5] and not last.held[0][AMELIA][1] and last.cutoff == RANK_CUTOFF and last.users is False
+assert "check\trank:13017:5\n" in read("ap_out.txt")
+assert list(L.eval("package.loaded.awakening.reachedArgs").values()) == [RANK_CUTOFF, False]
+n = len(rank_gates)
+L.execute("package.loaded.awakening.seen = '1004:13017' fastFn()")
+assert len(L.eval("package.loaded.awakening.rankGates")) == n, "everyone's items: no user to follow"
+inbox(f"seed\tS206each:0:1\ncfg\topenworld\t1\ncfg\tranks\t1\ncfg\trankeach\t1\ncfg\trankcutoff\t{RANK_CUTOFF}\n"
+      f"item\t0\trank\t{LID * 1000000 + AMELIA * 10 + 3}\t1\tAmelia: Mastery Rank 3 (Lid)\n", "w")
+L, G = boot5("SD_206_each", "0", {}, FAKE_AWAKENING)
+L.globals().G = G
+L.execute(SCALE_STUB)
+G.chests = L.table()
+G.story, G.map = 8000, 2030
+tick(24)
+rank_gates = L.eval("package.loaded.awakening.rankGates")
+last = rank_gates[len(rank_gates)]
+assert last.held[LID][AMELIA][3] and last.users[AMELIA] == 1001
+assert list(L.eval("package.loaded.awakening.reachedArgs").values()) == [RANK_CUTOFF, True]
+n = len(rank_gates)
+L.execute("fastFn()")
+assert len(L.eval("package.loaded.awakening.rankGates")) == n, "the same users: nothing to do"
+L.execute("package.loaded.awakening.seen = '1004:13017' fastFn() fastFn()")
+assert len(L.eval("package.loaded.awakening.rankGates")) == n + 1, "a Vision changed hands: once"
+print("mastery ranks: ok")
 
 # Round 108 (the key item audit): with the key items in the pool, the man by Sian's inn is rewritten
 # on map 2170 only. With them not shuffled, the Dungeon Key is given in Zoldaad Dungeon while not

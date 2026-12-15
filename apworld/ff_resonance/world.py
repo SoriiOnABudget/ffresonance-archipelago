@@ -22,7 +22,8 @@ SLOT_OPTIONS = ("tablet_shards_required", "include_shinies", "include_crystals",
                 "include_side_quests", "hide_quest_rewards", "include_aileens_forge", "arena_ranks",
                 "include_chamber_of_arms", "include_merchant_ships", "shopsanity", "restock_shop",
                 "shuffle_party_skills", "party_skill_level_cutoff", "party_skill_items",
-                "shuffle_vision_awakening", "vision_awakening_items")
+                "shuffle_vision_awakening", "vision_awakening_items",
+                "shuffle_mastery_ranks", "mastery_rank_checks", "mastery_rank_cutoff")
 
 
 class FFResonanceSettings(settings.Group):
@@ -142,7 +143,7 @@ class FFResonanceWorld(World):
         if boss_logic.chaos_skills(self):
             locations.apply_skill_deal(self, locations.deal_skills(self))
         if boss_logic.awakening_shuffled(self):
-            self.awakening_order = locations.awakening_visions(self)
+            self.awakening_order = locations.seed_visions(self)
             self.random.shuffle(self.awakening_order)
         if boss_logic.chaos_awakening(self):
             locations.apply_vision_deal(self, locations.deal_vision_skills(self))

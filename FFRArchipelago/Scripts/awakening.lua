@@ -41,6 +41,11 @@
 -- is the MRP a rank needs. The save keeps MRP per Vision and member, in `visionList[i].synchroPoints`.
 -- A Vision has one wearer at a time, so the shared rows could follow the wearer's items. Rank 0 has
 -- no skills and five free slots, one for each rank with a skill (1, 3, 5, 7 and 9).
+-- The probe (passed): a skill in rank 0 works with no MRP, a cleared rank is still reached, and a change
+-- applies at once. Rank 9's Master Skill ("Spirit of Camille") reads the same rows with the Vision off.
+-- Round 206: with Mastery Ranks shuffled, `GateRanks` clears the skill of every rank up to the seed's
+-- cutoff and puts the received ones in rank 0, so an item works at any rank. With each member's items
+-- their own, a Vision's rows follow its user (`RankUsers`). `RanksReached` gives the check keys.
 --
 -- main.lua gives the module (setup):
 --   G       game.lua's table: G.TableFamily, G.Int, G.SaveData, G.UnitEntry, G.Alive, G.Shown,
@@ -71,6 +76,9 @@ M.writes = {}
 M.gated = false               -- whether Gate wrote the seed's values, which another save must lose
 M.slots = {}                  -- row name -> the game's slots, { { kind, skill }, ... }, read before Gate clears any
 M.standIn = {}                -- vision -> the stand-in an un-received row keeps (the last Gate's)
+M.ranksGated = false          -- as `gated`, for GateRanks
+M.ranks = {}                  -- vision -> rank -> the game's { kind =, skill =, mrp = }, read before GateRanks clears any
+M.masters = {}                -- Master Skill -> its Vision (Sephiroth's is not his id * 100, as the others are)
 local calls, lastKey = 0, nil
 
 local function log(text, label)
@@ -198,6 +206,20 @@ local function DealtRow(deal, vision, level)
     return deal and deal[vision] and deal[vision][level + 1]
 end
 
+-- Writes a slot's kind, and its skill unless it is cleared. Returns the fields written.
+local function WriteSlot(d, kind, skill)
+    local written = 0
+    if G.Int(d.parameterType) ~= kind then
+        d.parameterType = kind
+        written = 1
+    end
+    if kind ~= 0 and G.Int(d.params[1]) ~= skill then
+        d.params[1] = skill
+        written = written + 1
+    end
+    return written
+end
+
 -- held: see above. deal (chaos, round 201): { [vision] = { level 0 skills, level 1, 2, 3 } }; every
 -- row, the unawakened one too, gets its dealt skills, and an un-received row's stand-in is the first
 -- active of the Vision's dealt unawakened row. With held nil the deal is ignored. moogle (round 202):
@@ -235,25 +257,96 @@ function M.Gate(held, deal, moogle)
                 if not game then return end
                 local on = level == 0 or not held or received
                 for i, slot in ipairs(Wanted(game, DealtRow(deal, vision, level))) do
-                    local d = row.detailData[i]
                     local kind, skill = slot[1], slot[2]
                     if not on then
                         kind, skill = 0, nil
                         if i == 1 and standIn[vision] then kind, skill = M.KIND_OF.active, standIn[vision] end
                     end
-                    if G.Int(d.parameterType) ~= kind then
-                        d.parameterType = kind
-                        written = written + 1
-                    end
-                    if kind ~= 0 and G.Int(d.params[1]) ~= skill then
-                        d.params[1] = skill
-                        written = written + 1
-                    end
+                    written = written + WriteSlot(row.detailData[i], kind, skill)
                 end
             end)
         end)
     end
     M.gated = held ~= nil
+    return written
+end
+
+-- Keeps what a Mastery Rank row gives in the game: its skill (slot 1) with the MRP it needs, and rank
+-- 9's Master Skill. A skill already cleared (a reloaded mod) waits for the game to load the table again.
+local function ReadRank(row)
+    local vision, rank = G.Int(row.ID), G.Int(row.Level)
+    local known = M.ranks[vision] or {}
+    M.ranks[vision] = known
+    if rank % 2 == 0 or known[rank] then return end
+    for i = 1, #row.detailData do
+        local kind, skill = G.Int(row.detailData[i].parameterType), G.Int(row.detailData[i].params[1])
+        if i == 1 and (kind == M.KIND_OF.active or kind == M.KIND_OF.passive) then
+            known[rank] = { kind = kind, skill = skill, mrp = G.Int(row.masteryPoint) }
+        elseif kind == M.KIND_OF.master then
+            M.masters[skill] = vision
+        end
+    end
+end
+
+-- Round 206: who uses each Vision's ranks, { [vision] = unit }: its wearer, or with nobody wearing it
+-- the first member with its Master Skill equipped. Returns nil with no save, and as a second value
+-- what every member has on as text, which changes when a Vision or a Master Skill does.
+function M.RankUsers()
+    local sd = G.SaveData()
+    if not sd then return nil end
+    local worn, spirits, seen = {}, {}, {}
+    pcall(function()
+        local list = sd.unitParameterList
+        for i = 1, #list do
+            local unit, vision = G.Int(list[i].UnitId), G.Int(list[i].equipVisionId)
+            if vision and vision > 0 then
+                worn[vision] = unit
+                seen[#seen + 1] = unit .. ":" .. vision
+            end
+            local equipped = list[i].equipSkillList
+            for j = 1, #equipped do
+                local of = M.masters[G.Int(equipped[j])]
+                if of then
+                    spirits[of] = spirits[of] or unit
+                    seen[#seen + 1] = unit .. "*" .. of
+                end
+            end
+        end
+    end)
+    for vision, unit in pairs(worn) do spirits[vision] = unit end
+    return spirits, table.concat(seen, " ")
+end
+
+-- held = { [unit] = { [vision] = { [rank] = true } } }, unit 0 for items that work for anyone. users: nil
+-- for those, else RankUsers' (each member's own items; a Vision nobody uses shows no skills). With
+-- held nil, every row gets the game's skill back, once, after the seed's. Ranks past the cutoff and
+-- the stat ranks are never written. Returns the fields written.
+function M.GateRanks(held, cutoff, users)
+    if not G or not held and not M.ranksGated then return 0 end
+    local written = 0
+    for _, dt in ipairs(Tables(M.MASTERY)) do
+        pcall(function() dt:ForEachRow(function(_, row) ReadRank(row) end) end)
+        pcall(function()
+            dt:ForEachRow(function(_, row)
+                local vision, rank = G.Int(row.ID), G.Int(row.Level)
+                local known = M.ranks[vision] or {}
+                if rank == 0 then
+                    local unit = 0
+                    if users then unit = users[vision] end
+                    local mine = held and unit and (held[unit] or {})[vision] or {}
+                    for of, own in pairs(known) do
+                        local on = mine[of] and of <= cutoff
+                        written = written + WriteSlot(row.detailData[(of + 1) // 2], on and own.kind or 0, own.skill)
+                    end
+                elseif known[rank] then
+                    local own = known[rank]
+                    local off = held and rank <= cutoff
+                    written = written + WriteSlot(row.detailData[1], off and 0 or own.kind, own.skill)
+                end
+            end)
+        end)
+    end
+    M.ranksGated = held ~= nil
     return written
 end
 
@@ -471,6 +564,31 @@ local function MasteryPoints(entry)
         entry.synchroPoints:ForEach(function(unit, n) points[G.Int(unit:get())] = G.Int(n:get()) end)
     end)
     return points
+end
+
+-- Round 206: the ranks up to the cutoff the save's members have reached, as check keys: "rank:13033:5"
+-- once any member has, or with `each` "rank:13033:5:1004" for each member who has.
+function M.RanksReached(cutoff, each)
+    local sd = G.SaveData()
+    if not sd then return {} end
+    local keys, seen = {}, {}
+    pcall(function()
+        local list = sd.visionList
+        for i = 1, #list do
+            local vision = G.Int(list[i].ID)
+            for unit, points in pairs(MasteryPoints(list[i])) do
+                for rank, own in pairs(M.ranks[vision] or {}) do
+                    if rank <= cutoff and points >= own.mrp then
+                        local key = "rank:" .. vision .. ":" .. rank .. (each and ":" .. unit or "")
+                        if not seen[key] then keys[#keys + 1] = key end
+                        seen[key] = true
+                    end
+                end
+            end
+        end
+    end)
+    table.sort(keys)
+    return keys
 end
 
 -- Writes one member's MRP with a Vision into the save. Returns whether it reads back.

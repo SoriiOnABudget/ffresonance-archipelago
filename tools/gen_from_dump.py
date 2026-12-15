@@ -26,6 +26,7 @@ Outputs (data/game/):
                      1413), with the map actor leading to it
     board_quests.tsv the quest board's quests: board, quest, name, condition, target (a unit to
                      defeat or an item to deliver), count, the talk row run when it is done
+    vision_mastery.tsv each Vision's Mastery Rank skills, with the MRP each rank needs
     encounters.tsv   each area's random battles: the area's table (04Dir_Wld_03), battle group,
                      ratio, and the units in the group
     event_fights.tsv each fight a talk row starts, and each battle group with a Boss unit that is
@@ -326,6 +327,27 @@ def vision_awakening():
                          "active" if kind == "ActiveSkill" else "passive", skill_id, text(skill.get("Name"))])
     rows.sort(key=lambda r: (r[0], r[2], r[4]))
     write_tsv("vision_awakening.tsv", ["vision", "vision_name", "level", "mastery", "slot", "kind", "skill", "name"], rows)
+
+
+def vision_mastery():
+    """Every Vision's skills by Mastery Rank (DT_VisionSynchroMasteryData, idea 28), with the MRP each
+    rank needs. Ranks 1, 3, 5, 7 and 9 have one each, in slot 1. Rank 9's Master Skill, which turns
+    the Vision's other rank skills on with the Vision off, and the stat ranks are left out."""
+    active = {r["ID"]: r for r in table_rows("Skill/DT_SkillData").values()}
+    passive = {r["ID"]: r for r in table_rows("Skill/DT_PassiveSkillData").values()}
+    names = {r["ID"]: text(r.get("Name")) for r in table_rows("Item/Vision/DT_VisionItemData").values()}
+    rows = []
+    for r in table_rows("Item/Vision/DT_VisionSynchroMasteryData").values():
+        for slot, d in enumerate(r["detailData"], 1):
+            kind = enum(d["parameterType"])
+            if kind not in ("ActiveSkill", "PassiveSkill"):
+                continue
+            skill_id = d["params"][0]
+            skill = (active if kind == "ActiveSkill" else passive).get(skill_id, {})
+            rows.append([r["ID"], names.get(r["ID"], ""), r["Level"], r["masteryPoint"], slot,
+                         "active" if kind == "ActiveSkill" else "passive", skill_id, text(skill.get("Name"))])
+    rows.sort(key=lambda r: (r[0], r[2], r[4]))
+    write_tsv("vision_mastery.tsv", ["vision", "vision_name", "rank", "mrp", "slot", "kind", "skill", "name"], rows)
 
 
 # ---------------------------------------------------------------- chests
@@ -839,6 +861,7 @@ def main():
     capabilities()
     party_skills()
     vision_awakening()
+    vision_mastery()
     field_rows, box_rows, starts = actors(by_key)
     chest_rows = chests(box_rows)
     quests(starts)

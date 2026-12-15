@@ -10,7 +10,7 @@ from worlds import AutoWorld
 from worlds.AutoWorld import call_all
 from test.general import gen_steps
 
-from ..data import ADAMANTITE_ITEM, AIRSHIP_ITEM, AWAKENINGS, FORGE, BOSSES, CHESTS, FILLER_VALUE, FRAGMENTS, GIFTS, CHOCOBO_ITEM, MAGICITE_ITEMS, NO_ROUTE, POOL_ADDITIONS, RADAR, RADAR_ITEM, RADAR_PARTS, RADAR_PART_CHESTS, CONTINENT_UNLOCKS, CRYSTALS, FRAGMENT_ITEM, ITEMS, NO_BOX, PARTY_SKILLS, SIDE_QUESTS, TABLET_SHINIES, PROGRESSION, SHINIES, SHUFFLE_ID_LIMIT, UNIT_ITEM_BASE, SHIPS, ARENA_BATTLES, SHOPS, SUMMONS
+from ..data import ADAMANTITE_ITEM, AIRSHIP_ITEM, AWAKENINGS, FORGE, BOSSES, CHESTS, FILLER_VALUE, FRAGMENTS, GIFTS, CHOCOBO_ITEM, MAGICITE_ITEMS, MASTERY_RANKS, NO_ROUTE, POOL_ADDITIONS, RADAR, RADAR_ITEM, RADAR_PARTS, RADAR_PART_CHESTS, CONTINENT_UNLOCKS, CRYSTALS, FRAGMENT_ITEM, ITEMS, NO_BOX, PARTY_SKILLS, SIDE_QUESTS, TABLET_SHINIES, PROGRESSION, SHINIES, SHUFFLE_ID_LIMIT, UNIT_ITEM_BASE, SHIPS, ARENA_BATTLES, SHOPS, SUMMONS
 from .. import boss_logic, locations
 from ..boss_logic import BOSS_NEEDS, BOSS_TIER, ELEMENTS, MECHAMOG_SCAN, awakening, has_capability
 from ..data import CAPABILITIES, VISION_ROWS, VISION_SKILL_CAPS
@@ -1578,7 +1578,9 @@ class TestData(FFResonanceTestBase):
         self.assertEqual(len(LOCATION_KEY_TO_ID), len(CHESTS) + len(SHINIES) + len(CRYSTALS) + len(TABLET_SHINIES)
                          + len(BOSSES) + len(FRAGMENTS) + len(GIFTS) + len(RADAR) + len(RADAR_PART_CHESTS)
                          + len(SIDE_QUESTS) + len(FORGE) + len(SHIPS) + len(ARENA_BATTLES) + len(SHOPS) + len(SUMMONS)
-                         + sum("key" in s for s in PARTY_SKILLS) + len(AWAKENINGS))
+                         + sum("key" in s for s in PARTY_SKILLS) + len(AWAKENINGS) + len(MASTERY_RANKS))
+        self.assertEqual(LOCATION_KEY_TO_ID["rank:13017:5"], 6_500_000_000 + 13017 * 10 + 5)
+        self.assertEqual(LOCATION_KEY_TO_ID["rank:13017:5:1004"], 6_500_000_000 + 4 * 1_000_000 + 13017 * 10 + 5)
         self.assertEqual(LOCATION_KEY_TO_ID["summon:91"], 6_300_000_000 + 91)
         self.assertEqual(LOCATION_KEY_TO_ID["awaken:13017:2"], 6_400_000_000 + 13017 * 10 + 2)
         self.assertEqual(LOCATION_KEY_TO_ID["skill:1003:210010"], 10_000_000_000 + 1003 * 1_000_000 + 210010)
@@ -2434,6 +2436,76 @@ class TestVisionSources(unittest.TestCase):
         rows = {vision: [[skill for _, skill in row] for row in levels] for vision, levels in VISION_ROWS.items()}
         self.assertEqual(boss_logic.vision_sources(rows),
                          {cap: by_vision for cap, by_vision in boss_logic.VISION_SOURCES.items() if by_vision})
+
+
+# Round 206 (idea 28): Mastery Ranks 1, 3, 5, 7 and 9 of each Vision have a skill; the default cutoff is 7.
+RANKS_TO_7, ALL_RANKS, MEMBERS = 4, 5, 8
+
+
+class RankTestBase(FFResonanceTestBase, real_defaults=True):
+    def ranks(self) -> list[str]:
+        return [loc.name for loc in self.multiworld.get_locations(self.player) if " Mastery Rank " in loc.name]
+
+    def rank_items(self) -> list[str]:
+        return [item.name for item in self.multiworld.itempool
+                if item.player == self.player and item.name in item_name_groups["Mastery Ranks"]]
+
+    def reaches(self, location: str) -> bool:
+        return self.multiworld.get_location(location, self.player).can_reach(self.multiworld.state)
+
+
+class TestMasteryRanksAnyCharacter(RankTestBase):
+    options = {"shuffle_mastery_ranks": "vanilla", "shuffle_visions": True, "starting_continent": "grandshelt"}
+
+    def test_a_location_and_an_item_per_vision_and_rank_up_to_seven(self) -> None:
+        self.assertEqual(len(self.ranks()), VISIONS * RANKS_TO_7)
+        self.assertEqual(sorted(self.rank_items()), sorted(name.replace(" Mastery", ": Mastery") for name in self.ranks()))
+        self.assertNotIn("Camille Mastery Rank 9", self.ranks())
+
+    def test_a_rank_needs_its_vision_and_a_continent_more_each_time(self) -> None:
+        self.assertFalse(self.reaches("Camille Mastery Rank 1"))
+        self.collect_by_name(["Camille", "Airship"])
+        self.assertTrue(self.reaches("Camille Mastery Rank 1"))
+        self.assertFalse(self.reaches("Camille Mastery Rank 3"))
+        self.collect_by_name(["Lanzelt Unlock"])
+        self.assertTrue(self.reaches("Camille Mastery Rank 3"))
+        self.assertFalse(self.reaches("Camille Mastery Rank 5"))
+
+    def test_the_slot_data_has_the_options(self) -> None:
+        slot = json.loads(json.dumps(self.world.fill_slot_data()))
+        self.assertEqual((slot["shuffle_mastery_ranks"], slot["mastery_rank_checks"], slot["mastery_rank_cutoff"]), (1, 0, 7))
+
+
+class TestMasteryRanksEachCharacter(RankTestBase):
+    options = {"shuffle_mastery_ranks": "vanilla", "mastery_rank_checks": "each_character", "mastery_rank_cutoff": 9,
+               "shuffle_visions": True, "shuffle_party_members": True, "starting_roster": 1,
+               "starting_character_1": "rain"}
+
+    def test_every_member_has_every_rank(self) -> None:
+        self.assertEqual(len(self.ranks()), VISIONS * ALL_RANKS * MEMBERS)
+        self.assertEqual(len(set(self.rank_items())), VISIONS * ALL_RANKS * MEMBERS)
+
+    def test_a_members_rank_needs_that_member(self) -> None:
+        self.collect_by_name(["Camille"])
+        self.assertTrue(self.reaches("Camille Mastery Rank 1 (Rain)"))
+        self.assertFalse(self.reaches("Camille Mastery Rank 1 (Lid)"))
+        self.collect_by_name(["Lid"])
+        self.assertTrue(self.reaches("Camille Mastery Rank 1 (Lid)"))
+
+
+class TestMasteryRanksUnshuffledPartyAndVisions(RankTestBase):
+    options = {"shuffle_mastery_ranks": "vanilla", "mastery_rank_checks": "each_character", "shuffle_visions": False,
+               "shuffle_party_members": False, "starting_roster": 2, "starting_character_1": "rain",
+               "starting_character_2": "lid", "include_side_quests": False}
+
+    def test_only_the_starting_party_and_the_visions_the_seed_gives(self) -> None:
+        self.assertEqual(len(self.ranks()), UNSHUFFLED_VISIONS * RANKS_TO_7 * 2)
+        self.assertEqual({name.split("(")[1] for name in self.ranks()}, {"Rain)", "Lid)"})
+
+
+class TestMasteryRanksOffByDefault(RankTestBase):
+    def test_no_ranks(self) -> None:
+        self.assertFalse(self.ranks() or self.rank_items())
 
 
 class TestVisionAwakeningOffByDefault(FFResonanceTestBase, real_defaults=True):

@@ -433,6 +433,11 @@ class FFResonanceContext(BaseContext):
             wanted.append(("cfg", "awakendeal", ",".join(
                 f"{vision}=" + "/".join(".".join(map(str, row)) for row in rows)
                 for vision, rows in sorted(vision_deal.items(), key=lambda kv: int(kv[0])))))
+        # Round 206 (idea 28): Mastery Ranks shuffled, earned by each member on their own or by any of
+        # them, up to a rank. Older seeds have none.
+        wanted.append(("cfg", "ranks", int(slot_data.get("shuffle_mastery_ranks", 0))))
+        wanted.append(("cfg", "rankeach", int(slot_data.get("mastery_rank_checks", 0))))
+        wanted.append(("cfg", "rankcutoff", int(slot_data.get("mastery_rank_cutoff", 0))))
         # Legacy seeds without this option started in the airship.
         wanted.append(("cfg", "airship", int(bool(slot_data.get("start_with_airship", True)))))
         if "starting_gil" in slot_data:

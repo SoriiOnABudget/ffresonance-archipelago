@@ -1,0 +1,131 @@
+vision	vision_name	rank	mrp	slot	kind	skill	name
+13017	Amelia	1	10	1	passive	1326	Skilled Disruptor
+13017	Amelia	3	95	1	active	400450	Aim
+13017	Amelia	5	395	1	passive	1396	Stealth Specialist
+13017	Amelia	7	1195	1	passive	1403	LB Shield
+13017	Amelia	9	4195	1	passive	1340	Versatility
+13024	Tronn	1	10	1	passive	1281	Restore MP on Stagger
+13024	Tronn	3	95	1	passive	1280	Fill LB on Stagger
+13024	Tronn	5	395	1	active	400630	Focus Magic
+13024	Tronn	7	1195	1	passive	1279	Stagger Power +20%
+13024	Tronn	9	4695	1	passive	1045	Half MP Cost
+13027	Victoria	1	10	1	passive	1328	Arcane Reclamation
+13027	Victoria	3	95	1	passive	1445	Mana Overload
+13027	Victoria	5	395	1	active	400720	Spell Drinker
+13027	Victoria	7	1195	1	passive	1504	MRP Gain +50%
+13027	Victoria	9	4945	1	passive	1341	Drop Rate Up
+13033	Camille	1	10	1	passive	1356	Restore MP when Taking Damage
+13033	Camille	3	95	1	passive	1394	Preemptive Strike
+13033	Camille	5	395	1	active	400350	Blade Dance
+13033	Camille	7	1195	1	passive	1389	Essence of Mundanity
+13033	Camille	9	4195	1	passive	1334	Hit and Run
+13045	Leah	1	10	1	active	400550	First Aid
+13045	Leah	3	95	1	passive	1282	Healing Magic +10%
+13045	Leah	5	395	1	active	400680	Pass the Torch
+13045	Leah	7	1195	1	passive	1044	Pharmacology
+13045	Leah	9	4195	1	passive	1305	Auto-Cure Ailments
+13051	Ayaka	1	10	1	passive	1401	Angelic Advocate
+13051	Ayaka	3	95	1	active	400540	Recover
+13051	Ayaka	5	395	1	active	400740	Prepare Healing
+13051	Ayaka	7	1195	1	passive	1393	The Hand That Heals
+13051	Ayaka	9	4945	1	passive	1397	LB Charge on Heal
+13060	Charlotte	1	10	1	passive	1395	Magic Barrier
+13060	Charlotte	3	95	1	passive	1330	Hale and Hearty
+13060	Charlotte	5	395	1	active	400280	Lance
+13060	Charlotte	7	1195	1	passive	1402	Indomitable Spirit
+13060	Charlotte	9	4195	1	passive	1344	Ice Eater
+13062	Wilhelm	1	10	1	passive	1336	Strategic Acumen
+13062	Wilhelm	3	95	1	active	400440	Chakra
+13062	Wilhelm	5	395	1	active	400640	Guard
+13062	Wilhelm	7	1195	1	passive	1333	Critical Counter
+13062	Wilhelm	9	4195	1	passive	1339	Riposte
+13080	Aileen	1	10	1	passive	1383	Rearguard
+13080	Aileen	3	95	1	active	400210	Jump
+13080	Aileen	5	395	1	passive	1004	LB Charge Opener
+13080	Aileen	7	1195	1	passive	1392	Observe and Charge LB
+13080	Aileen	9	4195	1	passive	1404	Pilebunker
+13100	Warrior of Light	1	10	1	passive	1284	Restore HP on Stagger
+13100	Warrior of Light	3	95	1	active	400390	Multi-Cover
+13100	Warrior of Light	5	395	1	passive	1029	Physical Counter
+13100	Warrior of Light	7	1195	1	passive	1409	Heroic Nature
+13100	Warrior of Light	9	4195	1	passive	1042	Grit
+13101	Firion	1	10	1	passive	1331	Fill LB when Taking Damage
+13101	Firion	3	95	1	active	400310	Bladeblitz
+13101	Firion	5	435	1	passive	1337	Decimating Attacks
+13101	Firion	7	1375	1	passive	1338	Recuperate LB
+13101	Firion	9	4975	1	active	400650	Arms Akimbo
+13102	Onion Knight	1	10	1	active	400240	Throw
+13102	Onion Knight	3	95	1	passive	1258	Spry Steps
+13102	Onion Knight	5	395	1	passive	1465	Observe and Recover HP
+13102	Onion Knight	7	1195	1	passive	1358	Vigorous Attacks
+13102	Onion Knight	9	4945	1	passive	1031	LB Triple Charge
+13103	Cecil	1	10	1	active	400490	Darkness
+13103	Cecil	3	95	1	active	400380	Cover
+13103	Cecil	5	395	1	passive	1030	Magic Counter
+13103	Cecil	7	1195	1	passive	1405	Staggeringly Risky
+13103	Cecil	9	5195	1	passive	1369	Dark Immunity
+13105	Bartz	1	10	1	active	400760	Wait
+13105	Bartz	3	95	1	passive	1066	HP Stroll
+13105	Bartz	5	395	1	passive	1316	Speed +5%
+13105	Bartz	7	1445	1	passive	1414	Dual Spellblade
+13105	Bartz	9	5245	1	active	400330	Mimic
+13108	Terra	1	10	1	passive	1430	Tenebrous Rites
+13108	Terra	3	95	1	active	400660	Magic Boost
+13108	Terra	5	435	1	passive	1000	LB Double Charge
+13108	Terra	7	1545	1	passive	1332	Sharp Mind
+13108	Terra	9	5095	1	passive	1047	Break the Limit
+13110	Cloud	1	10	1	passive	1323	Restore MP on Critical Hit
+13110	Cloud	3	95	1	active	400530	Deathblow
+13110	Cloud	5	395	1	active	400770	Fill Gauge
+13110	Cloud	7	1195	1	passive	1388	Critical Stagger
+13110	Cloud	9	4195	1	passive	1234	Critical Boost
+13113	Sephiroth	1	10	1	passive	1493	Perfect Serenity
+13113	Sephiroth	3	125	1	passive	1480	Critical Hit Rate +20%
+13113	Sephiroth	5	595	1	passive	1494	Ultimate Aggression
+13113	Sephiroth	7	1785	1	active	400790	Moiety’s Mirror
+13113	Sephiroth	9	4785	1	passive	1350	Dark Eater
+13116	Squall	1	10	1	passive	1421	Improvement
+13116	Squall	3	95	1	active	400690	Gut Rip
+13116	Squall	5	395	1	passive	1422	Trigger
+13116	Squall	7	1195	1	passive	1124	Restore MP on Attack
+13116	Squall	9	4945	1	active	400710	Double Action
+13118	Zidane	1	10	1	active	400260	Steal
+13118	Zidane	3	95	1	passive	1425	Insult to Injury
+13118	Zidane	5	395	1	active	400270	Mug
+13118	Zidane	7	1195	1	passive	1468	Aggravation
+13118	Zidane	9	4195	1	active	400750	Misfortune
+13120	Tidus	1	10	1	active	400460	Focus
+13120	Tidus	3	95	1	passive	1049	First Strike
+13120	Tidus	5	395	1	active	400700	Reckless Abandonment
+13120	Tidus	7	1195	1	passive	1428	Tip-Top Shape
+13120	Tidus	9	5195	1	passive	1348	Water Eater
+13123	Shantotto	1	10	1	passive	1319	Restore MP on Defeating Foes
+13123	Shantotto	3	95	1	passive	1431	Dark Rite
+13123	Shantotto	5	395	1	passive	1307	MP Stroll
+13123	Shantotto	7	1325	1	passive	1351	Area Effect Adept
+13123	Shantotto	9	5075	1	active	400730	Dualcast
+13124	Vaan	1	10	1	active	400400	Gil Farmer
+13124	Vaan	3	95	1	passive	1386	Gil Farmer on Stagger
+13124	Vaan	5	395	1	active	400250	Gil Toss
+13124	Vaan	7	1195	1	passive	1343	Observe and Attack
+13124	Vaan	9	4195	1	passive	1050	Double Gil
+13125	Lightning	1	10	1	active	400500	Mineuchi
+13125	Lightning	3	95	1	passive	1437	Overwhelm
+13125	Lightning	5	395	1	passive	1400	Bonus Phase Stagger Boost
+13125	Lightning	7	1195	1	passive	1438	Momentum Shift
+13125	Lightning	9	5195	1	passive	1347	Lightning Eater
+13127	Y’shtola	1	10	1	passive	1464	Skill Flow
+13127	Y’shtola	3	95	1	passive	1370	Staggering Spells
+13127	Y’shtola	5	395	1	passive	1310	Magic Attack +10%
+13127	Y’shtola	7	1195	1	passive	1391	Heal on Sweeping Stagger
+13127	Y’shtola	9	4195	1	active	400360	Magic Barrage
+13128	Noctis	1	10	1	passive	1320	Fill LB on Defeating Foes
+13128	Noctis	3	125	1	passive	1257	Reflex
+13128	Noctis	5	595	1	passive	1399	Scan and Strike
+13128	Noctis	7	1785	1	passive	1335	Bonus Damage
+13128	Noctis	9	4785	1	active	400300	Barrage
+13130	Clive	1	10	1	passive	1371	Vigorous Staggerer
+13130	Clive	3	95	1	passive	1318	Restore HP on Defeating Foes
+13130	Clive	5	395	1	passive	1385	Power Stagger
+13130	Clive	7	1195	1	active	400670	Mirage
+13130	Clive	9	5195	1	passive	1038	Fire Eater

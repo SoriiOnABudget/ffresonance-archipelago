@@ -319,6 +319,11 @@ SKILLS_LUA = os.path.join(ROOT, "FFRArchipelago", "Scripts", "skills.lua")
 AWAKEN_ITEM_BASE = 970_000_000
 AWAKEN_LOCATION_BASE = 6_400_000_000
 AWAKEN_LEVELS = (1, 2, 3)
+# Idea 28 (round 206): the Mastery Ranks with a skill. A rank's item and location are its base + who *
+# 1_000_000 + vision * 10 + rank, where who is the member's unit id less 1000, or 0 for one that any
+# member earns or uses. The game id the mod gets is unit * 1_000_000 + vision * 10 + rank, unit 0 for any.
+RANK_ITEM_BASE = 980_000_000
+RANK_LOCATION_BASE = 6_500_000_000
 # Each member's level table, DT_UnitLevelParameter<name> (G.LEVEL_TABLE in game.lua).
 LEVEL_TABLES = {1001: "Rain", 1002: "Lasswell", 1003: "Fina", 1004: "Lid", 1005: "Nichol", 1006: "Darkfina",
                 1007: "Jake", 1008: "Sakura"}
@@ -771,6 +776,31 @@ def read_awakenings(items: dict[int, dict], vision_ids: list[int]) -> list[dict]
                                "area": OPEN_AREA, "open_world": True, "vanilla": None,
                                "awaken": {"vision": ap_id, "level": level}})
     return awakenings
+
+
+def read_mastery_ranks(items: dict[int, dict], vision_ids: list[int], units: dict[int, dict],
+                       members: list[int]) -> list[dict]:
+    """Idea 28 (round 206): a location and an item per Vision and Mastery Rank with a skill
+    (data/game/vision_mastery.tsv), once for any member (unit None) and once for each of them. No boss
+    logic counts a rank's skill."""
+    ranks = []
+    for r in read_tsv("game/vision_mastery.tsv"):
+        vision, rank = int(r["vision"]), int(r["rank"])
+        ap_id = vision * 1000 + 1
+        if ap_id not in vision_ids:
+            continue
+        name = items[ap_id]["name"]
+        for unit in [None, *members]:
+            who = f" ({units[unit]['name']})" if unit else ""
+            place = (unit - 1000 if unit else 0) * 1_000_000 + vision * 10 + rank
+            items[RANK_ITEM_BASE + place] = {"name": f"{name}: Mastery Rank {rank}{who}", "kind": "rank",
+                                             "game_id": (unit or 0) * 1_000_000 + vision * 10 + rank, "count": 1,
+                                             "category": "mastery"}
+            ranks.append({"key": f"rank:{vision}:{rank}" + (f":{unit}" if unit else ""),
+                          "name": f"{name} Mastery Rank {rank}{who}", "id": RANK_LOCATION_BASE + place,
+                          "region": "Mastery Ranks", "area": OPEN_AREA, "open_world": True, "vanilla": None,
+                          "rank": {"vision": ap_id, "rank": rank, "unit": unit, "item": RANK_ITEM_BASE + place}})
+    return ranks
 
 
 def read_vision_rows() -> tuple[dict[int, list[list[list[int]]]], dict[int, list[str]]]:
@@ -1405,7 +1435,8 @@ def main() -> None:
     location_names += [s["location"] for s in party_skills if "location" in s]
     awakenings = read_awakenings(items, progression["vision"])
     vision_rows, vision_skill_caps = read_vision_rows()
-    location_names += [a["name"] for a in awakenings]
+    mastery_ranks = read_mastery_ranks(items, progression["vision"], units, sorted(LEVEL_TABLES))
+    location_names += [a["name"] for a in awakenings + mastery_ranks]
     assert len(location_names) == len(set(location_names)), "duplicate location names"
 
     write_field_items_lua()
@@ -1479,6 +1510,9 @@ def main() -> None:
                 "# moogle raises it; awaken names the Vision's AP id and the level\n")
         f.write("AWAKENINGS = " + pprint.pformat(awakenings, width=110, sort_dicts=True) + "\n\n")
         f.write(f"AWAKEN_ITEM_BASE = {AWAKEN_ITEM_BASE}\n\n")
+        f.write("# Mastery Ranks with a skill (idea 28, round 206): a location per Vision and rank for any member\n"
+                "# (unit None), and one for each member; rank names the Vision's AP id and the rank's own item\n")
+        f.write("MASTERY_RANKS = " + pprint.pformat(mastery_ranks, width=110, sort_dicts=True) + "\n\n")
         f.write("# Each Vision's awakening rows, levels 0 to 3, as their filled slots in order: [kind, skill],\n"
                 "# kind 1 active, 2 passive (data/game/vision_awakening.tsv); chaos deals these (round 201)\n")
         f.write("VISION_ROWS = " + pprint.pformat(vision_rows, width=110, sort_dicts=True) + "\n\n")

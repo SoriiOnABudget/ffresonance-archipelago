@@ -183,11 +183,21 @@ More on synchro (2026-12-15, off-line, after round 204). The game calls the leve
 
 **How each character can have their own (off-line, 2026-12-15).** The ranks' rows are shared by the whole party, but the game lets one member at a time wear a Vision ("{VisionName} is currently equipped by {Name}"). So a Vision's rows can follow its wearer: the mod writes the rows for the items that member has, and writes them again when the Vision changes hands. The Master Skill may break this, as it works with the Vision off.
 
-**Round 205 (mod build 19353ae2): the Mastery Rank probe, off unless typed.** `ffrap_mastery` takes the same words as `ffrap_awake`, over `DT_VisionSynchroMasteryData`, and its `point` writes one member's MRP into the save. What it must answer:
+**Round 205 (mod build 19353ae2): the Mastery Rank probe, off unless typed.** `ffrap_mastery` takes the same words as `ffrap_awake`, over `DT_VisionSynchroMasteryData`, and its `point` writes one member's MRP into the save. Passed in round 205 (docs/playtesting_archive.md). What it had to answer:
 - Whether clearing a rank's slot takes its skill away and leaves the rank alone, and whether the battle's rank-up window copes with a cleared row.
 - Whether a skill written into rank 0 works with no MRP. Rank 0 is empty in every Vision and has five slots, one for each rank with a skill, so a received skill could sit there and never touch the rank the member earned. (`masteryPoint` 0 on the rank's own row would probably raise the rank shown, as it did the stars in round 202.)
 - Whether the skills change at once when the rows do, and when the Vision changes hands.
 - What the Master Skill does with the Vision off, and whether it follows the rows.
+
+**Round 206 (mod build 4444f742, apworld build d8d364ab): Mastery Ranks, vanilla. To be tested in game.**
+- Options: `shuffle_mastery_ranks` (off, vanilla; chaos can be its next value), `mastery_rank_checks` (any_character, each_character), `mastery_rank_cutoff` (1 to 9, 7).
+- Data: `gen_from_dump.vision_mastery` writes `data/game/vision_mastery.tsv`. `gen_apworld_data` makes `MASTERY_RANKS` in `data.py`.
+- Locations `rank:<vision>:<rank>` ("Camille Mastery Rank 5"), or `rank:<vision>:<rank>:<unit>` ("Camille Mastery Rank 5 (Lid)"), for the Visions the seed gives and the members who can join. A check is sent once the save's MRP meets the rank.
+- Items "Camille: Mastery Rank 5" and "Camille: Mastery Rank 5 (Lid)" (kind `rank`, game id unit * 1,000,000 + vision * 10 + rank, unit 0 for everyone's). One per rank. There is no progressive item yet.
+- Logic: the Vision, the member, and one more continent in reach for each rank (`RANK_CONTINENTS`: 1 for rank 1, up to 5 for rank 9). Boss logic does not count a rank's skill, so the items are useful, not progression.
+- The mod (`awakening.GateRanks`): the skill of every rank up to the cutoff is cleared from its row, and a received one sits in rank 0. Stat ranks, ranks past the cutoff and the Master Skills stay the game's.
+- With each character's own items, a Vision's rows are for its wearer. With nobody wearing it, they are for the first member with its Master Skill equipped (`RankUsers`). The fast tick writes them again when a Vision changes hands. A Vision nobody wears shows no rank skills in its list until someone puts it on.
+- Full generation with the largest settings (each character, cutoff 9, both chaos modes) makes 1,845 locations and fills in about a second.
 
 **Decided with the user (2026-12-11), for the 1.1 line:**
 - Limit Bursts are never shuffled, in either mode: each member keeps their own. Every other skill is shuffled, the level 1 spells too.
@@ -248,7 +258,7 @@ Step 1 needs none of the Vision answers and can ship alone.
 - `shuffle_vision_awakening`: off (the default), vanilla or chaos.
 - Vanilla: each Vision keeps its level 0 kit (its unawakened skills), and levels 1 to 3 come from the items.
 - Chaos is all chaos (the user): the level 0 kits are dealt too, so a Vision may start with skills from another. `early_healing_vision` must then look at the dealt level 0 heals.
-- The plan, in rounds: the probe (197), vanilla (198, fixed in 199 and 200), chaos (201), the Mastery Ranks (probe in 205), then mixed chaos.
+- The plan, in rounds: the probe (197), vanilla (198, fixed in 199 and 200), chaos (201), the Mastery Ranks (probe in 205, vanilla in 206), then mixed chaos.
 
 **Counts (2026-12-14, `data/game/vision_awakening.tsv`):** 505 skills over the 26 Visions' 104 rows (318 active, 187 passive), 145 of them at level 0. A row has 8 slots and uses at most 7. A Vision has 16 to 22 skills over its four rows. Every shipped row's `masteryPoint` equals its `Level`. Some passives belong to a Vision's weapon (Amelia's Dual Guns), which chaos must look at. A Vision's `finishBlowSkill` (`DT_VisionItemData`) is not in these rows and stays.
 

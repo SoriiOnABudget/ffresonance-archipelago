@@ -7,8 +7,8 @@ from Options import OptionError
 
 from .data import (ADAMANTITE_ITEM, AIRSHIP_AREA, AIRSHIP_ITEM, AWAKENINGS, BOSSES, CHESTS, CONTINENT_UNLOCKS, FORGE, FRAGMENTS,
                    GAIA_HAMMER_ITEM, GIFTS, PARTY_SKILLS, RADAR, RADAR_ITEM, SHIPS, ARENA_BATTLES, SHOPS, SUMMONS,
-                   RADAR_PART_CHESTS, CRYSTALS, FINAL_AREA, ITEMS, MAGICITE_ITEMS, OPEN_AREA, PROGRESSION, SHINIES,
-                   SIDE_QUESTS, TABLET_SHINIES, UNIT_ITEM_BASE, VISION_ROWS)
+                   RADAR_PART_CHESTS, CRYSTALS, FINAL_AREA, ITEMS, MAGICITE_ITEMS, MASTERY_RANKS, OPEN_AREA,
+                   PROGRESSION, SHINIES, SIDE_QUESTS, TABLET_SHINIES, UNIT_ITEM_BASE, VISION_ROWS)
 from .boss_logic import (PARTY_MEMBERS, TIER_NEEDS, awakening_item, awakening_shuffled, boss_rule, has_airship,
                          party_in_hand, reaches_continents, skill_item, skill_shuffled, skills_by_capability,
                          skills_shuffled, vision_sources)
@@ -26,7 +26,7 @@ SKILL_LOCATIONS = [{"key": s["key"], "name": s["location"], "id": s["id"], "regi
                    for s in PARTY_SKILLS if "key" in s]
 ALL_LOCATIONS = (CHESTS + SHINIES + CRYSTALS + TABLET_SHINIES + BOSSES + FRAGMENTS + GIFTS + RADAR
                  + RADAR_PART_CHESTS + SIDE_QUESTS + FORGE + SHIPS + ARENA_BATTLES + SHOPS + SUMMONS + SKILL_LOCATIONS
-                 + AWAKENINGS)
+                 + AWAKENINGS + MASTERY_RANKS)
 # The quests whose reward gives a vision: with visions not shuffled, the quest holds its own.
 QUEST_VISIONS = [loc for loc in SIDE_QUESTS if "vision" in loc]
 LOCATION_NAME_TO_ID: dict[str, int] = {loc["name"]: loc["id"] for loc in ALL_LOCATIONS}
@@ -56,6 +56,9 @@ for _unit in PARTY_MEMBERS:
 # continents and the Airship. Round 189 used the boss tiers, which left levels 1 to 20 all in
 # sphere 1. Round 204: the continents are ones the player can get to (reaches_continents).
 SKILL_LEVEL_CONTINENTS = ((10, 1), (20, 2), (30, 3), (40, 4), (49, 5))
+# Round 206 (idea 28): a Mastery Rank's MRP goes from 10 (rank 1) to about 5,000 (rank 9), so each
+# rank with a skill asks for one more continent to fight on.
+RANK_CONTINENTS = {1: 1, 3: 2, 5: 3, 7: 4, 9: 5}
 
 # Sephiroth takes negligible damage at midgame levels even at minimum scaling, so priority_bosses
 # avoids placing required items on him.
@@ -109,7 +112,7 @@ def chosen_skills(world: FFResonanceWorld) -> list[dict]:
     return [loc for loc in SKILL_LOCATIONS if loc["skill"]["unit"] in members and skill_shuffled(world, loc["skill"])]
 
 
-def awakening_visions(world: FFResonanceWorld) -> list[int]:
+def seed_visions(world: FFResonanceWorld) -> list[int]:
     """The Visions (AP ids) the seed can give: all of them with visions shuffled, else the two the
     player starts with, the sanctums' (always locations then) and the side quests' when those are on.
     Sephiroth is none of these."""
@@ -136,6 +139,28 @@ def awakening_rule(world: FFResonanceWorld, vision: int, level: int):
     names = [ITEMS[vision]["name"]] + [ITEMS[ap_id]["name"] for ap_id in MAGICITE_ITEMS[:level]]
     player = world.player
     return lambda state: state.has(names[0], player) and all(state.has(name, player, copies) for name in names[1:])
+
+
+def chosen_ranks(world: FFResonanceWorld) -> list[dict]:
+    """Idea 28 (round 206): with Mastery Ranks shuffled, the ranks up to the cutoff of each Vision the
+    seed gives: one location each, or one for each member who can join."""
+    if not world.options.shuffle_mastery_ranks:
+        return []
+    members = [None]
+    if world.options.mastery_rank_checks.value == world.options.mastery_rank_checks.option_each_character:
+        members = PARTY_MEMBERS if world.options.shuffle_party_members else world.starting_party
+    visions, cutoff = seed_visions(world), world.options.mastery_rank_cutoff.value
+    return [loc for loc in MASTERY_RANKS if loc["rank"]["unit"] in members
+            and loc["rank"]["rank"] <= cutoff and loc["rank"]["vision"] in visions]
+
+
+def rank_rule(world: FFResonanceWorld, rank: dict):
+    """The Vision, the member who must earn the rank (when it is one member's), and RANK_CONTINENTS."""
+    names = [ITEMS[rank["vision"]]["name"]]
+    if rank["unit"] is not None and rank["unit"] not in world.starting_party:
+        names.append(ITEMS[UNIT_ITEM_BASE + rank["unit"]]["name"])
+    continents = RANK_CONTINENTS[rank["rank"]]
+    return lambda state: state.has_all(names, world.player) and reaches_continents(world, state, continents)
 
 
 # Round 191 (idea 28, chaos): Witching Hour turns Archwitch Fina into another form, so it stays hers.
@@ -340,6 +365,7 @@ def create_regions_and_locations(world: FFResonanceWorld) -> None:
         chosen += SUMMONS
     chosen += chosen_skills(world)
     chosen += chosen_awakenings(world)
+    chosen += chosen_ranks(world)
     excluded = world.options.excluded_regions.value
     in_pool = set(progression_ids(world))
 
@@ -396,6 +422,8 @@ def create_regions_and_locations(world: FFResonanceWorld) -> None:
             rules.append(skill_level_rule(world, loc["skill"]["unit"], loc["skill"]["level"]))
         if "awaken" in loc:
             rules.append(awakening_rule(world, loc["awaken"]["vision"], loc["awaken"]["level"]))
+        if "rank" in loc:
+            rules.append(rank_rule(world, loc["rank"]))
         if "radar_tier" in loc:
             rules.append(lambda state, n=loc["radar_tier"]: state.has(RADAR_NAME, player, n))
         # A quest that needs a party of n (Beyond the Blue: 4, round 112). The starting party counts;
@@ -445,6 +473,8 @@ def create_regions_and_locations(world: FFResonanceWorld) -> None:
             world.vanilla_items.append(skill_item(world, world.dealt_skills.get(loc["key"], loc["skill"])))
         elif "awaken" in loc:
             world.vanilla_items.append(awakening_item(world, loc["awaken"]["vision"], loc["awaken"]["level"]))
+        elif "rank" in loc:
+            world.vanilla_items.append(loc["rank"]["item"])
         elif loc["vanilla"] is not None and location.item is None and not hammer_twice:
             world.vanilla_items.append(loc["vanilla"])
         # A gift's second item goes into the pool in place of a filler.
