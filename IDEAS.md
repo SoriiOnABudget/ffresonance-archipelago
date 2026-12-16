@@ -223,14 +223,14 @@ More on synchro (2026-12-15, off-line, after round 204). The game calls the leve
 - Battles read a member's `equipSkillList` without looking at the rows, so an equipped skill keeps working with the Vision off.
 - Abilities equipped through the bug stay equipped until the player takes them off.
 
-**Round 211 (mod build b6034d00, apworld build ebce8b47): chaos. To be tested in game.** `shuffle_mastery_ranks: chaos` (2), as agreed with the user (2026-12-16).
+**Round 211 (mod build b6034d00, apworld build ebce8b47): chaos. Passed (2026-12-16).** `shuffle_mastery_ranks: chaos` (2), as agreed with the user (2026-12-16).
 - `locations.deal_rank_skills` deals the rank skills up to the cutoff over the Visions the seed gives. All 130 are different, so each is dealt once. Actives and passives are one pool, as rank 0's slots take either.
 - Only the seed's Visions are in the deal, so no skill goes to a Vision the player can't get. Ranks past the cutoff keep their own.
 - Pinned: Dual Spellblade (1414, Bartz's rank 7), the only rank passive whose description names its own Vision's skills.
 - Four rank skills are on awakening levels too (Stagger Power +20%, Magic Counter, Dark Immunity, Critical Hit Rate +20%). No Vision is dealt one its awakening levels already hold, dealt or not.
 - One deal for everyone with `each_character`; each member still needs their own item.
 - Slot data `mastery_rank_deal` (the tracker takes it back); the client sends `cfg rankdeal`. `awakening.RankSkill` gives a rank's dealt skill to `GateRanks` and to the Mastery Bonuses list. The abilities menu reads the rows, so it needed no change.
-- A Vision's Master Skill turns on its rank rows, so it should give the dealt skills. Not tested.
+- A Vision's Master Skill turns on its rank rows, so it should give the dealt skills (round 205 showed that it reads them live). Not tried in a chaos seed.
 
 **Round 209 (mod build 4df92025): the awakening checks in the Awakening Level tab (the user's yes). Passed (2026-12-15).**
 - The star row above each level's skills (`WBP_VisionStatus_AwakeningLevel`, 500 by 50) has only its stars, 130 wide on the left. The check's item goes beside them, so the list has no more rows than before.
@@ -307,7 +307,7 @@ Step 1 needs none of the Vision answers and can ship alone.
 - Passed in round 197. `masteryPoint` 0 gives an unawakened Vision a level's skills, and 4 takes them from an awakened one. The moogle still works with rows changed: it takes the Magicite and raises `awakeningPoint`. Another Vision's skill, a member's skill (Tackle) and a passive in an empty slot all worked in battle, followed the Vision between members, and stayed through map changes.
 
 **Mixed chaos (the user, 2026-12-14, after round 197):** a mode that deals party skills and Vision skills from one pool, now that a member's skill works on a Vision.
-- What is known: any active skill works in a Vision slot (round 197), and any member's skill works on another member (round 190). Not known: whether a Vision passive works on a member (`passiveSkillIdList`). Until a probe says so, passives stay among the Visions and only actives mix.
+- What is known: any active skill works in a Vision slot (round 197), and any member's skill works on another member (round 190). A passive a member has equipped works with its Vision off (`equipSkillList`, round 210). Not known: whether a member can learn a passive without the Vision (`passiveSkillIdList`), so that the abilities menu offers it. Until a probe says so, passives stay among the Visions and only actives mix.
 - The pools: 120 party skills (Limit Bursts out) and 318 Vision actives. A deal keeps each slot's count, so the members' levels would mostly get Vision spells. Locations and items do not change: a member's level slot is still "Rain Level 3" with a "Rain: <skill>" item, and a Vision's row is still its awakening item.
 - Rules carried over: Limit Bursts and Witching Hour stay; no member and no Vision gets a skill twice.
 **Round 198 (mod build 37903158, apworld build 0b746d75): vanilla.**

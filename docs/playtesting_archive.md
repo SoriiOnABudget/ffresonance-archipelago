@@ -2800,6 +2800,14 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 
 **Results (the user, 2026-12-11, mod 0d3c9a47):** passed. Talking to the receptionist, the menu's first battle shows the Archipelago item from the first frame, and every battle after it too. Nothing is left open for v0.34.0.
 
+## Round 211 (the user, 2026-12-16: chaos for Mastery Ranks, idea 28; built: mod 1.1.3 build b6034d00, apworld build ebce8b47)
+
+Passed, every check, with `each_character`. The log had no errors.
+- The Mastery Bonuses list names the dealt skills, and each lights up once its item arrives.
+- The abilities menu offers a dealt skill with its Vision on or off. A dealt active and a dealt passive both worked in battle.
+- Ranks past the cutoff keep the Vision's own skills, and Universal Tracker opens the seed with the rank checks in logic as before.
+- A Master Skill in a chaos seed was not tried. Round 205 showed that it reads the same rows live, so it should give the dealt skills.
+
 ## Round 210 (the user, 2026-12-16: each member's own skills in the abilities menu, idea 28; built: mod 1.1.3 build 10f3e2fb, apworld unchanged, d8d364ab)
 
 Passed, every check, with `each_character`.
