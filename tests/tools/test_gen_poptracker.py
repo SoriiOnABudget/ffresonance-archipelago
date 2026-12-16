@@ -1,0 +1,356 @@
+"""Tests for tools/gen_poptracker.py: JSON validity, 100% AP ID coverage,
+coordinate preservation, reference CSVs, and Lua logic parity via lupa.
+"""
+from __future__ import annotations
+
+import csv
+import importlib.util
+import json
+import re
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import paths  # noqa: E402
+
+sys.path.insert(0, str(paths.REPO / "tools"))
+import gen_poptracker  # noqa: E402
+
+try:
+    from lupa import lua54
+    HAS_LUPA = True
+except ImportError:
+    lua54 = None
+    HAS_LUPA = False
+
+
+def _load_ap_data():
+    spec = importlib.util.spec_from_file_location("ap_data_pt", paths.REPO / "apworld" / "ff_resonance" / "data.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _all_location_dicts(ap_data) -> list[dict]:
+    cats = (
+        "CHESTS", "SHINIES", "CRYSTALS", "TABLET_SHINIES", "BOSSES", "FRAGMENTS",
+        "GIFTS", "RADAR", "RADAR_PART_CHESTS", "SIDE_QUESTS", "FORGE", "SHIPS",
+        "ARENA_BATTLES", "SHOPS", "SUMMONS", "AWAKENINGS", "MASTERY_RANKS",
+    )
+    out = [loc for c in cats for loc in getattr(ap_data, c)]
+    out += [{"id": s["id"], "name": s["location"], "key": s["key"]}
+            for s in ap_data.PARTY_SKILLS if "key" in s]
+    return out
+
+
+class TestGenPoptracker(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.work = Path(tempfile.mkdtemp(prefix="ffrap_pt_"))
+        cls.out = cls.work / "pack"
+        cls.ap_data = _load_ap_data()
+        cls.stats = gen_poptracker.generate_pack(
+            out_dir=cls.out, textures_dir=None, coords_path=None, copy_textures=False,
+        )
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        shutil.rmtree(cls.work, ignore_errors=True)
+
+    def test_all_json_files_valid(self) -> None:
+        json_files = list(self.out.rglob("*.json"))
+        self.assertGreater(len(json_files), 15)
+        for p in json_files:
+            with self.subTest(file=str(p.relative_to(self.out))):
+                json.loads(p.read_text(encoding="utf-8"))
+
+    def test_100_percent_location_coverage(self) -> None:
+        loc_map_text = (self.out / "scripts" / "autotracking" / "location_mapping.lua").read_text(encoding="utf-8")
+        mapped = {
+            int(m.group(1)): json.loads(m.group(2))
+            for m in re.finditer(r'\[(\d+)\]\s*=\s*\{\s*("(?:[^"\\]|\\.)*")\s*\}', loc_map_text)
+        }
+        expected_locs = _all_location_dicts(self.ap_data)
+        self.assertEqual(len(mapped), len(expected_locs))
+        self.assertEqual(set(mapped.keys()), {loc["id"] for loc in expected_locs})
+
+        defined_paths: set[str] = set()
+        for p in (self.out / "locations").rglob("*.json"):
+            for loc_entry in json.loads(p.read_text(encoding="utf-8")):
+                loc_name = loc_entry["name"]
+                self.assertNotIn("/", loc_name)
+                for sec in loc_entry["sections"]:
+                    sec_name = sec["name"]
+                    self.assertNotIn("/", sec_name)
+                    path = f"@{loc_name}/{sec_name}"
+                    self.assertNotIn(path, defined_paths, f"Duplicate path {path}")
+                    defined_paths.add(path)
+
+        for ap_id, pt_path in mapped.items():
+            self.assertIn(pt_path, defined_paths, f"Unresolved mapping {ap_id} -> {pt_path}")
+
+    def test_item_mapping_and_core_progression(self) -> None:
+        items_data = json.loads((self.out / "items" / "items.json").read_text(encoding="utf-8"))
+        item_codes = {entry["codes"] for entry in items_data}
+
+        item_map_text = (self.out / "scripts" / "autotracking" / "item_mapping.lua").read_text(encoding="utf-8")
+        mapped_items = {
+            int(m.group(1)): m.group(2)
+            for m in re.finditer(r'\[(\d+)\]\s*=\s*\{\s*\{\s*"([^"]+)"', item_map_text)
+        }
+        for ap_id, code in mapped_items.items():
+            self.assertIn(code, item_codes, f"Item {ap_id} maps to missing code {code}")
+
+        required_ids = (
+            list(self.ap_data.CONTINENT_UNLOCKS.values())
+            + list(self.ap_data.PROGRESSION["party"])
+            + list(self.ap_data.PROGRESSION["vision"])
+            + list(self.ap_data.PROGRESSION["key"])
+            + list(self.ap_data.MAGICITE_ITEMS)
+            + list(self.ap_data.ESPER_ITEMS)
+            + [
+                self.ap_data.AIRSHIP_ITEM,
+                self.ap_data.CHOCOBO_ITEM,
+                self.ap_data.RADAR_ITEM,
+                self.ap_data.ADAMANTITE_ITEM,
+                self.ap_data.GAIA_HAMMER_ITEM,
+                self.ap_data.FRAGMENT_ITEM,
+                25004001,
+            ]
+            + [b["weapon"] for b in self.ap_data.BOSSES if "weapon" in b]
+        )
+        for ap_id in required_ids:
+            self.assertIn(ap_id, mapped_items, f"Missing progression item ID {ap_id}")
+
+    def test_reference_csvs(self) -> None:
+        with (self.out / "reference" / "locations.csv").open(encoding="utf-8") as f:
+            loc_rows = list(csv.DictReader(f))
+        self.assertEqual(len(loc_rows), len(_all_location_dicts(self.ap_data)))
+
+        with (self.out / "reference" / "maps_with_checks.csv").open(encoding="utf-8") as f:
+            with_rows = list(csv.DictReader(f))
+        with (self.out / "reference" / "maps_without_checks.csv").open(encoding="utf-8") as f:
+            without_rows = list(csv.DictReader(f))
+
+        self.assertGreater(len(with_rows), 50)
+        for row in with_rows:
+            self.assertGreater(int(row["total_checks"]), 0)
+        with_ids = {row["map_id"] for row in with_rows}
+        without_ids = {row["map_id"] for row in without_rows if row["map_id"]}
+        self.assertEqual(with_ids & without_ids, set())
+        self.assertIn("2000", with_ids)
+        self.assertIn("2012", with_ids)
+
+    def test_map_coords_preserved_across_regeneration(self) -> None:
+        regen_dir = self.work / "regen"
+        gen_poptracker.generate_pack(regen_dir, textures_dir=None, coords_path=None, copy_textures=False)
+        coords_file = regen_dir / "map_coords.json"
+        coords = json.loads(coords_file.read_text(encoding="utf-8"))
+        pin = [{"map": "world", "x": 123, "y": 456}]
+        coords["Town of Mitra"] = pin
+        coords_file.write_text(json.dumps(coords, indent=2) + "\n", encoding="utf-8")
+
+        gen_poptracker.generate_pack(regen_dir, textures_dir=None, coords_path=None, copy_textures=False)
+        grandshelt = json.loads((regen_dir / "locations" / "continents" / "grandshelt.json").read_text(encoding="utf-8"))
+        mitra = next(entry for entry in grandshelt if entry["name"] == "Town of Mitra")
+        self.assertEqual(mitra["map_locations"], pin)
+
+    @unittest.skipUnless(HAS_LUPA, "lupa is not installed in this Python interpreter")
+    def test_lua_autotracking_and_boss_logic(self) -> None:
+        L = lua54.LuaRuntime(unpack_returned_tuples=True)
+        pack_lua = str(self.out).replace("\\", "/")
+        L.execute(f'PACK_ROOT = "{pack_lua}"')
+        L.execute('''
+        PopVersion = "0.25.0"
+        ITEMS_STATE = {}
+        SECTIONS_STATE = {}
+        HANDLERS = {}
+
+        local function make_obj(code)
+          if code:sub(1, 1) == "@" then
+            if not SECTIONS_STATE[code] then
+              SECTIONS_STATE[code] = { ChestCount = 1, AvailableChestCount = 1 }
+            end
+            return SECTIONS_STATE[code]
+          end
+          if not ITEMS_STATE[code] then
+            ITEMS_STATE[code] = { Active = false, AcquiredCount = 0, CurrentStage = 0 }
+          end
+          return ITEMS_STATE[code]
+        end
+
+        -- Pre-seed items/settings objects so reset and ProviderCountForCode reflect real codes.
+        ScriptHost = {
+          LoadScript = function(_, rel)
+            dofile(PACK_ROOT .. "/" .. rel)
+          end
+        }
+        Tracker = {
+          AddItems = function() end,
+          AddLocations = function() end,
+          AddMaps = function() end,
+          AddLayouts = function() end,
+          FindObjectForCode = function(_, code) return make_obj(code) end,
+          ProviderCountForCode = function(_, code)
+            local obj = ITEMS_STATE[code]
+            if not obj then return 0 end
+            if obj.Active then return math.max(1, obj.AcquiredCount) end
+            return obj.AcquiredCount or 0
+          end
+        }
+        Archipelago = {
+          AddClearHandler = function(_, name, fn) HANDLERS.clear = fn end,
+          AddItemHandler = function(_, name, fn) HANDLERS.item = fn end,
+          AddLocationHandler = function(_, name, fn) HANDLERS.location = fn end,
+        }
+        ''')
+        L.execute('ScriptHost:LoadScript("scripts/logic/logic_data.lua")')
+        L.execute('ScriptHost:LoadScript("scripts/logic/logic.lua")')
+        L.execute('ScriptHost:LoadScript("scripts/autotracking/archipelago.lua")')
+
+        def clear(slot_overrides=None):
+            slot = {
+                "goal": "final_boss",
+                "starting_continent": "Grandshelt",
+                "starting_party": [1001, 1002],
+                "final_boss_characters": 6,
+                "final_boss_visions": 14,
+                "final_boss_fragments": 34,
+                "tablet_shards_required": 50,
+                "start_with_airship": False,
+                "start_with_chocobo": True,
+                "shuffle_party_members": True,
+                "shuffle_visions": True,
+                "shuffle_key_items": True,
+                "shuffle_summons": False,
+                "include_shinies": True,
+                "include_crystals": True,
+                "include_tablet_shards": True,
+                "include_bosses": True,
+                "include_radar_treasures": True,
+                "include_side_quests": False,
+                "include_aileens_forge": False,
+                "include_merchant_ships": False,
+                "include_chamber_of_arms": False,
+                "shopsanity": False,
+                "restock_shop": False,
+                "arena_ranks": 0,
+                "shuffle_party_skills": 0,
+                "shuffle_vision_awakening": 0,
+                "shuffle_mastery_ranks": 0,
+            }
+            if slot_overrides:
+                slot.update(slot_overrides)
+            lua_slot = L.table_from({
+                k: (L.table_from(v) if isinstance(v, list) else v)
+                for k, v in slot.items()
+            })
+            L.globals().onClear(lua_slot)
+
+        item_idx = [0]
+
+        def give(ap_id: int, times: int = 1):
+            for _ in range(times):
+                item_idx[0] += 1
+                L.globals().onItem(item_idx[0], ap_id, "", 1)
+
+        clear()
+        fn = L.globals()
+        self.assertTrue(fn.can_reach("Grandshelt"))
+        self.assertFalse(fn.can_reach("Lanzelt"))
+        self.assertFalse(fn.can_reach("Dirnado"))
+        self.assertFalse(fn.can_reach("Pharm"))
+
+        # Dirnado requires Lanzelt's ferry on foot, not just Dirnado unlock.
+        give(self.ap_data.CONTINENT_UNLOCKS["Dirnado"])
+        self.assertFalse(fn.can_reach("Dirnado"))
+        give(self.ap_data.CONTINENT_UNLOCKS["Lanzelt"])
+        self.assertTrue(fn.can_reach("Lanzelt"))
+        self.assertTrue(fn.can_reach("Dirnado"))
+
+        # Pharm is airship-only.
+        give(self.ap_data.CONTINENT_UNLOCKS["Pharm"])
+        self.assertFalse(fn.can_reach("Pharm"))
+        give(self.ap_data.AIRSHIP_ITEM)
+        self.assertTrue(fn.can_reach("Pharm"))
+
+        # Test location check auto-tracking.
+        mitra_chest = 1002000000
+        self.assertEqual(L.eval('Tracker:FindObjectForCode("@Town of Mitra/NW Alley Chest").AvailableChestCount'), 1)
+        fn.onLocation(mitra_chest, "Town of Mitra - NW Alley Chest")
+        self.assertEqual(L.eval('Tracker:FindObjectForCode("@Town of Mitra/NW Alley Chest").AvailableChestCount'), 0)
+
+        # Boss logic: fresh on-foot Grandshelt start.
+        clear()
+        item_idx[0] = 0
+        self.assertTrue(fn.can_beat_boss("9004"))     # Belmodar (Tier A, 0 members/visions)
+        self.assertFalse(fn.can_beat_boss("9013"))    # Siren (Tier A, needs heal or lightning)
+        give(13024001)                                # Tronn (unawakened Thunder -> lightning_magic)
+        self.assertTrue(fn.can_beat_boss("9013"))
+
+        # Liquid Flame (9088): Tier B (3 party, 3 visions, 2 continents, heal, ice_magic or water_magic).
+        self.assertFalse(fn.can_beat_boss("9088"))
+        give(self.ap_data.CONTINENT_UNLOCKS["Lanzelt"])
+        give(800001003)                               # Fina (party=3, learns Cure at 5 <= lv 34)
+        give(13027001)                                # Victoria (no light) (visions=2)
+        give(13120001)                                # Tidus (visions=3, Water at level 0 -> water_magic)
+        self.assertTrue(fn.can_beat_boss("9088"))
+
+        # Behemoth (9051): Tier D (5 party, 5 visions, 6 continents, Airship, aoe_heal/revive, wind/light).
+        self.assertFalse(fn.can_beat_boss("9051"))
+        for c in ("Kolobos", "Dirnado", "Olderion", "Zoldaad"):
+            give(self.ap_data.CONTINENT_UNLOCKS[c])
+        give(self.ap_data.AIRSHIP_ITEM)
+        give(800001004)                               # Lid (party=4)
+        give(800001005)                               # Nichol (party=5)
+        give(13051001)                                # Ayaka (visions=4, Curaga/Raise with Magicite)
+        give(13108001)                                # Terra (visions=5, Raise at lvl 1)
+        give(25000001, 2)                             # Magicite Shard x2 (awakening level 1)
+        give(25001001, 2)                             # Magicite x2 (awakening level 2)
+        self.assertTrue(fn.can_beat_boss("9051"))
+
+        # Sephiroth (9138): Tier D + light + aoe_heal + revive + (mechamog_scan or 3/4 infusions).
+        # With Rain, Lasswell, Lid, Nichol, Jake (no Fina/Sakura) and non-light Visions, light is missing.
+        clear()
+        item_idx[0] = 0
+        for c in ("Lanzelt", "Kolobos", "Dirnado", "Olderion", "Zoldaad"):
+            give(self.ap_data.CONTINENT_UNLOCKS[c])
+        give(self.ap_data.AIRSHIP_ITEM)
+        give(800001004)                               # Lid (mechamog_scan)
+        give(800001005)                               # Nichol
+        give(800001007)                               # Jake (party=5, no light)
+        give(13051001)                                # Ayaka (aoe_heal)
+        give(13108001)                                # Terra (revive at lvl 1)
+        give(13027001)                                # Victoria (no light)
+        give(13024001)                                # Tronn
+        give(13062001)                                # Wilhelm (visions=5, no light)
+        give(25000001, 2)                             # Magicite Shard x2
+        give(25001001, 2)                             # Magicite x2
+        self.assertFalse(fn.can_beat_boss("9138"))    # Missing light
+        give(800001003)                               # Fina -> Banish (light_magic)
+        self.assertTrue(fn.can_beat_boss("9138"))
+
+        # Final boss goal check (needs all 9 continents, airship, Behemoth, 6 party, 14 visions, 34 fragments).
+        self.assertFalse(fn.can_goal())
+        for c in ("Mysidia", "Gronoa", "Pharm"):
+            give(self.ap_data.CONTINENT_UNLOCKS[c])
+        for v_ap in self.ap_data.PROGRESSION["vision"]:
+            give(v_ap)
+        give(self.ap_data.FRAGMENT_ITEM, 34)
+        self.assertTrue(fn.can_goal())
+
+        # Tablet Shards goal check.
+        clear({"goal": "tablet_shards", "tablet_shards_required": 20})
+        item_idx[0] = 0
+        self.assertFalse(fn.can_goal())
+        give(25004001, 19)
+        self.assertFalse(fn.can_goal())
+        give(25004001, 1)
+        self.assertTrue(fn.can_goal())
+
+
+if __name__ == "__main__":
+    unittest.main()

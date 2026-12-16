@@ -374,11 +374,13 @@ Along the same lines, I would also want an option for players to start with all 
 - Auto-tracking: the variant's `ap` flag, then `Archipelago:AddClearHandler` (gets slot data), `AddItemHandler` and `AddLocationHandler`. The pack maps Archipelago's ids to its own codes itself.
 - Universal Tracker already rebuilds our logic from slot data (round 72), so players have a logic tracker today, without a map.
 
+**Tooling built (2026-12-16, contributor support for Lostii):**
+- `tools/dump_game -- textures <prefix>` decodes `UTexture2D` assets directly to transparent PNGs (used for `MapCapture`, `Wld`, `Icon/Map`, `Icon/Vision_Face`, and `Picture/Char`: 606 PNGs extracted).
+- `tools/gen_poptracker.py` generates a complete PopTracker scaffold into `dist/poptracker/` from `apworld/ff_resonance/data.py` and `boss_logic.py`: `manifest.json`, `items/items.json`, `items/settings.json`, all 2,464 locations grouped in `locations/*.json`, `scripts/autotracking/*.lua`, `scripts/logic/logic_data.lua` + `logic.lua` (transpiled directly from `boss_logic.py`), `map_coords.json` preservation across regenerations, `reference/maps_with_checks.csv` (100 maps with checks, 90 empty maps skipped), `reference/locations.csv`, and filtered PNGs (`reference/maps/` and `images/icons/`).
+
 **To find out:**
-- Map images: the world map, and one picture per town or dungeon, or one pin per place with its checks as sections.
-- Pin positions: `data/game` has x and y for chests, shinies and radar treasures. A script can turn them into image pixels, as the location names (idea 34) use them.
-- Generating the pack's locations and rules from `data.py` and the apworld's rules, so the pack does not drift from the logic. Boss rules (`boss_logic.py`) are the hard part: they count party, visions and Magicite, which suits `$func` rules.
-- The options that change the location list (`include_side_quests` and the like), read from slot data in the clear handler.
+- Map tabs and pin coordinates (`map_coords.json`, `maps/maps.json`, `layouts/`): Lostii is building the visual layout on top of the generated scaffold and extracted PNGs.
+- Keep `tools/gen_poptracker.py` in step when v1.1 skill shuffles or later location options change.
 
 **Order:** after idea 40, side quests on by default, and the last location renames, so the pack is not rebuilt each round. `data/location_names.tsv` names are all filled (the last three, the Research Center Ruins lab key card shinies, in round 133).
 

@@ -9,6 +9,7 @@
 //   dotnet run --project tools/dump_game -- tables [path filter]
 //   dotnet run --project tools/dump_game -- maps [path filter] [--classes <regex>]
 //   dotnet run --project tools/dump_game -- assets <path prefix>
+//   dotnet run --project tools/dump_game -- textures <path prefix>
 //   dotnet run --project tools/dump_game -- files | enums | text
 //   dotnet run --project tools/dump_game -- raw <path prefix>     (any file as it is, such as an ini)
 //   dotnet run --project tools/dump_game -- structs <regex>       (class and struct fields, from the usmap)
@@ -28,10 +29,13 @@ using CUE4Parse.FileProvider;
 using CUE4Parse.MappingsProvider.Usmap;
 using CUE4Parse.UE4.Assets.Exports;
 using CUE4Parse.UE4.Assets.Exports.Engine;
+using CUE4Parse.UE4.Assets.Exports.Texture;
 using CUE4Parse.UE4.Localization;
 using CUE4Parse.UE4.Objects.Core.Misc;
 using CUE4Parse.UE4.Objects.UObject;
 using CUE4Parse.UE4.Versions;
+using CUE4Parse_Conversion.Options;
+using CUE4Parse_Conversion.Textures;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -87,6 +91,9 @@ switch (command)
     case "assets":
         if (filter == "") Fail("assets needs a path prefix, for example FFRS/Content/Data");
         DumpAssets(filter); break;
+    case "textures":
+        if (filter == "") Fail("textures needs a path prefix, for example FFRS/Content/UI/Textures/MapCapture");
+        DumpTextures(filter); break;
     case "raw":
         if (filter == "") Fail("raw needs a path prefix, for example FFRS/Config");
         DumpRaw(filter); break;
@@ -280,6 +287,46 @@ void DumpAssets(string prefix)
         written++;
     }
     Console.WriteLine($"assets: {written} of {paths.Count}");
+}
+
+// Decodes UTexture2D assets under a path prefix to PNG files under dump/textures.
+void DumpTextures(string prefix)
+{
+    var paths = filePaths
+        .Where(k => k.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && k.EndsWith(".uasset"))
+        .OrderBy(k => k, StringComparer.Ordinal).ToList();
+    var written = 0;
+    foreach (var path in paths)
+    {
+        var exports = Load(path);
+        if (exports == null) continue;
+        var basePng = Path.ChangeExtension(path, ".png");
+        var idx = 0;
+        foreach (var tex in exports.OfType<UTexture2D>())
+        {
+            var rel = idx == 0 ? basePng : Path.ChangeExtension(path, null) + $"_{tex.Name}.png";
+            idx++;
+            try
+            {
+                var decoded = TextureDecoder.Decode(tex, ETexturePlatform.DesktopMobile);
+                if (decoded == null)
+                {
+                    failures.Add($"{path}: {tex.Name}: decoded null");
+                    continue;
+                }
+                var png = TextureEncoder.Encode(decoded, ETextureFormat.Png, false, out _);
+                var full = Path.Combine(outDir, "textures", rel);
+                Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+                File.WriteAllBytes(full, png);
+                written++;
+            }
+            catch (Exception e)
+            {
+                failures.Add($"{path}: {tex.Name}: {e.GetType().Name}: {e.Message}");
+            }
+        }
+    }
+    Console.WriteLine($"textures: {written} PNGs from {paths.Count} packages");
 }
 
 List<UObject>? Load(string path)
