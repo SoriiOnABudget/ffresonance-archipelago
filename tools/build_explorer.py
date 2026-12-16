@@ -542,66 +542,107 @@ def collect_explorer_data(repo_root: Path = REPO_ROOT) -> dict[str, Any]:
 
 
 HTML_TEMPLATE = r"""<!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Final Fantasy Resonance Archipelago — Architecture Explorer</title>
+<title>Final Fantasy Resonance Archipelago: Architecture Explorer</title>
 <style>
 :root {
-  --bg: #0b101b;
-  --bg-elev: #121a2b;
-  --bg-card: #162035;
-  --bg-input: #0e1524;
-  --border: #27344f;
-  --text: #e6edf7;
-  --muted: #93a4c3;
-  --accent: #38bdf8;
-  --prog: #af99ef;
-  --useful: #6d8be8;
-  --filler: #38bdf8;
-  --trap: #fa8072;
-  --gold: #f59e0b;
-  --ok: #34d399;
-  --bad: #f87171;
-  --warn: #fbbf24;
-  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
-  --sans: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif;
+  --bg: #f6f7f5;
+  --bg-surface: #ffffff;
+  --bg-recess: #eceee9;
+  --border: #d4d8cf;
+  --border-strong: #8d968a;
+  --ink: #181c1a;
+  --muted: #4d5650;
+  --accent: #1b5e8a;
+  --brass: #946308;
+  --ok: #2f6f3e;
+  --bad: #b4322d;
+  --warn: #9a5b0c;
+  --ap-prog: #6a48b8;
+  --ap-useful: #2d54b5;
+  --ap-filler: #0f7488;
+  --ap-trap: #b93a2e;
+  --map-reach-fill: #d4e8d8;
+  --map-reach-stroke: #2f6f3e;
+  --map-unlock-fill: #f3e4c3;
+  --map-unlock-stroke: #9a5b0c;
+  --map-lock-fill: #e3e6e0;
+  --map-lock-stroke: #8d968a;
+  --map-ardra-fill: #eceee9;
+  --map-ardra-stroke: #b5bcb1;
+  --map-tower-fill: #e5dcf7;
+  --map-tower-stroke: #6a48b8;
+  --map-ferry: #6c8799;
+  --map-label: #181c1a;
+  --font-display: "Palatino Linotype", "Iowan Old Style", Palatino, Georgia, serif;
+  --font-body: "Avenir Next", "Segoe UI", "Helvetica Neue", sans-serif;
+  --font-mono: "Cascadia Mono", Consolas, Menlo, "Liberation Mono", monospace;
 }
-html[data-theme="light"] {
-  --bg: #f4f6fb;
-  --bg-elev: #ffffff;
-  --bg-card: #ffffff;
-  --bg-input: #eef2f9;
-  --border: #d0dae9;
-  --text: #162033;
-  --muted: #52637f;
-  --accent: #0284c7;
-  --prog: #7c3aed;
-  --useful: #2563eb;
-  --filler: #0284c7;
-  --trap: #dc2626;
-  --gold: #d97706;
-  --ok: #059669;
-  --bad: #dc2626;
-  --warn: #d97706;
+html[data-theme="dark"] {
+  --bg: #191b1a;
+  --bg-surface: #222523;
+  --bg-recess: #131514;
+  --border: #343936;
+  --border-strong: #58615b;
+  --ink: #ecefe9;
+  --muted: #a3ada6;
+  --accent: #6db6e2;
+  --brass: #dfb256;
+  --ok: #72be84;
+  --bad: #e87a70;
+  --warn: #e3a84f;
+  --ap-prog: #af99ef;
+  --ap-useful: #7898ed;
+  --ap-filler: #55d4e2;
+  --ap-trap: #fa8072;
+  --map-reach-fill: #1f3c29;
+  --map-reach-stroke: #72be84;
+  --map-unlock-fill: #453214;
+  --map-unlock-stroke: #e3a84f;
+  --map-lock-fill: #252927;
+  --map-lock-stroke: #58615b;
+  --map-ardra-fill: #1d201e;
+  --map-ardra-stroke: #404642;
+  --map-tower-fill: #342654;
+  --map-tower-stroke: #af99ef;
+  --map-ferry: #5e7c91;
+  --map-label: #ecefe9;
 }
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
 body {
   margin: 0;
   background: var(--bg);
-  color: var(--text);
-  font-family: var(--sans);
-  line-height: 1.55;
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 0.9375rem;
+  line-height: 1.6;
   display: flex;
   min-height: 100vh;
 }
-code, pre, .mono { font-family: var(--mono); font-size: 0.88em; }
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+code, pre, .mono {
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+}
 pre {
-  background: var(--bg-input);
+  background: var(--bg-recess);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 2px;
   padding: 12px 14px;
   overflow-x: auto;
   margin: 10px 0;
@@ -609,61 +650,87 @@ pre {
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
 
-/* Sidebar */
 .sidebar {
-  width: 270px;
+  width: 264px;
   flex-shrink: 0;
   position: sticky;
   top: 0;
   height: 100vh;
   overflow-y: auto;
-  background: var(--bg-elev);
+  background: var(--bg-surface);
   border-right: 1px solid var(--border);
-  padding: 18px 16px;
+  padding: 20px 16px;
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
-.brand { font-weight: 700; font-size: 1.05rem; letter-spacing: -0.01em; }
-.brand small { display: block; color: var(--muted); font-weight: 500; font-size: 0.78rem; margin-top: 2px; }
-.version-pill {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  font-size: 0.75rem;
-  font-family: var(--mono);
-  background: var(--bg-input);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 6px 8px;
+.brand-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.08rem;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--ink);
 }
+.brand-sub {
+  display: block;
+  font-family: var(--font-body);
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 0.8rem;
+  margin-top: 3px;
+}
+.version-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 0.8rem;
+  color: var(--muted);
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+.version-line strong { color: var(--ink); font-weight: 600; }
 .search-box {
   width: 100%;
-  padding: 8px 10px;
-  border-radius: 7px;
+  padding: 7px 10px;
+  border-radius: 3px;
   border: 1px solid var(--border);
-  background: var(--bg-input);
-  color: var(--text);
+  background: var(--bg-recess);
+  color: var(--ink);
   font-size: 0.86rem;
 }
-.nav-links { display: flex; flex-direction: column; gap: 4px; }
+.nav-links { display: flex; flex-direction: column; gap: 2px; }
 .nav-links a {
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 7px 10px;
-  border-radius: 7px;
+  border-radius: 2px;
   color: var(--muted);
   font-size: 0.88rem;
   font-weight: 500;
-  border-left: 3px solid transparent;
+  transition: background-color 0.12s, color 0.12s;
 }
-.nav-links a:hover { background: var(--bg-input); color: var(--text); text-decoration: none; }
+.nav-links a > span:first-child::before {
+  content: "◆";
+  display: inline-block;
+  width: 14px;
+  font-size: 0.62rem;
+  color: transparent;
+  vertical-align: 1px;
+}
+.nav-links a:hover {
+  background: var(--bg-recess);
+  color: var(--ink);
+  text-decoration: none;
+}
 .nav-links a.active {
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
-  color: var(--text);
-  border-left-color: var(--accent);
+  background: var(--bg-recess);
+  color: var(--ink);
+  font-weight: 600;
 }
+.nav-links a.active > span:first-child::before { color: var(--brass); }
 .sidebar-footer {
   margin-top: auto;
   padding-top: 12px;
@@ -673,120 +740,204 @@ a:hover { text-decoration: underline; }
   gap: 8px;
   font-size: 0.8rem;
 }
-.row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 
-/* Main */
 .main {
   flex: 1;
   min-width: 0;
-  padding: 28px 36px 80px;
-  max-width: 1260px;
+  padding: 32px 44px 88px;
+  max-width: 1220px;
 }
 .mobile-bar {
   display: none;
   position: sticky;
   top: 0;
   z-index: 30;
-  background: var(--bg-elev);
+  background: var(--bg-surface);
   border-bottom: 1px solid var(--border);
   padding: 10px 14px;
   align-items: center;
   justify-content: space-between;
 }
+.masthead {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(260px, 1fr);
+  gap: 28px;
+  align-items: end;
+  padding-bottom: 24px;
+  margin-bottom: 48px;
+  border-bottom: 3px double var(--border-strong);
+}
+.masthead h1 {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 3.1vw, 2.7rem);
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.015em;
+  margin: 0 0 10px;
+}
+.jump-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  font-size: 0.86rem;
+  margin-top: 10px;
+}
+.jump-row span { color: var(--muted); }
+.manifest-ledger {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-top: 1px solid var(--brass);
+  border-bottom: 1px solid var(--border);
+}
+.manifest-cell {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+}
+.manifest-cell:nth-child(2n) { border-right: none; }
+.manifest-cell:nth-last-child(-n+2) { border-bottom: none; }
+.manifest-val {
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.manifest-lbl {
+  font-size: 0.78rem;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
 section {
-  margin-bottom: 52px;
+  margin-bottom: 68px;
   scroll-margin-top: 24px;
 }
-h1 { font-size: 1.9rem; margin: 0 0 8px; letter-spacing: -0.02em; }
 h2 {
-  font-size: 1.45rem;
-  margin: 0 0 8px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--border);
-  display: flex;
-  align-items: center;
-  gap: 10px;
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  font-weight: 600;
+  line-height: 1.22;
+  margin: 0 0 10px;
+  padding-bottom: 10px;
+  border-bottom: 3px double var(--border-strong);
 }
-h3 { font-size: 1.05rem; margin: 16px 0 8px; color: var(--text); }
-.lead { color: var(--muted); margin: 0 0 18px; max-width: 78ch; }
-.sec-num {
-  font-family: var(--mono);
-  font-size: 0.8rem;
-  padding: 2px 7px;
-  border-radius: 5px;
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
-  color: var(--accent);
-}
+h3 { font-size: 1.02rem; font-weight: 600; margin: 0 0 8px; color: var(--ink); }
+h4 { font-size: 0.92rem; font-weight: 600; margin: 12px 0 6px; color: var(--ink); }
+.lead { color: var(--muted); margin: 0 0 18px; max-width: 74ch; }
 
-/* Cards & grids */
-.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
 .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.card {
-  background: var(--bg-card);
+.workbench {
+  background: var(--bg-surface);
   border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 16px 18px;
+  border-top: 2px solid var(--border-strong);
+  border-radius: 3px;
+  padding: 20px 22px;
 }
-.stat-tile {
-  background: var(--bg-card);
+.inset-panel {
+  background: var(--bg-recess);
   border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 12px 14px;
+  border-radius: 2px;
+  padding: 14px 16px;
 }
-.stat-tile .val { font-size: 1.45rem; font-weight: 700; font-family: var(--mono); color: var(--accent); }
-.stat-tile .lbl { font-size: 0.78rem; color: var(--muted); }
+.ledger-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-top: 1px solid var(--border-strong);
+  border-bottom: 1px solid var(--border-strong);
+}
+.ledger-entry {
+  padding: 18px 20px 18px 0;
+  border-bottom: 1px solid var(--border);
+}
+.ledger-entry:nth-child(even) {
+  padding-left: 22px;
+  padding-right: 0;
+  border-left: 1px solid var(--border);
+}
+.ledger-entry:nth-last-child(-n+2) { border-bottom: none; }
+.summary-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--border-strong);
+  border-bottom: 1px solid var(--border);
+  margin-top: 12px;
+}
+.summary-metric {
+  padding: 10px 12px;
+  border-right: 1px solid var(--border);
+}
+.summary-metric:last-child { border-right: none; }
+.summary-val {
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.summary-lbl { font-size: 0.78rem; color: var(--muted); }
 
-/* Badges & pills */
-.badge {
+.tag {
   display: inline-block;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 0.74rem;
-  font-weight: 600;
-  font-family: var(--mono);
+  padding: 2px 7px;
+  border-radius: 2px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  font-family: var(--font-body);
   border: 1px solid transparent;
+  font-variant-numeric: tabular-nums;
 }
-.b-prog { color: var(--prog); background: color-mix(in srgb, var(--prog) 14%, transparent); border-color: color-mix(in srgb, var(--prog) 35%, transparent); }
-.b-useful { color: var(--useful); background: color-mix(in srgb, var(--useful) 14%, transparent); border-color: color-mix(in srgb, var(--useful) 35%, transparent); }
-.b-filler { color: var(--filler); background: color-mix(in srgb, var(--filler) 14%, transparent); border-color: color-mix(in srgb, var(--filler) 35%, transparent); }
-.b-trap { color: var(--trap); background: color-mix(in srgb, var(--trap) 14%, transparent); border-color: color-mix(in srgb, var(--trap) 35%, transparent); }
-.b-gold { color: var(--gold); background: color-mix(in srgb, var(--gold) 14%, transparent); border-color: color-mix(in srgb, var(--gold) 35%, transparent); }
-.b-ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); border-color: color-mix(in srgb, var(--ok) 35%, transparent); }
-.b-bad { color: var(--bad); background: color-mix(in srgb, var(--bad) 14%, transparent); border-color: color-mix(in srgb, var(--bad) 35%, transparent); }
+.tag-neutral { color: var(--muted); background: var(--bg-recess); border-color: var(--border); }
+.tag-prog { color: var(--ap-prog); background: color-mix(in srgb, var(--ap-prog) 12%, transparent); border-color: color-mix(in srgb, var(--ap-prog) 35%, transparent); }
+.tag-useful { color: var(--ap-useful); background: color-mix(in srgb, var(--ap-useful) 12%, transparent); border-color: color-mix(in srgb, var(--ap-useful) 35%, transparent); }
+.tag-filler { color: var(--ap-filler); background: color-mix(in srgb, var(--ap-filler) 12%, transparent); border-color: color-mix(in srgb, var(--ap-filler) 35%, transparent); }
+.tag-trap { color: var(--ap-trap); background: color-mix(in srgb, var(--ap-trap) 12%, transparent); border-color: color-mix(in srgb, var(--ap-trap) 35%, transparent); }
+.tag-gold { color: var(--brass); background: color-mix(in srgb, var(--brass) 12%, transparent); border-color: color-mix(in srgb, var(--brass) 35%, transparent); }
+.tag-ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, transparent); border-color: color-mix(in srgb, var(--ok) 35%, transparent); }
+.tag-bad { color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, transparent); border-color: color-mix(in srgb, var(--bad) 35%, transparent); }
 
-/* Controls */
 button, select, input[type="text"], input[type="number"] {
-  background: var(--bg-input);
-  color: var(--text);
+  background: var(--bg-recess);
+  color: var(--ink);
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: 3px;
   padding: 6px 10px;
-  font-family: inherit;
+  font-family: var(--font-body);
   font-size: 0.86rem;
+  transition: border-color 0.12s, background-color 0.12s;
 }
 button { cursor: pointer; font-weight: 500; }
-button:hover { border-color: var(--accent); }
+button:hover { border-color: var(--accent); background: var(--bg-surface); }
+button:active { transform: translateY(1px); }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
 button.btn-primary {
-  background: color-mix(in srgb, var(--accent) 20%, var(--bg-input));
+  background: var(--accent);
   border-color: var(--accent);
+  color: #ffffff;
 }
-button.btn-chip { padding: 4px 10px; font-size: 0.8rem; border-radius: 999px; }
+html[data-theme="dark"] button.btn-primary { color: #111518; font-weight: 600; }
+button.btn-primary:hover { filter: brightness(1.08); }
+button.btn-chip { padding: 4px 10px; font-size: 0.82rem; border-radius: 3px; }
 button.btn-chip.active {
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  background: var(--accent);
   border-color: var(--accent);
-  color: var(--text);
+  color: #ffffff;
 }
+html[data-theme="dark"] button.btn-chip.active { color: #111518; font-weight: 600; }
 input[type="range"] { width: 100%; accent-color: var(--accent); }
 label.ctrl { display: flex; flex-direction: column; gap: 4px; font-size: 0.82rem; color: var(--muted); }
 label.chk { display: inline-flex; align-items: center; gap: 6px; font-size: 0.84rem; cursor: pointer; }
 
-/* Under the hood */
 details.hood {
   margin-top: 12px;
   border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg-elev);
+  border-radius: 2px;
+  background: var(--bg-recess);
 }
 details.hood > summary {
   cursor: pointer;
@@ -799,30 +950,30 @@ details.hood > summary {
   align-items: center;
   gap: 8px;
 }
-details.hood > summary::before { content: "▸"; font-family: var(--mono); transition: transform 0.15s; }
+details.hood > summary::before { content: "▸"; transition: transform 0.15s; }
 details.hood[open] > summary::before { transform: rotate(90deg); }
 details.hood .hood-body { padding: 0 14px 14px; font-size: 0.88rem; }
 
-/* Tables */
-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+table { width: 100%; border-collapse: collapse; font-size: 0.86rem; font-variant-numeric: tabular-nums; }
 th, td { padding: 7px 10px; border-bottom: 1px solid var(--border); text-align: left; }
-th { color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.03em; }
+th { color: var(--muted); font-weight: 600; font-size: 0.8rem; border-bottom: 2px solid var(--border-strong); }
 tr:hover td { background: color-mix(in srgb, var(--accent) 5%, transparent); }
 
-/* SVG interactive panels */
 .svg-wrap {
-  background: var(--bg-input);
+  background: var(--bg-recess);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 2px;
   padding: 12px;
   overflow-x: auto;
 }
-.node-rect { cursor: pointer; transition: stroke 0.15s, fill 0.15s; }
-.node-rect:hover { filter: brightness(1.15); }
-.continent-poly { cursor: pointer; transition: opacity 0.15s, stroke-width 0.15s; }
-.continent-poly:hover { opacity: 0.95; stroke-width: 3; }
+.node-rect { cursor: pointer; transition: stroke 0.15s, stroke-width 0.15s; }
+.arch-node:hover .node-rect { stroke: var(--accent); }
+.continent-poly { cursor: pointer; transition: opacity 0.15s; }
+.continent-poly:hover { opacity: 0.9; }
+.map-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.8rem; color: var(--muted); margin: 4px 0 8px; }
+.map-swatch { display: inline-flex; align-items: center; gap: 5px; }
+.map-swatch i { display: inline-block; width: 11px; height: 11px; border-radius: 2px; border: 1px solid currentColor; }
 
-/* Tracer */
 .tracer-stages {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -830,43 +981,47 @@ tr:hover td { background: color-mix(in srgb, var(--accent) 5%, transparent); }
   margin: 12px 0;
 }
 .stage-box {
-  background: var(--bg-input);
+  background: var(--bg-recess);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 2px;
   padding: 10px;
-  font-size: 0.8rem;
-  transition: border-color 0.2s, box-shadow 0.2s;
+  font-size: 0.82rem;
+  transition: border-color 0.15s;
 }
 .stage-box.active {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent);
+  background: var(--bg-surface);
+  border-color: var(--brass);
+}
+.stage-box.active strong::before {
+  content: "◆ ";
+  color: var(--brass);
+  font-size: 0.72rem;
 }
 .wire-line {
-  font-family: var(--mono);
-  font-size: 0.8rem;
-  padding: 5px 8px;
-  border-radius: 5px;
-  background: var(--bg-elev);
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  padding: 6px 9px;
+  border-radius: 2px;
+  background: var(--bg-surface);
   border: 1px solid var(--border);
-  margin-top: 4px;
+  margin-top: 6px;
   word-break: break-all;
 }
 
-/* Boss logic list */
-.scroll-list { max-height: 440px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
+.scroll-list { max-height: 440px; overflow-y: auto; border: 1px solid var(--border); border-radius: 2px; background: var(--bg-surface); }
 .boss-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   padding: 8px 12px;
   border-bottom: 1px solid var(--border);
   cursor: pointer;
-  font-size: 0.85rem;
+  font-size: 0.86rem;
 }
-.boss-row:hover { background: var(--bg-input); }
-.boss-row.selected { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.boss-row:hover { background: var(--bg-recess); }
+.boss-row.selected { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 
-/* Quiz */
 .quiz-opt {
   display: block;
   width: 100%;
@@ -874,12 +1029,12 @@ tr:hover td { background: color-mix(in srgb, var(--accent) 5%, transparent); }
   margin: 6px 0;
   padding: 9px 12px;
 }
-.quiz-opt.correct { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 15%, transparent); }
-.quiz-opt.wrong { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 15%, transparent); }
+.quiz-opt.correct { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }
+.quiz-opt.wrong { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 14%, transparent); }
 
 .search-hidden { display: none !important; }
 .muted { color: var(--muted); }
-.small { font-size: 0.82rem; }
+.small { font-size: 0.84rem; }
 .mt-8 { margin-top: 8px; }
 .mt-12 { margin-top: 12px; }
 .mt-16 { margin-top: 16px; }
@@ -898,8 +1053,13 @@ tr:hover td { background: color-mix(in srgb, var(--accent) 5%, transparent); }
     transition: left 0.2s;
   }
   .sidebar.open { left: 0; }
-  .main { padding: 18px 16px 64px; }
-  .grid-2, .grid-3, .grid-4, .tracer-stages { grid-template-columns: 1fr; }
+  .main { padding: 20px 16px 64px; }
+  .masthead, .grid-2, .grid-3, .grid-4, .ledger-grid, .summary-strip, .tracer-stages { grid-template-columns: 1fr; }
+  .ledger-entry, .ledger-entry:nth-child(even) { padding: 14px 0; border-left: none; }
+  .ledger-entry:nth-last-child(-n+2) { border-bottom: 1px solid var(--border); }
+  .ledger-entry:last-child { border-bottom: none; }
+  .summary-metric { border-right: none; border-bottom: 1px solid var(--border); }
+  .summary-metric:last-child { border-bottom: none; }
 }
 </style>
 </head>
@@ -910,149 +1070,160 @@ tr:hover td { background: color-mix(in srgb, var(--accent) 5%, transparent); }
 </div>
 
 <aside class="sidebar" id="sidebar">
-  <div class="brand">
-    FFR Archipelago Explorer
-    <small>Architecture &amp; Mechanics Guide</small>
+  <div>
+    <div class="brand-title">FFR Archipelago Explorer<span class="brand-sub">Architecture &amp; Mechanics Almanac</span></div>
   </div>
-  <div class="version-pill" id="version-pill"></div>
-  <input class="search-box" id="topic-search" type="text" placeholder="Filter topics, options, bosses...">
-  <nav class="nav-links" id="nav-links">
-    <a href="#sec-arch"><span>1. Overview &amp; Pipeline</span></a>
-    <a href="#sec-lua"><span>2. UE4SS Lua Mechanics</span></a>
-    <a href="#sec-scale"><span>3. Scaling &amp; Math</span></a>
-    <a href="#sec-bridge"><span>4. AP Bridge &amp; Tracer</span></a>
-    <a href="#sec-prog"><span>5. Progression &amp; Pool</span></a>
-    <a href="#sec-logic"><span>6. World &amp; Boss Logic</span></a>
-    <a href="#sec-collab"><span>7. Collaborator Toolkit</span></a>
-    <a href="#sec-quiz"><span>8. Self-Check Quiz</span><span class="badge b-prog" id="quiz-nav-badge">0/18</span></a>
+  <div class="version-line" id="version-line"></div>
+  <input class="search-box" id="topic-search" type="text" placeholder="Filter topics, options, bosses..." aria-label="Filter topics, options, and bosses">
+  <nav class="nav-links" id="nav-links" aria-label="Section navigation">
+    <a href="#sec-arch"><span>Overview and pipeline</span></a>
+    <a href="#sec-lua"><span>UE4SS Lua mechanics</span></a>
+    <a href="#sec-scale"><span>Scaling and math</span></a>
+    <a href="#sec-bridge"><span>AP bridge and tracer</span></a>
+    <a href="#sec-prog"><span>Progression and pool</span></a>
+    <a href="#sec-logic"><span>World and boss logic</span></a>
+    <a href="#sec-collab"><span>Collaborator toolkit</span></a>
+    <a href="#sec-quiz"><span>Self-check quiz</span><span class="tag tag-neutral" id="quiz-nav-badge">0/18</span></a>
   </nav>
   <div class="sidebar-footer">
     <div class="row-between">
       <span class="muted">Theme</span>
-      <button id="theme-toggle" type="button">Light mode</button>
+      <button id="theme-toggle" type="button">Dark mode</button>
     </div>
-    <span class="muted">Generated from live repo tables by <code>tools/build_explorer.py</code></span>
+    <span class="muted">Built from live repository tables by <code>tools/build_explorer.py</code></span>
   </div>
 </aside>
 
 <main class="main">
-  <header style="margin-bottom:28px;">
-    <h1>Final Fantasy Resonance Archipelago</h1>
-    <p class="lead">
-      Interactive guide to the UE4SS Lua mod (<code>FFRArchipelago</code>), the Python Archipelago world and client (<code>ff_resonance</code>), and the offline pak extraction pipeline. Every number, curve, option, continent rectangle, and boss rule below is pulled directly from the repository.
-    </p>
-    <div class="grid-4" id="hero-metrics"></div>
+  <header class="masthead">
+    <div>
+      <h1>Final Fantasy Resonance Archipelago</h1>
+      <p class="lead" style="margin-bottom:0;">
+        Technical reference for the UE4SS Lua mod (<code>FFRArchipelago</code>), the Python Archipelago world and client (<code>ff_resonance</code>), and the offline pak extraction pipeline. Every count, curve, option, continent rectangle, and boss rule below is extracted from the repository.
+      </p>
+      <div class="jump-row">
+        <span>Jump to:</span>
+        <a href="#sec-scale">Scaling simulator</a>
+        <a href="#sec-bridge">Bridge tracer</a>
+        <a href="#sec-logic">World &amp; boss logic</a>
+      </div>
+    </div>
+    <div class="manifest-ledger" id="hero-metrics"></div>
   </header>
 
-  <!-- SECTION 1 -->
   <section id="sec-arch" data-searchable="architecture pipeline dump cue4parse data.py field_items.lua client main.lua game.lua">
-    <h2><span class="sec-num">01</span> System Architecture &amp; Data Pipeline</h2>
+    <h2>System architecture and data pipeline</h2>
     <p class="lead">
-      The project splits into three stages: offline game data extraction from Steam pak files, multiworld generation and bridge management in Python, and live UE 5.6 memory/table patching in UE4SS Lua. Click any stage below to inspect its inputs, outputs, and owning files.
+      The project splits into three stages: offline game data extraction from Steam pak files, multiworld generation and bridge management in Python, and live UE 5.6 memory and DataTable patching in UE4SS Lua. Select any stage below to inspect its inputs, outputs, and owning files.
     </p>
 
     <div class="svg-wrap">
-      <svg id="arch-svg" viewBox="0 0 980 230" width="100%" style="max-height:240px;">
+      <svg id="arch-svg" viewBox="0 0 980 230" width="100%" style="max-height:240px;" role="img" aria-label="Architecture pipeline diagram">
         <defs>
-          <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-            <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/>
+          <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent)"/>
+          </marker>
+          <marker id="arrow-prog" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--ap-prog)"/>
+          </marker>
+          <marker id="arrow-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--ok)"/>
           </marker>
         </defs>
-        <line x1="150" y1="75" x2="188" y2="75" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrow)"/>
-        <line x1="338" y1="75" x2="376" y2="75" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrow)"/>
-        <line x1="526" y1="75" x2="564" y2="75" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrow)"/>
-        <line x1="526" y1="155" x2="564" y2="155" stroke="#af99ef" stroke-width="2" marker-end="url(#arrow)"/>
-        <line x1="451" y1="115" x2="451" y2="128" stroke="#af99ef" stroke-width="2"/>
-        <line x1="714" y1="75" x2="752" y2="75" stroke="#34d399" stroke-width="2" marker-end="url(#arrow)"/>
-        <line x1="752" y1="155" x2="714" y2="155" stroke="#34d399" stroke-width="2" marker-end="url(#arrow)"/>
-        <line x1="827" y1="115" x2="827" y2="128" stroke="#34d399" stroke-width="2"/>
-        <line x1="639" y1="115" x2="639" y2="128" stroke="#38bdf8" stroke-width="2"/>
+        <line x1="150" y1="75" x2="188" y2="75" stroke="var(--accent)" stroke-width="2" marker-end="url(#arrow-accent)"/>
+        <line x1="338" y1="75" x2="376" y2="75" stroke="var(--accent)" stroke-width="2" marker-end="url(#arrow-accent)"/>
+        <line x1="526" y1="75" x2="564" y2="75" stroke="var(--accent)" stroke-width="2" marker-end="url(#arrow-accent)"/>
+        <line x1="526" y1="155" x2="564" y2="155" stroke="var(--ap-prog)" stroke-width="2" marker-end="url(#arrow-prog)"/>
+        <line x1="451" y1="115" x2="451" y2="128" stroke="var(--ap-prog)" stroke-width="2"/>
+        <line x1="714" y1="75" x2="752" y2="75" stroke="var(--ok)" stroke-width="2" marker-end="url(#arrow-ok)"/>
+        <line x1="752" y1="155" x2="714" y2="155" stroke="var(--ok)" stroke-width="2" marker-end="url(#arrow-ok)"/>
+        <line x1="827" y1="115" x2="827" y2="128" stroke="var(--ok)" stroke-width="2"/>
+        <line x1="639" y1="115" x2="639" y2="128" stroke="var(--accent)" stroke-width="2"/>
 
-        <g class="arch-node" data-node="paks">
-          <rect class="node-rect" x="10" y="35" width="140" height="80" rx="8" fill="#162035" stroke="#38bdf8" stroke-width="2"/>
-          <text x="80" y="65" text-anchor="middle" fill="#e6edf7" font-size="13" font-weight="700">1. UE 5.6 Paks</text>
-          <text x="80" y="85" text-anchor="middle" fill="#93a4c3" font-size="11">tools/dump_game</text>
-          <text x="80" y="101" text-anchor="middle" fill="#93a4c3" font-size="11">CUE4Parse -&gt; dump/</text>
+        <g class="arch-node" data-node="paks" tabindex="0" role="button">
+          <rect class="node-rect" x="10" y="35" width="140" height="80" rx="3" fill="var(--bg-surface)" stroke="var(--accent)" stroke-width="1.5"/>
+          <text x="80" y="65" text-anchor="middle" fill="var(--ink)" font-size="13" font-weight="700">1. UE 5.6 Paks</text>
+          <text x="80" y="85" text-anchor="middle" fill="var(--muted)" font-size="11">tools/dump_game</text>
+          <text x="80" y="101" text-anchor="middle" fill="var(--muted)" font-size="11">CUE4Parse to dump/</text>
         </g>
-        <g class="arch-node" data-node="tsv">
-          <rect class="node-rect" x="188" y="35" width="150" height="80" rx="8" fill="#162035" stroke="#38bdf8" stroke-width="1.5"/>
-          <text x="263" y="65" text-anchor="middle" fill="#e6edf7" font-size="13" font-weight="700">2. TSV Tables</text>
-          <text x="263" y="85" text-anchor="middle" fill="#93a4c3" font-size="11">gen_from_dump.py</text>
-          <text x="263" y="101" text-anchor="middle" fill="#93a4c3" font-size="11">data/game/*.tsv</text>
+        <g class="arch-node" data-node="tsv" tabindex="0" role="button">
+          <rect class="node-rect" x="188" y="35" width="150" height="80" rx="3" fill="var(--bg-surface)" stroke="var(--accent)" stroke-width="1.5"/>
+          <text x="263" y="65" text-anchor="middle" fill="var(--ink)" font-size="13" font-weight="700">2. TSV Tables</text>
+          <text x="263" y="85" text-anchor="middle" fill="var(--muted)" font-size="11">gen_from_dump.py</text>
+          <text x="263" y="101" text-anchor="middle" fill="var(--muted)" font-size="11">data/game/*.tsv</text>
         </g>
-        <g class="arch-node" data-node="codegen">
-          <rect class="node-rect" x="376" y="35" width="150" height="80" rx="8" fill="#162035" stroke="#af99ef" stroke-width="1.5"/>
-          <text x="451" y="65" text-anchor="middle" fill="#e6edf7" font-size="13" font-weight="700">3. Code Gen</text>
-          <text x="451" y="85" text-anchor="middle" fill="#93a4c3" font-size="11">gen_apworld_data.py</text>
-          <text x="451" y="101" text-anchor="middle" fill="#93a4c3" font-size="11">data.py + field_items</text>
+        <g class="arch-node" data-node="codegen" tabindex="0" role="button">
+          <rect class="node-rect" x="376" y="35" width="150" height="80" rx="3" fill="var(--bg-surface)" stroke="var(--ap-prog)" stroke-width="1.5"/>
+          <text x="451" y="65" text-anchor="middle" fill="var(--ink)" font-size="13" font-weight="700">3. Code Gen</text>
+          <text x="451" y="85" text-anchor="middle" fill="var(--muted)" font-size="11">gen_apworld_data.py</text>
+          <text x="451" y="101" text-anchor="middle" fill="var(--muted)" font-size="11">data.py + field_items</text>
         </g>
-        <g class="arch-node" data-node="apworld">
-          <rect class="node-rect" x="564" y="35" width="150" height="80" rx="8" fill="#162035" stroke="#af99ef" stroke-width="1.5"/>
-          <text x="639" y="65" text-anchor="middle" fill="#e6edf7" font-size="13" font-weight="700">4. APWorld</text>
-          <text x="639" y="85" text-anchor="middle" fill="#93a4c3" font-size="11">world / logic / items</text>
-          <text x="639" y="101" text-anchor="middle" fill="#93a4c3" font-size="11">Multiworld Seed Gen</text>
+        <g class="arch-node" data-node="apworld" tabindex="0" role="button">
+          <rect class="node-rect" x="564" y="35" width="150" height="80" rx="3" fill="var(--bg-surface)" stroke="var(--ap-prog)" stroke-width="1.5"/>
+          <text x="639" y="65" text-anchor="middle" fill="var(--ink)" font-size="13" font-weight="700">4. APWorld</text>
+          <text x="639" y="85" text-anchor="middle" fill="var(--muted)" font-size="11">world / logic / items</text>
+          <text x="639" y="101" text-anchor="middle" fill="var(--muted)" font-size="11">Multiworld seed gen</text>
         </g>
-        <g class="arch-node" data-node="client">
-          <rect class="node-rect" x="752" y="35" width="150" height="80" rx="8" fill="#162035" stroke="#34d399" stroke-width="1.5"/>
-          <text x="827" y="65" text-anchor="middle" fill="#e6edf7" font-size="13" font-weight="700">5. AP Client</text>
-          <text x="827" y="85" text-anchor="middle" fill="#93a4c3" font-size="11">client.py (0.5s poll)</text>
-          <text x="827" y="101" text-anchor="middle" fill="#93a4c3" font-size="11">+ Universal Tracker</text>
+        <g class="arch-node" data-node="client" tabindex="0" role="button">
+          <rect class="node-rect" x="752" y="35" width="150" height="80" rx="3" fill="var(--bg-surface)" stroke="var(--ok)" stroke-width="1.5"/>
+          <text x="827" y="65" text-anchor="middle" fill="var(--ink)" font-size="13" font-weight="700">5. AP Client</text>
+          <text x="827" y="85" text-anchor="middle" fill="var(--muted)" font-size="11">client.py (0.5s poll)</text>
+          <text x="827" y="101" text-anchor="middle" fill="var(--muted)" font-size="11">+ Universal Tracker</text>
         </g>
-        <g class="arch-node" data-node="bridge">
-          <rect class="node-rect" x="752" y="128" width="150" height="72" rx="8" fill="#162035" stroke="#f59e0b" stroke-width="1.5"/>
-          <text x="827" y="156" text-anchor="middle" fill="#e6edf7" font-size="13" font-weight="700">6. File Bridge</text>
-          <text x="827" y="174" text-anchor="middle" fill="#93a4c3" font-size="11">ap_in / ap_out / alive</text>
+        <g class="arch-node" data-node="bridge" tabindex="0" role="button">
+          <rect class="node-rect" x="752" y="128" width="150" height="72" rx="3" fill="var(--bg-surface)" stroke="var(--brass)" stroke-width="1.5"/>
+          <text x="827" y="156" text-anchor="middle" fill="var(--ink)" font-size="13" font-weight="700">6. File Bridge</text>
+          <text x="827" y="174" text-anchor="middle" fill="var(--muted)" font-size="11">ap_in / ap_out / alive</text>
         </g>
-        <g class="arch-node" data-node="lua">
-          <rect class="node-rect" x="564" y="128" width="150" height="72" rx="8" fill="#162035" stroke="#34d399" stroke-width="1.5"/>
-          <text x="639" y="156" text-anchor="middle" fill="#e6edf7" font-size="13" font-weight="700">7. UE4SS Mod</text>
-          <text x="639" y="174" text-anchor="middle" fill="#93a4c3" font-size="11">main.lua / game.lua</text>
+        <g class="arch-node" data-node="lua" tabindex="0" role="button">
+          <rect class="node-rect" x="564" y="128" width="150" height="72" rx="3" fill="var(--bg-surface)" stroke="var(--ok)" stroke-width="1.5"/>
+          <text x="639" y="156" text-anchor="middle" fill="var(--ink)" font-size="13" font-weight="700">7. UE4SS Mod</text>
+          <text x="639" y="174" text-anchor="middle" fill="var(--muted)" font-size="11">main.lua / game.lua</text>
         </g>
-        <g class="arch-node" data-node="ue5">
-          <rect class="node-rect" x="376" y="128" width="150" height="72" rx="8" fill="#162035" stroke="#38bdf8" stroke-width="1.5"/>
-          <text x="451" y="156" text-anchor="middle" fill="#e6edf7" font-size="13" font-weight="700">8. /Script/mucha</text>
-          <text x="451" y="174" text-anchor="middle" fill="#93a4c3" font-size="11">Live Save &amp; Tables</text>
+        <g class="arch-node" data-node="ue5" tabindex="0" role="button">
+          <rect class="node-rect" x="376" y="128" width="150" height="72" rx="3" fill="var(--bg-surface)" stroke="var(--accent)" stroke-width="1.5"/>
+          <text x="451" y="156" text-anchor="middle" fill="var(--ink)" font-size="13" font-weight="700">8. /Script/mucha</text>
+          <text x="451" y="174" text-anchor="middle" fill="var(--muted)" font-size="11">Live save &amp; tables</text>
         </g>
       </svg>
     </div>
-    <div class="card mt-12" id="arch-detail"></div>
+    <div class="inset-panel mt-12" id="arch-detail"></div>
 
     <details class="hood">
-      <summary>Under the Hood: Live Repo Counts &amp; File Boundaries</summary>
+      <summary>Under the hood: live repository counts and file boundaries</summary>
       <div class="hood-body">
         <div class="grid-2" id="arch-counts-tables"></div>
       </div>
     </details>
   </section>
 
-  <!-- SECTION 2 -->
   <section id="sec-lua" data-searchable="ue4ss lua main.lua game.lua fasttick tick thread crash handle staticfindobject hooks shops cards">
-    <h2><span class="sec-num">02</span> UE4SS Lua Mechanics &amp; Engine Internals</h2>
+    <h2>UE4SS Lua mechanics and engine internals</h2>
     <p class="lead">
-      UE4SS injects Lua directly into Unreal Engine 5.6's <code>/Script/mucha</code> runtime. Every engine interaction stays isolated in <code>game.lua</code>, while <code>main.lua</code> runs two game-thread timers that watch memory, bridge files, and widgets without ever storing stale <code>UObject</code> handles across ticks.
+      UE4SS injects Lua directly into Unreal Engine 5.6's <code>/Script/mucha</code> runtime. Every engine interaction stays isolated in <code>game.lua</code>, while <code>main.lua</code> runs two game-thread timers that watch memory, bridge files, and widgets without storing stale <code>UObject</code> handles across ticks.
     </p>
 
-    <div class="card">
+    <div class="workbench">
       <div class="row-between">
-        <h3>Two-Loop Execution Cadence (Game Thread Only)</h3>
+        <h3>Two-loop execution cadence (game thread only)</h3>
         <div class="flex-wrap" id="lua-cadence-badges"></div>
       </div>
-      <p class="small muted">Click a subsystem below to see which loop runs it, how often it fires, and why it runs on that cadence.</p>
+      <p class="small muted">Select a subsystem below to inspect which loop runs it, its period, and why it runs on that schedule.</p>
       <div class="flex-wrap mt-8" id="lua-loop-buttons"></div>
-      <div class="card mt-12" style="background:var(--bg-input);" id="lua-loop-detail"></div>
+      <div class="inset-panel mt-12" id="lua-loop-detail"></div>
     </div>
 
-    <div class="grid-2 mt-16">
-      <div class="card">
-        <h3>1. Thread Safety &amp; Object Lifetimes</h3>
+    <div class="ledger-grid mt-16">
+      <div class="ledger-entry">
+        <h3>Thread safety and object lifetimes</h3>
         <p class="small">
           UE4SS's <code>LoopAsync</code> runs Lua on a background thread while UE runs on the game thread, causing random race crashes. Both timers use <code>LoopInGameThreadWithDelay</code> (falling back to <code>ExecuteInGameThread</code>).
         </p>
         <p class="small">
-          Because map transitions and GC can free any <code>UObject</code> between ticks—and calling <code>IsValid()</code> on a freed pointer can still access-violate—the mod stores object path strings via <code>G.PathOf(obj)</code> and re-resolves them with <code>StaticFindObject</code>.
+          Because map transitions and GC can free any <code>UObject</code> between ticks, and calling <code>IsValid()</code> on a freed pointer can access-violate, the mod stores object path strings via <code>G.PathOf(obj)</code> and re-resolves them with <code>StaticFindObject</code>.
         </p>
         <details class="hood">
-          <summary>Under the Hood: 7 ms Lookup Stalls &amp; G.DropGoneRows</summary>
+          <summary>Under the hood: 7 ms lookup stalls and G.DropGoneRows</summary>
           <div class="hood-body">
             <p>Each missed <code>StaticFindObject</code> call costs ~7 ms. Browsing the Quests screen initially caused 500 ms ticks when checking dozens of saved row paths per tick. The fix (<code>G.DropGoneRows</code>) runs one <code>FindAllOf</code> of row owners and drops missing paths in bulk.</p>
             <p>Both <code>main.lua</code> and <code>game.lua</code> sit near Lua 5.4's 200-local-variable limit per chunk, so new state and helpers attach to the shared <code>state</code> or <code>G</code> tables instead of new top-level <code>local</code> declarations.</p>
@@ -1060,16 +1231,16 @@ tr:hover td { background: color-mix(in srgb, var(--accent) 5%, transparent); }
         </details>
       </div>
 
-      <div class="card">
-        <h3>2. Save-Lineage Protection &amp; Save Cards</h3>
+      <div class="ledger-entry">
+        <h3>Save-lineage protection and save cards</h3>
         <p class="small">
-          Connecting to a seed does not touch your vanilla saves. A game started from <strong>New Game (Archipelago)</strong> (or linked via <code>/bind</code>) writes a lineage token into <code>ap_state.txt</code> and tracks every save slot timestamp in <code>ap_saves.txt</code> (<code>cards.lua</code>).
+          Connecting to a seed leaves vanilla saves untouched. A game started from <strong>New Game (Archipelago)</strong> (or linked via <code>/bind</code>) writes a lineage token into <code>ap_state.txt</code> and tracks every save slot timestamp in <code>ap_saves.txt</code> (<code>cards.lua</code>).
         </p>
         <p class="small">
-          While an unlinked save is loaded, the mod stops granting items, stops emitting checks, hides the Archipelago menu entry, and restores vanilla EXP/Gil/MRP/encounter rates.
+          While an unlinked save is loaded, the mod stops granting items, stops emitting checks, hides the Archipelago menu entry, and restores vanilla EXP, Gil, MRP, and encounter rates.
         </p>
         <details class="hood">
-          <summary>Under the Hood: Table Patches &amp; Load/Save Card Injection</summary>
+          <summary>Under the hood: table patches and load/save card injection</summary>
           <div class="hood-body">
             <p><strong>Table patches persist in memory:</strong> chest blanking, quest rewrites, and shop edits modify shared DataTables that stay loaded until restart. Loading a vanilla save after playing an AP save triggers a restart warning.</p>
             <p><strong>Save card labeling:</strong> <code>cards.lua</code> matches each slot card's <code>SavedDateTime.Ticks</code> against <code>ap_saves.txt</code> and paints a gold line showing <code>slotName (server)</code>. If a vanilla save overwrites that slot, the ticks mismatch clears the record.</p>
@@ -1077,67 +1248,66 @@ tr:hover td { background: color-mix(in srgb, var(--accent) 5%, transparent); }
         </details>
       </div>
 
-      <div class="card">
-        <h3>3. False-Positive Guards on Chests &amp; Shinies</h3>
+      <div class="ledger-entry">
+        <h3>False-positive guards on chests and shinies</h3>
         <p class="small">
-          Simply calling <code>IsOpenTreasureBox(mapId, uid)</code> causes false checks: the engine can fall back to another map's row when a map has no row yet, and distant/loading actors sometimes report open on arrival.
+          Calling <code>IsOpenTreasureBox(mapId, uid)</code> alone causes false checks: the engine can fall back to another map's row when a map lacks its own save row, and distant or loading actors sometimes report open on arrival.
         </p>
         <p class="small">
           Every pickup requires the player to be within physical reach (<code>PLACE.reach</code>), and chests must either be seen closed first during the visit or match the map's own save array (<code>SaveOpenRows</code>).
         </p>
         <details class="hood">
-          <summary>Under the Hood: Shiny ID Mismatch &amp; SameMapId</summary>
+          <summary>Under the hood: shiny ID mismatch and SameMapId</summary>
           <div class="hood-body">
-            <p>Live field items (<code>BP_MapGimmick_FieldItem*</code>) sometimes report a different <code>m_UniqueId</code> than the save uses (e.g., Felicitas Tablet Shards read 0/1 live vs 8/9 in save). Generated <code>Scripts/field_items.lua</code> resolves the true ID by matching map + world coordinates.</p>
-            <p><code>CPP_MapManager:GetSameMapId()</code> returns a parent ID (e.g., 2001 for capital interior maps 2010/2011/2017). <code>G.PlacesOf</code> maps sub-maps accurately so fast-travel lock clearing never wipes the wrong map.</p>
+            <p>Live field items (<code>BP_MapGimmick_FieldItem*</code>) sometimes report a different <code>m_UniqueId</code> than the save uses (for example, Felicitas Tablet Shards read 0/1 live vs 8/9 in save). Generated <code>Scripts/field_items.lua</code> resolves the true ID by matching map + world coordinates.</p>
+            <p><code>CPP_MapManager:GetSameMapId()</code> returns a parent ID (such as 2001 for capital interior maps 2010/2011/2017). <code>G.PlacesOf</code> maps sub-maps accurately so fast-travel lock clearing never wipes the wrong map.</p>
           </div>
         </details>
       </div>
 
-      <div class="card">
-        <h3>4. UI Injection, Pop-ups, Quests &amp; Shops</h3>
+      <div class="ledger-entry">
+        <h3>UI injection, pop-ups, quests, and shops</h3>
         <p class="small">
-          Unreal DataTables and Blueprint widgets revert on map/screen reloads. The mod hooks native functions (<code>ExecuteEntry</code> on Title, <code>SetScene</code> on Main Menu, <code>ShiftRadioButtonIndex</code> on Options) and re-syncs custom rows on active ticks.
+          Unreal DataTables and Blueprint widgets revert on map or screen reloads. The mod hooks native functions (<code>ExecuteEntry</code> on Title, <code>SetScene</code> on Main Menu, <code>ShiftRadioButtonIndex</code> on Options) and re-syncs custom rows on active ticks.
         </p>
         <p class="small">
-          AP item names render in bold Archipelago colors across the bottom-right HUD feed, chest/gift pop-ups, Quest Rewards, and Shopsanity tooltips.
+          AP item names render in bold Archipelago colors across the bottom-right HUD feed, chest and gift pop-ups, Quest Rewards, and Shopsanity tooltips.
         </p>
         <details class="hood">
-          <summary>Under the Hood: RichText Traps, Stand-ins &amp; Softlock Guards</summary>
+          <summary>Under the hood: RichText traps, stand-ins, and softlock guards</summary>
           <div class="hood-body">
             <p><strong>Colored pop-ups:</strong> The chest dialog's <code>CommonRichTextBlock</code> lacks markup style rows, so raw <code>&lt;text color=...&gt;</code> draws black. The mod constructs a <code>HorizontalBox</code> of new <code>TextBlock</code>s and writes <code>ColorAndOpacity.SpecifiedColor</code> before display.</p>
-            <p><strong>Early pop-ups:</strong> Talk rows set <code>OnFlagList</code> before the pop-up but write <code>ProgressList</code> after, so quest/gift checks match the active talk event or nearest NPC before the dialog closes.</p>
+            <p><strong>Early pop-ups:</strong> Talk rows set <code>OnFlagList</code> before the pop-up but write <code>ProgressList</code> after, so quest and gift checks match the active talk event or nearest NPC before the dialog closes.</p>
             <p><strong>Shopsanity (<code>shops.lua</code>):</strong> Each unbought shop slot sells a cheap consumable stand-in matched to the original price ratio, restoring the real stock once purchased.</p>
-            <p><strong>Lifts &amp; Rafts:</strong> Fast travel out of dungeons can strand saved lifts (like Tower of Mysidia) or rafts (<code>lastRideRaftMap</code>); the mod resets affected gimmicks on arrival.</p>
+            <p><strong>Lifts and rafts:</strong> Fast travel out of dungeons can strand saved lifts (such as Tower of Mysidia) or rafts (<code>lastRideRaftMap</code>); the mod resets affected gimmicks on arrival.</p>
           </div>
         </details>
       </div>
     </div>
   </section>
 
-  <!-- SECTION 3 -->
   <section id="sec-scale" data-searchable="scaling math formula curve ratio seed_scales seed_ramp expert difficulty mrplift taper level band">
-    <h2><span class="sec-num">03</span> Scaling &amp; Math Simulator</h2>
+    <h2>Scaling and math simulator</h2>
     <p class="lead">
       In Final Fantasy Resonance, enemies have no level curves (<code>LevelParamId = -1</code>); every enemy row in <code>DT_UnitParameter</code> is static. The mod rewrites those rows on the field using log-linear statistical fits plus a party-level ramp, late-game slowdown, HP taper, and empty-slot boss cut.
     </p>
 
-    <div class="card">
+    <div class="workbench">
       <div class="grid-3">
         <label class="ctrl">
-          <span>Party Average Level: <strong id="sc-lv-val" class="mono">25</strong></span>
+          <span>Party average level: <strong id="sc-lv-val" class="mono">25</strong></span>
           <input id="sc-lv" type="range" min="1" max="99" value="25">
         </label>
         <label class="ctrl">
-          <span>Active Party Size: <strong id="sc-size-val" class="mono">4</strong></span>
+          <span>Active party size: <strong id="sc-size-val" class="mono">4</strong></span>
           <input id="sc-size" type="range" min="1" max="4" value="4">
         </label>
         <label class="ctrl">
-          <span>Sample Unit (DT_UnitParameter)</span>
+          <span>Sample unit (DT_UnitParameter)</span>
           <select id="sc-unit"></select>
         </label>
         <label class="ctrl">
-          <span>Enemy Scaling Preset</span>
+          <span>Enemy scaling preset</span>
           <select id="sc-enemy-preset">
             <option value="off">Off (vanilla stats)</option>
             <option value="0">Casual</option>
@@ -1146,7 +1316,7 @@ tr:hover td { background: color-mix(in srgb, var(--accent) 5%, transparent); }
           </select>
         </label>
         <label class="ctrl">
-          <span>Boss Scaling Preset</span>
+          <span>Boss scaling preset</span>
           <select id="sc-boss-preset">
             <option value="off">Off (vanilla stats)</option>
             <option value="0">Casual</option>
@@ -1155,7 +1325,7 @@ tr:hover td { background: color-mix(in srgb, var(--accent) 5%, transparent); }
           </select>
         </label>
         <label class="ctrl">
-          <span>Game Difficulty (DT_GameDifficultyParam)</span>
+          <span>Game difficulty (DT_GameDifficultyParam)</span>
           <select id="sc-diff">
             <option value="normal" selected>Normal (x1.0)</option>
             <option value="expert">Expert (HP x1.6, Brk x1.6, AGI x1.4, Dmg x1.4/x0.8)</option>
@@ -1166,61 +1336,60 @@ tr:hover td { background: color-mix(in srgb, var(--accent) 5%, transparent); }
       <div class="mt-12 row-between">
         <label class="chk">
           <input type="checkbox" id="sc-custom">
-          <span><strong>AP: Custom scaling</strong> (6 sliders set the Lv 25+ cap while keeping the selected preset's Lv 5->25 ratio)</span>
+          <span><strong>AP: Custom scaling</strong> (6 sliders set the Lv 25+ cap while keeping the selected preset's Lv 5 to 25 ratio)</span>
         </label>
-        <button id="sc-sync-sliders" type="button">Reset Sliders to Preset</button>
+        <button id="sc-sync-sliders" type="button">Reset sliders to preset</button>
       </div>
 
-      <div class="grid-3 mt-12" id="sc-custom-panel" style="display:none; padding:12px; background:var(--bg-input); border-radius:8px; border:1px solid var(--border);"></div>
+      <div class="grid-3 inset-panel mt-12" id="sc-custom-panel" style="display:none;"></div>
 
       <div class="grid-2 mt-16">
         <div>
-          <h3>7-Step Math Pipeline (Live Values)</h3>
+          <h3>Seven-step math pipeline (live values)</h3>
           <div id="sc-steps" class="small"></div>
-          <h3 class="mt-16">Unit Comparison</h3>
+          <h3 class="mt-16">Unit comparison</h3>
           <table>
             <thead>
-              <tr><th>Stat</th><th>Vanilla</th><th>Mod Table</th><th id="sc-eff-hdr">Effective</th><th>Factor</th></tr>
+              <tr><th>Stat</th><th>Vanilla</th><th>Mod table</th><th id="sc-eff-hdr">Effective</th><th>Factor</th></tr>
             </thead>
             <tbody id="sc-table"></tbody>
           </table>
         </div>
         <div>
-          <h3>HP &amp; Attack Across Party Levels (1–80)</h3>
-          <p class="small muted">Solid: Mod scaled table | Dashed: Vanilla stat | Dotted: Effective with Game Difficulty</p>
+          <h3>HP and Attack across party levels (1 to 80)</h3>
+          <p class="small muted">Solid: mod scaled table | Dashed: vanilla stat | Dotted: effective with Game Difficulty</p>
           <div class="svg-wrap">
-            <svg id="sc-chart" viewBox="0 0 460 280" width="100%"></svg>
+            <svg id="sc-chart" viewBox="0 0 460 280" width="100%" role="img" aria-label="Enemy and boss scaling chart"></svg>
           </div>
           <div id="sc-log-line" class="wire-line mt-8"></div>
         </div>
       </div>
 
       <details class="hood">
-        <summary>Under the Hood: Curve Coefficients, Boss/Arena Curves &amp; MRP Lift</summary>
+        <summary>Under the hood: curve coefficients, boss/arena curves, and MRP lift</summary>
         <div class="hood-body">
-          <p><code>CurveRatio(stat, from, to) = (to / from)^b * exp(c * (to - from))</code>, with levels clamped to <code>[1, top]</code> (70 for normal/boss curves, 99 for Arena HP). When <code>Defence</code> grows (&gt; 1), it raises the ratio to <code>0.75</code> so physical skills stay competitive.</p>
-          <p><strong>Boss HP &amp; Arena HP:</strong> Bosses use <code>G.BOSS_CURVE</code> for HP instead of the steep enemy curve (which turned Lv 11 Siren into 2.43M HP at Lv 57). Arena rank units (Lv 55–99) take <code>min(BOSS_CURVE, ARENA_CURVE)</code> so high base levels scale down smoothly.</p>
-          <p><strong>MRP Lift:</strong> Because battle MRP comes from <code>DT_BattleGroup.ap</code> scaled by enemy levels, a level band below the party's level would lengthen the Vision grind. When enemies sit below the counted party level, <code>mrpLift</code> restores MRP to the counted party level.</p>
+          <p><code>CurveRatio(stat, from, to) = (to / from)^b * exp(c * (to - from))</code>, with levels clamped to <code>[1, top]</code> (70 for normal and boss curves, 99 for Arena HP). When <code>Defence</code> grows (&gt; 1), it raises the ratio to <code>0.75</code> so physical skills stay competitive.</p>
+          <p><strong>Boss HP and Arena HP:</strong> Bosses use <code>G.BOSS_CURVE</code> for HP instead of the steep enemy curve (which turned Lv 11 Siren into 2.43M HP at Lv 57). Arena rank units (Lv 55 to 99) take <code>min(BOSS_CURVE, ARENA_CURVE)</code> so high base levels scale down smoothly.</p>
+          <p><strong>MRP lift:</strong> Because battle MRP comes from <code>DT_BattleGroup.ap</code> scaled by enemy levels, a level band below the party's level would lengthen the Vision grind. When enemies sit below the counted party level, <code>mrpLift</code> restores MRP to the counted party level.</p>
           <div id="sc-raw-curves" class="mt-8"></div>
         </div>
       </details>
     </div>
   </section>
 
-  <!-- SECTION 4 -->
   <section id="sec-bridge" data-searchable="bridge ap_in ap_out ap_alive protocol universal tracker resync bind build hash scout base64">
-    <h2><span class="sec-num">04</span> Archipelago Integration &amp; Bridge Tracer</h2>
+    <h2>Archipelago integration and bridge tracer</h2>
     <p class="lead">
-      UE4SS Lua has file I/O but no sockets, so <code>client.py</code> and <code>bridge.lua</code> communicate through three plain-text TSV files in the mod folder. Select a real multiworld scenario below and step through how data moves from the server into UE 5.6 memory and back.
+      UE4SS Lua has file I/O but no sockets, so <code>client.py</code> and <code>bridge.lua</code> exchange records through three plain-text TSV files in the mod folder. Pick a multiworld scenario below and step through how data moves between the server and UE 5.6 memory.
     </p>
 
-    <div class="card">
+    <div class="workbench">
       <div class="row-between">
         <div class="flex-wrap" id="tr-scenarios"></div>
         <div class="flex-wrap">
-          <button id="tr-prev" type="button">Prev</button>
-          <button id="tr-next" type="button" class="btn-primary">Next Step</button>
-          <button id="tr-play" type="button">Auto-Play</button>
+          <button id="tr-prev" type="button">Previous</button>
+          <button id="tr-next" type="button" class="btn-primary">Next step</button>
+          <button id="tr-play" type="button">Auto-play</button>
           <button id="tr-reset" type="button">Reset</button>
         </div>
       </div>
@@ -1228,33 +1397,33 @@ tr:hover td { background: color-mix(in srgb, var(--accent) 5%, transparent); }
       <div class="tracer-stages" id="tr-stages"></div>
 
       <div class="grid-2 mt-12">
-        <div class="card" style="background:var(--bg-input);">
+        <div class="inset-panel">
           <div class="row-between">
             <strong id="tr-step-title"></strong>
-            <span class="badge b-filler" id="tr-step-badge"></span>
+            <span class="tag tag-neutral" id="tr-step-badge"></span>
           </div>
           <p class="small mt-8" id="tr-step-desc"></p>
         </div>
-        <div class="card" style="background:var(--bg-input);">
-          <strong>Wire / Memory Snapshot</strong>
+        <div class="inset-panel">
+          <strong>Wire and memory snapshot</strong>
           <div id="tr-wire"></div>
         </div>
       </div>
 
       <details class="hood">
-        <summary>Under the Hood: Wire Protocol, Build Hashes &amp; Universal Tracker</summary>
+        <summary>Under the hood: wire protocol, build hashes, and Universal Tracker</summary>
         <div class="hood-body">
           <div class="grid-2">
             <div>
-              <h4>Session &amp; Reconnect Safety</h4>
+              <h4>Session and reconnect safety</h4>
               <p><code>ap_in.txt</code> starts with <code>seed &lt;seed&gt;:&lt;team&gt;:&lt;slot&gt;</code>. If the file shrinks or the first line changes, <code>bridge.readNew()</code> resets its byte offset to 0; items are deduplicated by AP <code>index</code> so reconnects never double-grant.</p>
               <p><code>ap_out.txt</code> is tracked by both size and its header through the first <code>seed</code> line (<code>out_file_head</code>), preventing skipped checks if a new session's file quickly outgrows the old offset.</p>
               <p><code>ap_alive.txt</code> is rewritten every 2 s by the client; the mod requires an age &le; 10 s before <strong>New Game (Archipelago)</strong> will launch.</p>
             </div>
             <div>
-              <h4>Build Hashes &amp; Universal Tracker</h4>
-              <p>Because versions bump only once per release, <code>bridge.build()</code> computes an FNV-1a hash (ignoring CR bytes) over all 8 Lua scripts, and <code>tools/build_apworld.py</code> stamps a build hash onto the apworld. Client slot data logs warnings on mismatch and enforces <code>MOD_PROTOCOL = 2</code>.</p>
-              <p>Universal Tracker sets <code>ut_can_gen_without_yaml = True</code> and re-runs <code>FFResonanceWorld</code> using <code>fill_slot_data()</code> -&gt; <code>take_slot_data()</code>, reproducing rolled starting party members, starting continent, and clamped final-boss seal counts.</p>
+              <h4>Build hashes and Universal Tracker</h4>
+              <p>Because versions bump only once per release, <code>bridge.build()</code> computes an FNV-1a hash (ignoring CR bytes) over all Lua scripts, and <code>tools/build_apworld.py</code> stamps a build hash onto the apworld. Client slot data logs warnings on mismatch and enforces <code>MOD_PROTOCOL</code>.</p>
+              <p>Universal Tracker sets <code>ut_can_gen_without_yaml = True</code> and re-runs <code>FFResonanceWorld</code> using <code>fill_slot_data()</code> and <code>take_slot_data()</code>, reproducing rolled starting party members, starting continent, and clamped final-boss seal counts.</p>
             </div>
           </div>
         </div>
@@ -1262,80 +1431,78 @@ tr:hover td { background: color-mix(in srgb, var(--accent) 5%, transparent); }
     </div>
   </section>
 
-  <!-- SECTION 5 -->
   <section id="sec-prog" data-searchable="progression item placement open world story 8000 goals options pool estimator">
-    <h2><span class="sec-num">05</span> Progression, Goals &amp; Item Placement</h2>
+    <h2>Progression, goals, and item placement</h2>
     <p class="lead">
-      <strong>New Game (Archipelago)</strong> skips the entire story to <code>story = 8000</code>, unlocks system menus via event flags, marks all 56 Active Time Chats played, and places you on your chosen starting continent. Toggle YAML options below to inspect how locations and items scale.
+      <strong>New Game (Archipelago)</strong> skips the story to <code>story = 8000</code>, unlocks system menus via event flags, marks all 56 Active Time Chats played, and places you on your chosen starting continent. Toggle YAML options below to inspect how locations and items scale.
     </p>
 
-    <div class="card">
-      <h3>Interactive Seed Pool &amp; Location Estimator</h3>
+    <div class="workbench">
+      <h3>Interactive seed pool and location estimator</h3>
       <div class="grid-4 mt-8" id="pool-controls"></div>
-      <div class="grid-4 mt-12" id="pool-summary"></div>
-      <div class="grid-2 mt-12">
+      <div class="summary-strip" id="pool-summary"></div>
+      <div class="grid-2 mt-16">
         <div>
-          <h4>Active Location Breakdown</h4>
+          <h4>Active location breakdown</h4>
           <table>
-            <thead><tr><th>Category</th><th>Locations</th><th>Default Rule</th></tr></thead>
+            <thead><tr><th>Category</th><th>Locations</th><th>Default rule</th></tr></thead>
             <tbody id="pool-loc-table"></tbody>
           </table>
         </div>
         <div>
-          <h4>How <code>create_all_items</code> Builds the Pool</h4>
+          <h4>How <code>create_all_items</code> builds the pool</h4>
           <ol class="small" style="padding-left:18px; margin:6px 0;" id="pool-steps"></ol>
           <div class="flex-wrap mt-8">
-            <span class="badge b-prog">Progression</span>
-            <span class="badge b-useful">Useful (Equipment / Espers)</span>
-            <span class="badge b-filler">Filler (Consumables / Gil)</span>
-            <span class="badge b-gold">Precollected</span>
+            <span class="tag tag-prog">Progression</span>
+            <span class="tag tag-useful">Useful (Equipment / Espers)</span>
+            <span class="tag tag-filler">Filler (Consumables / Gil)</span>
+            <span class="tag tag-gold">Precollected</span>
           </div>
         </div>
       </div>
 
       <details class="hood">
-        <summary>Under the Hood: Open-World Flags &amp; Two Goal Paths</summary>
+        <summary>Under the hood: open-world flags and two goal paths</summary>
         <div class="hood-body">
-          <p><strong>Required UI &amp; mechanic flags:</strong> 14 Equipment, 16 World Map, 18 Recovery, 19 Party, 24 Visions, 25 Staggering, 26 Main Menu, 28 Summoning, 34 Fast Travel, plus tutorial-seen flags 1160–1199 and 1217–1229.</p>
+          <p><strong>Required UI and mechanic flags:</strong> 14 Equipment, 16 World Map, 18 Recovery, 19 Party, 24 Visions, 25 Staggering, 26 Main Menu, 28 Summoning, 34 Fast Travel, plus tutorial-seen flags 1160 to 1199 and 1217 to 1229.</p>
           <p><strong>Goals:</strong> <code>final_boss</code> seals the top of the Crystal Tower until the party meets <code>final_boss_characters</code>, <code>final_boss_visions</code>, and <code>final_boss_fragments</code>, then triggers victory on beating Rain vs Sol (<code>won 9056</code>, or ending story <code>9000</code>). <code>tablet_shards</code> counts shards received from the AP server directly so spending them at Oblivion Palace never loses progress.</p>
         </div>
       </details>
     </div>
 
-    <div class="card mt-16">
+    <div class="workbench mt-16">
       <div class="row-between">
-        <h3>Live Options Reference (from <code>options.py</code>)</h3>
+        <h3>Live options reference (from <code>options.py</code>)</h3>
         <div class="flex-wrap">
-          <select id="opt-group-filter"></select>
-          <input id="opt-search" type="text" placeholder="Filter options...">
+          <select id="opt-group-filter" aria-label="Filter option group"></select>
+          <input id="opt-search" type="text" placeholder="Filter options..." aria-label="Filter options by name or description">
         </div>
       </div>
       <div class="scroll-list mt-12">
         <table>
-          <thead><tr><th>Option</th><th>Group</th><th>Type</th><th>Default / Range</th><th>Description</th></tr></thead>
+          <thead><tr><th>Option</th><th>Group</th><th>Type</th><th>Default / range</th><th>Description</th></tr></thead>
           <tbody id="opt-table"></tbody>
         </table>
       </div>
     </div>
   </section>
 
-  <!-- SECTION 6 -->
   <section id="sec-logic" data-searchable="logic continents airship chocobo ferry bridge boss_logic capabilities awakening magicite">
-    <h2><span class="sec-num">06</span> World &amp; Boss Logic Explorer</h2>
+    <h2>World and boss logic explorer</h2>
     <p class="lead">
       Continent Unlocks gate airship landings, ferry ports, and the two land bridges. Boss logic in <code>boss_logic.py</code> then checks party size, a Vision per party member, continents in reach, awakening level (2 copies per Magicite tier), and whether any party member, awake Vision, or open shop covers each boss's weaknesses and mechanics.
     </p>
 
     <div class="grid-2">
-      <div class="card">
-        <h3>Progression Inventory &amp; World State</h3>
+      <div class="workbench">
+        <h3>Progression inventory and world state</h3>
         <div class="grid-2">
           <label class="ctrl">
-            <span>Starting Continent</span>
+            <span>Starting continent</span>
             <select id="lg-start-cont"></select>
           </label>
           <label class="ctrl">
-            <span>Goal Mode / Final Boss Needs</span>
+            <span>Goal mode / final boss needs</span>
             <select id="lg-goal">
               <option value="final_boss">final_boss (default)</option>
               <option value="tablet_shards">tablet_shards</option>
@@ -1348,19 +1515,19 @@ tr:hover td { background: color-mix(in srgb, var(--accent) 5%, transparent); }
           <label class="chk"><input type="checkbox" id="lg-has-chocobo" checked><span>Has Chocobo</span></label>
         </div>
 
-        <h4 style="margin:12px 0 6px;">Continent Unlocks</h4>
+        <h4>Continent unlocks</h4>
         <div class="flex-wrap" id="lg-continents"></div>
 
-        <h4 style="margin:12px 0 6px;">Party Members (<span id="lg-party-count" class="mono">0</span>/8)</h4>
+        <h4>Party members (<span id="lg-party-count" class="mono">0</span>/8)</h4>
         <div class="flex-wrap" id="lg-party"></div>
 
-        <h4 style="margin:12px 0 6px;">Magicite &amp; Vision Awakening</h4>
+        <h4>Magicite and Vision awakening</h4>
         <div class="grid-3">
           <label class="ctrl"><span>Shards: <strong id="lg-m0-v">0</strong></span><input id="lg-m0" type="range" min="0" max="6" value="2"></label>
           <label class="ctrl"><span>Magicite: <strong id="lg-m1-v">0</strong></span><input id="lg-m1" type="range" min="0" max="6" value="2"></label>
           <label class="ctrl"><span>Crysts: <strong id="lg-m2-v">0</strong></span><input id="lg-m2" type="range" min="0" max="6" value="0"></label>
         </div>
-        <div class="mt-8 small">Effective Awakening Level: <strong id="lg-awk-badge" class="badge b-prog">Awk 0</strong> (requires 2 copies of each tier up to N)</div>
+        <div class="mt-8 small">Effective Awakening Level: <strong id="lg-awk-badge" class="tag tag-neutral">Awk 0</strong> (requires 2 copies of each tier up to N)</div>
 
         <div class="row-between mt-12">
           <h4 style="margin:0;">Visions (<span id="lg-vis-count" class="mono">0</span>/26)</h4>
@@ -1373,63 +1540,67 @@ tr:hover td { background: color-mix(in srgb, var(--accent) 5%, transparent); }
         <div class="flex-wrap mt-8" id="lg-visions" style="max-height:135px; overflow-y:auto;"></div>
 
         <div class="grid-3 mt-12">
-          <label class="ctrl"><span>Radars (0–3): <strong id="lg-radars-v">0</strong></span><input id="lg-radars" type="range" min="0" max="3" value="0"></label>
-          <label class="ctrl"><span>Shards (0–99): <strong id="lg-shards-v">0</strong></span><input id="lg-shards" type="range" min="0" max="99" value="0"></label>
-          <label class="ctrl"><span>Fragments (0–72): <strong id="lg-frags-v">0</strong></span><input id="lg-frags" type="range" min="0" max="72" value="0"></label>
+          <label class="ctrl"><span>Radars (0 to 3): <strong id="lg-radars-v">0</strong></span><input id="lg-radars" type="range" min="0" max="3" value="0"></label>
+          <label class="ctrl"><span>Shards (0 to 99): <strong id="lg-shards-v">0</strong></span><input id="lg-shards" type="range" min="0" max="99" value="0"></label>
+          <label class="ctrl"><span>Fragments (0 to 72): <strong id="lg-frags-v">0</strong></span><input id="lg-frags" type="range" min="0" max="72" value="0"></label>
         </div>
         <div class="flex-wrap mt-8" id="lg-keys"></div>
       </div>
 
-      <div class="card">
+      <div class="workbench">
         <div class="row-between">
-          <h3>Interactive World Map (<code>continents.tsv</code>)</h3>
+          <h3>Interactive world map (<code>continents.tsv</code>)</h3>
           <span class="small muted" id="lg-reach-summary"></span>
         </div>
-        <p class="small muted">Green: Reachable | Amber: Unlocked (no foot/air route yet) | Gray: Locked. Click a continent to inspect locations.</p>
-        <div class="svg-wrap">
-          <svg id="world-map-svg" viewBox="-25000 -24500 51000 50000" width="100%" style="max-height:320px;"></svg>
+        <div class="map-legend">
+          <span class="map-swatch"><i style="background:var(--map-reach-fill); border-color:var(--map-reach-stroke);"></i>Reachable</span>
+          <span class="map-swatch"><i style="background:var(--map-unlock-fill); border-color:var(--map-unlock-stroke);"></i>Unlocked (route locked)</span>
+          <span class="map-swatch"><i style="background:var(--map-lock-fill); border-color:var(--map-lock-stroke);"></i>Locked</span>
+          <span>Select a continent to inspect locations.</span>
         </div>
-        <div class="card mt-12" style="background:var(--bg-input);" id="lg-continent-detail"></div>
-        <div class="card mt-8" style="background:var(--bg-input);" id="lg-goal-status"></div>
+        <div class="svg-wrap">
+          <svg id="world-map-svg" viewBox="-25000 -24500 51000 50000" width="100%" style="max-height:320px;" role="img" aria-label="Interactive world continent map"></svg>
+        </div>
+        <div class="inset-panel mt-12" id="lg-continent-detail"></div>
+        <div class="inset-panel mt-8" id="lg-goal-status"></div>
       </div>
     </div>
 
-    <div class="card mt-16">
+    <div class="workbench mt-16">
       <div class="row-between">
-        <h3>Boss Logic Evaluator (<span id="lg-boss-summary" class="mono"></span>)</h3>
+        <h3>Boss logic evaluator (<span id="lg-boss-summary" class="mono"></span>)</h3>
         <div class="flex-wrap">
-          <select id="lg-boss-tier">
+          <select id="lg-boss-tier" aria-label="Filter boss tier">
             <option value="ALL">All Tiers</option>
             <option value="A">Tier A</option>
             <option value="B">Tier B</option>
             <option value="C">Tier C</option>
             <option value="D">Tier D</option>
           </select>
-          <select id="lg-boss-status">
+          <select id="lg-boss-status" aria-label="Filter boss logic status">
             <option value="ALL">All Status</option>
             <option value="OPEN">In Logic</option>
             <option value="LOCKED">Blocked</option>
           </select>
-          <input id="lg-boss-search" type="text" placeholder="Filter boss or area...">
+          <input id="lg-boss-search" type="text" placeholder="Filter boss or area..." aria-label="Filter boss or area">
         </div>
       </div>
       <div class="grid-2 mt-12">
         <div class="scroll-list" id="lg-boss-list"></div>
-        <div class="card" style="background:var(--bg-input);" id="lg-boss-detail"></div>
+        <div class="inset-panel" id="lg-boss-detail"></div>
       </div>
     </div>
   </section>
 
-  <!-- SECTION 7 -->
   <section id="sec-collab" data-searchable="collaborator tests lupa fake_ap probe console crashstack ue4ss gotchas">
-    <h2><span class="sec-num">07</span> Collaborator Toolkit &amp; UE4SS Gotchas</h2>
+    <h2>Collaborator toolkit and UE4SS gotchas</h2>
     <p class="lead">
-      Practical workflows for developing, testing, and debugging without corrupting live saves or fighting UE 5.6 crashes.
+      Practical workflows for developing, testing, and debugging without corrupting live saves or triggering UE 5.6 crashes.
     </p>
 
     <div class="grid-2">
-      <div class="card">
-        <h3>Local Dev &amp; Test Workflow</h3>
+      <div class="workbench">
+        <h3>Local dev and test workflow</h3>
         <pre><code># Run full suite (Lua via .venv-tests lupa, tools, C# dump build, AP client/world)
 python tests/run_all.py
 
@@ -1445,10 +1616,10 @@ python tools/package_release.py
 # Decode a player's UEMinidump.dmp or CrashContext.runtime-xml
 python tools/crashstack.py &lt;crash_folder_or_dmp&gt;</code></pre>
       </div>
-      <div class="card">
-        <h3>Essential In-Game Console Probes</h3>
+      <div class="workbench">
+        <h3>Essential in-game console probes</h3>
         <table>
-          <thead><tr><th>Command</th><th>What It Inspects</th></tr></thead>
+          <thead><tr><th>Command</th><th>What it inspects</th></tr></thead>
           <tbody>
             <tr><td><code>ffrap_status</code></td><td>Live mod view: session, save link, applied items, locks</td></tr>
             <tr><td><code>ffrap_snapshot [name]</code></td><td>Dumps full save fields for <code>tools/snapdiff.py</code></td></tr>
@@ -1462,27 +1633,26 @@ python tools/crashstack.py &lt;crash_folder_or_dmp&gt;</code></pre>
       </div>
     </div>
 
-    <div class="card mt-16">
+    <div class="workbench mt-16">
       <div class="row-between">
-        <h3>UE4SS &amp; Engine Field Guide (Lessons Learned)</h3>
+        <h3>UE4SS and engine field guide (lessons learned)</h3>
         <div class="flex-wrap" id="gotcha-filters"></div>
       </div>
       <div class="grid-2 mt-12" id="gotcha-list"></div>
     </div>
   </section>
 
-  <!-- SECTION 8 -->
   <section id="sec-quiz" data-searchable="quiz mastery self check test understanding">
-    <h2><span class="sec-num">08</span> Self-Check Mastery Quiz</h2>
+    <h2>Self-check mastery quiz</h2>
     <p class="lead">
-      Test your grasp of every subsystem before explaining the architecture to collaborators. Your progress saves locally in your browser.
+      Check your grasp of each subsystem before onboarding collaborators. Progress is stored locally in your browser.
     </p>
-    <div class="card">
+    <div class="workbench">
       <div class="row-between">
         <div class="flex-wrap" id="quiz-topic-filters"></div>
         <div class="flex-wrap">
-          <span class="badge b-ok" id="quiz-score-pill">Score: 0 / 18</span>
-          <button id="quiz-reset" type="button">Reset Progress</button>
+          <span class="tag tag-ok" id="quiz-score-pill">Score: 0 / 18</span>
+          <button id="quiz-reset" type="button">Reset progress</button>
         </div>
       </div>
       <div class="grid-2 mt-12" id="quiz-cards"></div>
@@ -1499,9 +1669,8 @@ python tools/crashstack.py &lt;crash_folder_or_dmp&gt;</code></pre>
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-  // Theme & mobile nav
   const themeBtn = $("#theme-toggle");
-  const savedTheme = localStorage.getItem("ffrap_theme") || "dark";
+  const savedTheme = localStorage.getItem("ffrap_theme") || "light";
   document.documentElement.setAttribute("data-theme", savedTheme);
   themeBtn.textContent = savedTheme === "dark" ? "Light mode" : "Dark mode";
   themeBtn.addEventListener("click", () => {
@@ -1513,17 +1682,15 @@ python tools/crashstack.py &lt;crash_folder_or_dmp&gt;</code></pre>
   $("#menu-toggle").addEventListener("click", () => $("#sidebar").classList.toggle("open"));
   $$("#nav-links a").forEach((a) => a.addEventListener("click", () => $("#sidebar").classList.remove("open")));
 
-  // Version pill & hero metrics
-  $("#version-pill").innerHTML = `<span>world <strong>v${esc(DATA.meta.world_version)}</strong></span><span>mod <strong>v${esc(DATA.meta.mod_version)}</strong></span><span>proto <strong>${DATA.meta.protocol}</strong></span>`;
+  $("#version-line").innerHTML = `<span>World <strong>v${esc(DATA.meta.world_version)}</strong></span><span>Mod <strong>v${esc(DATA.meta.mod_version)}</strong></span><span>Protocol <strong>${DATA.meta.protocol}</strong></span>`;
   const c = DATA.ap.counts;
   $("#hero-metrics").innerHTML = [
-    [c.total_possible_locations, "Max Shuffled Locations"],
-    [c.items_total, "Archipelago Items"],
-    [c.bosses, "Boss Fights (+ Fragments)"],
-    [c.shops, "Shopsanity Slots"],
-  ].map(([v, l]) => `<div class="stat-tile"><div class="val">${v}</div><div class="lbl">${esc(l)}</div></div>`).join("");
+    [c.total_possible_locations, "Max shuffled locations"],
+    [c.items_total, "Archipelago items"],
+    [c.bosses, "Boss fights (+ fragments)"],
+    [c.shops, "Shopsanity slots"],
+  ].map(([v, l]) => `<div class="manifest-cell"><div class="manifest-val">${v}</div><div class="manifest-lbl">${esc(l)}</div></div>`).join("");
 
-  // Scrollspy & topic search
   const sections = $$("main section");
   const navLinks = $$("#nav-links a");
   const io = new IntersectionObserver((entries) => {
@@ -1543,56 +1710,57 @@ python tools/crashstack.py &lt;crash_folder_or_dmp&gt;</code></pre>
     });
   });
 
-  // ---------------- SECTION 1: Architecture Diagram ----------------
   const ARCH_NODES = {
-    paks: { title: "1. Base UE 5.6 Pak Files -> tools/dump_game", body: "C# extractor built on CUE4Parse reads unencrypted Steam pak files using Mappings.usmap and the Oodle DLL without launching the game. Writes ~110 MB of JSON tables, map actors, assets, and Blueprint bytecode into git-ignored dump/." },
-    tsv: { title: "2. Normalized TSV Tables -> tools/gen_from_dump.py", body: "Turns raw Unreal JSON into clean, diffable tab-separated tables in data/game/*.tsv (items, units, maps, chests, field_items, transitions, gimmicks, shops, capabilities). Hand-curated data/*.tsv adds region tags, boss tiers, quests, and continent rectangles." },
-    codegen: { title: "3. Code Generation -> tools/gen_apworld_data.py", body: "Reads data/*.tsv and data/game/*.tsv to emit apworld/ff_resonance/data.py (for Python) and FFRArchipelago/Scripts/field_items.lua, quests.lua, gifts.lua, shops.lua (for UE4SS Lua) so both halves share identical IDs and keys." },
-    apworld: { title: "4. Archipelago World -> apworld/ff_resonance/", body: "Defines FFResonanceWorld, FFResonanceOptions, item classifications (items.py), continent/boss/quest rules (locations.py, boss_logic.py), and slot_data for Universal Tracker. Packaged into dist/ff_resonance.apworld." },
-    client: { title: "5. Archipelago Client -> apworld/ff_resonance/client.py", body: "Connects to the AP server via WebSockets, embeds Universal Tracker when installed, polls the file bridge every 0.5 s, scouts all locations at connect without creating hints, and manages /bind, /resync, and goal completion." },
-    bridge: { title: "6. File Bridge -> ap_in.txt, ap_out.txt, ap_alive.txt", body: "Append-only UTF-8 TSV logs in the mod directory. client.py writes items, config flags, and Base64 scout payloads to ap_in.txt plus a 2 s heartbeat to ap_alive.txt; the mod appends checks, story updates, and victory lines to ap_out.txt." },
-    lua: { title: "7. UE4SS Mod -> FFRArchipelago/Scripts/", body: "main.lua drives the 500 ms tick and 100 ms fastTick loops, item queue, chest/shiny reach checks, UI injection, scaling, and save-lineage linking. bridge.lua handles file offsets and FNV-1a script build hashing." },
-    ue5: { title: "8. Game Engine -> game.lua <-> /Script/mucha", body: "game.lua isolates every Unreal call, DataTable patch, Blueprint hook, and UObject path lookup. Updating the mod after a game patch means fixing only game.lua." },
+    paks: { title: "1. Base UE 5.6 Pak Files (tools/dump_game)", body: "C# extractor built on CUE4Parse reads unencrypted Steam pak files using Mappings.usmap and the Oodle DLL without launching the game. Writes ~110 MB of JSON tables, map actors, assets, and Blueprint bytecode into git-ignored dump/." },
+    tsv: { title: "2. Normalized TSV Tables (tools/gen_from_dump.py)", body: "Turns raw Unreal JSON into clean, diffable tab-separated tables in data/game/*.tsv (items, units, maps, chests, field_items, transitions, gimmicks, shops, capabilities). Hand-curated data/*.tsv adds region tags, boss tiers, quests, and continent rectangles." },
+    codegen: { title: "3. Code Generation (tools/gen_apworld_data.py)", body: "Reads data/*.tsv and data/game/*.tsv to emit apworld/ff_resonance/data.py (for Python) and FFRArchipelago/Scripts/field_items.lua, quests.lua, gifts.lua, shops.lua (for UE4SS Lua) so both halves share identical IDs and keys." },
+    apworld: { title: "4. Archipelago World (apworld/ff_resonance/)", body: "Defines FFResonanceWorld, FFResonanceOptions, item classifications (items.py), continent/boss/quest rules (locations.py, boss_logic.py), and slot_data for Universal Tracker. Packaged into dist/ff_resonance.apworld." },
+    client: { title: "5. Archipelago Client (apworld/ff_resonance/client.py)", body: "Connects to the AP server via WebSockets, embeds Universal Tracker when installed, polls the file bridge every 0.5 s, scouts all locations at connect without creating hints, and manages /bind, /resync, and goal completion." },
+    bridge: { title: "6. File Bridge (ap_in.txt, ap_out.txt, ap_alive.txt)", body: "Append-only UTF-8 TSV logs in the mod directory. client.py writes items, config flags, and Base64 scout payloads to ap_in.txt plus a 2 s heartbeat to ap_alive.txt; the mod appends checks, story updates, and victory lines to ap_out.txt." },
+    lua: { title: "7. UE4SS Mod (FFRArchipelago/Scripts/)", body: "main.lua drives the 500 ms tick and 100 ms fastTick loops, item queue, chest/shiny reach checks, UI injection, scaling, and save-lineage linking. bridge.lua handles file offsets and FNV-1a script build hashing." },
+    ue5: { title: "8. Game Engine (game.lua and /Script/mucha)", body: "game.lua isolates every Unreal call, DataTable patch, Blueprint hook, and UObject path lookup. Updating the mod after a game patch means fixing only game.lua." },
   };
   const showArch = (key) => {
     const info = ARCH_NODES[key];
     $("#arch-detail").innerHTML = `<strong>${esc(info.title)}</strong><p class="small mt-8" style="margin-bottom:0;">${esc(info.body)}</p>`;
-    $$(".arch-node rect").forEach((r) => r.setAttribute("stroke-width", r.parentElement.dataset.node === key ? "3.5" : "1.5"));
+    $$(".arch-node rect").forEach((r) => r.setAttribute("stroke-width", r.parentElement.dataset.node === key ? "2.8" : "1.4"));
   };
-  $$(".arch-node").forEach((g) => g.addEventListener("click", () => showArch(g.dataset.node)));
+  $$(".arch-node").forEach((g) => {
+    g.addEventListener("click", () => showArch(g.dataset.node));
+    g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); showArch(g.dataset.node); } });
+  });
   showArch("lua");
 
   const catRows = Object.entries(c.items_by_category).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<tr><td>${esc(k)}</td><td class="mono">${v}</td></tr>`).join("");
   const locRows = [
-    ["Chests (placed)", c.chests], ["World-map Shinies", c.shinies], ["Tablet Shard Shinies", c.tablet_shinies],
-    ["Sanctum Crystals", c.crystals], ["Bosses", c.bosses], ["Crystal Fragments", c.fragments],
-    ["Side Quests (+2nd rewards)", c.side_quests], ["NPC Gifts", c.gifts], ["Radar Treasures (+1 part chest)", c.radar + c.radar_part_chests],
-    ["Aileen's Forge", c.forge], ["Merchant Ships", c.ships], ["Arena Battles", c.arena_battles], ["Shopsanity Slots", c.shops],
+    ["Chests (placed)", c.chests], ["World-map shinies", c.shinies], ["Tablet Shard shinies", c.tablet_shinies],
+    ["Sanctum crystals", c.crystals], ["Bosses", c.bosses], ["Crystal Fragments", c.fragments],
+    ["Side quests (+2nd rewards)", c.side_quests], ["NPC gifts", c.gifts], ["Radar treasures (+1 part chest)", c.radar + c.radar_part_chests],
+    ["Aileen's Forge", c.forge], ["Merchant ships", c.ships], ["Arena battles", c.arena_battles], ["Shopsanity slots", c.shops],
   ].map(([k, v]) => `<tr><td>${esc(k)}</td><td class="mono">${v}</td></tr>`).join("");
   $("#arch-counts-tables").innerHTML = `
-    <div><h4>Items by Category (${c.items_total} total)</h4><table><tbody>${catRows}</tbody></table></div>
-    <div><h4>Location Pools (${c.total_possible_locations} max)</h4><table><tbody>${locRows}</tbody></table></div>
+    <div><h4>Items by category (${c.items_total} total)</h4><table><tbody>${catRows}</tbody></table></div>
+    <div><h4>Location pools (${c.total_possible_locations} max)</h4><table><tbody>${locRows}</tbody></table></div>
   `;
 
-  // ---------------- SECTION 2: Lua Mechanics ----------------
   const tMeta = DATA.meta.ticks;
   $("#lua-cadence-badges").innerHTML = `
-    <span class="badge b-filler">fastTick: ${tMeta.fast_ms} ms</span>
-    <span class="badge b-prog">tick: ${tMeta.tick_ms} ms</span>
-    <span class="badge b-gold">settle: ${tMeta.settle_ticks} ticks</span>
-    <span class="badge b-useful">grants/tick: ${tMeta.max_grants_per_tick}</span>
+    <span class="tag tag-neutral">fastTick: ${tMeta.fast_ms} ms</span>
+    <span class="tag tag-neutral">tick: ${tMeta.tick_ms} ms</span>
+    <span class="tag tag-neutral">settle: ${tMeta.settle_ticks} ticks</span>
+    <span class="tag tag-neutral">grants/tick: ${tMeta.max_grants_per_tick}</span>
   `;
   const LOOP_ITEMS = [
-    { id: "fast_popup", label: "Popup & Scout Scan", loop: `fastTick (${tMeta.fast_ms} ms)`, why: "Detects newly opened chest/gift/quest dialog boxes within 0.1 s and renders bold AP-colored TextBlocks before the user dismisses the pop-up." },
+    { id: "fast_popup", label: "Popup & scout scan", loop: `fastTick (${tMeta.fast_ms} ms)`, why: "Detects newly opened chest/gift/quest dialog boxes within 0.1 s and renders bold AP-colored TextBlocks before the user dismisses the pop-up." },
     { id: "fast_shop", label: "Shopsanity UI", loop: `fastTick (${tMeta.fast_ms} ms)`, why: "Patches visible shop slot labels and tooltips on the open shop screen so stand-in consumables display the multiworld item name and player." },
-    { id: "tick_inbox", label: "Bridge Read & Grant Queue", loop: `tick (${tMeta.tick_ms} ms)`, why: `Reads newly appended ap_in.txt lines and grants up to ${tMeta.max_grants_per_tick} queued items per tick once the save settles (${tMeta.settle_ticks} ticks).` },
-    { id: "tick_locks", label: "Locks & Patches (Alternating)", loop: `tick every ${tMeta.locks_every} (${tMeta.locks_every * tMeta.tick_ms} ms)`, why: "Alternating ticks (even vs odd) prevent frame stutters: even ticks sync continent no-landing boxes, ferry menus, and walking crossings; odd ticks apply DataTable patches and seed extras." },
-    { id: "tick_scale", label: "Scaling & Settings", loop: `tick every ${tMeta.status_every} (${tMeta.status_every * tMeta.tick_ms} ms)`, why: "Checks party average level and active party size on the field (never mid-battle) and rewrites DT_UnitParameter / DT_BattleGroup rows if levels or external mods changed them." },
+    { id: "tick_inbox", label: "Bridge read & grant queue", loop: `tick (${tMeta.tick_ms} ms)`, why: `Reads newly appended ap_in.txt lines and grants up to ${tMeta.max_grants_per_tick} queued items per tick once the save settles (${tMeta.settle_ticks} ticks).` },
+    { id: "tick_locks", label: "Locks & patches (alternating)", loop: `tick every ${tMeta.locks_every} (${tMeta.locks_every * tMeta.tick_ms} ms)`, why: "Alternating ticks (even vs odd) prevent frame stutters: even ticks sync continent no-landing boxes, ferry menus, and walking crossings; odd ticks apply DataTable patches and seed extras." },
+    { id: "tick_scale", label: "Scaling & settings", loop: `tick every ${tMeta.status_every} (${tMeta.status_every * tMeta.tick_ms} ms)`, why: "Checks party average level and active party size on the field (never mid-battle) and rewrites DT_UnitParameter / DT_BattleGroup rows if levels or external mods changed them." },
   ];
   const renderLoopItem = (id) => {
     const it = LOOP_ITEMS.find((x) => x.id === id);
     $$("#lua-loop-buttons button").forEach((b) => b.classList.toggle("active", b.dataset.id === id));
-    $("#lua-loop-detail").innerHTML = `<div class="row-between"><strong>${esc(it.label)}</strong><span class="badge b-filler">${esc(it.loop)}</span></div><p class="small mt-8" style="margin-bottom:0;">${esc(it.why)}</p>`;
+    $("#lua-loop-detail").innerHTML = `<div class="row-between"><strong>${esc(it.label)}</strong><span class="tag tag-neutral">${esc(it.loop)}</span></div><p class="small mt-8" style="margin-bottom:0;">${esc(it.why)}</p>`;
   };
   $("#lua-loop-buttons").innerHTML = LOOP_ITEMS.map((x) => `<button type="button" class="btn-chip" data-id="${x.id}">${esc(x.label)}</button>`).join("");
   $$("#lua-loop-buttons button").forEach((b) => b.addEventListener("click", () => renderLoopItem(b.dataset.id)));
@@ -1802,19 +1970,19 @@ python tools/crashstack.py &lt;crash_folder_or_dmp&gt;</code></pre>
     const curX = xOf(Math.min(80, cfg.partyLv)).toFixed(1);
 
     $("#sc-chart").innerHTML = `
-      <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${H - padB}" stroke="#475569"/>
-      <line x1="${padL}" y1="${H - padB}" x2="${W - padR}" y2="${H - padB}" stroke="#475569"/>
-      <line x1="${curX}" y1="${padT}" x2="${curX}" y2="${H - padB}" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="4 3"/>
-      <line x1="${padL}" y1="${yHp(unit.MaxHitPoint).toFixed(1)}" x2="${W - padR}" y2="${yHp(unit.MaxHitPoint).toFixed(1)}" stroke="#38bdf8" stroke-opacity="0.45" stroke-dasharray="5 4"/>
-      <path d="${poly((pt) => yHp(pt.hp))}" fill="none" stroke="#38bdf8" stroke-width="2.5"/>
-      ${cfg.diff === "expert" ? `<path d="${poly((pt) => yHp(pt.effHp))}" fill="none" stroke="#fa8072" stroke-width="2" stroke-dasharray="2 3"/>` : ""}
-      <path d="${poly((pt) => yAtk(pt.atk))}" fill="none" stroke="#af99ef" stroke-width="2.2"/>
-      <text x="${padL - 4}" y="${padT + 8}" text-anchor="end" fill="#38bdf8" font-size="10">${maxHp.toLocaleString()}</text>
-      <text x="${padL - 4}" y="${H - padB}" text-anchor="end" fill="#93a4c3" font-size="10">0</text>
-      <text x="${W - padR + 4}" y="${padT + 8}" fill="#af99ef" font-size="10">${maxAtk.toLocaleString()}</text>
-      <text x="${(padL + W - padR) / 2}" y="${H - 6}" text-anchor="middle" fill="#93a4c3" font-size="10">Party Level (HP left axis | ATK right axis)</text>
-      <text x="${padL + 6}" y="${padT + 10}" fill="#38bdf8" font-size="10">HP</text>
-      <text x="${padL + 28}" y="${padT + 10}" fill="#af99ef" font-size="10">ATK</text>
+      <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${H - padB}" stroke="var(--border-strong)"/>
+      <line x1="${padL}" y1="${H - padB}" x2="${W - padR}" y2="${H - padB}" stroke="var(--border-strong)"/>
+      <line x1="${curX}" y1="${padT}" x2="${curX}" y2="${H - padB}" stroke="var(--brass)" stroke-width="1.5" stroke-dasharray="4 3"/>
+      <line x1="${padL}" y1="${yHp(unit.MaxHitPoint).toFixed(1)}" x2="${W - padR}" y2="${yHp(unit.MaxHitPoint).toFixed(1)}" stroke="var(--accent)" stroke-opacity="0.45" stroke-dasharray="5 4"/>
+      <path d="${poly((pt) => yHp(pt.hp))}" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
+      ${cfg.diff === "expert" ? `<path d="${poly((pt) => yHp(pt.effHp))}" fill="none" stroke="var(--bad)" stroke-width="2" stroke-dasharray="2 3"/>` : ""}
+      <path d="${poly((pt) => yAtk(pt.atk))}" fill="none" stroke="var(--ap-prog)" stroke-width="2.2"/>
+      <text x="${padL - 4}" y="${padT + 8}" text-anchor="end" fill="var(--accent)" font-size="10">${maxHp.toLocaleString()}</text>
+      <text x="${padL - 4}" y="${H - padB}" text-anchor="end" fill="var(--muted)" font-size="10">0</text>
+      <text x="${W - padR + 4}" y="${padT + 8}" fill="var(--ap-prog)" font-size="10">${maxAtk.toLocaleString()}</text>
+      <text x="${(padL + W - padR) / 2}" y="${H - 6}" text-anchor="middle" fill="var(--muted)" font-size="10">Party Level (HP left axis | ATK right axis)</text>
+      <text x="${padL + 6}" y="${padT + 10}" fill="var(--accent)" font-size="10">HP</text>
+      <text x="${padL + 28}" y="${padT + 10}" fill="var(--ap-prog)" font-size="10">ATK</text>
     `;
   }
 
@@ -1910,7 +2078,7 @@ python tools/crashstack.py &lt;crash_folder_or_dmp&gt;</code></pre>
   $("#tr-reset").addEventListener("click", () => { trState.step = 0; renderTracer(); });
   $("#tr-play").addEventListener("click", () => {
     if (trState.timer) {
-      clearInterval(trState.timer); trState.timer = null; $("#tr-play").textContent = "Auto-Play";
+      clearInterval(trState.timer); trState.timer = null; $("#tr-play").textContent = "Auto-play";
     } else {
       $("#tr-play").textContent = "Pause";
       trState.timer = setInterval(() => {
@@ -1996,11 +2164,11 @@ python tools/crashstack.py &lt;crash_folder_or_dmp&gt;</code></pre>
 
     const additionsCount = PE.pool_additions_count + poolState.extra_magicite;
     $("#pool-summary").innerHTML = [
-      [totalLocs, "Active Locations"],
-      [progItems, "Added Progression Items"],
-      [fillerPool, "Filler Slots Available"],
-      [additionsCount, "Pool Additions + Magicite"],
-    ].map(([v, l]) => `<div class="stat-tile"><div class="val">${v}</div><div class="lbl">${esc(l)}</div></div>`).join("");
+      [totalLocs, "Active locations"],
+      [progItems, "Added progression items"],
+      [fillerPool, "Filler slots available"],
+      [additionsCount, "Pool additions + Magicite"],
+    ].map(([v, l]) => `<div class="summary-metric"><div class="summary-val">${v}</div><div class="summary-lbl">${esc(l)}</div></div>`).join("");
 
     $("#pool-loc-table").innerHTML = rows.map(([n, cnt, rule]) => `<tr><td>${esc(n)}</td><td class="mono">${cnt}</td><td class="small muted">${esc(rule)}</td></tr>`).join("");
     $("#pool-steps").innerHTML = [
@@ -2035,7 +2203,7 @@ python tools/crashstack.py &lt;crash_folder_or_dmp&gt;</code></pre>
         const hit = o.choices.find((ch) => ch.value === o.default);
         defStr = (hit ? hit.name : defStr) + ` [${o.choices.map((ch) => ch.name).join(", ")}]`;
       }
-      return `<tr><td><code>${esc(o.key)}</code></td><td><span class="badge b-useful">${esc(o.group)}</span></td><td class="mono small">${esc(o.base)}</td><td class="small mono">${esc(defStr)}</td><td class="small">${esc(o.doc)}</td></tr>`;
+      return `<tr><td><code>${esc(o.key)}</code></td><td><span class="tag tag-neutral">${esc(o.group)}</span></td><td class="mono small">${esc(o.base)}</td><td class="small mono">${esc(defStr)}</td><td class="small">${esc(o.doc)}</td></tr>`;
     }).join("");
   }
   $("#opt-group-filter").addEventListener("change", renderOptionsTable);
@@ -2229,47 +2397,44 @@ python tools/crashstack.py &lt;crash_folder_or_dmp&gt;</code></pre>
     }
 
     const colorFor = (lower) => {
-      if (lower === "ardra") return { fill: "#1e293b", stroke: "#475569", status: "Ardra (no locations)" };
+      if (lower === "ardra") return { fill: "var(--map-ardra-fill)", stroke: "var(--map-ardra-stroke)", status: "Ardra (no locations)" };
       const cap = lower.charAt(0).toUpperCase() + lower.slice(1);
-      if (reachable.has(cap)) return { fill: "#065f46", stroke: "#34d399", status: "Reachable" };
-      if (lg.unlocks.has(cap)) return { fill: "#78350f", stroke: "#f59e0b", status: "Unlocked (need Airship/bridge/ferry)" };
-      return { fill: "#1e293b", stroke: "#64748b", status: "Locked" };
+      if (reachable.has(cap)) return { fill: "var(--map-reach-fill)", stroke: "var(--map-reach-stroke)", status: "Reachable" };
+      if (lg.unlocks.has(cap)) return { fill: "var(--map-unlock-fill)", stroke: "var(--map-unlock-stroke)", status: "Unlocked (need Airship/bridge/ferry)" };
+      return { fill: "var(--map-lock-fill)", stroke: "var(--map-lock-stroke)", status: "Locked" };
     };
 
     let markup = "";
-    // Bridges and ferries
     for (const [a, b] of BRIDGES) {
       const ca = centers[a.toLowerCase()], cb = centers[b.toLowerCase()];
       const open = reachable.has(a) && reachable.has(b);
-      markup += `<line x1="${ca.x}" y1="${ca.y}" x2="${cb.x}" y2="${cb.y}" stroke="${open ? "#34d399" : "#f59e0b"}" stroke-width="350" stroke-dasharray="600 400"/>`;
+      markup += `<line x1="${ca.x}" y1="${ca.y}" x2="${cb.x}" y2="${cb.y}" stroke="${open ? "var(--map-reach-stroke)" : "var(--map-unlock-stroke)"}" stroke-width="350" stroke-dasharray="600 400"/>`;
     }
     for (let i = 0; i < FERRY_PORTS.length; i++) {
       for (let j = i + 1; j < FERRY_PORTS.length; j++) {
         const a = FERRY_PORTS[i], b = FERRY_PORTS[j];
         const ca = centers[a.toLowerCase()], cb = centers[b.toLowerCase()];
         const open = reachable.has(a) && reachable.has(b);
-        markup += `<line x1="${ca.x}" y1="${ca.y}" x2="${cb.x}" y2="${cb.y}" stroke="${open ? "#38bdf8" : "#475569"}" stroke-width="180" stroke-opacity="0.65" stroke-dasharray="350 450"/>`;
+        markup += `<line x1="${ca.x}" y1="${ca.y}" x2="${cb.x}" y2="${cb.y}" stroke="${open ? "var(--accent)" : "var(--map-ferry)"}" stroke-width="180" stroke-opacity="0.7" stroke-dasharray="350 450"/>`;
       }
     }
-    // Continent boxes
     for (const [nm, rs] of Object.entries(rectsByCont)) {
       const col = colorFor(nm);
       const cap = nm.charAt(0).toUpperCase() + nm.slice(1);
       const isSel = lg.selectedCont.toLowerCase() === nm;
-      markup += `<g class="continent-poly" data-cont="${cap}">`;
+      markup += `<g class="continent-poly" data-cont="${cap}" tabindex="0" role="button">`;
       for (const r of rs) {
-        markup += `<rect x="${r.x0}" y="${r.y0}" width="${r.x1 - r.x0}" height="${r.y1 - r.y0}" fill="${col.fill}" fill-opacity="0.72" stroke="${isSel ? "#ffffff" : col.stroke}" stroke-width="${isSel ? 500 : 250}" rx="350"/>`;
+        markup += `<rect x="${r.x0}" y="${r.y0}" width="${r.x1 - r.x0}" height="${r.y1 - r.y0}" fill="${col.fill}" fill-opacity="0.88" stroke="${isSel ? "var(--ink)" : col.stroke}" stroke-width="${isSel ? 520 : 250}" rx="200"/>`;
       }
       const cPt = centers[nm];
-      markup += `<text x="${cPt.x}" y="${cPt.y}" text-anchor="middle" dominant-baseline="middle" fill="#f8fafc" font-size="1450" font-weight="700">${cap}</text></g>`;
+      markup += `<text x="${cPt.x}" y="${cPt.y}" text-anchor="middle" dominant-baseline="middle" fill="var(--map-label)" font-size="1450" font-weight="700">${cap}</text></g>`;
     }
-    // Crystal Tower marker
-    markup += `<g class="continent-poly" data-cont="Crystal Tower"><circle cx="1500" cy="-12000" r="1600" fill="${airship ? "#5b21b6" : "#1e293b"}" stroke="${airship ? "#af99ef" : "#64748b"}" stroke-width="350"/><text x="1500" y="-12000" text-anchor="middle" dominant-baseline="middle" fill="#f8fafc" font-size="1050" font-weight="700">Tower</text></g>`;
+    markup += `<g class="continent-poly" data-cont="Crystal Tower" tabindex="0" role="button"><circle cx="1500" cy="-12000" r="1600" fill="var(--map-tower-fill)" stroke="${airship ? "var(--map-tower-stroke)" : "var(--map-lock-stroke)"}" stroke-width="${lg.selectedCont === "Crystal Tower" ? 520 : 350}"/><text x="1500" y="-12000" text-anchor="middle" dominant-baseline="middle" fill="var(--map-label)" font-size="1050" font-weight="700">Tower</text></g>`;
     svg.innerHTML = markup;
-    $$(".continent-poly", svg).forEach((g) => g.addEventListener("click", () => {
-      lg.selectedCont = g.dataset.cont;
-      renderLogic();
-    }));
+    $$(".continent-poly", svg).forEach((g) => {
+      g.addEventListener("click", () => { lg.selectedCont = g.dataset.cont; renderLogic(); });
+      g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); lg.selectedCont = g.dataset.cont; renderLogic(); } });
+    });
   }
 
   function renderLogic() {
@@ -2298,33 +2463,30 @@ python tools/crashstack.py &lt;crash_folder_or_dmp&gt;</code></pre>
     $("#lg-reach-summary").textContent = `${reachable.size}/9 continents reachable | ${airship ? "Airship active" : "On foot"}`;
     renderWorldMap(reachable, airship);
 
-    // Selected continent inspector
     const counts = DATA.ap.area_counts[lg.selectedCont] || {};
-    const rows = Object.entries(counts).map(([k, v]) => `<span class="badge b-useful">${esc(k)}: ${v}</span>`).join(" ");
+    const rows = Object.entries(counts).map(([k, v]) => `<span class="tag tag-neutral">${esc(k)}: ${v}</span>`).join(" ");
     const contReach = lg.selectedCont === "Crystal Tower" ? airship : lg.selectedCont === "Ardra" ? false : reachable.has(lg.selectedCont);
-    $("#lg-continent-detail").innerHTML = `<div class="row-between"><strong>${esc(lg.selectedCont)}</strong><span class="badge ${contReach ? "b-ok" : "b-bad"}">${contReach ? "Reachable" : "Not Reachable"}</span></div><div class="flex-wrap mt-8">${rows || '<span class="muted small">No shuffled locations here.</span>'}</div>`;
+    $("#lg-continent-detail").innerHTML = `<div class="row-between"><strong>${esc(lg.selectedCont)}</strong><span class="tag ${contReach ? "tag-ok" : "tag-bad"}">${contReach ? "Reachable" : "Not reachable"}</span></div><div class="flex-wrap mt-8">${rows || '<span class="muted small">No shuffled locations here.</span>'}</div>`;
 
-    // Goal status
     const goalMode = $("#lg-goal").value;
     if (goalMode === "tablet_shards") {
       const ok = lg.shards >= 50;
-      $("#lg-goal-status").innerHTML = `<div class="row-between"><strong>Goal: tablet_shards (default 50)</strong><span class="badge ${ok ? "b-ok" : "b-bad"}">${lg.shards}/50 Shards</span></div>`;
+      $("#lg-goal-status").innerHTML = `<div class="row-between"><strong>Goal: tablet_shards (default 50)</strong><span class="tag ${ok ? "tag-ok" : "tag-bad"}">${lg.shards}/50 Shards</span></div>`;
     } else {
       const behemoth = DATA.ap.bosses.find((b) => b.group === 9051);
       const bRes = behemoth ? evalBoss(behemoth, reachable, airship, awk) : { ok: true };
       const goalOk = lg.unlocks.size === 9 && airship && bRes.ok && lg.party.size >= 6 && lg.visions.size >= 12 && lg.frags >= 34;
       $("#lg-goal-status").innerHTML = `
-        <div class="row-between"><strong>Goal: final_boss (Default Seal)</strong><span class="badge ${goalOk ? "b-ok" : "b-bad"}">${goalOk ? "Tower Unsealed" : "Sealed"}</span></div>
+        <div class="row-between"><strong>Goal: final_boss (default seal)</strong><span class="tag ${goalOk ? "tag-ok" : "tag-bad"}">${goalOk ? "Tower unsealed" : "Sealed"}</span></div>
         <div class="flex-wrap mt-8 small">
-          <span class="badge ${lg.unlocks.size === 9 ? "b-ok" : "b-bad"}">Continents ${lg.unlocks.size}/9</span>
-          <span class="badge ${lg.party.size >= 6 ? "b-ok" : "b-bad"}">Party ${lg.party.size}/6</span>
-          <span class="badge ${lg.visions.size >= 12 ? "b-ok" : "b-bad"}">Visions ${lg.visions.size}/12</span>
-          <span class="badge ${lg.frags >= 34 ? "b-ok" : "b-bad"}">Fragments ${lg.frags}/34</span>
-          <span class="badge ${bRes.ok ? "b-ok" : "b-bad"}">Behemoth: ${bRes.ok ? "OK" : "Blocked"}</span>
+          <span class="tag ${lg.unlocks.size === 9 ? "tag-ok" : "tag-bad"}">Continents ${lg.unlocks.size}/9</span>
+          <span class="tag ${lg.party.size >= 6 ? "tag-ok" : "tag-bad"}">Party ${lg.party.size}/6</span>
+          <span class="tag ${lg.visions.size >= 12 ? "tag-ok" : "tag-bad"}">Visions ${lg.visions.size}/12</span>
+          <span class="tag ${lg.frags >= 34 ? "tag-ok" : "tag-bad"}">Fragments ${lg.frags}/34</span>
+          <span class="tag ${bRes.ok ? "tag-ok" : "tag-bad"}">Behemoth: ${bRes.ok ? "OK" : "Blocked"}</span>
         </div>`;
     }
 
-    // Boss evaluations
     const tierFilter = $("#lg-boss-tier").value;
     const statusFilter = $("#lg-boss-status").value;
     const q = $("#lg-boss-search").value.trim().toLowerCase();
@@ -2340,18 +2502,19 @@ python tools/crashstack.py &lt;crash_folder_or_dmp&gt;</code></pre>
       return true;
     });
     $("#lg-boss-list").innerHTML = shown.map(({ boss, res }) => `
-      <div class="boss-row ${boss.group === lg.selectedBoss ? "selected" : ""}" data-bg="${boss.group}">
+      <div class="boss-row ${boss.group === lg.selectedBoss ? "selected" : ""}" data-bg="${boss.group}" tabindex="0" role="button">
         <span><strong>${esc(boss.name)}</strong> <span class="muted small">(${esc(boss.area)}, Lv ${boss.level}, Tier ${boss.tier})</span></span>
-        <span class="badge ${res.ok ? "b-ok" : "b-bad"}">${res.ok ? "In Logic" : "Blocked"}</span>
+        <span class="tag ${res.ok ? "tag-ok" : "tag-bad"}">${res.ok ? "In logic" : "Blocked"}</span>
       </div>`).join("");
-    $$(".boss-row", $("#lg-boss-list")).forEach((row) => row.addEventListener("click", () => {
-      lg.selectedBoss = Number(row.dataset.bg); renderLogic();
-    }));
+    $$(".boss-row", $("#lg-boss-list")).forEach((row) => {
+      row.addEventListener("click", () => { lg.selectedBoss = Number(row.dataset.bg); renderLogic(); });
+      row.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); lg.selectedBoss = Number(row.dataset.bg); renderLogic(); } });
+    });
 
     const picked = evals.find((e) => e.boss.group === lg.selectedBoss) || evals[0];
     if (picked) {
       $("#lg-boss-detail").innerHTML = `
-        <div class="row-between"><strong>${esc(picked.boss.name)} <span class="mono muted">#${picked.boss.group}</span></strong><span class="badge ${picked.res.ok ? "b-ok" : "b-bad"}">${picked.res.ok ? "In Logic" : "Blocked"}</span></div>
+        <div class="row-between"><strong>${esc(picked.boss.name)} <span class="mono muted">#${picked.boss.group}</span></strong><span class="tag ${picked.res.ok ? "tag-ok" : "tag-bad"}">${picked.res.ok ? "In logic" : "Blocked"}</span></div>
         <div class="small muted mt-8">Kind: ${esc(picked.boss.kind)} | Area: ${esc(picked.boss.area)} | Tier ${picked.boss.tier} | Base Lv ${picked.boss.level}</div>
         <ul class="small mt-12" style="padding-left:18px; margin-bottom:0;">
           ${picked.res.checks.map((ck) => `<li style="color:${ck.ok ? "var(--ok)" : "var(--bad)"};">${ck.ok ? "PASS" : "FAIL"}: ${esc(ck.text)}</li>`).join("")}
@@ -2416,10 +2579,10 @@ python tools/crashstack.py &lt;crash_folder_or_dmp&gt;</code></pre>
     $("#gotcha-filters").innerHTML = gotchaCats.map((cName) => `<button type="button" class="btn-chip ${cName === activeGotchaCat ? "active" : ""}" data-gc="${cName}">${cName}</button>`).join("");
     $$("#gotcha-filters button").forEach((b) => b.addEventListener("click", () => { activeGotchaCat = b.dataset.gc; renderGotchas(); }));
     $("#gotcha-list").innerHTML = GOTCHAS.filter((g) => activeGotchaCat === "All" || g.cat === activeGotchaCat).map((g) => `
-      <div class="card" style="background:var(--bg-input);">
-        <div class="row-between"><strong>${esc(g.title)}</strong><span class="badge b-trap">${esc(g.cat)}</span></div>
+      <article class="inset-panel">
+        <div class="row-between"><strong>${esc(g.title)}</strong><span class="tag tag-neutral">${esc(g.cat)}</span></div>
         <p class="small mt-8" style="margin-bottom:0;">${esc(g.body)}</p>
-      </div>`).join("");
+      </article>`).join("");
   }
   renderGotchas();
 
@@ -2460,8 +2623,8 @@ python tools/crashstack.py &lt;crash_folder_or_dmp&gt;</code></pre>
       const picked = quizSaved[idx];
       const answered = picked !== undefined;
       return `
-        <div class="card" style="background:var(--bg-input);">
-          <div class="row-between"><span class="badge b-useful">${esc(q.topic)}</span><a class="small" href="${q.sec}">Review section</a></div>
+        <article class="inset-panel">
+          <div class="row-between"><span class="tag tag-neutral">${esc(q.topic)}</span><a class="small" href="${q.sec}">Review section</a></div>
           <p class="mt-8" style="font-weight:600; font-size:0.92rem;">${idx + 1}. ${esc(q.q)}</p>
           <div>
             ${q.opts.map((opt, oi) => {
@@ -2474,7 +2637,7 @@ python tools/crashstack.py &lt;crash_folder_or_dmp&gt;</code></pre>
             }).join("")}
           </div>
           ${answered ? `<p class="small mt-8" style="margin-bottom:0; color:${picked === q.ans ? "var(--ok)" : "var(--warn)"};">${picked === q.ans ? "Correct: " : "Not quite: "}${esc(q.exp)}</p>` : ""}
-        </div>`;
+        </article>`;
     }).join("");
 
     $$(".quiz-opt").forEach((b) => b.addEventListener("click", () => {

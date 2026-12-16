@@ -2800,6 +2800,13 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 
 **Results (the user, 2026-12-11, mod 0d3c9a47):** passed. Talking to the receptionist, the menu's first battle shows the Archipelago item from the first frame, and every battle after it too. Nothing is left open for v0.34.0.
 
+## Round 210 (the user, 2026-12-16: each member's own skills in the abilities menu, idea 28; built: mod 1.1.3 build 10f3e2fb, apworld unchanged, d8d364ab)
+
+Passed, every check, with `each_character`.
+- The abilities menu lists the Mastery Rank skills of the member it is on, and only theirs. The list changes with the member, so `ExecuteUnitActionUpdate` does make the open menu build its list again.
+- A skill stays in the list with its Vision off everyone, can be equipped, and works in battle. The member keeps it when another member puts the Vision on.
+- The menu is as smooth as before.
+
 ## Rounds 206, 208 and 209 (the user, 2026-12-15, on the laptop: Mastery Ranks, faster checks and the awakening checks' lines, idea 28; built: mod 1.1.3 build 4df92025, apworld unchanged, d8d364ab)
 
 Passed but for one bug ("Everything else went perfectly and it was a super fun way to play"), on UE4SS v3.0.1 Beta, with `each_character`. The log had no errors.

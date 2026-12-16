@@ -8,22 +8,6 @@ Install: copy `Scripts`, `Assets` and the apworld from `dist`. Send the `[FFRAP]
 
 ## Open
 
-### Round 210: each member's own skills in the abilities menu (idea 28)
-
-With `mastery_rank_checks: each_character`, the abilities menu now lists the Mastery Rank skills of the member it's open on, and only theirs. A skill stays in the list when nobody wears its Vision.
-
-Install: copy `Scripts` from the repo. The apworld and `Assets` didn't change, so your seed still works.
-
-Abilities equipped with the old build stay equipped, even on a member who never got them. Take those off by hand first.
-
-- [ ] The log shows mod build `10f3e2fb`. It has a "mastery: the ability menu is on ..." line each time the menu opens or goes to another member.
-- [ ] Open the abilities menu for a member with a Mastery Rank skill from an item. The skill is in their list. Nobody else has it, unless they got their own.
-- [ ] Switch between members in the menu. Each list is right, and changes within a moment.
-- [ ] Take the skill's Vision off everyone. The skill is still in that member's list.
-- [ ] Equip the skill with no one wearing its Vision, close the menu and start a battle. The member can use it.
-- [ ] Give the Vision to another member. The first member keeps the equipped skill, and the new wearer gets only their own.
-- [ ] The menu opens and scrolls as smoothly as before.
-
 ### Round 206: Mastery Ranks shuffled (idea 28)
 
 Everything else passed (2026-12-15). This is left.

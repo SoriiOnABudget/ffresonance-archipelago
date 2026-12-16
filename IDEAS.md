@@ -216,10 +216,10 @@ More on synchro (2026-12-15, off-line, after round 204). The game calls the leve
 - Checks for Mastery Ranks, awakenings and skill levels go out as they are reached. `state.checksDue` asks the fast tick to look once: a battle result's Mastery Bonuses or Level Up list was drawn, the field came back, or the moogle's screen is open (each half second). The look every 5 seconds stays as the fallback.
 - Not built: a shop's scouted names hide the game's icon and leave its space empty. The logo would fit there.
 
-**Round 210 (mod build 10f3e2fb): each member's own skills in the abilities menu. To be tested in game.**
+**Round 210 (mod build 10f3e2fb): each member's own skills in the abilities menu. Passed (2026-12-16).**
 - The bug (the user, after round 209): with `each_character`, everyone could equip the wearer's Mastery Rank skills, and nobody could once the Vision was off.
 - The menu lists what every owned Vision's rows give the member at their MRP (read from the game's code). The rows are shared, so one set can't be right for all members at once.
-- While the menu (`WBP_ActionEquipmentLayout_C`) is open, all the rows hold the items of the member it's on. The mod then calls `CPP_BFL_Unit:ExecuteUnitActionUpdate`, which should make the menu build its list again. When it closes, they go back to each Vision's wearer.
+- While the menu (`WBP_ActionEquipmentLayout_C`) is open, all the rows hold the items of the member it's on. The mod then calls `CPP_BFL_Unit:ExecuteUnitActionUpdate`, which makes the menu build its list again. When it closes, they go back to each Vision's wearer.
 - Battles read a member's `equipSkillList` without looking at the rows, so an equipped skill keeps working with the Vision off.
 - Abilities equipped through the bug stay equipped until the player takes them off.
 
