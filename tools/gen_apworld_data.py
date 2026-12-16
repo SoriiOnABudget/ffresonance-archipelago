@@ -803,6 +803,14 @@ def read_mastery_ranks(items: dict[int, dict], vision_ids: list[int], units: dic
     return ranks
 
 
+def read_rank_skills() -> dict[int, dict[int, int]]:
+    """Idea 28 (round 211, chaos): each Vision's Mastery Ranks with a skill, rank -> skill."""
+    ranks: dict[int, dict[int, int]] = collections.defaultdict(dict)
+    for r in read_tsv("game/vision_mastery.tsv"):
+        ranks[int(r["vision"])][int(r["rank"])] = int(r["skill"])
+    return dict(ranks)
+
+
 def read_vision_rows() -> tuple[dict[int, list[list[list[int]]]], dict[int, list[str]]]:
     """Idea 28 (round 201, chaos): each Vision's four awakening rows as their filled slots in order,
     [kind, skill] (kind 1 active, 2 passive), and what each Vision skill does in a boss fight."""
@@ -1513,6 +1521,9 @@ def main() -> None:
         f.write("# Mastery Ranks with a skill (idea 28, round 206): a location per Vision and rank for any member\n"
                 "# (unit None), and one for each member; rank names the Vision's AP id and the rank's own item\n")
         f.write("MASTERY_RANKS = " + pprint.pformat(mastery_ranks, width=110, sort_dicts=True) + "\n\n")
+        f.write("# Each Vision's Mastery Ranks with a skill, rank -> skill (data/game/vision_mastery.tsv); chaos\n"
+                "# deals these (round 211)\n")
+        f.write("RANK_SKILLS = " + pprint.pformat(read_rank_skills(), width=110, sort_dicts=True) + "\n\n")
         f.write("# Each Vision's awakening rows, levels 0 to 3, as their filled slots in order: [kind, skill],\n"
                 "# kind 1 active, 2 passive (data/game/vision_awakening.tsv); chaos deals these (round 201)\n")
         f.write("VISION_ROWS = " + pprint.pformat(vision_rows, width=110, sort_dicts=True) + "\n\n")

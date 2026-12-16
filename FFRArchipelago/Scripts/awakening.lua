@@ -88,6 +88,7 @@ M.slots = {}                  -- row name -> the game's slots, { { kind, skill }
 M.standIn = {}                -- vision -> the stand-in an un-received row keeps (the last Gate's)
 M.ranksGated = false          -- as `gated`, for GateRanks
 M.ranks = {}                  -- vision -> rank -> the game's { kind =, skill =, mrp = }, read before GateRanks clears any
+M.rankSkills = {}             -- skill -> its entry in M.ranks, for a chaos deal
 M.noTexture = {}              -- the pictures that did not load: path -> true
 M.masters = {}                -- Master Skill -> its Vision (Sephiroth's is not his id * 100, as the others are)
 local calls, lastKey = 0, nil
@@ -303,10 +304,18 @@ local function ReadRank(row)
         local kind, skill = G.Int(row.detailData[i].parameterType), G.Int(row.detailData[i].params[1])
         if i == 1 and (kind == M.KIND_OF.active or kind == M.KIND_OF.passive) then
             known[rank] = { kind = kind, skill = skill, mrp = G.Int(row.masteryPoint) }
+            M.rankSkills[skill] = known[rank]
         elseif kind == M.KIND_OF.master then
             M.masters[skill] = vision
         end
     end
+end
+
+-- What a Vision's rank item teaches, { kind =, skill = }: the skill dealt to the rank (chaos, round 211),
+-- or with no deal the game's. deal = { [vision] = { [rank] = skill } }, ranks up to the cutoff.
+function M.RankSkill(deal, vision, rank)
+    local skill = deal and deal[vision] and deal[vision][rank]
+    return skill and M.rankSkills[skill] or M.ranks[vision][rank]
 end
 
 -- Round 206: who uses each Vision's ranks, { [vision] = unit }: its wearer, or with nobody wearing it
@@ -342,11 +351,11 @@ end
 -- for those, else RankUsers' (each member's own items; a Vision nobody uses gives no skills). menu (round
 -- 210): the member the ability menu is open on, whose items every Vision's rows have instead. The menu
 -- lists what each owned Vision's rows give the member at their MRP, worn or not, and what they equip
--- stays in their own equipSkillList, which a battle reads without the rows. Each
+-- stays in their own equipSkillList, which a battle reads without the rows. deal: see RankSkill. Each
 -- rank up to the cutoff has a +0 stat in place of its skill, and a +0 stat in rank 0 until the skill is
 -- there (mastery_list.lua draws both). With held nil, every row gets the game's skill back, once, after
 -- the seed's. Ranks past the cutoff and the stat ranks are never written. Returns the fields written.
-function M.GateRanks(held, cutoff, users, menu)
+function M.GateRanks(held, cutoff, users, menu, deal)
     if not G or not held and not M.ranksGated then return 0 end
     local written = 0
     for _, dt in ipairs(Tables(M.MASTERY)) do
@@ -359,12 +368,13 @@ function M.GateRanks(held, cutoff, users, menu)
                     local unit = 0
                     if users then unit = menu or users[vision] end
                     local mine = held and unit and (held[unit] or {})[vision] or {}
-                    for of, own in pairs(known) do
+                    for of in pairs(known) do
                         local d = row.detailData[(of + 1) // 2]
                         if not held or of > cutoff then
                             written = written + WriteRank(d, 0, nil, -1)
                         elseif mine[of] then
-                            written = written + WriteRank(d, own.kind, own.skill, -1)
+                            local taught = M.RankSkill(deal, vision, of)
+                            written = written + WriteRank(d, taught.kind, taught.skill, -1)
                         else
                             written = written + WriteRank(d, M.KIND_OF.stat, M.NOTHING, 0)
                         end

@@ -583,7 +583,7 @@ local function newSession(key)
     seedCfg.espers, seedCfg.esperitems, seedCfg.ships, seedCfg.restock, seedCfg.shopPrices = nil, nil, nil, nil, nil
     seedCfg.startGil, seedCfg.skills, seedCfg.skillcutoff, seedCfg.skillitems = nil, nil, nil, nil
     seedCfg.skillDeal, seedCfg.awaken, seedCfg.awakenDeal = nil, nil, nil
-    seedCfg.ranks, seedCfg.rankeach, seedCfg.rankcutoff = nil, nil, nil
+    seedCfg.ranks, seedCfg.rankeach, seedCfg.rankcutoff, seedCfg.rankDeal = nil, nil, nil, nil
     game.blankRadarParts, game.blankAdamantite = false, false
     state.deathlink.reset()
     state.music.reset()
@@ -664,6 +664,14 @@ local function readInbox(initial)
                     rows[#rows + 1] = skills
                 end
                 seedCfg.awakenDeal[tonumber(vision)] = rows
+            end
+        elseif f[1] == "cfg" and f[2] == "rankdeal" then
+            -- Round 211 (idea 28, chaos): "13017=1:400640.3:1326,...": vision=rank:dealt skill.
+            seedCfg.rankDeal = {}
+            for vision, ranks in (f[3] or ""):gmatch("(%d+)=([%d.:]+)") do
+                local dealt = {}
+                for rank, skill in ranks:gmatch("(%d+):(%d+)") do dealt[tonumber(rank)] = tonumber(skill) end
+                seedCfg.rankDeal[tonumber(vision)] = dealt
             end
         elseif f[1] == "cfg" and f[2] == "shopprices" then
             -- Round 163: "1:1=120,1:4=340": shop:item=gil.
@@ -3975,6 +3983,10 @@ state.heldRanks = function(limit)
     end
     return held
 end
+-- Round 211 (chaos): the seed's dealt Mastery Rank skills (cfg rankdeal), nil unless chaos.
+state.rankDeal = function()
+    return (seedCfg.ranks or 0) >= 2 and seedCfg.rankDeal or nil
+end
 -- Writes the Mastery Rank rows for the items received in items 0 .. limit - 1 (awakening.GateRanks).
 -- With each member's items their own, the rows are for who uses each Vision now, or for the member the
 -- ability menu is open on (state.rankMenu, round 210). The menu made its list before the rows changed.
@@ -3984,7 +3996,8 @@ state.gateRanks = function(limit)
         users, state.rankUsers = state.awakening.RankUsers()
         if not users then return 0 end
     end
-    local written = state.awakening.GateRanks(state.heldRanks(limit), seedCfg.rankcutoff or 9, users, state.rankMenu)
+    local written = state.awakening.GateRanks(state.heldRanks(limit), seedCfg.rankcutoff or 9, users, state.rankMenu,
+        state.rankDeal())
     if state.rankMenu and written > 0 then game.RefreshAbilities(state.rankMenu) end
     return written
 end
@@ -3998,7 +4011,7 @@ state.rankInfo = function()
     if (seedCfg.ranks or 0) < 1 or not sessionSave() then return nil end
     return {
         cutoff = seedCfg.rankcutoff or 9, each = seedCfg.rankeach == 1, held = state.heldRanks(state.applied),
-        scout = state.scoutSpan,
+        deal = state.rankDeal(), scout = state.scoutSpan,
     }
 end
 -- The checks a member's level, a Vision's awakenings and its MRP have reached. Each is looked for every

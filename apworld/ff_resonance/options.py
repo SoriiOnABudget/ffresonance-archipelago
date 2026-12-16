@@ -437,10 +437,14 @@ class ShuffleMasteryRanks(Choice):
     vanilla: each Mastery Rank that teaches a skill (1, 3, 5, 7 and 9) is a check, sent when a
     character reaches it. The skill comes with the rank's item and works at any rank. Until then,
     the rank teaches nothing. Ranks that raise stats don't change.
+    chaos: as vanilla, but the skills of every rank up to the cutoff are dealt out among the Visions
+    first. The deal is the same for every character. Bartz keeps Dual Spellblade, which only works
+    with his own skills.
     """
     display_name = "Shuffle Mastery Ranks"
     option_off = 0
     option_vanilla = 1
+    option_chaos = 2
     default = 0
 
 

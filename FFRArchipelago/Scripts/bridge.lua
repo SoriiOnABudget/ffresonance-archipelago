@@ -41,6 +41,7 @@
 --     cfg skillcutoff <level>                     skills learned past this level are not shuffled
 --     cfg skillitems <0|1>                        1: progressive skill items
 --     cfg skilldeal <unit:slot=skill,...>         chaos (cfg skills 2): the skill dealt to each slot
+--     cfg rankdeal <vision=rank:skill.rank:skill,...>   chaos (cfg ranks 2): each Vision's dealt rank skills
 --     cfg music <seed>                            the music shuffle's seed (music.lua, round 193); none or 0: off
 --     cfg music_mode <track|area>                 per_track, or every_area: a new roll each area entered (round 195)
 --     scout <base64>                              what a location holds: key, item, player, flags, own

@@ -110,6 +110,7 @@ A = {
         return reachedKeys
     end,
     RankUsers = function() return { [CAMILLE] = RAIN } end,
+    RankSkill = function(deal, vision, rank) return deal and deal[vision][rank] or A.ranks[vision][rank] end,
 }
 reachedKeys = {}
 scouts = {}
@@ -221,6 +222,13 @@ list.m_Level = 0
 Draw(list)""")
 assert [x.split(" | ")[2] for x in look(L)[1:5] + look(L)[6:8]] == ["dim", "lit", "dim", "dim", "dim", "lit"]
 print("any member ok")
+
+# ---- chaos (round 211): a missing skill's line names the skill dealt to its rank
+L.execute("""
+info.deal = { [CAMILLE] = { [1] = { kind = 2, skill = EN_GARDE }, [5] = { kind = 1, skill = CHAKRA } } }
+Draw(list)""")
+assert [x.split(" | ")[0] for x in look(L)[1:4:2]] == [f"{LOCK} En Garde (passive)", f"{LOCK} Chakra"]
+print("chaos ok")
 
 # ---- a battle result's list names its member in the result's data
 L = runtime()

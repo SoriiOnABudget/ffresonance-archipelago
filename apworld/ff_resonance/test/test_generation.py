@@ -13,7 +13,7 @@ from test.general import gen_steps
 from ..data import ADAMANTITE_ITEM, AIRSHIP_ITEM, AWAKENINGS, FORGE, BOSSES, CHESTS, FILLER_VALUE, FRAGMENTS, GIFTS, CHOCOBO_ITEM, MAGICITE_ITEMS, MASTERY_RANKS, NO_ROUTE, POOL_ADDITIONS, RADAR, RADAR_ITEM, RADAR_PARTS, RADAR_PART_CHESTS, CONTINENT_UNLOCKS, CRYSTALS, FRAGMENT_ITEM, ITEMS, NO_BOX, PARTY_SKILLS, SIDE_QUESTS, TABLET_SHINIES, PROGRESSION, SHINIES, SHUFFLE_ID_LIMIT, UNIT_ITEM_BASE, SHIPS, ARENA_BATTLES, SHOPS, SUMMONS
 from .. import boss_logic, locations
 from ..boss_logic import BOSS_NEEDS, BOSS_TIER, ELEMENTS, MECHAMOG_SCAN, awakening, has_capability
-from ..data import CAPABILITIES, VISION_ROWS, VISION_SKILL_CAPS
+from ..data import CAPABILITIES, RANK_SKILLS, VISION_ROWS, VISION_SKILL_CAPS
 from ..items import CLASSIFICATIONS, FILLER_CATEGORIES, FRAGMENT_NAME, HEALING_VISIONS, additions, item_name_groups
 from ..locations import GOAL_EVENT, LOCATION_KEY_TO_ID, SEPHIROTH, VICTORY, chosen_bosses
 from ..options import ExcludedRegions, ExtraMagicite, FinalBossFragments, Goal, StartingContinent, TabletShardsRequired
@@ -2503,9 +2503,50 @@ class TestMasteryRanksUnshuffledPartyAndVisions(RankTestBase):
         self.assertEqual({name.split("(")[1] for name in self.ranks()}, {"Rain)", "Lid)"})
 
 
+DUAL_SPELLBLADE, BARTZ = 1414, 13105
+
+
+class TestMasteryRanksChaos(RankTestBase, real_defaults=True):
+    """Round 211 (idea 28): chaos deals the rank skills up to the cutoff over the seed's Visions."""
+    options = {"shuffle_mastery_ranks": "chaos", "shuffle_visions": True, "shuffle_vision_awakening": "chaos"}
+    cutoff, visions = 7, VISIONS
+
+    def test_the_games_skills_are_dealt_once_each_up_to_the_cutoff(self) -> None:
+        deal = self.world.rank_deal
+        self.assertEqual(len(deal), self.visions)
+        game = {vision: {rank: skill for rank, skill in RANK_SKILLS[vision].items() if rank <= self.cutoff} for vision in deal}
+        self.assertEqual({v: set(ranks) for v, ranks in deal.items()}, {v: set(ranks) for v, ranks in game.items()})
+        self.assertEqual(sorted(s for ranks in deal.values() for s in ranks.values()),
+                         sorted(s for ranks in game.values() for s in ranks.values()))
+        self.assertGreater(sum(deal[v][rank] != game[v][rank] for v in deal for rank in deal[v]), len(deal))
+        self.assertEqual({f"{ITEMS[v * 1000 + 1]['name']} Mastery Rank {rank}" for v in deal for rank in deal[v]},
+                         set(self.ranks()), "a check and an item for each dealt skill")
+
+    def test_no_vision_is_dealt_a_skill_it_has_awakened(self) -> None:
+        for vision, ranks in self.world.rank_deal.items():
+            rows = self.world.vision_deal.get(vision) or [[skill for _, skill in row] for row in VISION_ROWS[vision]]
+            self.assertFalse(set(ranks.values()) & {skill for row in rows for skill in row}, vision)
+
+    def test_the_tracker_rebuilds_the_deal_from_slot_data(self) -> None:
+        self.assertEqual(json.loads(json.dumps(self.world.fill_slot_data()))["shuffle_mastery_ranks"], 2)
+        self.assertEqual(TestTrackerRebuild.rebuilt(self).worlds[1].rank_deal, self.world.rank_deal)
+
+    def test_bartz_keeps_dual_spellblade(self) -> None:
+        self.assertEqual(self.world.rank_deal[BARTZ][7], DUAL_SPELLBLADE)
+
+
+class TestMasteryRanksChaosUnshuffledVisions(TestMasteryRanksChaos, real_defaults=True):
+    options = {"shuffle_mastery_ranks": "chaos", "mastery_rank_cutoff": 9, "shuffle_visions": False,
+               "include_side_quests": False}
+    cutoff, visions = 9, UNSHUFFLED_VISIONS
+
+    def test_bartz_keeps_dual_spellblade(self) -> None:
+        self.assertEqual(self.world.rank_deal.get(BARTZ, {7: DUAL_SPELLBLADE})[7], DUAL_SPELLBLADE)
+
+
 class TestMasteryRanksOffByDefault(RankTestBase):
     def test_no_ranks(self) -> None:
-        self.assertFalse(self.ranks() or self.rank_items())
+        self.assertFalse(self.ranks() or self.rank_items() or self.world.rank_deal)
 
 
 class TestVisionAwakeningOffByDefault(FFResonanceTestBase, real_defaults=True):

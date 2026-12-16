@@ -563,6 +563,15 @@ L.execute("SAVE.units[RAIN].equipVisionId = AMELIA")
 assert menu(L, FINA) == FINAS, "Rain wears it: Fina's menu still has her own"
 assert own(L)[0] == RAINS, "the menu closed: the wearer's, for battle"
 
+# Round 211 (chaos): a received rank teaches the skill dealt to it, an active or a passive in any slot
+L = gated()
+DEAL = f"{{ [{AMELIA}] = {{ [1] = {BLADE_DANCE}, [5] = {MP_UP} }} }}"
+L.eval(f"M.GateRanks({RANK_5}, {CUTOFF}, nil, nil, {DEAL})")
+assert L.eval("Look()") == f"0.1=+0 0.3=2:{MP_UP} {CHECKS}"
+assert L.eval(f"M.RankSkill({DEAL}, {AMELIA}, 9).skill") == HIT_AND_RUN, "past the cutoff: no deal"
+assert list(L.eval(f"M.RanksReached({CUTOFF}, false)").values()) == [f"rank:{AMELIA}:1"], "the rank's own MRP, not the dealt skill's"
+assert L.eval("M.GateRanks(nil)") > 0 and L.eval("Look()") == VANILLA, "another save: the game's rows back"
+
 # The checks: ranks with a skill, up to the cutoff, by the MRP the game asks for.
 L = gated()
 L.execute("M.GateRanks({}, 9) for k, v in pairs({ [RAIN] = 395, [FINA] = 94 }) do SAVE.visionList[1].synchroPoints:Add(k, v) end")

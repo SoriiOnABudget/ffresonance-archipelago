@@ -2932,8 +2932,9 @@ function A.Gate(held, deal, moogle)
 end
 function A.Reached() return A.reached end
 A.rankGates, A.ranksReached, A.seen = {}, { "rank:13017:5" }, "1001:13017"
-function A.GateRanks(held, cutoff, users, menu)
-    A.rankGates[#A.rankGates + 1] = { held = held or false, cutoff = cutoff or false, users = users or false, menu = menu or false }
+function A.GateRanks(held, cutoff, users, menu, deal)
+    A.rankGates[#A.rankGates + 1] = { held = held or false, cutoff = cutoff or false, users = users or false, menu = menu or false,
+                                        deal = deal or false }
     return A.rankWrites or 0
 end
 function A.RankUsers() return { [13017] = 1001 }, A.seen end
@@ -3040,6 +3041,7 @@ tick(24)
 rank_gates = L.eval("package.loaded.awakening.rankGates")
 last = rank_gates[len(rank_gates)]
 assert last.held[0][AMELIA][5] and not last.held[0][AMELIA][1] and last.cutoff == RANK_CUTOFF and last.users is False
+assert last.deal is False, "vanilla: no deal"
 assert "check\trank:13017:5\n" in read("ap_out.txt")
 # Round 207: what the Mastery Bonuses list shows
 assert L.eval("package.loaded.mastery_list.registered") > 0
@@ -3104,6 +3106,19 @@ L.execute("package.loaded.awakening.rankWrites = 3 fastFn() fastFn()")
 rank_gates = L.eval("package.loaded.awakening.rankGates")
 assert len(rank_gates) == n + 4 and rank_gates[n + 4].menu is False, "closed: the wearers' rows, for battle"
 assert len(G.refreshed) == 1
+# Round 211 (chaos): cfg rankdeal reaches the gate and the Mastery Bonuses list as deal[vision][rank]
+GUARD, CHAKRA = 400640, 400440
+inbox(f"seed\tS211:0:1\ncfg\topenworld\t1\ncfg\tranks\t2\ncfg\trankeach\t0\ncfg\trankcutoff\t{RANK_CUTOFF}\n"
+      f"cfg\trankdeal\t{AMELIA}=1:{GUARD}.3:{CHAKRA},{ONION_KNIGHT}=1:{DUAL_GUNS}\n", "w")
+L, G = boot5("SD_211", "0", {}, FAKE_AWAKENING)
+L.globals().G = G
+L.execute(SCALE_STUB)
+G.chests = L.table()
+G.story, G.map = 8000, 2030
+tick(24)
+rank_gates = L.eval("package.loaded.awakening.rankGates")
+for deal in (rank_gates[len(rank_gates)].deal, L.eval("package.loaded.mastery_list.info()").deal):
+    assert dict(deal[AMELIA].items()) == {1: GUARD, 3: CHAKRA} and dict(deal[ONION_KNIGHT].items()) == {1: DUAL_GUNS}
 print("mastery ranks: ok")
 
 # Round 108 (the key item audit): with the key items in the pool, the man by Sian's inn is rewritten

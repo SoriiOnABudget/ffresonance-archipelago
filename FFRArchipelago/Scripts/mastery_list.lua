@@ -22,10 +22,10 @@
 -- main.lua gives the module (setup):
 --   G          game.lua's table: G.Alive, G.Int, G.PathOf, G.IconLine, G.LoadTexture, G.LoadObject,
 --              G.LoadedObject, G.SkillName, G.inScriptHook
---   awakening  awakening.lua's table: ranks, KIND_OF, RanksReached, RankUsers
+--   awakening  awakening.lua's table: ranks, KIND_OF, RankSkill, RanksReached, RankUsers
 --   log(text), mark(step)   the log, and ap_trace.txt, which says where a crash was
 --   info()     nil unless the save is the seed's and its ranks are shuffled, else { cutoff =, each =,
---              held = (held[unit][vision][rank]), scout = function(key) -> { show, text, flags } or nil }
+--              held = (held[unit][vision][rank]), deal = (RankSkill's), scout = function(key) -> { show, text, flags } or nil }
 --   result()   called when a battle result's list is drawn: a rank was just reached
 --   logo, star the paths of the Archipelago logo's and the blue star's PNG
 
@@ -172,7 +172,7 @@ function L.Draw(list)
                 hooks.mark("mastery list: skill line")
                 skills = skills + 1
                 rank = order[skills]
-                local own, mine = known[rank], held[rank] == true
+                local own, mine = A.RankSkill(info.deal, vision, rank), held[rank] == true
                 received = received + (mine and 1 or 0)
                 row:SetIsMasteried(mine)
                 if mine and kind ~= KIND.stat then

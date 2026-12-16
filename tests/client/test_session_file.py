@@ -148,6 +148,15 @@ async def main():
     ctx.write_config(ctx.slot_data)
     new_lines = open(in_path, encoding="utf-8").read().splitlines()
     assert {"cfg\tranks\t1", "cfg\trankeach\t1", "cfg\trankcutoff\t7"} <= set(new_lines), new_lines
+    assert not any(line.startswith("cfg\trankdeal") for line in new_lines), "vanilla: no deal"
+    # Round 211 (chaos): each Vision's dealt rank skills; JSON keys are strings
+    os.remove(in_path)
+    ctx.slot_data = {"open_world": True, "starting_party": [1004, 1005], "shuffle_mastery_ranks": 2,
+                     "mastery_rank_deal": {"13062": {"3": 1326, "1": 400450}, "13017": {"1": 400640}}}
+    ctx.start_session()
+    ctx.write_config(ctx.slot_data)
+    new_lines = open(in_path, encoding="utf-8").read().splitlines()
+    assert {"cfg\tranks\t2", "cfg\trankdeal\t13017=1:400640,13062=1:400450.3:1326"} <= set(new_lines), new_lines
     print("ok  ap_in.txt written again after a delete")
 
 

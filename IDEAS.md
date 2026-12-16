@@ -190,7 +190,7 @@ More on synchro (2026-12-15, off-line, after round 204). The game calls the leve
 - What the Master Skill does with the Vision off, and whether it follows the rows.
 
 **Round 206 (mod build 4444f742, apworld build d8d364ab): Mastery Ranks, vanilla.** Passed with `each_character` (2026-12-15), but for the abilities menu (round 210). `any_character` is left.
-- Options: `shuffle_mastery_ranks` (off, vanilla; chaos can be its next value), `mastery_rank_checks` (any_character, each_character), `mastery_rank_cutoff` (1 to 9, 7).
+- Options: `shuffle_mastery_ranks` (off, vanilla, and chaos since round 211), `mastery_rank_checks` (any_character, each_character), `mastery_rank_cutoff` (1 to 9, 7).
 - Data: `gen_from_dump.vision_mastery` writes `data/game/vision_mastery.tsv`. `gen_apworld_data` makes `MASTERY_RANKS` in `data.py`.
 - Locations `rank:<vision>:<rank>` ("Camille Mastery Rank 5"), or `rank:<vision>:<rank>:<unit>` ("Camille Mastery Rank 5 (Lid)"), for the Visions the seed gives and the members who can join. A check is sent once the save's MRP meets the rank.
 - Items "Camille: Mastery Rank 5" and "Camille: Mastery Rank 5 (Lid)" (kind `rank`, game id unit * 1,000,000 + vision * 10 + rank, unit 0 for everyone's). One per rank. There is no progressive item yet.
@@ -222,6 +222,15 @@ More on synchro (2026-12-15, off-line, after round 204). The game calls the leve
 - While the menu (`WBP_ActionEquipmentLayout_C`) is open, all the rows hold the items of the member it's on. The mod then calls `CPP_BFL_Unit:ExecuteUnitActionUpdate`, which makes the menu build its list again. When it closes, they go back to each Vision's wearer.
 - Battles read a member's `equipSkillList` without looking at the rows, so an equipped skill keeps working with the Vision off.
 - Abilities equipped through the bug stay equipped until the player takes them off.
+
+**Round 211 (mod build b6034d00, apworld build ebce8b47): chaos. To be tested in game.** `shuffle_mastery_ranks: chaos` (2), as agreed with the user (2026-12-16).
+- `locations.deal_rank_skills` deals the rank skills up to the cutoff over the Visions the seed gives. All 130 are different, so each is dealt once. Actives and passives are one pool, as rank 0's slots take either.
+- Only the seed's Visions are in the deal, so no skill goes to a Vision the player can't get. Ranks past the cutoff keep their own.
+- Pinned: Dual Spellblade (1414, Bartz's rank 7), the only rank passive whose description names its own Vision's skills.
+- Four rank skills are on awakening levels too (Stagger Power +20%, Magic Counter, Dark Immunity, Critical Hit Rate +20%). No Vision is dealt one its awakening levels already hold, dealt or not.
+- One deal for everyone with `each_character`; each member still needs their own item.
+- Slot data `mastery_rank_deal` (the tracker takes it back); the client sends `cfg rankdeal`. `awakening.RankSkill` gives a rank's dealt skill to `GateRanks` and to the Mastery Bonuses list. The abilities menu reads the rows, so it needed no change.
+- A Vision's Master Skill turns on its rank rows, so it should give the dealt skills. Not tested.
 
 **Round 209 (mod build 4df92025): the awakening checks in the Awakening Level tab (the user's yes). Passed (2026-12-15).**
 - The star row above each level's skills (`WBP_VisionStatus_AwakeningLevel`, 500 by 50) has only its stars, 130 wide on the left. The check's item goes beside them, so the list has no more rows than before.
@@ -287,7 +296,7 @@ Step 1 needs none of the Vision answers and can ship alone.
 - `shuffle_vision_awakening`: off (the default), vanilla or chaos.
 - Vanilla: each Vision keeps its level 0 kit (its unawakened skills), and levels 1 to 3 come from the items.
 - Chaos is all chaos (the user): the level 0 kits are dealt too, so a Vision may start with skills from another. `early_healing_vision` must then look at the dealt level 0 heals.
-- The plan, in rounds: the probe (197), vanilla (198, fixed in 199 and 200), chaos (201), the Mastery Ranks (probe in 205, vanilla in 206, their list in 207 and 208, the awakening checks' lines in 209, the abilities menu in 210), then mixed chaos.
+- The plan, in rounds: the probe (197), vanilla (198, fixed in 199 and 200), chaos (201), the Mastery Ranks (probe in 205, vanilla in 206, their list in 207 and 208, the awakening checks' lines in 209, the abilities menu in 210, chaos in 211), then mixed chaos.
 
 **Counts (2026-12-14, `data/game/vision_awakening.tsv`):** 505 skills over the 26 Visions' 104 rows (318 active, 187 passive), 145 of them at level 0. A row has 8 slots and uses at most 7. A Vision has 16 to 22 skills over its four rows. Every shipped row's `masteryPoint` equals its `Level`. Some passives belong to a Vision's weapon (Amelia's Dual Guns), which chaos must look at. A Vision's `finishBlowSkill` (`DT_VisionItemData`) is not in these rows and stays.
 

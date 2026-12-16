@@ -138,6 +138,10 @@ def chaos_awakening(world: FFResonanceWorld) -> bool:
     return world.options.shuffle_vision_awakening.value == world.options.shuffle_vision_awakening.option_chaos
 
 
+def chaos_ranks(world: FFResonanceWorld) -> bool:
+    return world.options.shuffle_mastery_ranks.value == world.options.shuffle_mastery_ranks.option_chaos
+
+
 def progressive_awakening(world: FFResonanceWorld) -> bool:
     return world.options.vision_awakening_items.value == world.options.vision_awakening_items.option_progressive
 

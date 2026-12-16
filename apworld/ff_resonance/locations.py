@@ -8,7 +8,7 @@ from Options import OptionError
 from .data import (ADAMANTITE_ITEM, AIRSHIP_AREA, AIRSHIP_ITEM, AWAKENINGS, BOSSES, CHESTS, CONTINENT_UNLOCKS, FORGE, FRAGMENTS,
                    GAIA_HAMMER_ITEM, GIFTS, PARTY_SKILLS, RADAR, RADAR_ITEM, SHIPS, ARENA_BATTLES, SHOPS, SUMMONS,
                    RADAR_PART_CHESTS, CRYSTALS, FINAL_AREA, ITEMS, MAGICITE_ITEMS, MASTERY_RANKS, OPEN_AREA,
-                   PROGRESSION, SHINIES, SIDE_QUESTS, TABLET_SHINIES, UNIT_ITEM_BASE, VISION_ROWS)
+                   PROGRESSION, RANK_SKILLS, SHINIES, SIDE_QUESTS, TABLET_SHINIES, UNIT_ITEM_BASE, VISION_ROWS)
 from .boss_logic import (PARTY_MEMBERS, TIER_NEEDS, awakening_item, awakening_shuffled, boss_rule, has_airship,
                          party_in_hand, reaches_continents, skill_item, skill_shuffled, skills_by_capability,
                          skills_shuffled, vision_sources)
@@ -227,7 +227,8 @@ def apply_skill_deal(world: FFResonanceWorld, deal: dict[str, int]) -> None:
 # traits stay on it (dump/text, ST_PassiveSkillDescription): Amelia's Dual Guns ("When attacking with
 # Amelia's skills ..."), Zidane's Steal passives, Noctis's Warp-Strike ones, and so on. Charlotte's
 # Throw Down the Gauntlet works under her Knight of the Sacred Frost, and Sephiroth's One-Winged Angel
-# raises his Jenova Cells, so those pairs stay together.
+# raises his Jenova Cells, so those pairs stay together. Dual Spellblade is Bartz's Mastery Rank 7
+# (round 211), the only rank passive tied to its Vision.
 PINNED_VISION_SKILLS: dict[int, set[int]] = {
     13017: {1443, 1444},          # Amelia: Dual Guns, Trigger-Happy
     13024: {1406},                # Tronn: True Stagger
@@ -238,7 +239,7 @@ PINNED_VISION_SKILLS: dict[int, set[int]] = {
     13080: {1447},                # Aileen: Screwdriver
     13102: {1410, 1411, 1412},    # Onion Knight: Job Change, Late Bloomer, Chuck
     13103: {1413, 1457},          # Cecil: Paladin's Code, Dark Sword
-    13105: {1415, 1416},          # Bartz: Spellblade Wielder, Spellblade Mastery
+    13105: {1414, 1415, 1416},    # Bartz: Dual Spellblade, Spellblade Wielder, Spellblade Mastery
     13108: {1417},                # Terra: Unlock Magic
     13110: {1420},                # Cloud: Broadsword Mastery
     13113: {1490, 1492},          # Sephiroth: Jenova Cells, One-Winged Angel
@@ -292,6 +293,27 @@ def deal_vision_skills(world: FFResonanceWorld) -> dict[int, list[list[int]]]:
 def apply_vision_deal(world: FFResonanceWorld, deal: dict[int, list[list[int]]]) -> None:
     world.vision_deal = deal
     world.vision_sources = vision_sources(deal)
+
+
+def deal_rank_skills(world: FFResonanceWorld) -> dict[int, dict[int, int]]:
+    """Chaos: the Mastery Rank skills up to the cutoff of the Visions the seed gives, dealt at random
+    over the same ranks (Vision -> rank -> skill), actives and passives together: a received skill's
+    slot takes either. The pinned passives stay put. Four of the skills are on awakening levels too,
+    and no Vision is dealt one it already has there."""
+    cutoff = world.options.mastery_rank_cutoff.value
+    deal = {ap_id // 1000: {rank: skill for rank, skill in RANK_SKILLS[ap_id // 1000].items() if rank <= cutoff}
+            for ap_id in seed_visions(world)}
+    awakened = {vision: {skill for row in world.vision_deal.get(vision, []) for skill in row}
+                or {skill for row in VISION_ROWS[vision] for _, skill in row} for vision in deal}
+    spots = [(vision, rank) for vision, ranks in deal.items() for rank, skill in ranks.items()
+             if skill not in PINNED_VISION_SKILLS.get(vision, ())]
+    skills = [deal[vision][rank] for vision, rank in spots]
+    world.random.shuffle(skills)
+    while any(skill in awakened[vision] for (vision, _), skill in zip(spots, skills)):
+        world.random.shuffle(skills)
+    for (vision, rank), skill in zip(spots, skills):
+        deal[vision][rank] = skill
+    return deal
 
 
 def skill_level_rule(world: FFResonanceWorld, unit: int, level: int):
