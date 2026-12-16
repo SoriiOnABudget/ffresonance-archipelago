@@ -2377,6 +2377,26 @@ assert set(L.eval("skillIds(1)").split(",")) == {str(CURE), str(HOLY_RAY), str(W
 assert L.eval("skillIds(2)") == ""
 added, removed = L.execute(f"return G.SyncPartySkills({{ [{FINA}] = {{ [{CURE}] = true }} }}, {CUTOFF}, true)")
 assert list(removed.values()) == ["Fina: Witching Hour"] and L.eval("skillIds(1)") == f"{CURE},{HOLY_RAY}"
+# Round 212 (mixed chaos): Fina is dealt a Vision's Blade Dance and En Garde, a passive, which goes on
+# the list of passives a battle reads. Only chaos can deal either.
+BLADE_DANCE, EN_GARDE = 400350, 1334
+L.execute(f"""
+skillSD.unitParameterList[1].passiveSkillIdList = {{}}
+savedSkillName = G.SkillName
+G.SkillName = function(id, passive)
+  assert(passive == (id == {EN_GARDE}), "which string table holds the name")
+  return ({{ [{BLADE_DANCE}] = "Blade Dance", [{EN_GARDE}] = "En Garde" }})[id]
+end
+""")
+MIXED = f"{{ [{FINA}] = {{ [{CURE}] = true, [{BLADE_DANCE}] = true, [{EN_GARDE}] = true }} }}"
+added, removed = L.execute(f"return G.SyncPartySkills({MIXED}, {CUTOFF}, true)")
+assert sorted(added.values()) == ["Fina: Blade Dance", "Fina: En Garde"] and len(removed) == 0
+assert L.eval("skillIds(1)") == f"{CURE},{HOLY_RAY},{BLADE_DANCE}"
+assert list(L.eval("skillSD.unitParameterList[1].passiveSkillIdList").values()) == [EN_GARDE]
+added, removed = L.execute(f"return G.SyncPartySkills({MIXED}, {CUTOFF}, true)")
+assert len(added) == 0 and len(removed) == 0, "each once"
+assert "400350 Blade Dance" in L.eval(f"G.SkillLists({FINA})") and "1334 En Garde" in L.eval(f"G.SkillLists({FINA})")
+L.execute("G.SkillName = savedSkillName")
 
 reached = list(L.eval(f"G.SkillsReached({CUTOFF})").values())
 assert reached == [f"skill:{FINA}:{CURE}", f"skill:{FINA}:{SHINING_ARROW}"], reached

@@ -300,13 +300,12 @@ def build_item_catalog(data: Any, has_textures: bool) -> tuple[list[dict[str, An
                 skill_counts_by_unit.get(unit_id, 20),
             )
 
-    cap_skill_ids = {s["skill"] for s in data.PARTY_SKILLS if s["caps"]}
     skill_item_codes: dict[str, str] = {}
     for ap_id, info in sorted(data.ITEMS.items()):
         if info["kind"] != "skill":
             continue
         unit_id, skill_id = divmod(info["game_id"], 1_000_000)
-        if skill_id not in cap_skill_ids:
+        if skill_id not in data.SKILL_CAPS:
             continue
         code = add_toggle(ap_id, info["name"], f"skill_{unit_id}_{skill_id}")
         skill_item_codes[f"{unit_id}:{skill_id}"] = code
@@ -884,7 +883,7 @@ def build_logic_data_lua(data: Any, boss_ast: dict[str, Any], lookups: dict[str,
         f"  ARMS_SOURCES = {_to_lua(weapon_sources, 1)},",
         f"  CAPABILITIES = {_to_lua(caps_data, 1)},",
         f"  PARTY_SKILLS = {_to_lua(party_skills_data, 1)},",
-        f"  VISION_SKILL_CAPS = {_to_lua(data.VISION_SKILL_CAPS, 1)},",
+        f"  SKILL_CAPS = {_to_lua(data.SKILL_CAPS, 1)},",
         f"  MECHABO_STEPS = {_to_lua([list(step) for step in mechabo['steps']], 1)},",
         f"  STARTER_VISIONS = {_to_lua(starter_visions, 1)},",
         f"  CRYSTAL_VISIONS = {_to_lua(crystal_visions, 1)},",
@@ -1148,7 +1147,7 @@ local function active_vision_sources()
       for lvl_idx, row in ipairs(levels) do
         local lvl = lvl_idx - 1
         for _, skill_id in ipairs(row) do
-          for _, cap in ipairs(LOGIC_DATA.VISION_SKILL_CAPS[skill_id] or {{}}) do
+          for _, cap in ipairs(LOGIC_DATA.SKILL_CAPS[skill_id] or {{}}) do
             built[cap] = built[cap] or {{}}
             local prev = built[cap][ap_id]
             if prev == nil or lvl < prev then
@@ -1193,13 +1192,7 @@ local function has_capability(cap, level)
       local effective_caps = s.caps
       if s.key ~= "" and deal[s.key] ~= nil then
         effective_skill = deal[s.key]
-        -- Look up dealt skill's capabilities from PARTY_SKILLS.
-        for _, src in ipairs(LOGIC_DATA.PARTY_SKILLS) do
-          if src.skill == effective_skill then
-            effective_caps = src.caps
-            break
-          end
-        end
+        effective_caps = LOGIC_DATA.SKILL_CAPS[effective_skill]
       end
       if s.level <= level then
         for _, c in ipairs(effective_caps or {{}}) do

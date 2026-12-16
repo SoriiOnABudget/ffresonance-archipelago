@@ -13,9 +13,10 @@ from test.general import gen_steps
 from ..data import ADAMANTITE_ITEM, AIRSHIP_ITEM, AWAKENINGS, FORGE, BOSSES, CHESTS, FILLER_VALUE, FRAGMENTS, GIFTS, CHOCOBO_ITEM, MAGICITE_ITEMS, MASTERY_RANKS, NO_ROUTE, POOL_ADDITIONS, RADAR, RADAR_ITEM, RADAR_PARTS, RADAR_PART_CHESTS, CONTINENT_UNLOCKS, CRYSTALS, FRAGMENT_ITEM, ITEMS, NO_BOX, PARTY_SKILLS, SIDE_QUESTS, TABLET_SHINIES, PROGRESSION, SHINIES, SHUFFLE_ID_LIMIT, UNIT_ITEM_BASE, SHIPS, ARENA_BATTLES, SHOPS, SUMMONS
 from .. import boss_logic, locations
 from ..boss_logic import BOSS_NEEDS, BOSS_TIER, ELEMENTS, MECHAMOG_SCAN, awakening, has_capability
-from ..data import CAPABILITIES, RANK_SKILLS, VISION_ROWS, VISION_SKILL_CAPS
+from ..data import CAPABILITIES, RANK_SKILLS, SIGNATURE_SKILLS, SKILL_CAPS, VISION_ROWS, VISION_SKILL_NAMES
 from ..items import CLASSIFICATIONS, FILLER_CATEGORIES, FRAGMENT_NAME, HEALING_VISIONS, additions, item_name_groups
-from ..locations import GOAL_EVENT, LOCATION_KEY_TO_ID, SEPHIROTH, VICTORY, chosen_bosses
+from ..locations import (GOAL_EVENT, LOCATION_KEY_TO_ID, PINNED_VISION_SKILLS, SEPHIROTH, VICTORY, chosen_bosses,
+                         chosen_skills, seed_visions, skills_kept)
 from ..options import ExcludedRegions, ExtraMagicite, FinalBossFragments, Goal, StartingContinent, TabletShardsRequired
 from . import FFResonanceTestBase
 
@@ -2415,13 +2416,13 @@ class TestVisionAwakeningChaos(FFResonanceTestBase, real_defaults=True):
     def test_an_awakening_item_is_progression_by_its_dealt_skills(self) -> None:
         for ap_id in PROGRESSION["vision"]:
             vision = ap_id // 1000
-            counted = any(VISION_SKILL_CAPS.get(skill) for row in self.dealt()[vision][1:] for skill in row)
+            counted = any(SKILL_CAPS.get(skill) for row in self.dealt()[vision][1:] for skill in row)
             item = self.world.create_item(f"Progressive {ITEMS[ap_id]['name']} Awakening")
             self.assertEqual(item.advancement, counted, ITEMS[ap_id]["name"])
 
     def test_early_healers_follow_the_deal(self) -> None:
         healers = {ap_id for ap_id in PROGRESSION["vision"]
-                   if any({"heal", "cleanse"} & set(VISION_SKILL_CAPS.get(skill, ())) for skill in self.dealt()[ap_id // 1000][0])}
+                   if any({"heal", "cleanse"} & set(SKILL_CAPS.get(skill, ())) for skill in self.dealt()[ap_id // 1000][0])}
         self.assertEqual(set(boss_logic.healing_visions(self.world)), healers)
 
     def test_the_tracker_rebuilds_the_deal_from_slot_data(self) -> None:
@@ -2432,6 +2433,11 @@ class TestVisionAwakeningChaos(FFResonanceTestBase, real_defaults=True):
 
 
 class TestVisionSources(unittest.TestCase):
+    def test_a_passives_id_tells_it_from_an_active(self) -> None:
+        for levels in VISION_ROWS.values():
+            for kind, skill in (slot for row in levels for slot in row):
+                self.assertEqual(locations.is_active(skill), kind == 1, skill)
+
     def test_the_games_rows_give_the_games_capabilities(self) -> None:
         rows = {vision: [[skill for _, skill in row] for row in levels] for vision, levels in VISION_ROWS.items()}
         self.assertEqual(boss_logic.vision_sources(rows),
@@ -2542,6 +2548,109 @@ class TestMasteryRanksChaosUnshuffledVisions(TestMasteryRanksChaos, real_default
 
     def test_bartz_keeps_dual_spellblade(self) -> None:
         self.assertEqual(self.world.rank_deal.get(BARTZ, {7: DUAL_SPELLBLADE})[7], DUAL_SPELLBLADE)
+
+
+PASSIVES = {skill for skill in VISION_SKILL_NAMES if skill < 10_000}
+
+
+class TestMixedSkillChaos(RankTestBase, real_defaults=True):
+    """Round 212 (idea 28, the user): party skills, awakening skills and rank skills from one pool."""
+    options = {"mixed_skill_chaos": True, "shuffle_party_skills": "vanilla", "shuffle_vision_awakening": "off",
+               "shuffle_mastery_ranks": "vanilla", "shuffle_visions": True, "shuffle_party_members": True}
+    ranks_mixed = True
+
+    def seed_rows(self) -> dict[int, list[list[int]]]:
+        visions = {ap_id // 1000 for ap_id in seed_visions(self.world)}
+        return {vision: rows for vision, rows in self.world.vision_deal.items() if vision in visions}
+
+    def own_ranks(self, vision: int) -> dict[int, int]:
+        """The Vision's rank skills in the seed: the game's, with the dealt ones in their place."""
+        return RANK_SKILLS[vision] | self.world.rank_deal.get(vision, {})
+
+    def test_one_option_sets_the_shuffles_to_chaos(self) -> None:
+        slot = json.loads(json.dumps(self.world.fill_slot_data()))
+        self.assertEqual((slot["shuffle_party_skills"], slot["shuffle_vision_awakening"], slot["shuffle_mastery_ranks"]),
+                         (2, 2, 2 if self.ranks_mixed else 0))
+        self.assertEqual(bool(self.ranks()), self.ranks_mixed, "the ranks are locations only when the player shuffles them")
+        self.assertEqual(bool(self.world.rank_deal), self.ranks_mixed)
+
+    def test_every_skill_is_dealt_as_often_as_the_game_has_it(self) -> None:
+        rows, ranks = self.seed_rows(), self.world.rank_deal
+        game = ([loc["skill"]["skill"] for loc in chosen_skills(self.world)]
+                + [skill for vision in rows for row in VISION_ROWS[vision] for _, skill in row]
+                + [RANK_SKILLS[vision][rank] for vision, dealt in ranks.items() for rank in dealt])
+        dealt = (list(self.world.skill_deal.values()) + [skill for levels in rows.values() for row in levels for skill in row]
+                 + [skill for of_vision in ranks.values() for skill in of_vision.values()])
+        self.assertEqual(sorted(dealt), sorted(game))
+
+    def test_members_learn_vision_skills_and_passives(self) -> None:
+        party = {s["skill"] for s in PARTY_SKILLS}
+        dealt = set(self.world.skill_deal.values())
+        self.assertTrue(dealt - party)
+        self.assertTrue(dealt & PASSIVES)
+        names = {loc.item.name if loc.item else None for loc in self.multiworld.get_locations(self.player)}
+        pool = {item.name for item in self.multiworld.itempool} | names
+        for key, skill in self.world.skill_deal.items():
+            self.assertIn(ITEMS[self.world.dealt_skills[key]["item"]]["name"], pool, skill)
+
+    def test_visions_hold_party_skills(self) -> None:
+        own = {skill for levels in VISION_ROWS.values() for row in levels for _, skill in row}
+        self.assertTrue({skill for levels in self.seed_rows().values() for row in levels for skill in row} - own)
+
+    def test_no_one_has_a_skill_twice(self) -> None:
+        for vision, levels in self.seed_rows().items():
+            held = [skill for row in levels for skill in row] + list(self.own_ranks(vision).values())
+            self.assertEqual(len(held), len(set(held)), vision)
+        for unit in boss_logic.PARTY_MEMBERS:
+            held = [skill for key, skill in self.world.skill_deal.items() if key.startswith(f"skill:{unit}:")]
+            held += skills_kept(self.world, unit)
+            self.assertEqual(len(held), len(set(held)), unit)
+
+    def test_a_signature_move_stays_on_an_awakening(self) -> None:
+        signature = set(SIGNATURE_SKILLS)
+        self.assertFalse(signature & set(self.world.skill_deal.values()))
+        self.assertFalse(signature & {skill for dealt in self.world.rank_deal.values() for skill in dealt.values()})
+
+    def test_every_vision_starts_with_an_active(self) -> None:
+        for vision, levels in self.seed_rows().items():
+            self.assertTrue(set(levels[0]) - PASSIVES, vision)
+
+    def test_the_pinned_passives_stay(self) -> None:
+        for vision, levels in self.seed_rows().items():
+            held = {skill for row in levels for skill in row} | set(self.own_ranks(vision).values())
+            self.assertLessEqual(PINNED_VISION_SKILLS.get(vision, set()), held, vision)
+
+    def test_the_logic_can_find_whatever_the_skills_do(self) -> None:
+        self.assertEqual({cap for cap, sources in self.world.vision_sources.items() if sources},
+                         {cap for skills in SKILL_CAPS.values() for cap in skills})
+
+    def test_the_tracker_rebuilds_the_deal_from_slot_data(self) -> None:
+        rebuilt = TestTrackerRebuild.rebuilt(self).worlds[1]
+        for deal in ("skill_deal", "vision_deal", "rank_deal", "vision_sources", "skills_by_capability"):
+            self.assertEqual(getattr(rebuilt, deal), getattr(self.world, deal), deal)
+
+
+class TestMixedSkillChaosWithoutRanks(TestMixedSkillChaos, real_defaults=True):
+    """With the ranks not shuffled they keep the game's skills. Few members and Visions join this seed."""
+    options = {"mixed_skill_chaos": True, "shuffle_visions": False, "include_side_quests": False,
+               "shuffle_party_members": False, "starting_roster": 3, "party_skill_items": "progressive"}
+    ranks_mixed = False
+
+    def test_members_learn_vision_skills_and_passives(self) -> None:
+        members = {int(key.split(":")[1]) for key in self.world.skill_deal}
+        self.assertEqual(members, set(self.world.starting_party))
+        self.assertTrue(PASSIVES.intersection(self.world.skill_deal.values()))
+
+    def test_a_vision_the_seed_cannot_give_keeps_its_own(self) -> None:
+        outside = set(VISION_ROWS) - set(self.seed_rows())
+        self.assertTrue(outside)
+        for vision in outside:
+            self.assertEqual(self.world.vision_deal[vision], [[skill for _, skill in row] for row in VISION_ROWS[vision]])
+
+    def test_the_logic_can_find_whatever_the_skills_do(self) -> None:
+        dealt = [skill for levels in self.seed_rows().values() for row in levels for skill in row]
+        in_members = {cap for skill in self.world.skill_deal.values() for cap in SKILL_CAPS.get(skill, ())}
+        self.assertLessEqual(in_members, {cap for skill in dealt for cap in SKILL_CAPS.get(skill, ())})
 
 
 class TestMasteryRanksOffByDefault(RankTestBase):

@@ -233,8 +233,9 @@ def skill_capabilities(row, effects, is_active):
 
 
 def capabilities():
-    """Every party member's skills by level, every Vision's by awakening, and every piece of gear's
-    passives, with what each does in a boss fight. Gear rows list the party members who can wear it."""
+    """Every party member's skills by level, every Vision's by awakening and by Mastery Rank, and every
+    piece of gear's passives, with what each does in a boss fight. Gear rows list the party members who
+    can wear it."""
     active = {r["ID"]: r for r in table_rows("Skill/DT_SkillData").values()}
     passive = {r["ID"]: r for r in table_rows("Skill/DT_PassiveSkillData").values()}
     effects = {r["ID"]: r for r in table_rows("Skill/DT_SkillEffectData").values()}
@@ -266,6 +267,10 @@ def capabilities():
         for d in r["detailData"]:
             if enum(d["parameterType"]) in ("ActiveSkill", "PassiveSkill"):
                 add("vision", r["ID"], r["Level"], d["params"][0])
+    for r in table_rows("Item/Vision/DT_VisionSynchroMasteryData").values():
+        for d in r["detailData"]:
+            if enum(d["parameterType"]) in ("ActiveSkill", "PassiveSkill"):
+                add("mastery", r["ID"], r["Level"], d["params"][0])
     for r in table_rows("Item/DT_EquipmentItemData").values():
         kind, detail, sex = enum(r["EquipmentType"]), enum(r["equipmentDetailType"]), enum(r["equipmentLimitSex"])
         who = [unit for unit, p in playable.items()
@@ -311,7 +316,9 @@ def party_skills():
 def vision_awakening():
     """Every Vision's skills by awakening level (DT_VisionAwakeningMasteryData, idea 28). Level 0 is
     the unawakened kit; levels 1 to 3 each cost one Magicite item. `slot` is the skill's place in
-    its row's detailData (1-based, as Lua reads it), which the mod writes in place."""
+    its row's detailData (1-based, as Lua reads it), which the mod writes in place. `command` is the
+    battle command the skill belongs to, -1 for a Vision's signature move: only the Vision's own command
+    lists those (round 212), so a member who learned one could not use it."""
     active = {r["ID"]: r for r in table_rows("Skill/DT_SkillData").values()}
     passive = {r["ID"]: r for r in table_rows("Skill/DT_PassiveSkillData").values()}
     names = {r["ID"]: text(r.get("Name")) for r in table_rows("Item/Vision/DT_VisionItemData").values()}
@@ -323,10 +330,12 @@ def vision_awakening():
                 continue
             skill_id = d["params"][0]
             skill = (active if kind == "ActiveSkill" else passive).get(skill_id, {})
+            command = skill["belongCommandList"][0] if kind == "ActiveSkill" else ""
             rows.append([r["ID"], names.get(r["ID"], ""), r["Level"], r["masteryPoint"], slot,
-                         "active" if kind == "ActiveSkill" else "passive", skill_id, text(skill.get("Name"))])
+                         "active" if kind == "ActiveSkill" else "passive", skill_id, text(skill.get("Name")), command])
     rows.sort(key=lambda r: (r[0], r[2], r[4]))
-    write_tsv("vision_awakening.tsv", ["vision", "vision_name", "level", "mastery", "slot", "kind", "skill", "name"], rows)
+    write_tsv("vision_awakening.tsv",
+              ["vision", "vision_name", "level", "mastery", "slot", "kind", "skill", "name", "command"], rows)
 
 
 def vision_mastery():

@@ -8,9 +8,10 @@ from Options import OptionError
 from .data import (ADAMANTITE_ITEM, AIRSHIP_AREA, AIRSHIP_ITEM, AWAKENINGS, BOSSES, CHESTS, CONTINENT_UNLOCKS, FORGE, FRAGMENTS,
                    GAIA_HAMMER_ITEM, GIFTS, PARTY_SKILLS, RADAR, RADAR_ITEM, SHIPS, ARENA_BATTLES, SHOPS, SUMMONS,
                    RADAR_PART_CHESTS, CRYSTALS, FINAL_AREA, ITEMS, MAGICITE_ITEMS, MASTERY_RANKS, OPEN_AREA,
-                   PROGRESSION, RANK_SKILLS, SHINIES, SIDE_QUESTS, TABLET_SHINIES, UNIT_ITEM_BASE, VISION_ROWS)
+                   PROGRESSION, RANK_SKILLS, SHINIES, SIDE_QUESTS, SIGNATURE_SKILLS, SKILL_CAPS, TABLET_SHINIES,
+                   UNIT_ITEM_BASE, VISION_ROWS, VISION_SKILL_NAMES)
 from .boss_logic import (PARTY_MEMBERS, TIER_NEEDS, awakening_item, awakening_shuffled, boss_rule, has_airship,
-                         party_in_hand, reaches_continents, skill_item, skill_shuffled, skills_by_capability,
+                         party_in_hand, ranks_shuffled, reaches_continents, skill_item, skill_shuffled, skills_by_capability,
                          skills_shuffled, vision_sources)
 
 # Each Arena rank's location, by the fight it is keyed to: its rank.
@@ -144,7 +145,7 @@ def awakening_rule(world: FFResonanceWorld, vision: int, level: int):
 def chosen_ranks(world: FFResonanceWorld) -> list[dict]:
     """Idea 28 (round 206): with Mastery Ranks shuffled, the ranks up to the cutoff of each Vision the
     seed gives: one location each, or one for each member who can join."""
-    if not world.options.shuffle_mastery_ranks:
+    if not ranks_shuffled(world):
         return []
     members = [None]
     if world.options.mastery_rank_checks.value == world.options.mastery_rank_checks.option_each_character:
@@ -165,14 +166,28 @@ def rank_rule(world: FFResonanceWorld, rank: dict):
 
 # Round 191 (idea 28, chaos): Witching Hour turns Archwitch Fina into another form, so it stays hers.
 PINNED_SKILLS = {408090}
-# Any member's entry for a dealable skill (its name and what comes with it), and its capabilities.
-SKILL_BY_ID: dict[int, dict] = {}
-SKILL_CAPS: dict[int, set[str]] = {}
-for _s in PARTY_SKILLS:
-    if "key" in _s:
-        SKILL_BY_ID.setdefault(_s["skill"], _s)
-        SKILL_CAPS.setdefault(_s["skill"], set()).update(_s["caps"])
+# A dealable skill's name and what comes with it: any member's entry, or a Vision's skill (mixed chaos).
+SKILL_BY_ID: dict[int, dict] = ({skill: {"name": name, "also": []} for skill, name in VISION_SKILL_NAMES.items()}
+                                | {s["skill"]: s for s in PARTY_SKILLS if "key" in s})
 DEAL_TRIES = 1000
+
+
+def swap_until_settled(world: FFResonanceWorld, skills: list[int], misplaced) -> bool:
+    """Swaps each skill in the wrong place with one at random until none is. `misplaced` returns the
+    places in `skills` to change. False when it gives up."""
+    for _ in range(DEAL_TRIES):
+        places = misplaced()
+        if not places:
+            return True
+        for i in places:
+            j = world.random.randrange(len(skills))
+            skills[i], skills[j] = skills[j], skills[i]
+    return not misplaced()
+
+
+def skills_kept(world: FFResonanceWorld, unit: int) -> set[int]:
+    """The skills a member learns whatever the deal: Limit Bursts, and those past the cutoff."""
+    return {s["skill"] for s in PARTY_SKILLS if s["unit"] == unit and not skill_shuffled(world, s)}
 
 
 def deal_skills(world: FFResonanceWorld) -> dict[str, int]:
@@ -182,8 +197,7 @@ def deal_skills(world: FFResonanceWorld) -> dict[str, int]:
     chosen = [loc["skill"] for loc in chosen_skills(world)]
     deal = {s["key"]: s["skill"] for s in chosen if s["skill"] in PINNED_SKILLS}
     slots = [s for s in chosen if s["skill"] not in PINNED_SKILLS]
-    kept = {unit: {s["skill"] for s in PARTY_SKILLS if s["unit"] == unit and not skill_shuffled(world, s)}
-            for unit in PARTY_MEMBERS}
+    kept = {unit: skills_kept(world, unit) for unit in PARTY_MEMBERS}
     skills = [s["skill"] for s in slots]
     world.random.shuffle(skills)
 
@@ -192,14 +206,7 @@ def deal_skills(world: FFResonanceWorld) -> dict[str, int]:
         return skills[i] in kept[unit] or any(
             j != i and slots[j]["unit"] == unit and skills[j] == skills[i] for j in range(len(slots)))
 
-    for _ in range(DEAL_TRIES):
-        bad = [i for i in range(len(slots)) if clashes(i)]
-        if not bad:
-            break
-        for i in bad:
-            j = world.random.randrange(len(slots))
-            skills[i], skills[j] = skills[j], skills[i]
-    if any(clashes(i) for i in range(len(slots))):
+    if not swap_until_settled(world, skills, lambda: [i for i in range(len(slots)) if clashes(i)]):
         raise OptionError(f"{world.player_name}: the party skills could not be dealt with no member "
                           f"getting one twice. Try shuffle_party_skills: vanilla.")
     deal.update({s["key"]: skill for s, skill in zip(slots, skills)})
@@ -218,7 +225,7 @@ def apply_skill_deal(world: FFResonanceWorld, deal: dict[str, int]) -> None:
             continue
         src = SKILL_BY_ID[skill]
         world.party_skills.append({**s, "skill": skill, "name": src["name"], "also": src["also"],
-                                   "caps": sorted(SKILL_CAPS[skill]), "item": s["item"] - s["skill"] + skill})
+                                   "caps": SKILL_CAPS.get(skill, []), "item": s["item"] - s["skill"] + skill})
     world.dealt_skills = {s["key"]: s for s in world.party_skills if s.get("key") in deal}
     world.skills_by_capability = skills_by_capability(world.party_skills)
 
@@ -275,14 +282,7 @@ def deal_vision_skills(world: FFResonanceWorld) -> dict[int, list[list[int]]]:
             return (skills[n] in PINNED_VISION_SKILLS.get(vision, ())
                     or sum(skills[m] == skills[n] for m in by_vision[vision]) > 1)
 
-        for _ in range(DEAL_TRIES):
-            bad = [n for n in range(len(spots)) if clashes(n)]
-            if not bad:
-                break
-            for n in bad:
-                m = world.random.randrange(len(spots))
-                skills[n], skills[m] = skills[m], skills[n]
-        if any(clashes(n) for n in range(len(spots))):
+        if not swap_until_settled(world, skills, lambda: [n for n in range(len(spots)) if clashes(n)]):
             raise OptionError(f"{world.player_name}: the Vision skills could not be dealt with no Vision "
                               f"getting one twice. Try shuffle_vision_awakening: vanilla.")
         for (vision, level, i), skill in zip(spots, skills):
@@ -314,6 +314,70 @@ def deal_rank_skills(world: FFResonanceWorld) -> dict[int, dict[int, int]]:
     for (vision, rank), skill in zip(spots, skills):
         deal[vision][rank] = skill
     return deal
+
+
+def is_active(skill: int) -> bool:
+    """Passives' ids are 1000 to 1504, actives' 210010 and up (data/game)."""
+    return skill >= 10_000
+
+
+def deal_mixed_skills(world: FFResonanceWorld) -> tuple[dict[str, int], dict[int, list[list[int]]], dict[int, dict[int, int]]]:
+    """Round 212 (idea 28, the user): one pool for the three deals above, returned as they return
+    theirs. It holds the members' shuffled skills, the skills of the seed's Visions and, with Mastery
+    Ranks shuffled, their rank skills. A slot takes an active or a passive, whichever it held.
+    - No member or Vision has a skill twice, counting what they keep: the pinned skills, a member's past
+      the cutoff, and a Vision's rank skills the seed does not shuffle.
+    - A signature move stays on an awakening slot, where the Vision's battle command lists it.
+    - Every Vision has an active before any awakening, the mod's stand-in for a level not received.
+    - What the boss logic counts is on an awakening slot at least once, as it does not count the ranks."""
+    party = {loc["skill"]["key"]: loc["skill"]["skill"] for loc in chosen_skills(world)}
+    awakened = {vision: [[skill for _, skill in row] for row in levels] for vision, levels in VISION_ROWS.items()}
+    visions = [ap_id // 1000 for ap_id in seed_visions(world)]
+    cutoff = world.options.mastery_rank_cutoff.value if ranks_shuffled(world) else 0
+    ranks = {vision: {rank: skill for rank, skill in RANK_SKILLS[vision].items() if rank <= cutoff}
+             for vision in visions if cutoff}
+
+    # A spot is who has the skill, and the place in the deals above that holds it.
+    spots = [(int(key.split(":")[1]), party, key) for key, skill in party.items() if skill not in PINNED_SKILLS]
+    awakening_from = len(spots)
+    spots += [(vision, row, i) for vision in visions for row in awakened[vision] for i, skill in enumerate(row)
+              if skill not in PINNED_VISION_SKILLS.get(vision, ())]
+    awakening_to = len(spots)
+    spots += [(vision, dealt, rank) for vision, dealt in ranks.items() for rank, skill in dealt.items()
+              if skill not in PINNED_VISION_SKILLS.get(vision, ())]
+    kept = {unit: skills_kept(world, unit) for unit in PARTY_MEMBERS}
+    for vision in visions:
+        kept[vision] = PINNED_VISION_SKILLS.get(vision, set()) | {
+            skill for rank, skill in RANK_SKILLS[vision].items() if rank > cutoff}
+    unawakened: dict[int, list[int]] = {}
+    for n in range(awakening_from, awakening_to):
+        vision, row, _ = spots[n]
+        if row is awakened[vision][0]:
+            unawakened.setdefault(vision, []).append(n)
+
+    signature = set(SIGNATURE_SKILLS)
+    skills = [place[at] for _, place, at in spots]
+    counted = {cap for skill in skills for cap in SKILL_CAPS.get(skill, ())}
+    world.random.shuffle(skills)
+
+    def misplaced() -> list[int]:
+        has = {who: set(stays) for who, stays in kept.items()}
+        bad = []
+        for n, (who, _, _) in enumerate(spots):
+            on_awakening = awakening_from <= n < awakening_to
+            if skills[n] in has[who] or skills[n] in signature and not on_awakening:
+                bad.append(n)
+            has[who].add(skills[n])
+        bad += [places[0] for places in unawakened.values() if not any(is_active(skills[n]) for n in places)]
+        missing = counted.difference(*(SKILL_CAPS.get(skill, ()) for skill in skills[awakening_from:awakening_to]))
+        return bad + [next(n for n, skill in enumerate(skills) if cap in SKILL_CAPS.get(skill, ())) for cap in sorted(missing)]
+
+    if not swap_until_settled(world, skills, misplaced):
+        raise OptionError(f"{world.player_name}: the mixed skills could not be dealt with no one getting one "
+                          f"twice. Try mixed_skill_chaos: false.")
+    for (_, place, at), skill in zip(spots, skills):
+        place[at] = skill
+    return party, awakened, ranks
 
 
 def skill_level_rule(world: FFResonanceWorld, unit: int, level: int):

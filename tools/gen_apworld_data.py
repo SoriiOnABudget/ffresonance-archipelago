@@ -811,18 +811,40 @@ def read_rank_skills() -> dict[int, dict[int, int]]:
     return dict(ranks)
 
 
-def read_vision_rows() -> tuple[dict[int, list[list[list[int]]]], dict[int, list[str]]]:
+def read_vision_rows() -> dict[int, list[list[list[int]]]]:
     """Idea 28 (round 201, chaos): each Vision's four awakening rows as their filled slots in order,
-    [kind, skill] (kind 1 active, 2 passive), and what each Vision skill does in a boss fight."""
+    [kind, skill] (kind 1 active, 2 passive)."""
     rows: dict[int, list[list[list[int]]]] = {}
     for r in read_tsv("game/vision_awakening.tsv"):
         levels = rows.setdefault(int(r["vision"]), [[], [], [], []])
         levels[int(r["level"])].append([1 if r["kind"] == "active" else 2, int(r["skill"])])
+    return rows
+
+
+def read_vision_skills() -> tuple[dict[int, str], list[int]]:
+    """Idea 28 (round 212, mixed chaos): the name of every skill the Visions teach, by awakening or by
+    Mastery Rank, and their signature moves, which only a Vision's own battle command lists. Power
+    Stagger is an active and a passive, so the passive's name says so."""
+    names: dict[int, str] = {}
+    awakening, ranks = read_tsv("game/vision_awakening.tsv"), read_tsv("game/vision_mastery.tsv")
+    for r in sorted(awakening + ranks, key=lambda r: r["kind"]):
+        skill, name = int(r["skill"]), ascii_name(r["name"])
+        if any(name == other and skill != known for known, other in names.items()):
+            name += " (Passive)"
+        names.setdefault(skill, name)
+    return names, sorted({int(r["skill"]) for r in awakening if r["command"] == "-1"})
+
+
+def read_skill_caps(party_skills: list[dict]) -> dict[int, list[str]]:
+    """What each skill does in a boss fight, on a member or on a Vision (data/game/capabilities.tsv)."""
     caps: dict[int, set[str]] = collections.defaultdict(set)
     for r in read_tsv("game/capabilities.tsv"):
-        if r["source"] == "vision":
+        if r["source"] in ("vision", "mastery"):
             caps[int(r["skill"])].add(r["capability"])
-    return rows, {skill: sorted(c) for skill, c in caps.items()}
+    for s in party_skills:
+        if "key" in s and s["caps"]:
+            caps[s["skill"]].update(s["caps"])
+    return {skill: sorted(c) for skill, c in sorted(caps.items())}
 
 
 def write_skills_lua(skills: list[dict]) -> None:
@@ -998,19 +1020,17 @@ def main() -> None:
                             "game_id": s["unit"] * 1_000_000 + s["skill"], "count": 1,
                             "category": "skill" if s["caps"] else "minor_skill"}
     # Round 191 (idea 28, chaos): any member can be dealt any level or story skill, so each has an
-    # item for each. A skill's capabilities are the same on any member.
-    skill_caps: dict[int, set[str]] = collections.defaultdict(set)
-    dealable = {}
-    for s in party_skills:
-        if "key" in s:
-            skill_caps[s["skill"]].update(s["caps"])
-            dealable.setdefault(s["skill"], s)
+    # item for each. Round 212 (mixed chaos): any Vision's skill too, but its signature moves.
+    skill_caps = read_skill_caps(party_skills)
+    vision_skill_names, signature_skills = read_vision_skills()
+    dealable = {s["skill"]: s["name"] for s in party_skills if "key" in s}
+    dealable.update({skill: name for skill, name in vision_skill_names.items() if skill not in signature_skills})
     for unit in PARTY_MEMBER_IDS:
-        for skill, s in dealable.items():
+        for skill, name in dealable.items():
             ap_id = SKILL_ITEM_BASE + unit * 1_000_000 + skill
-            items.setdefault(ap_id, {"name": f"{units[unit]['name']}: {s['name']}", "kind": "skill",
+            items.setdefault(ap_id, {"name": f"{units[unit]['name']}: {name}", "kind": "skill",
                                      "game_id": unit * 1_000_000 + skill, "count": 1,
-                                     "category": "skill" if skill_caps[skill] else "minor_skill"})
+                                     "category": "skill" if skill in skill_caps else "minor_skill"})
     for unit in PARTY_MEMBER_IDS:
         items[PROGRESSIVE_SKILL_BASE + unit] = {"name": f"Progressive {units[unit]['name']} Skill", "kind": "progskill",
                                                 "game_id": unit, "count": 1, "category": "skill"}
@@ -1163,7 +1183,7 @@ def main() -> None:
         elif r["source"] == "vision":
             ap_id = owner * 1000 + 1
             cap["vision"][ap_id] = min(level, cap["vision"].get(ap_id, level))
-        elif owner in shop_areas:
+        elif r["source"] == "gear" and owner in shop_areas:
             cap["gear"][owner] = {"who": [int(u) for u in r["who"].split(",")], "shops": sorted(shop_areas[owner])}
     items[FRAGMENT_ITEM] = {"name": FRAGMENT_NAME, "kind": "token", "game_id": 0, "count": 1, "category": "fragment"}
     items[CHOCOBO_ITEM] = {"name": "Chocobo", "kind": "item", "game_id": CHOCOBO_GAME_ID, "count": 1, "category": "vehicle"}
@@ -1442,7 +1462,7 @@ def main() -> None:
                       + fragments + gifts + radar + side_quests + ships + arena_battles + shop_slots]
     location_names += [s["location"] for s in party_skills if "location" in s]
     awakenings = read_awakenings(items, progression["vision"])
-    vision_rows, vision_skill_caps = read_vision_rows()
+    vision_rows = read_vision_rows()
     mastery_ranks = read_mastery_ranks(items, progression["vision"], units, sorted(LEVEL_TABLES))
     location_names += [a["name"] for a in awakenings + mastery_ranks]
     assert len(location_names) == len(set(location_names)), "duplicate location names"
@@ -1527,8 +1547,13 @@ def main() -> None:
         f.write("# Each Vision's awakening rows, levels 0 to 3, as their filled slots in order: [kind, skill],\n"
                 "# kind 1 active, 2 passive (data/game/vision_awakening.tsv); chaos deals these (round 201)\n")
         f.write("VISION_ROWS = " + pprint.pformat(vision_rows, width=110, sort_dicts=True) + "\n\n")
-        f.write("# What each Vision skill does in a boss fight (data/game/capabilities.tsv)\n")
-        f.write("VISION_SKILL_CAPS = " + pprint.pformat(vision_skill_caps, width=110, sort_dicts=True) + "\n\n")
+        f.write("# What each skill does in a boss fight, on a member or a Vision (data/game/capabilities.tsv)\n")
+        f.write("SKILL_CAPS = " + pprint.pformat(skill_caps, width=110, sort_dicts=True) + "\n\n")
+        f.write("# Every skill the Visions teach, by awakening or Mastery Rank (round 212)\n")
+        f.write("VISION_SKILL_NAMES = " + pprint.pformat(vision_skill_names, width=110, sort_dicts=True) + "\n\n")
+        f.write("# The Visions' signature moves: only a Vision's own battle command lists them, so mixed chaos\n"
+                "# deals them to awakening slots only (round 212)\n")
+        f.write("SIGNATURE_SKILLS = " + pprint.pformat(signature_skills, width=110, compact=True) + "\n\n")
         f.write("# Chests and shinies that keep vanilla key items or valuables: not locations\n")
         f.write("KEPT_VANILLA = " + pprint.pformat(sorted(e["key"] for e in kept_chests + kept_shinies), width=110) + "\n\n")
         f.write("# Chest table rows with no box placed on any map: not locations\n")

@@ -228,6 +228,13 @@ L.execute("""
 info.deal = { [CAMILLE] = { [1] = { kind = 2, skill = EN_GARDE }, [5] = { kind = 1, skill = CHAKRA } } }
 Draw(list)""")
 assert [x.split(" | ")[0] for x in look(L)[1:4:2]] == [f"{LOCK} En Garde (passive)", f"{LOCK} Chakra"]
+# Round 212 (mixed chaos): no Vision has Cure at any rank, so its name is read from the deal
+L.execute("""
+names[210010] = "Cure"
+info.deal[CAMILLE][5] = { kind = 1, skill = 210010 }
+M.Prepare()
+Draw(list)""")
+assert look(L)[3].split(" | ")[0] == f"{LOCK} Cure"
 print("chaos ok")
 
 # ---- a battle result's list names its member in the result's data

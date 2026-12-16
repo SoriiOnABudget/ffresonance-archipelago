@@ -479,6 +479,20 @@ Final Fantasy Resonance:
     random-high: 0 # random value weighted towards higher values
     random-range-1-9: 0 # random value between 1 and 9
 
+  ################
+  # Mixed Skills #
+  ################
+  mixed_skill_chaos:
+    # Deals the characters' skills and the Visions' skills out from one pool, so Rain might learn a
+    # Vision's Blade Dance, and Cloud might come with Fina's Arcane Guard. It sets shuffle_party_skills
+    # and shuffle_vision_awakening to chaos, whatever you chose for them. With shuffle_mastery_ranks on,
+    # the rank skills join the pool too.
+    # A character can learn passives this way. Those are always on and cost no AP. Signature moves, such as
+    # Cloud's Braver, always go to a Vision, since a character has no way to use them. Whatever chaos never
+    # moves, such as Limit Bursts and Amelia's Dual Guns, doesn't move here either.
+    'false': 50
+    'true': 0
+
   ##############
   # Death Link #
   ##############

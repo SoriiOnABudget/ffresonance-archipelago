@@ -245,7 +245,7 @@ class TestGenPoptracker(unittest.TestCase):
             if slot_overrides:
                 slot.update(slot_overrides)
             lua_slot = L.table_from({
-                k: (L.table_from(v) if isinstance(v, list) else v)
+                k: (L.table_from(v) if isinstance(v, (list, dict)) else v)
                 for k, v in slot.items()
             })
             L.globals().onClear(lua_slot)
@@ -290,6 +290,20 @@ class TestGenPoptracker(unittest.TestCase):
         self.assertFalse(fn.can_beat_boss("9013"))    # Siren (Tier A, needs heal or lightning)
         give(13024001)                                # Tronn (unawakened Thunder -> lightning_magic)
         self.assertTrue(fn.can_beat_boss("9013"))
+
+        # Mixed chaos (round 212): Rain's Tackle slot is dealt a healing skill only the Visions have.
+        rain, tackle_slot = 1001, "skill:1001:401080"
+        party = {s["skill"] for s in self.ap_data.PARTY_SKILLS}
+        heal = next(skill for skill, caps in self.ap_data.SKILL_CAPS.items() if "heal" in caps and skill not in party)
+        clear({"shuffle_party_skills": 2, "party_skill_items": 0, "party_skill_deal": {tackle_slot: heal}})
+        item_idx[0] = 0
+        self.assertFalse(fn.can_beat_boss("9013"))
+        give(next(ap_id for ap_id, info in self.ap_data.ITEMS.items()
+                  if info["kind"] == "skill" and info["game_id"] == rain * 1_000_000 + heal))
+        self.assertTrue(fn.can_beat_boss("9013"))
+        clear()
+        item_idx[0] = 0
+        give(13024001)
 
         # Liquid Flame (9088): Tier B (3 party, 3 visions, 2 continents, heal, ice_magic or water_magic).
         self.assertFalse(fn.can_beat_boss("9088"))

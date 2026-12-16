@@ -6315,6 +6315,11 @@ function G.SkillInfo(skill)
     return nil
 end
 
+-- Passives' ids are 1000 to 1504, actives' 210010 and up (data/game).
+function G.IsPassive(skill)
+    return skill < 10000
+end
+
 -- Round 122 (the user): each story skill also goes in its owner's level table, in the row of its
 -- level, so the Level Up screen lists it with the rest and the game gives it at that level. Those
 -- rows have no skills (-1 in every slot). Round 189 (idea 28): a shuffled skill leaves its row (its
@@ -6523,6 +6528,8 @@ end
 -- Round 191 (idea 28, `chaos`): any member can be dealt any shuffled skill, so each member's list is
 -- checked for all of them, but for one the member learns anyway past the cutoff (Meteor is in two
 -- tables).
+-- Round 212 (mixed chaos): a member can hold a Vision's skill too. A passive goes on the member's
+-- passiveSkillIdList, which a battle reads beside the equipped ones (GetMasterPassiveSkillList).
 function G.SyncPartySkills(held, cutoff, chaos)
     local sd = G.SaveData()
     if not sd then return nil end
@@ -6546,6 +6553,9 @@ function G.SyncPartySkills(held, cutoff, chaos)
                     for _, also in ipairs(s.also or {}) do into[also] = false end
                 end
             end
+            for id in pairs(chaos and held[unit] or {}) do
+                if not pool[id] and not kept[id] then want[id] = true end    -- named once learned
+            end
             local member = UNIT_NAMES[unit] or m.levels
             pcall(function()
                 local list = entry.activeSkillIdList
@@ -6568,7 +6578,10 @@ function G.SyncPartySkills(held, cutoff, chaos)
                     for _, id in ipairs(keep) do AppendOnce(list, id) end
                 end
                 for id, name in pairs(want) do
-                    if not present[id] and AppendOnce(list, id) and name then added[#added + 1] = member .. ": " .. name end
+                    local into = G.IsPassive(id) and entry.passiveSkillIdList or list
+                    if not present[id] and AppendOnce(into, id) and name then
+                        added[#added + 1] = member .. ": " .. (name == true and (G.SkillName(id, G.IsPassive(id)) or id) or name)
+                    end
                 end
             end)
         end
@@ -6608,7 +6621,8 @@ function G.SkillLists(unit)
             for i = 1, #list do
                 local id = Int(list[i])
                 local s = G.SkillOf(unit, id) or G.SkillInfo(id)
-                ids[#ids + 1] = s and (id .. " " .. s.name) or tostring(id)
+                local name = s and s.name or id > 0 and G.SkillName(id, G.IsPassive(id))
+                ids[#ids + 1] = name and (id .. " " .. name) or tostring(id)
             end
         end)
         parts[#parts + 1] = field .. " [" .. table.concat(ids, ", ") .. "]"
@@ -6621,7 +6635,7 @@ function G.SkillLists(unit)
     end)
     return table.concat(parts, "; ")
 end
--- Round 189 probe: takes `skill` off a member's activeSkillIdList (`give` false) or puts it on.
+-- Round 189 probe: takes `skill` off a member's skill list (`give` false) or puts it on.
 -- Returns whether the list changed.
 function G.SetUnitSkill(unit, skill, give)
     local sd = G.SaveData()
@@ -6629,7 +6643,7 @@ function G.SetUnitSkill(unit, skill, give)
     if not entry then return false end
     local changed = false
     pcall(function()
-        local list = entry.activeSkillIdList
+        local list = G.IsPassive(skill) and entry.passiveSkillIdList or entry.activeSkillIdList
         if give then
             changed = AppendOnce(list, skill)
             return

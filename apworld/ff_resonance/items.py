@@ -9,7 +9,7 @@ from Options import OptionError
 from . import boss_logic
 from .data import (ADAMANTITE_ITEM, AIRSHIP_ITEM, BOSSES, CAPABILITIES, CHOCOBO_ITEM, CONTINENT_UNLOCKS, ESPER_ITEMS,
                    FILLER_VALUE, FORGE, FRAGMENT_ITEM, GAIA_HAMMER_ITEM, ITEMS, MAGICITE_ITEMS, PARTY_SKILLS, POOL_ADDITIONS,
-                   PROGRESSION, RADAR_ITEM, RADAR_PARTS, UNIT_ITEM_BASE, VISION_SKILL_CAPS)
+                   PROGRESSION, RADAR_ITEM, RADAR_PARTS, SKILL_CAPS, UNIT_ITEM_BASE)
 
 if TYPE_CHECKING:
     from .world import FFResonanceWorld
@@ -95,7 +95,7 @@ def create_item(world: FFResonanceWorld, name: str) -> FFResonanceItem:
         # dealt skill the boss logic counts.
         vision, level = divmod(ITEMS[ap_id]["game_id"], 10)
         rows = world.vision_deal[vision]
-        counted = any(VISION_SKILL_CAPS.get(skill) for row in (rows[1:] if level == 0 else rows[level:level + 1])
+        counted = any(SKILL_CAPS.get(skill) for row in (rows[1:] if level == 0 else rows[level:level + 1])
                       for skill in row)
         return FFResonanceItem(name, ItemClassification.progression if counted else ItemClassification.useful,
                                ap_id, world.player)

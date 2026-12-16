@@ -7,7 +7,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Callable
 
 from .data import (AIRSHIP_AREA, AIRSHIP_ITEM, AWAKEN_ITEM_BASE, BOSSES, CAPABILITIES, CONTINENT_UNLOCKS, ITEMS,
-                   PARTY_SKILLS, PROGRESSION, PROGRESSIVE_SKILL_BASE, SIDE_QUESTS, UNIT_ITEM_BASE, VISION_SKILL_CAPS)
+                   PARTY_SKILLS, PROGRESSION, PROGRESSIVE_SKILL_BASE, SIDE_QUESTS, SKILL_CAPS, UNIT_ITEM_BASE)
 
 if TYPE_CHECKING:
     from BaseClasses import CollectionState
@@ -117,7 +117,7 @@ def vision_sources(rows: dict[int, list[list[int]]]) -> dict[str, dict[int, int]
     for vision, levels in rows.items():
         for level, skills in enumerate(levels):
             for skill in skills:
-                for capability in VISION_SKILL_CAPS.get(skill, ()):
+                for capability in SKILL_CAPS.get(skill, ()):
                     by_vision = sources.setdefault(capability, {})
                     ap_id = vision * 1000 + 1
                     by_vision[ap_id] = min(level, by_vision.get(ap_id, level))
@@ -136,6 +136,10 @@ def awakening_shuffled(world: FFResonanceWorld) -> bool:
 
 def chaos_awakening(world: FFResonanceWorld) -> bool:
     return world.options.shuffle_vision_awakening.value == world.options.shuffle_vision_awakening.option_chaos
+
+
+def ranks_shuffled(world: FFResonanceWorld) -> bool:
+    return world.options.shuffle_mastery_ranks.value != world.options.shuffle_mastery_ranks.option_off
 
 
 def chaos_ranks(world: FFResonanceWorld) -> bool:

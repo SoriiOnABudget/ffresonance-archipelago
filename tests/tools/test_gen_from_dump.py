@@ -300,6 +300,8 @@ def main():
         caps = [(r["source"], r["id"], r["level"], r["capability"], r["who"]) for r in tsv(game / "capabilities.tsv")]
         assert caps == [("party", "1003", "3", "heal", ""), ("vision", "13017", "0", "earth_magic", ""),
                         ("vision", "13017", "1", "resist_lightning", ""),
+                        ("mastery", "13017", "9", "earth_magic", ""),
+                        ("mastery", "13017", "1", "resist_lightning", ""),
                         ("gear", "12034", "0", "resist_lightning", "1003,1004")], caps
 
         skills = [(r["unit"], r["level"], r["skill"], r["name"], r["kind"], r["source"]) for r in tsv(game / "party_skills.tsv")]
@@ -310,10 +312,10 @@ def main():
                           ("1004", "0", "404110", "Mechabo Tackle", "skill", "quest"),
                           ("1004", "30", "404030", "Enterprise Airstrike", "limit_burst", "story")], skills
 
-        awake = [(r["vision"], r["vision_name"], r["level"], r["mastery"], r["slot"], r["kind"], r["skill"], r["name"])
+        awake = [(r["vision"], r["vision_name"], r["level"], r["mastery"], r["slot"], r["kind"], r["skill"], r["name"], r["command"])
                  for r in tsv(game / "vision_awakening.tsv")]
-        assert awake == [("13017", "Amelia", "0", "0", "1", "active", "220210", "Stone"),
-                         ("13017", "Amelia", "1", "1", "2", "passive", "1250", "Resist Lightning")], awake
+        assert awake == [("13017", "Amelia", "0", "0", "1", "active", "220210", "Stone", "1"),
+                         ("13017", "Amelia", "1", "1", "2", "passive", "1250", "Resist Lightning", "")], awake
 
         ranks = [(r["vision_name"], r["rank"], r["mrp"], r["kind"], r["name"]) for r in tsv(game / "vision_mastery.tsv")]
         assert ranks == [("Amelia", "1", "10", "passive", "Resist Lightning"),

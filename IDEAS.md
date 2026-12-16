@@ -232,6 +232,19 @@ More on synchro (2026-12-15, off-line, after round 204). The game calls the leve
 - Slot data `mastery_rank_deal` (the tracker takes it back); the client sends `cfg rankdeal`. `awakening.RankSkill` gives a rank's dealt skill to `GateRanks` and to the Mastery Bonuses list. The abilities menu reads the rows, so it needed no change.
 - A Vision's Master Skill turns on its rank rows, so it should give the dealt skills (round 205 showed that it reads them live). Not tried in a chaos seed.
 
+**Round 212 (mod build 7886577e, apworld build 73906f07): mixed chaos. To be tested.** `mixed_skill_chaos`, one switch, built before v1.1.3 so that all the shuffled skills ship together (the user, 2026-12-16).
+- It sets `shuffle_party_skills` and `shuffle_vision_awakening` to chaos. It sets `shuffle_mastery_ranks` to chaos only when that is on, as the ranks add up to 1,040 checks. So the slot data, the client and the tracker needed nothing new.
+- `locations.deal_mixed_skills` deals one pool over the members' level slots, the awakening slots of the seed's Visions and, with ranks shuffled, their rank slots. Any slot takes an active or a passive. `swap_until_settled` is the swap loop the three older deals had each written out.
+- The rules: nobody has a skill twice, counting what they keep. Pinned skills stay. A signature move stays on an awakening slot. Every Vision has an active before any awakening, as the mod's stand-in for a level not received must be one. Each capability the boss logic counts is on at least one awakening slot, since it does not count the ranks.
+- Off-line findings, from the game's code:
+  - **A member can learn a passive.** A battle builds a member's passives from the equipped ones, then the save's `passiveSkillIdList` (`GetMasterPassiveSkillList`), then the worn Vision's rows. So a learned passive should always be on, at no AP. Not seen in game yet.
+  - **The 52 signature moves must stay on a Vision.** `GetUsableActiveSkillsByCommand` lists a member's active only if the skill's `belongCommandList` has the battle command. A signature move has -1 there (Braver, Rapid Fire, Warp-Strike), and only the Vision's own command lists it.
+  - A skill's ID gives its kind: passives are 1000 to 1504, actives 210010 and up.
+- The data: `SKILL_CAPS` replaces `VISION_SKILL_CAPS` and has the rank skills too, with `VISION_SKILL_NAMES` and `SIGNATURE_SKILLS`. Every member has an item for every dealable skill. Power Stagger is both an active and a passive, so the passive's item is "Power Stagger (Passive)".
+- The mod: `awakening.lua` takes a dealt skill's kind from its ID, `G.SyncPartySkills` adds dealt Vision skills to a member (a passive to `passiveSkillIdList`), and `ffrap_skills give` and `take` work on passives.
+- `tools/gen_poptracker.py` (idea 47) reads `SKILL_CAPS` too, so the pack's logic knows what a Vision skill dealt to a character does.
+- 80 seeds over four sets of options kept every rule, and the 40 that were filled can all be won. About 3 in 10 of the members' skills are passives.
+
 **Round 209 (mod build 4df92025): the awakening checks in the Awakening Level tab (the user's yes). Passed (2026-12-15).**
 - The star row above each level's skills (`WBP_VisionStatus_AwakeningLevel`, 500 by 50) has only its stars, 130 wide on the left. The check's item goes beside them, so the list has no more rows than before.
 - `awakening.Stars` draws it on the fast tick with the stars (`CheckLine`), so no hook is needed. `G.ShrinkToFit` puts the line in a ScaleBox, as the game does for its shop names.
@@ -296,7 +309,7 @@ Step 1 needs none of the Vision answers and can ship alone.
 - `shuffle_vision_awakening`: off (the default), vanilla or chaos.
 - Vanilla: each Vision keeps its level 0 kit (its unawakened skills), and levels 1 to 3 come from the items.
 - Chaos is all chaos (the user): the level 0 kits are dealt too, so a Vision may start with skills from another. `early_healing_vision` must then look at the dealt level 0 heals.
-- The plan, in rounds: the probe (197), vanilla (198, fixed in 199 and 200), chaos (201), the Mastery Ranks (probe in 205, vanilla in 206, their list in 207 and 208, the awakening checks' lines in 209, the abilities menu in 210, chaos in 211), then mixed chaos.
+- The plan, in rounds: the probe (197), vanilla (198, fixed in 199 and 200), chaos (201), the Mastery Ranks (probe in 205, vanilla in 206, their list in 207 and 208, the awakening checks' lines in 209, the abilities menu in 210, chaos in 211), then mixed chaos (212).
 
 **Counts (2026-12-14, `data/game/vision_awakening.tsv`):** 505 skills over the 26 Visions' 104 rows (318 active, 187 passive), 145 of them at level 0. A row has 8 slots and uses at most 7. A Vision has 16 to 22 skills over its four rows. Every shipped row's `masteryPoint` equals its `Level`. Some passives belong to a Vision's weapon (Amelia's Dual Guns), which chaos must look at. A Vision's `finishBlowSkill` (`DT_VisionItemData`) is not in these rows and stays.
 
@@ -307,7 +320,7 @@ Step 1 needs none of the Vision answers and can ship alone.
 - Passed in round 197. `masteryPoint` 0 gives an unawakened Vision a level's skills, and 4 takes them from an awakened one. The moogle still works with rows changed: it takes the Magicite and raises `awakeningPoint`. Another Vision's skill, a member's skill (Tackle) and a passive in an empty slot all worked in battle, followed the Vision between members, and stayed through map changes.
 
 **Mixed chaos (the user, 2026-12-14, after round 197):** a mode that deals party skills and Vision skills from one pool, now that a member's skill works on a Vision.
-- What is known: any active skill works in a Vision slot (round 197), and any member's skill works on another member (round 190). A passive a member has equipped works with its Vision off (`equipSkillList`, round 210). Not known: whether a member can learn a passive without the Vision (`passiveSkillIdList`), so that the abilities menu offers it. Until a probe says so, passives stay among the Visions and only actives mix.
+- What is known: any active skill works in a Vision slot (round 197), and any member's skill works on another member (round 190). A passive a member has equipped works with its Vision off (`equipSkillList`, round 210). Not known: whether a member can learn a passive without the Vision (`passiveSkillIdList`), so that the abilities menu offers it. Round 212 found in the game's code that a battle reads that list, so passives mix too.
 - The pools: 120 party skills (Limit Bursts out) and 318 Vision actives. A deal keeps each slot's count, so the members' levels would mostly get Vision spells. Locations and items do not change: a member's level slot is still "Rain Level 3" with a "Rain: <skill>" item, and a Vision's row is still its awakening item.
 - Rules carried over: Limit Bursts and Witching Hour stay; no member and no Vision gets a skill twice.
 **Round 198 (mod build 37903158, apworld build 0b746d75): vanilla.**

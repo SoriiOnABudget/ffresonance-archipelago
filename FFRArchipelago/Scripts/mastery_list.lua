@@ -135,8 +135,10 @@ end
 function L.Prepare()
     local A = hooks.awakening
     G.LoadObject(L.LOCK)
-    for _, ranks in pairs(A.ranks) do
-        for _, own in pairs(ranks) do
+    local info = hooks.info()
+    for vision, ranks in pairs(A.ranks) do
+        for rank in pairs(ranks) do
+            local own = A.RankSkill(info and info.deal, vision, rank)
             local key = NameKey(own)
             L.names[key] = L.names[key] or G.SkillName(own.skill, own.kind == A.KIND_OF.passive)
         end

@@ -72,9 +72,9 @@ Requirements and notes:
 | `gimmicks.tsv` | Blockers, no-entry zones, doors, event triggers, save points, and airship landing points |
 | `lifts.tsv` | Lifts: whether the save keeps their stop, the first-visit stop, the stops' heights, and the arrival rules (`point:stop`). Written by `tools/lift_audit.py` from full level dumps |
 | `shops.tsv` | Shop stock, one row per item |
-| `vision_awakening.tsv` | Each Vision's skills by awakening level, with their slots |
+| `vision_awakening.tsv` | Each Vision's skills by awakening level, with their slots and battle command (-1 for a signature move) |
 | `vision_mastery.tsv` | Each Vision's Mastery Rank skills, with the MRP each rank needs |
-| `capabilities.tsv` | What each party member's skills (by level), Vision's (by awakening) and gear's passives do in a boss fight, for `boss_logic.py` |
+| `capabilities.tsv` | What each party member's skills (by level), Vision's (by awakening and Mastery Rank) and gear's passives do in a boss fight, for `boss_logic.py` |
 
 At runtime, the client writes `ap_in.txt` and `ap_alive.txt`, and the mod writes working files in its own folder: `ap_out.txt`, `ap_state.txt`, `ap_status.txt`, `settings.txt`, `ffrap_dump.txt`, `chests.tsv`, `seen.tsv`, and (when `ffrap_gate mark` is used) `crossings.txt`. `tools/fake_ap.py` writes `ap_in.txt` for standalone mod testing.
 

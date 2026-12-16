@@ -473,6 +473,19 @@ class MasteryRankCutoff(Range):
     default = 7
 
 
+class MixedSkillChaos(Toggle):
+    """
+    Deals the characters' skills and the Visions' skills out from one pool, so Rain might learn a
+    Vision's Blade Dance, and Cloud might come with Fina's Arcane Guard. It sets shuffle_party_skills
+    and shuffle_vision_awakening to chaos, whatever you chose for them. With shuffle_mastery_ranks on,
+    the rank skills join the pool too.
+    A character can learn passives this way. Those are always on and cost no AP. Signature moves, such as
+    Cloud's Braver, always go to a Vision, since a character has no way to use them. Whatever chaos never
+    moves, such as Limit Bursts and Amelia's Dual Guns, doesn't move here either.
+    """
+    display_name = "Mixed Skill Chaos"
+
+
 class FFRDeathLink(DeathLink):
     """
     When your whole party falls in a battle, every other player with death_link on dies too. When
@@ -581,6 +594,7 @@ class FFResonanceOptions(PerGameCommonOptions):
     shuffle_mastery_ranks: ShuffleMasteryRanks
     mastery_rank_checks: MasteryRankChecks
     mastery_rank_cutoff: MasteryRankCutoff
+    mixed_skill_chaos: MixedSkillChaos
     death_link: FFRDeathLink
     death_link_mode: DeathLinkMode
     death_link_hp_loss: DeathLinkHpLoss
@@ -600,6 +614,7 @@ option_groups = [
     OptionGroup("Party Skills", [ShufflePartySkills, PartySkillLevelCutoff, PartySkillItems]),
     OptionGroup("Vision Awakening", [ShuffleVisionAwakening, VisionAwakeningItems]),
     OptionGroup("Mastery Ranks", [ShuffleMasteryRanks, MasteryRankChecks, MasteryRankCutoff]),
+    OptionGroup("Mixed Skills", [MixedSkillChaos]),
     OptionGroup("Death Link", [FFRDeathLink, DeathLinkMode, DeathLinkHpLoss]),
     OptionGroup("Cosmetics", [MusicShuffle]),
 ]

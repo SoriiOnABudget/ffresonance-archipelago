@@ -326,6 +326,16 @@ vision	13113	1	220110	Thundaga	lightning_magic
 vision	13113	2	446310	Purging Blade	dark_physical	
 vision	13113	2	422070	Darkga Surge	dark_physical	
 vision	13113	2	210030	Curaga	heal	
+mastery	13045	1	400550	First Aid	heal	
+mastery	13051	3	400540	Recover	cleanse	
+mastery	13060	9	1344	Ice Eater	resist_ice	
+mastery	13062	3	400440	Chakra	cleanse	
+mastery	13062	3	400440	Chakra	heal	
+mastery	13103	9	1369	Dark Immunity	resist_dark	
+mastery	13120	9	1348	Water Eater	resist_water	
+mastery	13125	9	1347	Lightning Eater	resist_lightning	
+mastery	13130	9	1038	Fire Eater	resist_fire	
+mastery	13113	9	1350	Dark Eater	resist_dark	
 gear	10106	0	1522	氷属性付与	ice_physical	1001
 gear	10196	0	1527	光属性付与	light_physical	1001
 gear	10204	0	1248	Resist Wind	resist_wind	1002

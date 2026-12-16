@@ -88,7 +88,6 @@ M.slots = {}                  -- row name -> the game's slots, { { kind, skill }
 M.standIn = {}                -- vision -> the stand-in an un-received row keeps (the last Gate's)
 M.ranksGated = false          -- as `gated`, for GateRanks
 M.ranks = {}                  -- vision -> rank -> the game's { kind =, skill =, mrp = }, read before GateRanks clears any
-M.rankSkills = {}             -- skill -> its entry in M.ranks, for a chaos deal
 M.noTexture = {}              -- the pictures that did not load: path -> true
 M.masters = {}                -- Master Skill -> its Vision (Sephiroth's is not his id * 100, as the others are)
 local calls, lastKey = 0, nil
@@ -199,8 +198,13 @@ local function GameSlots(name, row)
     return M.slots[name]
 end
 
+local function KindOf(skill)
+    return G.IsPassive(skill) and M.KIND_OF.passive or M.KIND_OF.active
+end
+
 -- Round 201 (chaos): the slots a row should have. The game's, or with a deal (deal[vision][level + 1],
--- the dealt skills in slot order) the dealt skill in each filled slot, its kind kept.
+-- the dealt skills in slot order) the dealt skill in each filled slot. Mixed chaos (round 212) deals an
+-- active to a slot that held a passive, and the other way.
 local function Wanted(game, dealt)
     if not dealt then return game end
     local slots, k = {}, 0
@@ -208,7 +212,7 @@ local function Wanted(game, dealt)
         slots[i] = slot
         if slot[1] ~= 0 and dealt[k + 1] then
             k = k + 1
-            slots[i] = { slot[1], dealt[k] }
+            slots[i] = { KindOf(dealt[k]), dealt[k] }
         end
     end
     return slots
@@ -304,7 +308,6 @@ local function ReadRank(row)
         local kind, skill = G.Int(row.detailData[i].parameterType), G.Int(row.detailData[i].params[1])
         if i == 1 and (kind == M.KIND_OF.active or kind == M.KIND_OF.passive) then
             known[rank] = { kind = kind, skill = skill, mrp = G.Int(row.masteryPoint) }
-            M.rankSkills[skill] = known[rank]
         elseif kind == M.KIND_OF.master then
             M.masters[skill] = vision
         end
@@ -315,7 +318,7 @@ end
 -- or with no deal the game's. deal = { [vision] = { [rank] = skill } }, ranks up to the cutoff.
 function M.RankSkill(deal, vision, rank)
     local skill = deal and deal[vision] and deal[vision][rank]
-    return skill and M.rankSkills[skill] or M.ranks[vision][rank]
+    return skill and { kind = KindOf(skill), skill = skill } or M.ranks[vision][rank]
 end
 
 -- Round 206: who uses each Vision's ranks, { [vision] = unit }: its wearer, or with nobody wearing it

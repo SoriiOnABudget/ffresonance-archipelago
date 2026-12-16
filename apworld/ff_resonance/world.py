@@ -142,15 +142,28 @@ class FFResonanceWorld(World):
         if self.options.shopsanity:
             low, high = sorted((self.options.shop_price_min.value, self.options.shop_price_max.value))
             self.shop_prices = {slot["key"]: round(self.random.randint(low, high), -1) for slot in locations.SHOPS}
-        if boss_logic.chaos_skills(self):
-            locations.apply_skill_deal(self, locations.deal_skills(self))
+        # Round 212: mixed chaos sets both skill shuffles to chaos, and the ranks' too when they are
+        # shuffled, so the slot data, the client and the mod have nothing more to read.
+        mixed = bool(self.options.mixed_skill_chaos)
+        if mixed:
+            self.options.shuffle_party_skills.value = ffr_options.ShufflePartySkills.option_chaos
+            self.options.shuffle_vision_awakening.value = ffr_options.ShuffleVisionAwakening.option_chaos
+            if boss_logic.ranks_shuffled(self):
+                self.options.shuffle_mastery_ranks.value = ffr_options.ShuffleMasteryRanks.option_chaos
         if boss_logic.awakening_shuffled(self):
             self.awakening_order = locations.seed_visions(self)
             self.random.shuffle(self.awakening_order)
-        if boss_logic.chaos_awakening(self):
-            locations.apply_vision_deal(self, locations.deal_vision_skills(self))
-        if boss_logic.chaos_ranks(self):
-            self.rank_deal = locations.deal_rank_skills(self)
+        if mixed:
+            party, awakened, self.rank_deal = locations.deal_mixed_skills(self)
+            locations.apply_skill_deal(self, party)
+            locations.apply_vision_deal(self, awakened)
+        else:
+            if boss_logic.chaos_skills(self):
+                locations.apply_skill_deal(self, locations.deal_skills(self))
+            if boss_logic.chaos_awakening(self):
+                locations.apply_vision_deal(self, locations.deal_vision_skills(self))
+            if boss_logic.chaos_ranks(self):
+                self.rank_deal = locations.deal_rank_skills(self)
 
     def take_slot_data(self, slot_data: Mapping[str, Any]) -> None:
         """A tracker's rebuild: the seed's own rolls and options, from its slot data. A key an older

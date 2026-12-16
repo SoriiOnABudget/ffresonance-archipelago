@@ -1,506 +1,506 @@
-vision	vision_name	level	mastery	slot	kind	skill	name
-13017	Amelia	0	0	1	active	220010	Fire
-13017	Amelia	0	0	2	active	220210	Stone
-13017	Amelia	0	0	3	active	230080	Deprotect
-13017	Amelia	0	0	4	passive	1275	Magic Attack +30%
-13017	Amelia	0	0	5	passive	1443	Dual Guns
-13017	Amelia	1	1	1	active	414200	Rapid Fire
-13017	Amelia	1	1	2	active	220020	Fira
-13017	Amelia	1	1	3	active	220220	Stonera
-13017	Amelia	1	1	4	active	230090	Deshell
-13017	Amelia	1	1	5	passive	1372	Victor’s Reprieve
-13017	Amelia	1	1	6	passive	1317	Speed +20%
-13017	Amelia	2	2	1	active	414210	Disorder
-13017	Amelia	2	2	2	active	220030	Firaga
-13017	Amelia	2	2	3	active	220230	Stonega
-13017	Amelia	2	2	4	active	230150	Slow
-13017	Amelia	2	2	5	passive	1296	Deprotect Opener
-13017	Amelia	2	2	6	passive	1297	Deshell Opener
-13017	Amelia	3	3	1	active	230160	Slowga
-13017	Amelia	3	3	2	passive	1444	Trigger-Happy
-13024	Tronn	0	0	1	active	220010	Fire
-13024	Tronn	0	0	2	active	220050	Blizzard
-13024	Tronn	0	0	3	active	220090	Thunder
-13024	Tronn	0	0	4	active	230020	Blind
-13024	Tronn	0	0	5	passive	1376	Stagger Power +30%
-13024	Tronn	0	0	6	passive	1380	MP +10%
-13024	Tronn	1	1	1	active	220020	Fira
-13024	Tronn	1	1	2	active	220060	Blizzara
-13024	Tronn	1	1	3	active	220100	Thundara
-13024	Tronn	1	1	4	active	220250	Poison
-13024	Tronn	1	1	5	passive	1407	Victor’s Respite
-13024	Tronn	2	2	1	active	220030	Firaga
-13024	Tronn	2	2	2	active	220070	Blizzaga
-13024	Tronn	2	2	3	active	220110	Thundaga
-13024	Tronn	2	2	4	active	210200	Dispel
-13024	Tronn	2	2	5	passive	1285	Deshell on Stagger
-13024	Tronn	2	2	6	passive	1277	Speed +10%
-13024	Tronn	3	3	1	active	220260	Bio
-13024	Tronn	3	3	2	active	230180	Confuse
-13024	Tronn	3	3	3	passive	1406	True Stagger
-13027	Victoria	0	0	1	active	220050	Blizzard
-13027	Victoria	0	0	2	active	220170	Aero
-13027	Victoria	0	0	3	active	220390	Dark
-13027	Victoria	0	0	4	active	230030	Silence
-13027	Victoria	0	0	5	active	230170	Berserk
-13027	Victoria	0	0	6	passive	1275	Magic Attack +30%
-13027	Victoria	0	0	7	passive	1295	Faith Opener
-13027	Victoria	1	1	1	active	220060	Blizzara
-13027	Victoria	1	1	2	active	220180	Aerora
-13027	Victoria	1	1	3	active	220520	Darkra
-13027	Victoria	1	1	4	active	220260	Bio
-13027	Victoria	1	1	5	passive	1381	MP +20%
-13027	Victoria	1	1	6	passive	1109	Nullify Confuse
-13027	Victoria	2	2	1	active	414300	Spill
-13027	Victoria	2	2	2	active	220070	Blizzaga
-13027	Victoria	2	2	3	active	220190	Aeroga
-13027	Victoria	2	2	4	active	220400	Darkga
-13027	Victoria	2	2	5	active	220280	Gravity
-13027	Victoria	2	2	6	active	220320	Death
-13027	Victoria	2	2	7	passive	1446	Victori-ous Elixir
-13027	Victoria	3	3	1	active	220290	Graviga
-13027	Victoria	3	3	2	active	220350	Meteor
-13033	Camille	0	0	1	active	420100	Water Blade
-13033	Camille	0	0	2	active	420160	Stone Blade
-13033	Camille	0	0	3	active	230100	Bravery
-13033	Camille	0	0	4	passive	1309	Physical Attack +20%
-13033	Camille	0	0	5	passive	1462	Water’s Protection
-13033	Camille	1	1	1	active	414400	Torrential Hew
-13033	Camille	1	1	2	active	420110	Watera Blade
-13033	Camille	1	1	3	active	420170	Stonera Blade
-13033	Camille	1	1	4	active	230130	Haste
-13033	Camille	1	1	5	passive	1249	Resist Earth
-13033	Camille	1	1	6	passive	1308	Physical Attack +10%
-13033	Camille	2	2	1	active	414410	Aquatic Synergy
-13033	Camille	2	2	2	active	420120	Waterga Blade
-13033	Camille	2	2	3	active	420180	Stonega Blade
-13033	Camille	2	2	4	passive	1129	Add Slow
-13033	Camille	2	2	5	passive	1074	Auto-Haste
-13033	Camille	3	3	1	passive	1448	Alluvial Edge
-13033	Camille	3	3	2	passive	1449	Alluvial Flourish
-13045	Leah	0	0	1	active	210010	Cure
-13045	Leah	0	0	2	active	230060	Shell
-13045	Leah	0	0	3	active	210220	Libra
-13045	Leah	0	0	4	active	210250	Banish
-13045	Leah	0	0	5	passive	1375	Healing Magic +30%
-13045	Leah	0	0	6	passive	1111	Nullify Charm
-13045	Leah	1	1	1	active	210020	Cura
-13045	Leah	1	1	2	active	230070	Shellga
-13045	Leah	1	1	3	active	210120	Esuna
-13045	Leah	1	1	4	active	210260	Banishra
-13045	Leah	1	1	5	passive	1315	Magic Defense +20%
-13045	Leah	1	1	6	passive	1104	Nullify Poison
-13045	Leah	2	2	1	active	210030	Curaga
-13045	Leah	2	2	2	active	210140	Raise
-13045	Leah	2	2	3	active	210270	Banishga
-13045	Leah	2	2	4	passive	1300	Protect at Half HP
-13045	Leah	2	2	5	passive	1301	Haste at Half HP
-13045	Leah	3	3	1	active	210160	Reraise
-13045	Leah	3	3	2	active	230120	Reflect
-13045	Leah	3	3	3	passive	1352	Preventive Care
-13051	Ayaka	0	0	1	active	210010	Cure
-13051	Ayaka	0	0	2	active	210120	Esuna
-13051	Ayaka	0	0	3	active	210200	Dispel
-13051	Ayaka	0	0	4	active	210220	Libra
-13051	Ayaka	0	0	5	active	230040	Protect
-13051	Ayaka	0	0	6	passive	1375	Healing Magic +30%
-13051	Ayaka	0	0	7	passive	1455	Alabastrine Blessing
-13051	Ayaka	1	1	1	active	414500	Purify
-13051	Ayaka	1	1	2	active	210020	Cura
-13051	Ayaka	1	1	3	active	210140	Raise
-13051	Ayaka	1	1	4	active	230060	Shell
-13051	Ayaka	1	1	5	passive	1107	Nullify Silence
-13051	Ayaka	1	1	6	passive	1277	Speed +10%
-13051	Ayaka	2	2	1	active	414510	Hi Regen
-13051	Ayaka	2	2	2	active	210030	Curaga
-13051	Ayaka	2	2	3	active	210050	Regen
-13051	Ayaka	2	2	4	active	210150	Arise
-13051	Ayaka	2	2	5	passive	1325	Nullify Instant Death
-13051	Ayaka	2	2	6	passive	1381	MP +20%
-13051	Ayaka	3	3	1	active	210130	Esunaga
-13051	Ayaka	3	3	2	active	210160	Reraise
-13051	Ayaka	3	3	3	passive	1456	Divine Tidings
-13060	Charlotte	0	0	1	active	421370	Blizzard Surge
-13060	Charlotte	0	0	2	active	421190	Water Surge
-13060	Charlotte	0	0	3	active	230060	Shell
-13060	Charlotte	0	0	4	passive	1313	Physical Defense +20%
-13060	Charlotte	0	0	5	passive	1463	Knight of the Sacred Frost
-13060	Charlotte	1	1	1	active	414600	Power Stagger
-13060	Charlotte	1	1	2	active	421380	Blizzara Surge
-13060	Charlotte	1	1	3	active	421200	Watera Surge
-13060	Charlotte	1	1	4	active	230070	Shellga
-13060	Charlotte	1	1	5	passive	1451	Throw Down the Gauntlet
-13060	Charlotte	1	1	6	passive	1033	Resist Ice
-13060	Charlotte	2	2	1	active	414610	Royal Guard
-13060	Charlotte	2	2	2	active	421390	Blizzaga Surge
-13060	Charlotte	2	2	3	active	421210	Waterga Surge
-13060	Charlotte	2	2	4	active	230120	Reflect
-13060	Charlotte	2	2	5	passive	1277	Speed +10%
-13060	Charlotte	2	2	6	passive	1073	Auto-Shell
-13060	Charlotte	3	3	1	passive	1450	Shield of Grandshelt
-13060	Charlotte	3	3	2	passive	1363	Ice Immunity
-13062	Wilhelm	0	0	1	active	421400	Stone Surge
-13062	Wilhelm	0	0	2	active	421190	Water Surge
-13062	Wilhelm	0	0	3	active	230040	Protect
-13062	Wilhelm	0	0	4	passive	1313	Physical Defense +20%
-13062	Wilhelm	0	0	5	passive	1452	General’s Pride
-13062	Wilhelm	1	1	1	active	414700	D Sword Breaker
-13062	Wilhelm	1	1	2	active	421410	Stonera Surge
-13062	Wilhelm	1	1	3	active	421200	Watera Surge
-13062	Wilhelm	1	1	4	active	230100	Bravery
-13062	Wilhelm	1	1	5	passive	1290	Protect Opener
-13062	Wilhelm	1	1	6	passive	1321	Critical Hit Rate +5%
-13062	Wilhelm	2	2	1	active	414710	Supreme Defense
-13062	Wilhelm	2	2	2	active	421420	Stonega Surge
-13062	Wilhelm	2	2	3	active	421210	Waterga Surge
-13062	Wilhelm	2	2	4	active	230050	Protectga
-13062	Wilhelm	2	2	5	passive	1106	Nullify Sleep
-13062	Wilhelm	2	2	6	passive	1379	HP +30%
-13062	Wilhelm	3	3	1	passive	1453	Unmoving Bulwark
-13062	Wilhelm	3	3	2	passive	1454	Bastion
-13080	Aileen	0	0	1	active	421370	Blizzard Surge
-13080	Aileen	0	0	2	active	421400	Stone Surge
-13080	Aileen	0	0	3	active	230040	Protect
-13080	Aileen	0	0	4	active	230060	Shell
-13080	Aileen	0	0	5	active	210220	Libra
-13080	Aileen	0	0	6	passive	1376	Stagger Power +30%
-13080	Aileen	0	0	7	passive	1461	Supercharged Driver
-13080	Aileen	1	1	1	active	414800	Crust Driver
-13080	Aileen	1	1	2	active	421380	Blizzara Surge
-13080	Aileen	1	1	3	active	421410	Stonera Surge
-13080	Aileen	1	1	4	active	230050	Protectga
-13080	Aileen	1	1	5	passive	1390	Protect on Stagger
-13080	Aileen	1	1	6	passive	1105	Nullify Blind
-13080	Aileen	2	2	1	active	414810	Mantle Driver
-13080	Aileen	2	2	2	active	421390	Blizzaga Surge
-13080	Aileen	2	2	3	active	421420	Stonega Surge
-13080	Aileen	2	2	4	active	230070	Shellga
-13080	Aileen	2	2	5	passive	1313	Physical Defense +20%
-13080	Aileen	3	3	1	active	230120	Reflect
-13080	Aileen	3	3	2	passive	1290	Protect Opener
-13080	Aileen	3	3	3	passive	1447	Screwdriver
-13100	Warrior of Light	0	0	1	active	445010	Vanguard Glaive
-13100	Warrior of Light	0	0	2	active	210010	Cure
-13100	Warrior of Light	0	0	3	active	230040	Protect
-13100	Warrior of Light	0	0	4	active	420070	Thunder Blade
-13100	Warrior of Light	0	0	5	active	420160	Stone Blade
-13100	Warrior of Light	0	0	6	passive	1376	Stagger Power +30%
-13100	Warrior of Light	0	0	7	passive	1313	Physical Defense +20%
-13100	Warrior of Light	1	1	1	active	210020	Cura
-13100	Warrior of Light	1	1	2	active	230050	Protectga
-13100	Warrior of Light	1	1	3	active	420170	Stonera Blade
-13100	Warrior of Light	1	1	4	active	420080	Thundara Blade
-13100	Warrior of Light	1	1	5	passive	1299	Shell at Half HP
-13100	Warrior of Light	1	1	6	passive	1235	Deprotect on Stagger
-13100	Warrior of Light	2	2	1	active	445020	Sacred Wave
-13100	Warrior of Light	2	2	2	active	210050	Regen
-13100	Warrior of Light	2	2	3	active	420180	Stonega Blade
-13100	Warrior of Light	2	2	4	active	420090	Thundaga Blade
-13100	Warrior of Light	2	2	5	passive	1253	Resist Dark
-13100	Warrior of Light	2	2	6	passive	1408	Lustrous Shield
-13100	Warrior of Light	3	3	1	active	445030	Vanguard Glaive+
-13100	Warrior of Light	3	3	2	active	210030	Curaga
-13100	Warrior of Light	3	3	3	passive	1369	Dark Immunity
-13101	Firion	0	0	1	active	445100	Fulminating Strike
-13101	Firion	0	0	2	active	421250	Aero Knife
-13101	Firion	0	0	3	active	421100	Thunder Knife
-13101	Firion	0	0	4	active	422010	Sleep Knife
-13101	Firion	0	0	5	passive	1376	Stagger Power +30%
-13101	Firion	0	0	6	passive	1353	Light of Rebellion
-13101	Firion	1	1	1	active	421260	Aerora Knife
-13101	Firion	1	1	2	active	421110	Thundara Knife
-13101	Firion	1	1	3	active	422030	Blind Knife
-13101	Firion	1	1	4	passive	1288	Bravery on Stagger
-13101	Firion	1	1	5	passive	1325	Nullify Instant Death
-13101	Firion	2	2	1	active	445110	Saber of Adversity
-13101	Firion	2	2	2	active	421270	Aeroga Knife
-13101	Firion	2	2	3	active	421120	Thundaga Knife
-13101	Firion	2	2	4	active	422040	Drain Knife
-13101	Firion	2	2	5	passive	1128	Add Blind
-13101	Firion	3	3	1	active	445120	Fulminating Strike+
-13101	Firion	3	3	2	active	210050	Regen
-13101	Firion	3	3	3	passive	1077	Auto-Regen
-13102	Onion Knight	0	0	1	active	220010	Fire
-13102	Onion Knight	0	0	2	active	220170	Aero
-13102	Onion Knight	0	0	3	active	220210	Stone
-13102	Onion Knight	0	0	4	passive	1311	Magic Attack +20%
-13102	Onion Knight	0	0	5	passive	1411	Late Bloomer
-13102	Onion Knight	1	1	1	active	220020	Fira
-13102	Onion Knight	1	1	2	active	220180	Aerora
-13102	Onion Knight	1	1	3	active	220220	Stonera
-13102	Onion Knight	1	1	4	passive	1116	Nullify Slow
-13102	Onion Knight	1	1	5	passive	1381	MP +20%
-13102	Onion Knight	2	2	1	active	445200	Blade Torrent
-13102	Onion Knight	2	2	2	active	220030	Firaga
-13102	Onion Knight	2	2	3	active	220190	Aeroga
-13102	Onion Knight	2	2	4	active	220230	Stonega
-13102	Onion Knight	2	2	5	passive	1277	Speed +10%
-13102	Onion Knight	2	2	6	passive	1412	Chuck
-13102	Onion Knight	3	3	1	active	445210	Dual Jobs
-13102	Onion Knight	3	3	2	active	220330	Flare
-13102	Onion Knight	3	3	3	passive	1410	Job Change
-13103	Cecil	0	0	1	active	210010	Cure
-13103	Cecil	0	0	2	active	230040	Protect
-13103	Cecil	0	0	3	active	420330	Banish Blade
-13103	Cecil	0	0	4	active	420300	Dark Blade
-13103	Cecil	0	0	5	passive	1273	Physical Attack +30%
-13103	Cecil	0	0	6	passive	1457	Dark Sword
-13103	Cecil	1	1	1	active	210020	Cura
-13103	Cecil	1	1	2	active	230050	Protectga
-13103	Cecil	1	1	3	active	420340	Banishra Blade
-13103	Cecil	1	1	4	active	420310	Darkra Blade
-13103	Cecil	1	1	5	passive	1313	Physical Defense +20%
-13103	Cecil	1	1	6	passive	1283	Healing Magic +20%
-13103	Cecil	2	2	1	active	445300	Moonlightbringer
-13103	Cecil	2	2	2	active	445310	Shadowbringer
-13103	Cecil	2	2	3	active	230120	Reflect
-13103	Cecil	2	2	4	active	420350	Banishga Blade
-13103	Cecil	2	2	5	active	420320	Darkga Blade
-13103	Cecil	2	2	6	passive	1378	HP +20%
-13103	Cecil	3	3	1	active	230070	Shellga
-13103	Cecil	3	3	2	passive	1315	Magic Defense +20%
-13103	Cecil	3	3	3	passive	1413	Paladin’s Code
-13105	Bartz	0	0	1	active	420070	Thunder Blade
-13105	Bartz	0	0	2	active	420130	Aero Blade
-13105	Bartz	0	0	3	active	420160	Stone Blade
-13105	Bartz	0	0	4	passive	1376	Stagger Power +30%
-13105	Bartz	0	0	5	passive	1458	Guiding Wind
-13105	Bartz	1	1	1	active	445500	Crushing Blade
-13105	Bartz	1	1	2	active	420080	Thundara Blade
-13105	Bartz	1	1	3	active	420140	Aerora Blade
-13105	Bartz	1	1	4	active	420170	Stonera Blade
-13105	Bartz	1	1	5	passive	1277	Speed +10%
-13105	Bartz	1	1	6	passive	1248	Resist Wind
-13105	Bartz	2	2	1	active	445510	Wind Cutter Blade
-13105	Bartz	2	2	2	active	420090	Thundaga Blade
-13105	Bartz	2	2	3	active	420150	Aeroga Blade
-13105	Bartz	2	2	4	active	420180	Stonega Blade
-13105	Bartz	2	2	5	passive	1415	Spellblade Wielder
-13105	Bartz	3	3	1	active	420270	Flare Blade
-13105	Bartz	3	3	2	passive	1416	Spellblade Mastery
-13108	Terra	0	0	1	active	220010	Fire
-13108	Terra	0	0	2	active	220050	Blizzard
-13108	Terra	0	0	3	active	220130	Water
-13108	Terra	0	0	4	active	220250	Poison
-13108	Terra	0	0	5	passive	1275	Magic Attack +30%
-13108	Terra	0	0	6	passive	1132	Add Deshell
-13108	Terra	1	1	1	active	220020	Fira
-13108	Terra	1	1	2	active	220060	Blizzara
-13108	Terra	1	1	3	active	220140	Watera
-13108	Terra	1	1	4	active	220300	Drain
-13108	Terra	1	1	5	passive	1315	Magic Defense +20%
-13108	Terra	1	1	6	passive	1030	Magic Counter
-13108	Terra	2	2	1	active	220030	Firaga
-13108	Terra	2	2	2	active	220070	Blizzaga
-13108	Terra	2	2	3	active	220150	Waterga
-13108	Terra	2	2	4	active	220380	Meltdown
-13108	Terra	2	2	5	passive	1304	Auto-Faith
-13108	Terra	3	3	1	active	220340	Ultima
-13108	Terra	3	3	2	passive	1355	Ribbon
-13108	Terra	3	3	3	passive	1417	Unlock Magic
-13110	Cloud	0	0	1	active	421130	Thunder Surge
-13110	Cloud	0	0	2	active	421190	Water Surge
-13110	Cloud	0	0	3	active	210220	Libra
-13110	Cloud	0	0	4	active	230190	Debrave
-13110	Cloud	0	0	5	passive	1247	Critical Hit Rate +10%
-13110	Cloud	0	0	6	passive	1420	Broadsword Mastery
-13110	Cloud	1	1	1	active	446000	Braver
-13110	Cloud	1	1	2	active	421140	Thundara Surge
-13110	Cloud	1	1	3	active	421200	Watera Surge
-13110	Cloud	1	1	4	active	230100	Bravery
-13110	Cloud	1	1	5	passive	1279	Stagger Power +20%
-13110	Cloud	1	1	6	passive	1250	Resist Lightning
-13110	Cloud	2	2	1	active	446010	Cross-Slash
-13110	Cloud	2	2	2	active	421150	Thundaga Surge
-13110	Cloud	2	2	3	active	421210	Waterga Surge
-13110	Cloud	2	2	4	active	230130	Haste
-13110	Cloud	2	2	5	passive	1309	Physical Attack +20%
-13110	Cloud	2	2	6	passive	1357	Leaping Cleave
-13110	Cloud	3	3	1	passive	1418	Signature Moves
-13110	Cloud	3	3	2	passive	1366	Lightning Immunity
-13113	Sephiroth	0	0	1	active	446300	Boundless Void
-13113	Sephiroth	0	0	2	active	422050	Dark Surge
-13113	Sephiroth	0	0	3	passive	1273	Physical Attack +30%
-13113	Sephiroth	0	0	4	passive	1490	Jenova Cells
-13113	Sephiroth	1	1	1	active	422060	Darkra Surge
-13113	Sephiroth	1	1	2	active	220030	Firaga
-13113	Sephiroth	1	1	3	active	220070	Blizzaga
-13113	Sephiroth	1	1	4	active	220110	Thundaga
-13113	Sephiroth	1	1	5	passive	1275	Magic Attack +30%
-13113	Sephiroth	1	1	6	passive	1489	Auto-Bravery
-13113	Sephiroth	2	2	1	active	446310	Purging Blade
-13113	Sephiroth	2	2	2	active	422070	Darkga Surge
-13113	Sephiroth	2	2	3	active	210030	Curaga
-13113	Sephiroth	2	2	4	passive	1480	Critical Hit Rate +20%
-13113	Sephiroth	2	2	5	passive	1491	Legendary SOLDIER
-13113	Sephiroth	3	3	1	active	220350	Meteor
-13113	Sephiroth	3	3	2	passive	1492	One-Winged Angel
-13116	Squall	0	0	1	active	220010	Fire
-13116	Squall	0	0	2	active	220130	Water
-13116	Squall	0	0	3	active	230100	Bravery
-13116	Squall	0	0	4	active	230030	Silence
-13116	Squall	0	0	5	passive	1273	Physical Attack +30%
-13116	Squall	0	0	6	passive	1131	Add Deprotect
-13116	Squall	1	1	1	active	446600	Rough Divide
-13116	Squall	1	1	2	active	220020	Fira
-13116	Squall	1	1	3	active	220140	Watera
-13116	Squall	1	1	4	active	230080	Deprotect
-13116	Squall	1	1	5	passive	1275	Magic Attack +30%
-13116	Squall	1	1	6	passive	1105	Nullify Blind
-13116	Squall	2	2	1	active	446610	Fated Circle
-13116	Squall	2	2	2	active	220030	Firaga
-13116	Squall	2	2	3	active	220150	Waterga
-13116	Squall	2	2	4	active	230120	Reflect
-13116	Squall	2	2	5	passive	1378	HP +20%
-13116	Squall	3	3	1	passive	1424	Latent Potential
-13116	Squall	3	3	2	passive	1423	Lone Lion
-13118	Zidane	0	0	1	active	446800	Free Energy
-13118	Zidane	0	0	2	active	446840	Steal Strength
-13118	Zidane	0	0	3	active	446850	Steal Speed
-13118	Zidane	0	0	4	passive	1311	Magic Attack +20%
-13118	Zidane	0	0	5	passive	1426	Thievery
-13118	Zidane	1	1	1	active	446820	Meo Twister
-13118	Zidane	1	1	2	active	446860	Steal Vitality
-13118	Zidane	1	1	3	passive	1125	Add Poison
-13118	Zidane	1	1	4	passive	1056	Discerning Eye
-13118	Zidane	1	1	5	passive	1321	Critical Hit Rate +5%
-13118	Zidane	1	1	6	passive	1277	Speed +10%
-13118	Zidane	2	2	1	active	446810	Free Energy+
-13118	Zidane	2	2	2	active	446870	Steal Magic
-13118	Zidane	2	2	3	passive	1128	Add Blind
-13118	Zidane	2	2	4	passive	1104	Nullify Poison
-13118	Zidane	3	3	1	active	446830	Meo Twister+
-13118	Zidane	3	3	2	passive	1237	Add Confuse
-13118	Zidane	3	3	3	passive	1387	Treasure Hunter
-13120	Tidus	0	0	1	active	447000	Spiral Cut
-13120	Tidus	0	0	2	active	421220	Slice & Dice - Water
-13120	Tidus	0	0	3	active	421280	Slice & Dice - Wind
-13120	Tidus	0	0	4	active	210010	Cure
-13120	Tidus	0	0	5	passive	1279	Stagger Power +20%
-13120	Tidus	0	0	6	passive	1309	Physical Attack +20%
-13120	Tidus	1	1	1	active	421230	Slice & Dice - Water II
-13120	Tidus	1	1	2	active	421290	Slice & Dice - Wind II
-13120	Tidus	1	1	3	active	230100	Bravery
-13120	Tidus	1	1	4	passive	1277	Speed +10%
-13120	Tidus	1	1	5	passive	1251	Resist Water
-13120	Tidus	2	2	1	active	447010	Energy Rain
-13120	Tidus	2	2	2	active	447020	Spiral Cut+
-13120	Tidus	2	2	3	active	421240	Slice & Dice - Water III
-13120	Tidus	2	2	4	active	421300	Slice & Dice - Wind III
-13120	Tidus	2	2	5	active	230130	Haste
-13120	Tidus	2	2	6	passive	1292	Haste Opener
-13120	Tidus	3	3	1	active	230140	Hastega
-13120	Tidus	3	3	2	passive	1367	Water Immunity
-13120	Tidus	3	3	3	passive	1359	Quick Hit
-13123	Shantotto	0	0	1	active	220090	Thunder
-13123	Shantotto	0	0	2	active	220130	Water
-13123	Shantotto	0	0	3	active	220310	Syphon
-13123	Shantotto	0	0	4	active	230110	Faith
-13123	Shantotto	0	0	5	passive	1275	Magic Attack +30%
-13123	Shantotto	0	0	6	passive	1432	The Federation’s Fiend
-13123	Shantotto	1	1	1	active	447300	Nightmare Scythe
-13123	Shantotto	1	1	2	active	220100	Thundara
-13123	Shantotto	1	1	3	active	220140	Watera
-13123	Shantotto	1	1	4	active	230090	Deshell
-13123	Shantotto	1	1	5	passive	1315	Magic Defense +20%
-13123	Shantotto	1	1	6	passive	1107	Nullify Silence
-13123	Shantotto	2	2	1	active	447310	Salvation Scythe
-13123	Shantotto	2	2	2	active	220110	Thundaga
-13123	Shantotto	2	2	3	active	220150	Waterga
-13123	Shantotto	2	2	4	active	220320	Death
-13123	Shantotto	2	2	5	passive	1381	MP +20%
-13123	Shantotto	3	3	1	active	220330	Flare
-13123	Shantotto	3	3	2	active	220350	Meteor
-13123	Shantotto	3	3	3	passive	1433	Play Rough
-13124	Vaan	0	0	1	active	421010	Fire Slam
-13124	Vaan	0	0	2	active	421340	Stone Slam
-13124	Vaan	0	0	3	active	210220	Libra
-13124	Vaan	0	0	4	active	230130	Haste
-13124	Vaan	0	0	5	passive	1279	Stagger Power +20%
-13124	Vaan	0	0	6	passive	1434	Skyward Dreams
-13124	Vaan	1	1	1	active	447400	Red Spiral
-13124	Vaan	1	1	2	active	421020	Fira Slam
-13124	Vaan	1	1	3	active	421350	Stonera Slam
-13124	Vaan	1	1	4	active	422020	Sleep Slam
-13124	Vaan	1	1	5	passive	1317	Speed +20%
-13124	Vaan	1	1	6	passive	1114	Nullify Berserk
-13124	Vaan	2	2	1	active	447410	White Whorl
-13124	Vaan	2	2	2	active	421030	Firaga Slam
-13124	Vaan	2	2	3	active	421360	Stonega Slam
-13124	Vaan	2	2	4	active	230170	Berserk
-13124	Vaan	2	2	5	passive	1287	Haste on Stagger
-13124	Vaan	3	3	1	passive	1435	One for the Road
-13124	Vaan	3	3	2	passive	1436	Wings of Freedom
-13125	Lightning	0	0	1	active	421070	Froststrike
-13125	Lightning	0	0	2	active	421160	Sparkstrike
-13125	Lightning	0	0	3	active	210120	Esuna
-13125	Lightning	0	0	4	passive	1273	Physical Attack +30%
-13125	Lightning	0	0	5	passive	1459	Radiant Knight
-13125	Lightning	1	1	1	active	447500	Lightning Strike
-13125	Lightning	1	1	2	active	421080	Froststrike II
-13125	Lightning	1	1	3	active	421170	Sparkstrike II
-13125	Lightning	1	1	4	active	220300	Drain
-13125	Lightning	1	1	5	passive	1250	Resist Lightning
-13125	Lightning	1	1	6	passive	1277	Speed +10%
-13125	Lightning	2	2	1	active	447510	Thunderfall
-13125	Lightning	2	2	2	active	421090	Froststrike III
-13125	Lightning	2	2	3	active	421180	Sparkstrike III
-13125	Lightning	2	2	4	active	220310	Syphon
-13125	Lightning	2	2	5	passive	1279	Stagger Power +20%
-13125	Lightning	3	3	1	active	210130	Esunaga
-13125	Lightning	3	3	2	passive	1366	Lightning Immunity
-13125	Lightning	3	3	3	passive	1439	Odin’s Blessing
-13127	Y’shtola	0	0	1	active	220420	Blizzard of the Seventh Dawn
-13127	Y’shtola	0	0	2	active	220450	Aero of the Seventh Dawn
-13127	Y’shtola	0	0	3	active	220480	Cure of the Seventh Dawn
-13127	Y’shtola	0	0	4	passive	1279	Stagger Power +20%
-13127	Y’shtola	0	0	5	passive	1440	Fulminating Spells
-13127	Y’shtola	1	1	1	active	220430	Blizzard II of the Seventh Dawn
-13127	Y’shtola	1	1	2	active	220460	Aero II of the Seventh Dawn
-13127	Y’shtola	1	1	3	active	220490	Cure II of the Seventh Dawn
-13127	Y’shtola	1	1	4	active	220410	Manaward
-13127	Y’shtola	1	1	5	active	230050	Protectga
-13127	Y’shtola	1	1	6	passive	1315	Magic Defense +20%
-13127	Y’shtola	1	1	7	passive	1107	Nullify Silence
-13127	Y’shtola	2	2	1	active	220440	Blizzard III of the Seventh Dawn
-13127	Y’shtola	2	2	2	active	220470	Aero III of the Seventh Dawn
-13127	Y’shtola	2	2	3	active	220500	Cure III of the Seventh Dawn
-13127	Y’shtola	2	2	4	passive	1290	Protect Opener
-13127	Y’shtola	2	2	5	passive	1291	Shell Opener
-13127	Y’shtola	3	3	1	active	220510	Foul of the Seventh Dawn
-13127	Y’shtola	3	3	2	active	230070	Shellga
-13127	Y’shtola	3	3	3	passive	1441	Scion Sorceress
-13128	Noctis	0	0	1	active	220090	Thunder
-13128	Noctis	0	0	2	active	220050	Blizzard
-13128	Noctis	0	0	3	passive	1309	Physical Attack +20%
-13128	Noctis	0	0	4	passive	1311	Magic Attack +20%
-13128	Noctis	1	1	1	active	447810	Warp-Strike
-13128	Noctis	1	1	2	active	220100	Thundara
-13128	Noctis	1	1	3	active	220060	Blizzara
-13128	Noctis	1	1	4	passive	1126	Add Silence
-13128	Noctis	1	1	5	passive	1294	Bravery Opener
-13128	Noctis	1	1	6	passive	1277	Speed +10%
-13128	Noctis	2	2	1	active	447800	Plunge
-13128	Noctis	2	2	2	active	220110	Thundaga
-13128	Noctis	2	2	3	active	220070	Blizzaga
-13128	Noctis	2	2	4	passive	1361	Deft Warp
-13128	Noctis	2	2	5	passive	1247	Critical Hit Rate +10%
-13128	Noctis	3	3	1	passive	1360	Phase Echo
-13128	Noctis	3	3	2	passive	1466	Warp Crit
-13128	Noctis	3	3	3	passive	1279	Stagger Power +20%
-13130	Clive	0	0	1	active	421040	Fire Surge
-13130	Clive	0	0	2	active	421310	Aero Surge
-13130	Clive	0	0	3	passive	1376	Stagger Power +30%
-13130	Clive	0	0	4	passive	1460	Boundless Flames
-13130	Clive	1	1	1	active	448000	Rising Flames
-13130	Clive	1	1	2	active	421050	Fira Surge
-13130	Clive	1	1	3	active	421320	Aerora Surge
-13130	Clive	1	1	4	passive	1378	HP +20%
-13130	Clive	1	1	5	passive	1011	Resist Fire
-13130	Clive	2	2	1	active	448010	Heatwave
-13130	Clive	2	2	2	active	421060	Firaga Surge
-13130	Clive	2	2	3	active	421330	Aeroga Surge
-13130	Clive	2	2	4	passive	1286	Regen on Stagger
-13130	Clive	2	2	5	passive	1442	Clive’s Limit Break
-13130	Clive	3	3	1	passive	1362	Fire Immunity
-13130	Clive	3	3	2	passive	1293	Regen Opener
+vision	vision_name	level	mastery	slot	kind	skill	name	command
+13017	Amelia	0	0	1	active	220010	Fire	1
+13017	Amelia	0	0	2	active	220210	Stone	1
+13017	Amelia	0	0	3	active	230080	Deprotect	1
+13017	Amelia	0	0	4	passive	1275	Magic Attack +30%	
+13017	Amelia	0	0	5	passive	1443	Dual Guns	
+13017	Amelia	1	1	1	active	414200	Rapid Fire	-1
+13017	Amelia	1	1	2	active	220020	Fira	1
+13017	Amelia	1	1	3	active	220220	Stonera	1
+13017	Amelia	1	1	4	active	230090	Deshell	1
+13017	Amelia	1	1	5	passive	1372	Victor’s Reprieve	
+13017	Amelia	1	1	6	passive	1317	Speed +20%	
+13017	Amelia	2	2	1	active	414210	Disorder	-1
+13017	Amelia	2	2	2	active	220030	Firaga	1
+13017	Amelia	2	2	3	active	220230	Stonega	1
+13017	Amelia	2	2	4	active	230150	Slow	1
+13017	Amelia	2	2	5	passive	1296	Deprotect Opener	
+13017	Amelia	2	2	6	passive	1297	Deshell Opener	
+13017	Amelia	3	3	1	active	230160	Slowga	1
+13017	Amelia	3	3	2	passive	1444	Trigger-Happy	
+13024	Tronn	0	0	1	active	220010	Fire	1
+13024	Tronn	0	0	2	active	220050	Blizzard	1
+13024	Tronn	0	0	3	active	220090	Thunder	1
+13024	Tronn	0	0	4	active	230020	Blind	1
+13024	Tronn	0	0	5	passive	1376	Stagger Power +30%	
+13024	Tronn	0	0	6	passive	1380	MP +10%	
+13024	Tronn	1	1	1	active	220020	Fira	1
+13024	Tronn	1	1	2	active	220060	Blizzara	1
+13024	Tronn	1	1	3	active	220100	Thundara	1
+13024	Tronn	1	1	4	active	220250	Poison	1
+13024	Tronn	1	1	5	passive	1407	Victor’s Respite	
+13024	Tronn	2	2	1	active	220030	Firaga	1
+13024	Tronn	2	2	2	active	220070	Blizzaga	1
+13024	Tronn	2	2	3	active	220110	Thundaga	1
+13024	Tronn	2	2	4	active	210200	Dispel	1
+13024	Tronn	2	2	5	passive	1285	Deshell on Stagger	
+13024	Tronn	2	2	6	passive	1277	Speed +10%	
+13024	Tronn	3	3	1	active	220260	Bio	1
+13024	Tronn	3	3	2	active	230180	Confuse	1
+13024	Tronn	3	3	3	passive	1406	True Stagger	
+13027	Victoria	0	0	1	active	220050	Blizzard	1
+13027	Victoria	0	0	2	active	220170	Aero	1
+13027	Victoria	0	0	3	active	220390	Dark	1
+13027	Victoria	0	0	4	active	230030	Silence	1
+13027	Victoria	0	0	5	active	230170	Berserk	1
+13027	Victoria	0	0	6	passive	1275	Magic Attack +30%	
+13027	Victoria	0	0	7	passive	1295	Faith Opener	
+13027	Victoria	1	1	1	active	220060	Blizzara	1
+13027	Victoria	1	1	2	active	220180	Aerora	1
+13027	Victoria	1	1	3	active	220520	Darkra	1
+13027	Victoria	1	1	4	active	220260	Bio	1
+13027	Victoria	1	1	5	passive	1381	MP +20%	
+13027	Victoria	1	1	6	passive	1109	Nullify Confuse	
+13027	Victoria	2	2	1	active	414300	Spill	-1
+13027	Victoria	2	2	2	active	220070	Blizzaga	1
+13027	Victoria	2	2	3	active	220190	Aeroga	1
+13027	Victoria	2	2	4	active	220400	Darkga	1
+13027	Victoria	2	2	5	active	220280	Gravity	1
+13027	Victoria	2	2	6	active	220320	Death	1
+13027	Victoria	2	2	7	passive	1446	Victori-ous Elixir	
+13027	Victoria	3	3	1	active	220290	Graviga	1
+13027	Victoria	3	3	2	active	220350	Meteor	1
+13033	Camille	0	0	1	active	420100	Water Blade	1
+13033	Camille	0	0	2	active	420160	Stone Blade	1
+13033	Camille	0	0	3	active	230100	Bravery	1
+13033	Camille	0	0	4	passive	1309	Physical Attack +20%	
+13033	Camille	0	0	5	passive	1462	Water’s Protection	
+13033	Camille	1	1	1	active	414400	Torrential Hew	-1
+13033	Camille	1	1	2	active	420110	Watera Blade	1
+13033	Camille	1	1	3	active	420170	Stonera Blade	1
+13033	Camille	1	1	4	active	230130	Haste	1
+13033	Camille	1	1	5	passive	1249	Resist Earth	
+13033	Camille	1	1	6	passive	1308	Physical Attack +10%	
+13033	Camille	2	2	1	active	414410	Aquatic Synergy	-1
+13033	Camille	2	2	2	active	420120	Waterga Blade	1
+13033	Camille	2	2	3	active	420180	Stonega Blade	1
+13033	Camille	2	2	4	passive	1129	Add Slow	
+13033	Camille	2	2	5	passive	1074	Auto-Haste	
+13033	Camille	3	3	1	passive	1448	Alluvial Edge	
+13033	Camille	3	3	2	passive	1449	Alluvial Flourish	
+13045	Leah	0	0	1	active	210010	Cure	1
+13045	Leah	0	0	2	active	230060	Shell	1
+13045	Leah	0	0	3	active	210220	Libra	1
+13045	Leah	0	0	4	active	210250	Banish	1
+13045	Leah	0	0	5	passive	1375	Healing Magic +30%	
+13045	Leah	0	0	6	passive	1111	Nullify Charm	
+13045	Leah	1	1	1	active	210020	Cura	1
+13045	Leah	1	1	2	active	230070	Shellga	1
+13045	Leah	1	1	3	active	210120	Esuna	1
+13045	Leah	1	1	4	active	210260	Banishra	1
+13045	Leah	1	1	5	passive	1315	Magic Defense +20%	
+13045	Leah	1	1	6	passive	1104	Nullify Poison	
+13045	Leah	2	2	1	active	210030	Curaga	1
+13045	Leah	2	2	2	active	210140	Raise	1
+13045	Leah	2	2	3	active	210270	Banishga	1
+13045	Leah	2	2	4	passive	1300	Protect at Half HP	
+13045	Leah	2	2	5	passive	1301	Haste at Half HP	
+13045	Leah	3	3	1	active	210160	Reraise	1
+13045	Leah	3	3	2	active	230120	Reflect	1
+13045	Leah	3	3	3	passive	1352	Preventive Care	
+13051	Ayaka	0	0	1	active	210010	Cure	1
+13051	Ayaka	0	0	2	active	210120	Esuna	1
+13051	Ayaka	0	0	3	active	210200	Dispel	1
+13051	Ayaka	0	0	4	active	210220	Libra	1
+13051	Ayaka	0	0	5	active	230040	Protect	1
+13051	Ayaka	0	0	6	passive	1375	Healing Magic +30%	
+13051	Ayaka	0	0	7	passive	1455	Alabastrine Blessing	
+13051	Ayaka	1	1	1	active	414500	Purify	-1
+13051	Ayaka	1	1	2	active	210020	Cura	1
+13051	Ayaka	1	1	3	active	210140	Raise	1
+13051	Ayaka	1	1	4	active	230060	Shell	1
+13051	Ayaka	1	1	5	passive	1107	Nullify Silence	
+13051	Ayaka	1	1	6	passive	1277	Speed +10%	
+13051	Ayaka	2	2	1	active	414510	Hi Regen	-1
+13051	Ayaka	2	2	2	active	210030	Curaga	1
+13051	Ayaka	2	2	3	active	210050	Regen	1
+13051	Ayaka	2	2	4	active	210150	Arise	1
+13051	Ayaka	2	2	5	passive	1325	Nullify Instant Death	
+13051	Ayaka	2	2	6	passive	1381	MP +20%	
+13051	Ayaka	3	3	1	active	210130	Esunaga	1
+13051	Ayaka	3	3	2	active	210160	Reraise	1
+13051	Ayaka	3	3	3	passive	1456	Divine Tidings	
+13060	Charlotte	0	0	1	active	421370	Blizzard Surge	1
+13060	Charlotte	0	0	2	active	421190	Water Surge	1
+13060	Charlotte	0	0	3	active	230060	Shell	1
+13060	Charlotte	0	0	4	passive	1313	Physical Defense +20%	
+13060	Charlotte	0	0	5	passive	1463	Knight of the Sacred Frost	
+13060	Charlotte	1	1	1	active	414600	Power Stagger	-1
+13060	Charlotte	1	1	2	active	421380	Blizzara Surge	1
+13060	Charlotte	1	1	3	active	421200	Watera Surge	1
+13060	Charlotte	1	1	4	active	230070	Shellga	1
+13060	Charlotte	1	1	5	passive	1451	Throw Down the Gauntlet	
+13060	Charlotte	1	1	6	passive	1033	Resist Ice	
+13060	Charlotte	2	2	1	active	414610	Royal Guard	-1
+13060	Charlotte	2	2	2	active	421390	Blizzaga Surge	1
+13060	Charlotte	2	2	3	active	421210	Waterga Surge	1
+13060	Charlotte	2	2	4	active	230120	Reflect	1
+13060	Charlotte	2	2	5	passive	1277	Speed +10%	
+13060	Charlotte	2	2	6	passive	1073	Auto-Shell	
+13060	Charlotte	3	3	1	passive	1450	Shield of Grandshelt	
+13060	Charlotte	3	3	2	passive	1363	Ice Immunity	
+13062	Wilhelm	0	0	1	active	421400	Stone Surge	1
+13062	Wilhelm	0	0	2	active	421190	Water Surge	1
+13062	Wilhelm	0	0	3	active	230040	Protect	1
+13062	Wilhelm	0	0	4	passive	1313	Physical Defense +20%	
+13062	Wilhelm	0	0	5	passive	1452	General’s Pride	
+13062	Wilhelm	1	1	1	active	414700	D Sword Breaker	-1
+13062	Wilhelm	1	1	2	active	421410	Stonera Surge	1
+13062	Wilhelm	1	1	3	active	421200	Watera Surge	1
+13062	Wilhelm	1	1	4	active	230100	Bravery	1
+13062	Wilhelm	1	1	5	passive	1290	Protect Opener	
+13062	Wilhelm	1	1	6	passive	1321	Critical Hit Rate +5%	
+13062	Wilhelm	2	2	1	active	414710	Supreme Defense	-1
+13062	Wilhelm	2	2	2	active	421420	Stonega Surge	1
+13062	Wilhelm	2	2	3	active	421210	Waterga Surge	1
+13062	Wilhelm	2	2	4	active	230050	Protectga	1
+13062	Wilhelm	2	2	5	passive	1106	Nullify Sleep	
+13062	Wilhelm	2	2	6	passive	1379	HP +30%	
+13062	Wilhelm	3	3	1	passive	1453	Unmoving Bulwark	
+13062	Wilhelm	3	3	2	passive	1454	Bastion	
+13080	Aileen	0	0	1	active	421370	Blizzard Surge	1
+13080	Aileen	0	0	2	active	421400	Stone Surge	1
+13080	Aileen	0	0	3	active	230040	Protect	1
+13080	Aileen	0	0	4	active	230060	Shell	1
+13080	Aileen	0	0	5	active	210220	Libra	1
+13080	Aileen	0	0	6	passive	1376	Stagger Power +30%	
+13080	Aileen	0	0	7	passive	1461	Supercharged Driver	
+13080	Aileen	1	1	1	active	414800	Crust Driver	-1
+13080	Aileen	1	1	2	active	421380	Blizzara Surge	1
+13080	Aileen	1	1	3	active	421410	Stonera Surge	1
+13080	Aileen	1	1	4	active	230050	Protectga	1
+13080	Aileen	1	1	5	passive	1390	Protect on Stagger	
+13080	Aileen	1	1	6	passive	1105	Nullify Blind	
+13080	Aileen	2	2	1	active	414810	Mantle Driver	-1
+13080	Aileen	2	2	2	active	421390	Blizzaga Surge	1
+13080	Aileen	2	2	3	active	421420	Stonega Surge	1
+13080	Aileen	2	2	4	active	230070	Shellga	1
+13080	Aileen	2	2	5	passive	1313	Physical Defense +20%	
+13080	Aileen	3	3	1	active	230120	Reflect	1
+13080	Aileen	3	3	2	passive	1290	Protect Opener	
+13080	Aileen	3	3	3	passive	1447	Screwdriver	
+13100	Warrior of Light	0	0	1	active	445010	Vanguard Glaive	-1
+13100	Warrior of Light	0	0	2	active	210010	Cure	1
+13100	Warrior of Light	0	0	3	active	230040	Protect	1
+13100	Warrior of Light	0	0	4	active	420070	Thunder Blade	1
+13100	Warrior of Light	0	0	5	active	420160	Stone Blade	1
+13100	Warrior of Light	0	0	6	passive	1376	Stagger Power +30%	
+13100	Warrior of Light	0	0	7	passive	1313	Physical Defense +20%	
+13100	Warrior of Light	1	1	1	active	210020	Cura	1
+13100	Warrior of Light	1	1	2	active	230050	Protectga	1
+13100	Warrior of Light	1	1	3	active	420170	Stonera Blade	1
+13100	Warrior of Light	1	1	4	active	420080	Thundara Blade	1
+13100	Warrior of Light	1	1	5	passive	1299	Shell at Half HP	
+13100	Warrior of Light	1	1	6	passive	1235	Deprotect on Stagger	
+13100	Warrior of Light	2	2	1	active	445020	Sacred Wave	-1
+13100	Warrior of Light	2	2	2	active	210050	Regen	1
+13100	Warrior of Light	2	2	3	active	420180	Stonega Blade	1
+13100	Warrior of Light	2	2	4	active	420090	Thundaga Blade	1
+13100	Warrior of Light	2	2	5	passive	1253	Resist Dark	
+13100	Warrior of Light	2	2	6	passive	1408	Lustrous Shield	
+13100	Warrior of Light	3	3	1	active	445030	Vanguard Glaive+	-1
+13100	Warrior of Light	3	3	2	active	210030	Curaga	1
+13100	Warrior of Light	3	3	3	passive	1369	Dark Immunity	
+13101	Firion	0	0	1	active	445100	Fulminating Strike	-1
+13101	Firion	0	0	2	active	421250	Aero Knife	1
+13101	Firion	0	0	3	active	421100	Thunder Knife	1
+13101	Firion	0	0	4	active	422010	Sleep Knife	1
+13101	Firion	0	0	5	passive	1376	Stagger Power +30%	
+13101	Firion	0	0	6	passive	1353	Light of Rebellion	
+13101	Firion	1	1	1	active	421260	Aerora Knife	1
+13101	Firion	1	1	2	active	421110	Thundara Knife	1
+13101	Firion	1	1	3	active	422030	Blind Knife	1
+13101	Firion	1	1	4	passive	1288	Bravery on Stagger	
+13101	Firion	1	1	5	passive	1325	Nullify Instant Death	
+13101	Firion	2	2	1	active	445110	Saber of Adversity	-1
+13101	Firion	2	2	2	active	421270	Aeroga Knife	1
+13101	Firion	2	2	3	active	421120	Thundaga Knife	1
+13101	Firion	2	2	4	active	422040	Drain Knife	1
+13101	Firion	2	2	5	passive	1128	Add Blind	
+13101	Firion	3	3	1	active	445120	Fulminating Strike+	-1
+13101	Firion	3	3	2	active	210050	Regen	1
+13101	Firion	3	3	3	passive	1077	Auto-Regen	
+13102	Onion Knight	0	0	1	active	220010	Fire	1
+13102	Onion Knight	0	0	2	active	220170	Aero	1
+13102	Onion Knight	0	0	3	active	220210	Stone	1
+13102	Onion Knight	0	0	4	passive	1311	Magic Attack +20%	
+13102	Onion Knight	0	0	5	passive	1411	Late Bloomer	
+13102	Onion Knight	1	1	1	active	220020	Fira	1
+13102	Onion Knight	1	1	2	active	220180	Aerora	1
+13102	Onion Knight	1	1	3	active	220220	Stonera	1
+13102	Onion Knight	1	1	4	passive	1116	Nullify Slow	
+13102	Onion Knight	1	1	5	passive	1381	MP +20%	
+13102	Onion Knight	2	2	1	active	445200	Blade Torrent	-1
+13102	Onion Knight	2	2	2	active	220030	Firaga	1
+13102	Onion Knight	2	2	3	active	220190	Aeroga	1
+13102	Onion Knight	2	2	4	active	220230	Stonega	1
+13102	Onion Knight	2	2	5	passive	1277	Speed +10%	
+13102	Onion Knight	2	2	6	passive	1412	Chuck	
+13102	Onion Knight	3	3	1	active	445210	Dual Jobs	-1
+13102	Onion Knight	3	3	2	active	220330	Flare	1
+13102	Onion Knight	3	3	3	passive	1410	Job Change	
+13103	Cecil	0	0	1	active	210010	Cure	1
+13103	Cecil	0	0	2	active	230040	Protect	1
+13103	Cecil	0	0	3	active	420330	Banish Blade	1
+13103	Cecil	0	0	4	active	420300	Dark Blade	1
+13103	Cecil	0	0	5	passive	1273	Physical Attack +30%	
+13103	Cecil	0	0	6	passive	1457	Dark Sword	
+13103	Cecil	1	1	1	active	210020	Cura	1
+13103	Cecil	1	1	2	active	230050	Protectga	1
+13103	Cecil	1	1	3	active	420340	Banishra Blade	1
+13103	Cecil	1	1	4	active	420310	Darkra Blade	1
+13103	Cecil	1	1	5	passive	1313	Physical Defense +20%	
+13103	Cecil	1	1	6	passive	1283	Healing Magic +20%	
+13103	Cecil	2	2	1	active	445300	Moonlightbringer	-1
+13103	Cecil	2	2	2	active	445310	Shadowbringer	-1
+13103	Cecil	2	2	3	active	230120	Reflect	1
+13103	Cecil	2	2	4	active	420350	Banishga Blade	1
+13103	Cecil	2	2	5	active	420320	Darkga Blade	1
+13103	Cecil	2	2	6	passive	1378	HP +20%	
+13103	Cecil	3	3	1	active	230070	Shellga	1
+13103	Cecil	3	3	2	passive	1315	Magic Defense +20%	
+13103	Cecil	3	3	3	passive	1413	Paladin’s Code	
+13105	Bartz	0	0	1	active	420070	Thunder Blade	1
+13105	Bartz	0	0	2	active	420130	Aero Blade	1
+13105	Bartz	0	0	3	active	420160	Stone Blade	1
+13105	Bartz	0	0	4	passive	1376	Stagger Power +30%	
+13105	Bartz	0	0	5	passive	1458	Guiding Wind	
+13105	Bartz	1	1	1	active	445500	Crushing Blade	-1
+13105	Bartz	1	1	2	active	420080	Thundara Blade	1
+13105	Bartz	1	1	3	active	420140	Aerora Blade	1
+13105	Bartz	1	1	4	active	420170	Stonera Blade	1
+13105	Bartz	1	1	5	passive	1277	Speed +10%	
+13105	Bartz	1	1	6	passive	1248	Resist Wind	
+13105	Bartz	2	2	1	active	445510	Wind Cutter Blade	-1
+13105	Bartz	2	2	2	active	420090	Thundaga Blade	1
+13105	Bartz	2	2	3	active	420150	Aeroga Blade	1
+13105	Bartz	2	2	4	active	420180	Stonega Blade	1
+13105	Bartz	2	2	5	passive	1415	Spellblade Wielder	
+13105	Bartz	3	3	1	active	420270	Flare Blade	1
+13105	Bartz	3	3	2	passive	1416	Spellblade Mastery	
+13108	Terra	0	0	1	active	220010	Fire	1
+13108	Terra	0	0	2	active	220050	Blizzard	1
+13108	Terra	0	0	3	active	220130	Water	1
+13108	Terra	0	0	4	active	220250	Poison	1
+13108	Terra	0	0	5	passive	1275	Magic Attack +30%	
+13108	Terra	0	0	6	passive	1132	Add Deshell	
+13108	Terra	1	1	1	active	220020	Fira	1
+13108	Terra	1	1	2	active	220060	Blizzara	1
+13108	Terra	1	1	3	active	220140	Watera	1
+13108	Terra	1	1	4	active	220300	Drain	1
+13108	Terra	1	1	5	passive	1315	Magic Defense +20%	
+13108	Terra	1	1	6	passive	1030	Magic Counter	
+13108	Terra	2	2	1	active	220030	Firaga	1
+13108	Terra	2	2	2	active	220070	Blizzaga	1
+13108	Terra	2	2	3	active	220150	Waterga	1
+13108	Terra	2	2	4	active	220380	Meltdown	1
+13108	Terra	2	2	5	passive	1304	Auto-Faith	
+13108	Terra	3	3	1	active	220340	Ultima	1
+13108	Terra	3	3	2	passive	1355	Ribbon	
+13108	Terra	3	3	3	passive	1417	Unlock Magic	
+13110	Cloud	0	0	1	active	421130	Thunder Surge	1
+13110	Cloud	0	0	2	active	421190	Water Surge	1
+13110	Cloud	0	0	3	active	210220	Libra	1
+13110	Cloud	0	0	4	active	230190	Debrave	1
+13110	Cloud	0	0	5	passive	1247	Critical Hit Rate +10%	
+13110	Cloud	0	0	6	passive	1420	Broadsword Mastery	
+13110	Cloud	1	1	1	active	446000	Braver	-1
+13110	Cloud	1	1	2	active	421140	Thundara Surge	1
+13110	Cloud	1	1	3	active	421200	Watera Surge	1
+13110	Cloud	1	1	4	active	230100	Bravery	1
+13110	Cloud	1	1	5	passive	1279	Stagger Power +20%	
+13110	Cloud	1	1	6	passive	1250	Resist Lightning	
+13110	Cloud	2	2	1	active	446010	Cross-Slash	-1
+13110	Cloud	2	2	2	active	421150	Thundaga Surge	1
+13110	Cloud	2	2	3	active	421210	Waterga Surge	1
+13110	Cloud	2	2	4	active	230130	Haste	1
+13110	Cloud	2	2	5	passive	1309	Physical Attack +20%	
+13110	Cloud	2	2	6	passive	1357	Leaping Cleave	
+13110	Cloud	3	3	1	passive	1418	Signature Moves	
+13110	Cloud	3	3	2	passive	1366	Lightning Immunity	
+13113	Sephiroth	0	0	1	active	446300	Boundless Void	-1
+13113	Sephiroth	0	0	2	active	422050	Dark Surge	1
+13113	Sephiroth	0	0	3	passive	1273	Physical Attack +30%	
+13113	Sephiroth	0	0	4	passive	1490	Jenova Cells	
+13113	Sephiroth	1	1	1	active	422060	Darkra Surge	1
+13113	Sephiroth	1	1	2	active	220030	Firaga	1
+13113	Sephiroth	1	1	3	active	220070	Blizzaga	1
+13113	Sephiroth	1	1	4	active	220110	Thundaga	1
+13113	Sephiroth	1	1	5	passive	1275	Magic Attack +30%	
+13113	Sephiroth	1	1	6	passive	1489	Auto-Bravery	
+13113	Sephiroth	2	2	1	active	446310	Purging Blade	-1
+13113	Sephiroth	2	2	2	active	422070	Darkga Surge	1
+13113	Sephiroth	2	2	3	active	210030	Curaga	1
+13113	Sephiroth	2	2	4	passive	1480	Critical Hit Rate +20%	
+13113	Sephiroth	2	2	5	passive	1491	Legendary SOLDIER	
+13113	Sephiroth	3	3	1	active	220350	Meteor	1
+13113	Sephiroth	3	3	2	passive	1492	One-Winged Angel	
+13116	Squall	0	0	1	active	220010	Fire	1
+13116	Squall	0	0	2	active	220130	Water	1
+13116	Squall	0	0	3	active	230100	Bravery	1
+13116	Squall	0	0	4	active	230030	Silence	1
+13116	Squall	0	0	5	passive	1273	Physical Attack +30%	
+13116	Squall	0	0	6	passive	1131	Add Deprotect	
+13116	Squall	1	1	1	active	446600	Rough Divide	-1
+13116	Squall	1	1	2	active	220020	Fira	1
+13116	Squall	1	1	3	active	220140	Watera	1
+13116	Squall	1	1	4	active	230080	Deprotect	1
+13116	Squall	1	1	5	passive	1275	Magic Attack +30%	
+13116	Squall	1	1	6	passive	1105	Nullify Blind	
+13116	Squall	2	2	1	active	446610	Fated Circle	-1
+13116	Squall	2	2	2	active	220030	Firaga	1
+13116	Squall	2	2	3	active	220150	Waterga	1
+13116	Squall	2	2	4	active	230120	Reflect	1
+13116	Squall	2	2	5	passive	1378	HP +20%	
+13116	Squall	3	3	1	passive	1424	Latent Potential	
+13116	Squall	3	3	2	passive	1423	Lone Lion	
+13118	Zidane	0	0	1	active	446800	Free Energy	-1
+13118	Zidane	0	0	2	active	446840	Steal Strength	-1
+13118	Zidane	0	0	3	active	446850	Steal Speed	-1
+13118	Zidane	0	0	4	passive	1311	Magic Attack +20%	
+13118	Zidane	0	0	5	passive	1426	Thievery	
+13118	Zidane	1	1	1	active	446820	Meo Twister	-1
+13118	Zidane	1	1	2	active	446860	Steal Vitality	-1
+13118	Zidane	1	1	3	passive	1125	Add Poison	
+13118	Zidane	1	1	4	passive	1056	Discerning Eye	
+13118	Zidane	1	1	5	passive	1321	Critical Hit Rate +5%	
+13118	Zidane	1	1	6	passive	1277	Speed +10%	
+13118	Zidane	2	2	1	active	446810	Free Energy+	-1
+13118	Zidane	2	2	2	active	446870	Steal Magic	-1
+13118	Zidane	2	2	3	passive	1128	Add Blind	
+13118	Zidane	2	2	4	passive	1104	Nullify Poison	
+13118	Zidane	3	3	1	active	446830	Meo Twister+	-1
+13118	Zidane	3	3	2	passive	1237	Add Confuse	
+13118	Zidane	3	3	3	passive	1387	Treasure Hunter	
+13120	Tidus	0	0	1	active	447000	Spiral Cut	-1
+13120	Tidus	0	0	2	active	421220	Slice & Dice - Water	1
+13120	Tidus	0	0	3	active	421280	Slice & Dice - Wind	1
+13120	Tidus	0	0	4	active	210010	Cure	1
+13120	Tidus	0	0	5	passive	1279	Stagger Power +20%	
+13120	Tidus	0	0	6	passive	1309	Physical Attack +20%	
+13120	Tidus	1	1	1	active	421230	Slice & Dice - Water II	1
+13120	Tidus	1	1	2	active	421290	Slice & Dice - Wind II	1
+13120	Tidus	1	1	3	active	230100	Bravery	1
+13120	Tidus	1	1	4	passive	1277	Speed +10%	
+13120	Tidus	1	1	5	passive	1251	Resist Water	
+13120	Tidus	2	2	1	active	447010	Energy Rain	-1
+13120	Tidus	2	2	2	active	447020	Spiral Cut+	-1
+13120	Tidus	2	2	3	active	421240	Slice & Dice - Water III	1
+13120	Tidus	2	2	4	active	421300	Slice & Dice - Wind III	1
+13120	Tidus	2	2	5	active	230130	Haste	1
+13120	Tidus	2	2	6	passive	1292	Haste Opener	
+13120	Tidus	3	3	1	active	230140	Hastega	1
+13120	Tidus	3	3	2	passive	1367	Water Immunity	
+13120	Tidus	3	3	3	passive	1359	Quick Hit	
+13123	Shantotto	0	0	1	active	220090	Thunder	1
+13123	Shantotto	0	0	2	active	220130	Water	1
+13123	Shantotto	0	0	3	active	220310	Syphon	1
+13123	Shantotto	0	0	4	active	230110	Faith	1
+13123	Shantotto	0	0	5	passive	1275	Magic Attack +30%	
+13123	Shantotto	0	0	6	passive	1432	The Federation’s Fiend	
+13123	Shantotto	1	1	1	active	447300	Nightmare Scythe	-1
+13123	Shantotto	1	1	2	active	220100	Thundara	1
+13123	Shantotto	1	1	3	active	220140	Watera	1
+13123	Shantotto	1	1	4	active	230090	Deshell	1
+13123	Shantotto	1	1	5	passive	1315	Magic Defense +20%	
+13123	Shantotto	1	1	6	passive	1107	Nullify Silence	
+13123	Shantotto	2	2	1	active	447310	Salvation Scythe	-1
+13123	Shantotto	2	2	2	active	220110	Thundaga	1
+13123	Shantotto	2	2	3	active	220150	Waterga	1
+13123	Shantotto	2	2	4	active	220320	Death	1
+13123	Shantotto	2	2	5	passive	1381	MP +20%	
+13123	Shantotto	3	3	1	active	220330	Flare	1
+13123	Shantotto	3	3	2	active	220350	Meteor	1
+13123	Shantotto	3	3	3	passive	1433	Play Rough	
+13124	Vaan	0	0	1	active	421010	Fire Slam	1
+13124	Vaan	0	0	2	active	421340	Stone Slam	1
+13124	Vaan	0	0	3	active	210220	Libra	1
+13124	Vaan	0	0	4	active	230130	Haste	1
+13124	Vaan	0	0	5	passive	1279	Stagger Power +20%	
+13124	Vaan	0	0	6	passive	1434	Skyward Dreams	
+13124	Vaan	1	1	1	active	447400	Red Spiral	-1
+13124	Vaan	1	1	2	active	421020	Fira Slam	1
+13124	Vaan	1	1	3	active	421350	Stonera Slam	1
+13124	Vaan	1	1	4	active	422020	Sleep Slam	1
+13124	Vaan	1	1	5	passive	1317	Speed +20%	
+13124	Vaan	1	1	6	passive	1114	Nullify Berserk	
+13124	Vaan	2	2	1	active	447410	White Whorl	-1
+13124	Vaan	2	2	2	active	421030	Firaga Slam	1
+13124	Vaan	2	2	3	active	421360	Stonega Slam	1
+13124	Vaan	2	2	4	active	230170	Berserk	1
+13124	Vaan	2	2	5	passive	1287	Haste on Stagger	
+13124	Vaan	3	3	1	passive	1435	One for the Road	
+13124	Vaan	3	3	2	passive	1436	Wings of Freedom	
+13125	Lightning	0	0	1	active	421070	Froststrike	1
+13125	Lightning	0	0	2	active	421160	Sparkstrike	1
+13125	Lightning	0	0	3	active	210120	Esuna	1
+13125	Lightning	0	0	4	passive	1273	Physical Attack +30%	
+13125	Lightning	0	0	5	passive	1459	Radiant Knight	
+13125	Lightning	1	1	1	active	447500	Lightning Strike	-1
+13125	Lightning	1	1	2	active	421080	Froststrike II	1
+13125	Lightning	1	1	3	active	421170	Sparkstrike II	1
+13125	Lightning	1	1	4	active	220300	Drain	1
+13125	Lightning	1	1	5	passive	1250	Resist Lightning	
+13125	Lightning	1	1	6	passive	1277	Speed +10%	
+13125	Lightning	2	2	1	active	447510	Thunderfall	-1
+13125	Lightning	2	2	2	active	421090	Froststrike III	1
+13125	Lightning	2	2	3	active	421180	Sparkstrike III	1
+13125	Lightning	2	2	4	active	220310	Syphon	1
+13125	Lightning	2	2	5	passive	1279	Stagger Power +20%	
+13125	Lightning	3	3	1	active	210130	Esunaga	1
+13125	Lightning	3	3	2	passive	1366	Lightning Immunity	
+13125	Lightning	3	3	3	passive	1439	Odin’s Blessing	
+13127	Y’shtola	0	0	1	active	220420	Blizzard of the Seventh Dawn	1
+13127	Y’shtola	0	0	2	active	220450	Aero of the Seventh Dawn	1
+13127	Y’shtola	0	0	3	active	220480	Cure of the Seventh Dawn	1
+13127	Y’shtola	0	0	4	passive	1279	Stagger Power +20%	
+13127	Y’shtola	0	0	5	passive	1440	Fulminating Spells	
+13127	Y’shtola	1	1	1	active	220430	Blizzard II of the Seventh Dawn	1
+13127	Y’shtola	1	1	2	active	220460	Aero II of the Seventh Dawn	1
+13127	Y’shtola	1	1	3	active	220490	Cure II of the Seventh Dawn	1
+13127	Y’shtola	1	1	4	active	220410	Manaward	1
+13127	Y’shtola	1	1	5	active	230050	Protectga	1
+13127	Y’shtola	1	1	6	passive	1315	Magic Defense +20%	
+13127	Y’shtola	1	1	7	passive	1107	Nullify Silence	
+13127	Y’shtola	2	2	1	active	220440	Blizzard III of the Seventh Dawn	1
+13127	Y’shtola	2	2	2	active	220470	Aero III of the Seventh Dawn	1
+13127	Y’shtola	2	2	3	active	220500	Cure III of the Seventh Dawn	1
+13127	Y’shtola	2	2	4	passive	1290	Protect Opener	
+13127	Y’shtola	2	2	5	passive	1291	Shell Opener	
+13127	Y’shtola	3	3	1	active	220510	Foul of the Seventh Dawn	1
+13127	Y’shtola	3	3	2	active	230070	Shellga	1
+13127	Y’shtola	3	3	3	passive	1441	Scion Sorceress	
+13128	Noctis	0	0	1	active	220090	Thunder	1
+13128	Noctis	0	0	2	active	220050	Blizzard	1
+13128	Noctis	0	0	3	passive	1309	Physical Attack +20%	
+13128	Noctis	0	0	4	passive	1311	Magic Attack +20%	
+13128	Noctis	1	1	1	active	447810	Warp-Strike	-1
+13128	Noctis	1	1	2	active	220100	Thundara	1
+13128	Noctis	1	1	3	active	220060	Blizzara	1
+13128	Noctis	1	1	4	passive	1126	Add Silence	
+13128	Noctis	1	1	5	passive	1294	Bravery Opener	
+13128	Noctis	1	1	6	passive	1277	Speed +10%	
+13128	Noctis	2	2	1	active	447800	Plunge	-1
+13128	Noctis	2	2	2	active	220110	Thundaga	1
+13128	Noctis	2	2	3	active	220070	Blizzaga	1
+13128	Noctis	2	2	4	passive	1361	Deft Warp	
+13128	Noctis	2	2	5	passive	1247	Critical Hit Rate +10%	
+13128	Noctis	3	3	1	passive	1360	Phase Echo	
+13128	Noctis	3	3	2	passive	1466	Warp Crit	
+13128	Noctis	3	3	3	passive	1279	Stagger Power +20%	
+13130	Clive	0	0	1	active	421040	Fire Surge	1
+13130	Clive	0	0	2	active	421310	Aero Surge	1
+13130	Clive	0	0	3	passive	1376	Stagger Power +30%	
+13130	Clive	0	0	4	passive	1460	Boundless Flames	
+13130	Clive	1	1	1	active	448000	Rising Flames	-1
+13130	Clive	1	1	2	active	421050	Fira Surge	1
+13130	Clive	1	1	3	active	421320	Aerora Surge	1
+13130	Clive	1	1	4	passive	1378	HP +20%	
+13130	Clive	1	1	5	passive	1011	Resist Fire	
+13130	Clive	2	2	1	active	448010	Heatwave	-1
+13130	Clive	2	2	2	active	421060	Firaga Surge	1
+13130	Clive	2	2	3	active	421330	Aeroga Surge	1
+13130	Clive	2	2	4	passive	1286	Regen on Stagger	
+13130	Clive	2	2	5	passive	1442	Clive’s Limit Break	
+13130	Clive	3	3	1	passive	1362	Fire Immunity	
+13130	Clive	3	3	2	passive	1293	Regen Opener	
