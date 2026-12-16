@@ -6,7 +6,7 @@ What to build next, in order, and what goes together. The ideas themselves, with
 
 v1.0.0, the first full release, came out on 2026-12-11 (tag `1.0.0`, from e0959ea). Every story boss, cave master, optional boss and esper is a location; shops, the Arena, the Chamber of Arms and the merchant ships are options; the scaling is where testers like it; and the mod runs on the game's 2026-12-10 update under UE4SS v3 and v4. How we got here is in [roadmap_archive.md](roadmap_archive.md).
 
-Tester builds now come from `main` on the 1.1 line (1.1.0, 1.1.1, 1.1.2 and on), and the next stable release is a patch number on that line (CLAUDE.md, "Versions").
+Tester builds now come from `main` on the 1.1 line (1.1.0 to 1.1.3 so far), and the next stable release is a patch number on that line (CLAUDE.md, "Versions").
 
 A contributor opened the first outside pull request on 2026-12-11: DeathLink ([wrjones104/ffresonance-archipelago#1](https://github.com/wrjones104/ffresonance-archipelago/pull/1)). The same contributor's music shuffle ([wrjones104/ffresonance-archipelago#2](https://github.com/wrjones104/ffresonance-archipelago/pull/2)) was merged on 2026-12-14 and released in v1.1.2.
 
@@ -28,7 +28,7 @@ On DeathLink's held queue (round 180), or the same battle-start hook. Bad Breath
 
 ### 3. The rest of shuffled skills (28)
 
-Chaos mode is done (rounds 191 and 192, v1.1.1: every shuffled skill is dealt over the members' level slots). Vision awakening levels are done too (rounds 197 to 204). So are the Visions' Mastery Ranks (rounds 205 to 211) and mixed chaos (round 212). All of it ships together in v1.1.3 (the user, 2026-12-16). Next: traps (2 above).
+Chaos mode is done (rounds 191 and 192, v1.1.1: every shuffled skill is dealt over the members' level slots). Vision awakening levels are done too (rounds 197 to 204). So are the Visions' Mastery Ranks (rounds 205 to 211) and mixed chaos (round 212). All of it shipped together in v1.1.3 (tester, 2026-12-16). Next: traps (2 above).
 
 Vision awakening started in round 197 with a probe (`ffrap_awake`), which passed: one integer per row switches a level on or off, and any skill works in a Vision's slot. Vanilla was built in round 198 and fixed in 199 and 200 (rows cleared but for a stand-in skill, thresholds left alone). Chaos was built in round 201, and since round 202 an awakening's item works without the stars. Rounds 203 and 204 mark the stars in the menus: gold for awakened, blue for received. The Mastery Ranks (skills earned with MRP) started in round 205 with a probe, `ffrap_mastery`, which passed. Vanilla was built in round 206, and its main checks passed: an option picks whether any character or each character earns the checks, and a rank cutoff is 7 by default. Round 207 shows the checks and skills in the Mastery Bonuses list, and passed. Round 208 sends these checks faster, and round 209 shows the awakening checks in the Awakening Level tab. Both passed. Round 210 fixes the abilities menu, which showed the wrong member's skills with `each_character`, and passed. Round 211 adds chaos for the Mastery Ranks, and passed. Mixed chaos came last, in round 212, so its pool can hold their skills. It is the `mixed_skill_chaos` switch, which deals party and Vision skills from one pool (the user's ask after round 197). Decided with the user (2026-12-14): 78 locations, progressive items per Vision by default, and chaos deals the level 0 kits too.
 
