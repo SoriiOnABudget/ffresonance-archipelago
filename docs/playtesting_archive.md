@@ -2800,6 +2800,18 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 
 **Results (the user, 2026-12-11, mod 0d3c9a47):** passed. Talking to the receptionist, the menu's first battle shows the Archipelago item from the first frame, and every battle after it too. Nothing is left open for v0.34.0.
 
+## Round 212, with what was left of rounds 204 and 206 (the user, 2026-12-16, on the laptop: mixed chaos, idea 28; built: mod 1.1.3 build 7886577e, apworld build 73906f07)
+
+Passed, every check but one, which goes to the testers. UE4SS v3.0.1 Beta, a Gronoa start on foot with `mastery_rank_checks: any_character`. The log had no errors from the mod, and no check was sent twice.
+- **A character can learn a passive.** `ffrap_skills give` put Haste Opener on a member, and the next battle started with Haste. So a battle does read `passiveSkillIdList`, as the game's code said.
+- Characters used Visions' actives, and Visions used the members' skills. Passives in active slots, and the other way, looked right and worked. A signature move worked on another Vision.
+- A Mastery Rank named and taught a skill dealt to it from the other pools.
+- After a save and a load, each learned skill was still there once. Universal Tracker's logic was right.
+- Round 206, `any_character`: the checks and items have no member's name, and a rank's check went out once.
+- Round 204: from Gronoa with no Airship, no tier B or C boss and no party skill past level 10 was in logic, and Odin's Shadow came in only with Lux.
+- Left for the testers: the effect of a passive that came as an item, and whether a menu lists it. The log has one put on (Archwitch Fina: Heroic Nature).
+- The log lists a skill `5` on Sakura. It is the game's own: her row in `DT_InitGameSaveData` has it.
+
 ## Round 211 (the user, 2026-12-16: chaos for Mastery Ranks, idea 28; built: mod 1.1.3 build b6034d00, apworld build ebce8b47)
 
 Passed, every check, with `each_character`. The log had no errors.

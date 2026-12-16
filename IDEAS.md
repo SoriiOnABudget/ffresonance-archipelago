@@ -189,7 +189,7 @@ More on synchro (2026-12-15, off-line, after round 204). The game calls the leve
 - Whether the skills change at once when the rows do, and when the Vision changes hands.
 - What the Master Skill does with the Vision off, and whether it follows the rows.
 
-**Round 206 (mod build 4444f742, apworld build d8d364ab): Mastery Ranks, vanilla.** Passed with `each_character` (2026-12-15), but for the abilities menu (round 210). `any_character` is left.
+**Round 206 (mod build 4444f742, apworld build d8d364ab): Mastery Ranks, vanilla.** Passed with `each_character` (2026-12-15), but for the abilities menu (round 210). `any_character` passed in round 212.
 - Options: `shuffle_mastery_ranks` (off, vanilla, and chaos since round 211), `mastery_rank_checks` (any_character, each_character), `mastery_rank_cutoff` (1 to 9, 7).
 - Data: `gen_from_dump.vision_mastery` writes `data/game/vision_mastery.tsv`. `gen_apworld_data` makes `MASTERY_RANKS` in `data.py`.
 - Locations `rank:<vision>:<rank>` ("Camille Mastery Rank 5"), or `rank:<vision>:<rank>:<unit>` ("Camille Mastery Rank 5 (Lid)"), for the Visions the seed gives and the members who can join. A check is sent once the save's MRP meets the rank.
@@ -232,12 +232,12 @@ More on synchro (2026-12-15, off-line, after round 204). The game calls the leve
 - Slot data `mastery_rank_deal` (the tracker takes it back); the client sends `cfg rankdeal`. `awakening.RankSkill` gives a rank's dealt skill to `GateRanks` and to the Mastery Bonuses list. The abilities menu reads the rows, so it needed no change.
 - A Vision's Master Skill turns on its rank rows, so it should give the dealt skills (round 205 showed that it reads them live). Not tried in a chaos seed.
 
-**Round 212 (mod build 7886577e, apworld build 73906f07): mixed chaos. To be tested.** `mixed_skill_chaos`, one switch, built before v1.1.3 so that all the shuffled skills ship together (the user, 2026-12-16).
+**Round 212 (mod build 7886577e, apworld build 73906f07): mixed chaos. Passed (2026-12-16).** One check is left for the testers: the effect of a passive that came as an item. `mixed_skill_chaos`, one switch, built before v1.1.3 so that all the shuffled skills ship together (the user, 2026-12-16).
 - It sets `shuffle_party_skills` and `shuffle_vision_awakening` to chaos. It sets `shuffle_mastery_ranks` to chaos only when that is on, as the ranks add up to 1,040 checks. So the slot data, the client and the tracker needed nothing new.
 - `locations.deal_mixed_skills` deals one pool over the members' level slots, the awakening slots of the seed's Visions and, with ranks shuffled, their rank slots. Any slot takes an active or a passive. `swap_until_settled` is the swap loop the three older deals had each written out.
 - The rules: nobody has a skill twice, counting what they keep. Pinned skills stay. A signature move stays on an awakening slot. Every Vision has an active before any awakening, as the mod's stand-in for a level not received must be one. Each capability the boss logic counts is on at least one awakening slot, since it does not count the ranks.
 - Off-line findings, from the game's code:
-  - **A member can learn a passive.** A battle builds a member's passives from the equipped ones, then the save's `passiveSkillIdList` (`GetMasterPassiveSkillList`), then the worn Vision's rows. So a learned passive should always be on, at no AP. Not seen in game yet.
+  - **A member can learn a passive.** A battle builds a member's passives from the equipped ones, then the save's `passiveSkillIdList` (`GetMasterPassiveSkillList`), then the worn Vision's rows. So a learned passive is always on, at no AP. Seen in round 212 with Haste Opener.
   - **The 52 signature moves must stay on a Vision.** `GetUsableActiveSkillsByCommand` lists a member's active only if the skill's `belongCommandList` has the battle command. A signature move has -1 there (Braver, Rapid Fire, Warp-Strike), and only the Vision's own command lists it.
   - A skill's ID gives its kind: passives are 1000 to 1504, actives 210010 and up.
 - The data: `SKILL_CAPS` replaces `VISION_SKILL_CAPS` and has the rank skills too, with `VISION_SKILL_NAMES` and `SIGNATURE_SKILLS`. Every member has an item for every dealable skill. Power Stagger is both an active and a passive, so the passive's item is "Power Stagger (Passive)".
