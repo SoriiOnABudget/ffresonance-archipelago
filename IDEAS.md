@@ -189,7 +189,7 @@ More on synchro (2026-12-15, off-line, after round 204). The game calls the leve
 - Whether the skills change at once when the rows do, and when the Vision changes hands.
 - What the Master Skill does with the Vision off, and whether it follows the rows.
 
-**Round 206 (mod build 4444f742, apworld build d8d364ab): Mastery Ranks, vanilla.** The main checks passed with `each_character` (2026-12-15). Universal Tracker, another save and `any_character` are left.
+**Round 206 (mod build 4444f742, apworld build d8d364ab): Mastery Ranks, vanilla.** Passed with `each_character` (2026-12-15), but for the abilities menu (round 210). `any_character` is left.
 - Options: `shuffle_mastery_ranks` (off, vanilla; chaos can be its next value), `mastery_rank_checks` (any_character, each_character), `mastery_rank_cutoff` (1 to 9, 7).
 - Data: `gen_from_dump.vision_mastery` writes `data/game/vision_mastery.tsv`. `gen_apworld_data` makes `MASTERY_RANKS` in `data.py`.
 - Locations `rank:<vision>:<rank>` ("Camille Mastery Rank 5"), or `rank:<vision>:<rank>:<unit>` ("Camille Mastery Rank 5 (Lid)"), for the Visions the seed gives and the members who can join. A check is sent once the save's MRP meets the rank.
@@ -210,13 +210,20 @@ More on synchro (2026-12-15, off-line, after round 204). The game calls the leve
 - The list doesn't scroll, and 14 lines fit. A longer one is drawn smaller (15 lines at cutoff 7, 16 at 9).
 - The game keeps a +0 stat as a row, and both hooks run.
 
-**Round 208 (mod build 1f9b19bb): the user's asks after round 207. To be tested in game.**
+**Round 208 (mod build 1f9b19bb): the user's asks after round 207. Passed (2026-12-15).**
 - The lock is drawn at twice its size (`L.LOCK_ZOOM`, a render scale, so the text stays put).
 - The Level Up window's scouts have the Archipelago logo (`G.LEVELUP.logo`, drawn by `G.IconLine` from `G.ColourBlock`). The logo marks a check in a list that also has the game's own rows.
 - Checks for Mastery Ranks, awakenings and skill levels go out as they are reached. `state.checksDue` asks the fast tick to look once: a battle result's Mastery Bonuses or Level Up list was drawn, the field came back, or the moogle's screen is open (each half second). The look every 5 seconds stays as the fallback.
 - Not built: a shop's scouted names hide the game's icon and leave its space empty. The logo would fit there.
 
-**Round 209 (mod build 4df92025): the awakening checks in the Awakening Level tab (the user's yes). To be tested in game.**
+**Round 210 (mod build 10f3e2fb): each member's own skills in the abilities menu. To be tested in game.**
+- The bug (the user, after round 209): with `each_character`, everyone could equip the wearer's Mastery Rank skills, and nobody could once the Vision was off.
+- The menu lists what every owned Vision's rows give the member at their MRP (read from the game's code). The rows are shared, so one set can't be right for all members at once.
+- While the menu (`WBP_ActionEquipmentLayout_C`) is open, all the rows hold the items of the member it's on. The mod then calls `CPP_BFL_Unit:ExecuteUnitActionUpdate`, which should make the menu build its list again. When it closes, they go back to each Vision's wearer.
+- Battles read a member's `equipSkillList` without looking at the rows, so an equipped skill keeps working with the Vision off.
+- Abilities equipped through the bug stay equipped until the player takes them off.
+
+**Round 209 (mod build 4df92025): the awakening checks in the Awakening Level tab (the user's yes). Passed (2026-12-15).**
 - The star row above each level's skills (`WBP_VisionStatus_AwakeningLevel`, 500 by 50) has only its stars, 130 wide on the left. The check's item goes beside them, so the list has no more rows than before.
 - `awakening.Stars` draws it on the fast tick with the stars (`CheckLine`), so no hook is needed. `G.ShrinkToFit` puts the line in a ScaleBox, as the game does for its shop names.
 - It is lit by the save's `awakeningPoint`, as the gold stars are. A received item lights the blue star, not the line.
@@ -280,7 +287,7 @@ Step 1 needs none of the Vision answers and can ship alone.
 - `shuffle_vision_awakening`: off (the default), vanilla or chaos.
 - Vanilla: each Vision keeps its level 0 kit (its unawakened skills), and levels 1 to 3 come from the items.
 - Chaos is all chaos (the user): the level 0 kits are dealt too, so a Vision may start with skills from another. `early_healing_vision` must then look at the dealt level 0 heals.
-- The plan, in rounds: the probe (197), vanilla (198, fixed in 199 and 200), chaos (201), the Mastery Ranks (probe in 205, vanilla in 206, their list in 207 and 208, the awakening checks' lines in 209), then mixed chaos.
+- The plan, in rounds: the probe (197), vanilla (198, fixed in 199 and 200), chaos (201), the Mastery Ranks (probe in 205, vanilla in 206, their list in 207 and 208, the awakening checks' lines in 209, the abilities menu in 210), then mixed chaos.
 
 **Counts (2026-12-14, `data/game/vision_awakening.tsv`):** 505 skills over the 26 Visions' 104 rows (318 active, 187 passive), 145 of them at level 0. A row has 8 slots and uses at most 7. A Vision has 16 to 22 skills over its four rows. Every shipped row's `masteryPoint` equals its `Level`. Some passives belong to a Vision's weapon (Amelia's Dual Guns), which chaos must look at. A Vision's `finishBlowSkill` (`DT_VisionItemData`) is not in these rows and stays.
 

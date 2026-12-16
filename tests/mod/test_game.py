@@ -1674,6 +1674,28 @@ assert lv == 7 and detail == "1001:5 1002:8", (lv, detail)
 L.execute("levels[1002] = nil")
 lv, detail = L.execute("return G.PartyLevel()")
 assert lv is None and "1002" in detail, (lv, detail)
+# Round 210: the member the ability menu is open on, and its list read again
+L.execute(r"""
+equipLayout = { shown = true, VM_ActionEquipment = { UnitId = 1002 } }
+function equipLayout:IsValid() return true end
+function equipLayout:HasAnyInternalFlags() return false end
+function equipLayout:HasAnyFlags() return false end
+function equipLayout:IsVisible() return self.shown end
+function unitBFL:ExecuteUnitActionUpdate(id) refreshed = id end
+prevFindAllOf210 = FindAllOf
+function FindAllOf(c)
+  if c == "WBP_ActionEquipmentLayout_C" then return { equipLayout } end
+  return prevFindAllOf210 and prevFindAllOf210(c)
+end
+""")
+assert L.eval("G.EquipMenuUnit()") == 1002
+L.execute("G.RefreshAbilities(G.EquipMenuUnit())")
+assert L.eval("refreshed") == 1002
+L.execute("equipLayout.VM_ActionEquipment.UnitId = -1")
+assert L.eval("G.EquipMenuUnit()") is None, "no member yet"
+L.execute("equipLayout.VM_ActionEquipment.UnitId = 1002 equipLayout.shown = false")
+assert L.eval("G.EquipMenuUnit()") is None, "the menu is closed"
+L.execute("FindAllOf = prevFindAllOf210")
 L.execute("mgr.m_pGameSaveData = makeSave({false}, { {SaveId=1, JoinStatus=0} }, 1130, 1, false)")
 assert L.eval("G.SetStoryCounter(9000)") == 9000 and L.eval("G.StoryCounter()") == 9000
 print("party level and story counter: ok")

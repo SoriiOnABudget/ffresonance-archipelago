@@ -3976,14 +3976,17 @@ state.heldRanks = function(limit)
     return held
 end
 -- Writes the Mastery Rank rows for the items received in items 0 .. limit - 1 (awakening.GateRanks).
--- With each member's items their own, the rows are for who uses each Vision now.
+-- With each member's items their own, the rows are for who uses each Vision now, or for the member the
+-- ability menu is open on (state.rankMenu, round 210). The menu made its list before the rows changed.
 state.gateRanks = function(limit)
     local users
     if seedCfg.rankeach == 1 then
         users, state.rankUsers = state.awakening.RankUsers()
         if not users then return 0 end
     end
-    return state.awakening.GateRanks(state.heldRanks(limit), seedCfg.rankcutoff or 9, users)
+    local written = state.awakening.GateRanks(state.heldRanks(limit), seedCfg.rankcutoff or 9, users, state.rankMenu)
+    if state.rankMenu and written > 0 then game.RefreshAbilities(state.rankMenu) end
+    return written
 end
 -- What a check holds, as a menu's line shows it, or nil with no scout for it.
 state.scoutSpan = function(key)
@@ -4032,12 +4035,16 @@ state.fieldBack = function()
     state.offField = not onField
 end
 state.fastTicks, state.MOOGLE_EVERY = 0, 5     -- fast ticks between looks while the moogle's screen is open
--- A Vision or a Master Skill changed hands: its rows for the new user at once, as the player may look
--- at them or start a battle next.
+-- A Vision or a Master Skill changed hands, or the ability menu opened, closed or went to another
+-- member: the rows for the new user at once, as the player may look at them or start a battle next.
 state.ranksFast = function()
     local _, seen = state.awakening.RankUsers()
-    if not seen or seen == state.rankUsers then return end
-    log("mastery: a Vision changed hands, " .. state.gateRanks(state.applied) .. " slots written")
+    local menu = game.EquipMenuUnit()
+    if not seen or seen == state.rankUsers and menu == state.rankMenu then return end
+    local why = menu == state.rankMenu and "a Vision changed hands"
+        or menu and "the ability menu is on " .. menu or "the ability menu closed"
+    state.rankMenu = menu
+    log("mastery: " .. why .. ", " .. state.gateRanks(state.applied) .. " slots written")
 end
 -- Round 191 (the user): the battle result's Level Up window shows each skill location's scout
 -- (game.LEVELUP). Sets its cutoff (nil: off, or not the seed's save) and the scouts' labels, and
@@ -5766,7 +5773,9 @@ local function fastTick()
     end
     if (seedCfg.ranks or 0) >= 1 and seedCfg.rankeach == 1 then
         state.mark("fast: mastery ranks")
-        pcall(state.ranksFast)
+        local okRanks, why = pcall(state.ranksFast)
+        if not okRanks and why ~= state.ranksFailed then log("mastery: " .. tostring(why)) end
+        state.ranksFailed = not okRanks and why or nil
     end
     state.fastTicks = state.fastTicks + 1
     state.checksFast()

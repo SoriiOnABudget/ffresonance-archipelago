@@ -339,11 +339,14 @@ function M.RankUsers()
 end
 
 -- held = { [unit] = { [vision] = { [rank] = true } } }, unit 0 for items that work for anyone. users: nil
--- for those, else RankUsers' (each member's own items; a Vision nobody uses gives no skills). Each
+-- for those, else RankUsers' (each member's own items; a Vision nobody uses gives no skills). menu (round
+-- 210): the member the ability menu is open on, whose items every Vision's rows have instead. The menu
+-- lists what each owned Vision's rows give the member at their MRP, worn or not, and what they equip
+-- stays in their own equipSkillList, which a battle reads without the rows. Each
 -- rank up to the cutoff has a +0 stat in place of its skill, and a +0 stat in rank 0 until the skill is
 -- there (mastery_list.lua draws both). With held nil, every row gets the game's skill back, once, after
 -- the seed's. Ranks past the cutoff and the stat ranks are never written. Returns the fields written.
-function M.GateRanks(held, cutoff, users)
+function M.GateRanks(held, cutoff, users, menu)
     if not G or not held and not M.ranksGated then return 0 end
     local written = 0
     for _, dt in ipairs(Tables(M.MASTERY)) do
@@ -354,7 +357,7 @@ function M.GateRanks(held, cutoff, users)
                 local known = M.ranks[vision] or {}
                 if rank == 0 then
                     local unit = 0
-                    if users then unit = users[vision] end
+                    if users then unit = menu or users[vision] end
                     local mine = held and unit and (held[unit] or {})[vision] or {}
                     for of, own in pairs(known) do
                         local d = row.detailData[(of + 1) // 2]

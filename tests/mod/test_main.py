@@ -103,6 +103,8 @@ function G.Alive(o) return o ~= nil end
 function G.Int(v) return v end
 function G.InGame() return G.ready end
 function G.ShownInstance(c) return G.shown and G.shown[c] or nil end
+function G.EquipMenuUnit() return G.equipMenu end
+function G.RefreshAbilities(unit) G.refreshed = G.refreshed or {}; G.refreshed[#G.refreshed + 1] = unit end
 function G.CurrentMap() return G.map end
 function G.MapId() return G.saveMap end
 function G.StoryCounter() return G.story end
@@ -2930,9 +2932,9 @@ function A.Gate(held, deal, moogle)
 end
 function A.Reached() return A.reached end
 A.rankGates, A.ranksReached, A.seen = {}, { "rank:13017:5" }, "1001:13017"
-function A.GateRanks(held, cutoff, users)
-    A.rankGates[#A.rankGates + 1] = { held = held or false, cutoff = cutoff or false, users = users or false }
-    return 0
+function A.GateRanks(held, cutoff, users, menu)
+    A.rankGates[#A.rankGates + 1] = { held = held or false, cutoff = cutoff or false, users = users or false, menu = menu or false }
+    return A.rankWrites or 0
 end
 function A.RankUsers() return { [13017] = 1001 }, A.seen end
 function A.RanksReached(cutoff, each) A.reachedArgs = { cutoff, each } return A.ranksReached end
@@ -3083,6 +3085,25 @@ L.execute("fastFn()")
 assert len(L.eval("package.loaded.awakening.rankGates")) == n, "the same users: nothing to do"
 L.execute("package.loaded.awakening.seen = '1004:13017' fastFn() fastFn()")
 assert len(L.eval("package.loaded.awakening.rankGates")) == n + 1, "a Vision changed hands: once"
+# Round 210: the ability menu gets the rows of the member it is open on, and reads them again
+n += 1
+G.equipMenu = LID
+L.execute("package.loaded.awakening.rankWrites = 3 fastFn() fastFn()")
+rank_gates = L.eval("package.loaded.awakening.rankGates")
+assert len(rank_gates) == n + 1 and rank_gates[n + 1].menu == LID, "the menu opened: once"
+assert list(G.refreshed.values()) == [LID]
+G.equipMenu = 1001
+L.execute("package.loaded.awakening.rankWrites = 0 fastFn()")
+assert L.eval("package.loaded.awakening.rankGates")[n + 2].menu == 1001
+assert len(G.refreshed) == 1, "the same rows: the list is right as it is"
+tick(10)
+rank_gates = L.eval("package.loaded.awakening.rankGates")
+assert len(rank_gates) == n + 3 and rank_gates[n + 3].menu == 1001, "the slow tick keeps them while it is open"
+G.equipMenu = None
+L.execute("package.loaded.awakening.rankWrites = 3 fastFn() fastFn()")
+rank_gates = L.eval("package.loaded.awakening.rankGates")
+assert len(rank_gates) == n + 4 and rank_gates[n + 4].menu is False, "closed: the wearers' rows, for battle"
+assert len(G.refreshed) == 1
 print("mastery ranks: ok")
 
 # Round 108 (the key item audit): with the key items in the pool, the man by Sian's inn is rewritten

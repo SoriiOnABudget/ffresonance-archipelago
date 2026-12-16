@@ -550,6 +550,18 @@ L.execute("SAVE.units[FINA].equipVisionId = 0")
 assert own(L)[0] == RAINS, "nobody wears it: the member with its Master Skill"
 L.execute("SAVE.units[RAIN].equipSkillList[2] = -1")
 assert own(L)[0] == NONE, "nobody uses it"
+# Round 210: the ability menu lists every Vision's rows, worn or not, for the member it is open on.
+
+
+def menu(L, unit):
+    L.execute(f"M.GateRanks({OWN}, {CUTOFF}, M.RankUsers(), {unit})")
+    return L.eval("Look()")
+
+
+assert (menu(L, RAIN), menu(L, FINA)) == (RAINS, FINAS), "nobody wears it: each member's own"
+L.execute("SAVE.units[RAIN].equipVisionId = AMELIA")
+assert menu(L, FINA) == FINAS, "Rain wears it: Fina's menu still has her own"
+assert own(L)[0] == RAINS, "the menu closed: the wearer's, for battle"
 
 # The checks: ranks with a skill, up to the cutoff, by the MRP the game asks for.
 L = gated()

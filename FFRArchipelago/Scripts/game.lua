@@ -8108,6 +8108,17 @@ function G.UnitLevel(unitId)
     return nil
 end
 
+-- Round 210 (idea 28): the member the equipment and abilities menu is open on, or nil.
+function G.EquipMenuUnit()
+    local layout, unit = ShownInstance("WBP_ActionEquipmentLayout_C"), nil
+    if layout then pcall(function() unit = Int(layout.VM_ActionEquipment.UnitId) end) end
+    return unit and unit > 0 and unit or nil
+end
+-- Has the open menus read a member's abilities again, as the game does when one is equipped.
+function G.RefreshAbilities(unitId)
+    Lib("CPP_BFL_Unit"):ExecuteUnitActionUpdate(unitId)
+end
+
 -- Sets a unit's level via XP (as ffrs_unit_level does) and refills HP/MP via isMaxStatusSet so
 -- lowered units do not retain higher-level HP. Returns ok and a detail.
 function G.SetUnitLevel(unitId, level)

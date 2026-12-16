@@ -2800,6 +2800,18 @@ The user: start the rest of the boss work (Evan, Lazarov, Gilgamesh, the charact
 
 **Results (the user, 2026-12-11, mod 0d3c9a47):** passed. Talking to the receptionist, the menu's first battle shows the Archipelago item from the first frame, and every battle after it too. Nothing is left open for v0.34.0.
 
+## Rounds 206, 208 and 209 (the user, 2026-12-15, on the laptop: Mastery Ranks, faster checks and the awakening checks' lines, idea 28; built: mod 1.1.3 build 4df92025, apworld unchanged, d8d364ab)
+
+Passed but for one bug ("Everything else went perfectly and it was a super fun way to play"), on UE4SS v3.0.1 Beta, with `each_character`. The log had no errors.
+- Round 209: each awakening's check is beside its stars, fits, follows the Vision and lights up once awakened.
+- Round 208: the bigger locks, the logo in the Level Up window, and the checks going out at once. The game ran as smoothly as before.
+- Round 206: Universal Tracker's logic, and a save that isn't the seed's. `any_character` is still to be tested.
+
+The bug: the abilities a member could equip made no sense. One member could equip Guard, the next could equip Guard and Chakra, and so could the one after. With the Visions taken off, nobody could equip them.
+- The abilities menu builds a member's list from every owned Vision's Mastery Rank rows, worn or not, at that member's MRP. The rows are shared by the party.
+- Since round 206 the rows held the items of whoever wears each Vision. So everyone saw the wearer's skills, and a Vision nobody wore had none.
+- The game's own rule is what the user asked for: a skill learned from a Vision can be equipped without it, for AP.
+
 ## Round 207, second build (the user, 2026-12-15: the Mastery Bonuses list, idea 28; built: mod 1.1.3 build 52cc031d, apworld unchanged, d8d364ab)
 
 Passed ("Oh that is awesome, nice job!"), on UE4SS v4.0.0. The log had no errors.
