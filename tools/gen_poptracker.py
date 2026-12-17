@@ -41,6 +41,44 @@ CONTINENT_ORDER = [
     "Olderion", "Zoldaad", "Mysidia", "Gronoa", "Pharm",
 ]
 
+# Boss kinds shown in the items panel, and each boss's face picture (filled in from the dump).
+BOSS_PANEL_KINDS = ("story", "cave")
+# Boss -> DT_UnitParameter's FaceIconId, the number in Icon/Unit_Face_Timeline/ICON_UnitFace_mons<NNNN>
+# (read from the dump on 2026-12-17). A story boss's face is its unit id; a cave master reuses
+# another monster's face.
+BOSS_FACE_IDS: dict[str, int] = {
+    "Earth Shrine: Belmodar": 401, "Kolobos Ruins: The Hunger": 113, "Siren's Tower: Siren": 451,
+    "Dwarven Forge: Mom Bomb": 447, "Mobliz Shipyard: Adrastea": 407, "Wind Shrine: Aether": 409,
+    "Cave of Waters: Wave Lopros": 199, "Lake Dorr: Leviathan": 459, "Weapons Factory: Ignis": 413,
+    "Zoldaad Castle: Emperor of Zoldaad": 426, "Zoldaad Castle: Lazarov": 415, "Nameless Ruins: Tellus": 421,
+    "Arcane Library: Byblos": 428, "Fina's Psyche: Archwitch Fina": 416, "Tower of Mysidia: Tellus": 421,
+    "Rugged Mountain Path: Lux": 417, "Gronoa Shrine: Elfdrit": 418, "Sanctissimus Shrine: Gelidus": 420,
+    "Mt. Reizan: Ignis": 413, "Forest Path: Tellus": 421, "Crystal Tower: Dante": 161,
+    "Crystal Tower: Behemoth": 422, "Water Shrine: Alluvion": 411, "Sanctissimus Shrine: Arch Gargoyles": 248,
+    "Sanctissimus Shrine: Yakhanati": 250, "Sanctissimus Shrine: Test Rider": 160,
+    "Sanctissimus Shrine: Dad Bomb": 446, "Sanctissimus Shrine: Archaeoaevis": 448,
+    "Sanctissimus Shrine: Dragon": 443, "Mt. Thunderclap: Liquid Thunder": 440,
+    "Nameless Ruins: Liquid Flame": 439, "Nameless Ruins: Iron Giant": 445, "Mobliz Shipyard: Guardian": 406,
+    "Marauder Cave": 70, "Shoggoth Cave": 150, "Rukh Cave": 136, "Mindflayer Cave": 274,
+    "Pyroviper Cave": 206, "Gogmagog Cave": 185, "Salome Cave": 170, "Jotunn Cave": 181,
+    "Malboro Varietas Cave": 256, "Tartarosaurus Cave": 201, "Catacumba Cave": 268,
+    "Necromonarch Cave": 272, "Humbaba Cave": 130, "Titanoraidos Cave": 208, "Malboro Menace Cave": 404,
+}
+BOSS_FACE_IMAGES: dict[str, str] = {
+    name: f"images/icons/faces/ICON_UnitFace_mons{face:04d}.png" for name, face in BOSS_FACE_IDS.items()
+}
+# items.tsv `detail` (equipment type) -> its icon file in Icon/menu (checked by eye, 2026-12-17).
+EQUIP_TYPE_ICONS: dict[str, str] = {
+    "GreatSowrd": "ICON_Item_Brade.png", "Katana": "ICON_Item_Katana.png", "Hammer": "ICON_Item_Hummer.png",
+    "Grimoire": "ICON_Item_Book.png", "Whip": "ICON_Item_Whip.png", "Gun": "ICON_Item_Gun.png",
+    "Bow": "ICON_Item_Bow.png", "Rod": "ICON_Item_Rod.png", "Robe": "ICON_Item_Dress.png",
+    "LightArmor": "ICON_Item_LightArmor.png", "HeavyArmor": "ICON_Item_HeavyArmor.png",
+    "None": "ICON_Item_Ling.png",
+}
+KEY_ITEM_ICON = "ICON_Item_Key.png"
+# The party's tall menu pictures (Picture/Char/Long, head to thigh); others keep their button strip.
+PARTY_LONG_IDS = range(1001, 1009)
+
 ESPER_IMAGE_IDS = {
     "Siren": 10451,
     "Ifrit": 10452,
@@ -244,7 +282,8 @@ def build_item_catalog(data: Any, has_textures: bool) -> tuple[list[dict[str, An
         name = data.ITEMS[ap_id]["name"]
         unit_codes[unit_id] = add_toggle(
             ap_id, name, f"party_{_slug(name)}",
-            icon_path(f"images/icons/party/T_Chara_Button_{unit_id}.png"),
+            icon_path(f"images/icons/party/Long/T_Chara_Menu_long_{unit_id}.png" if unit_id in PARTY_LONG_IDS
+                      else f"images/icons/party/T_Chara_Button_{unit_id}.png"),
         )
 
     vision_codes: dict[int, str] = {}
@@ -253,13 +292,33 @@ def build_item_catalog(data: Any, has_textures: bool) -> tuple[list[dict[str, An
         name = data.ITEMS[ap_id]["name"]
         vision_codes[ap_id] = add_toggle(
             ap_id, name, f"vision_{_slug(name)}",
-            icon_path(f"images/icons/visions/ICON_UnitFace_summon{vision_id}.png"),
+            icon_path(f"images/icons/faces/ICON_UnitFace_summon{vision_id}.png"),
         )
+
+    # Bosses shown in the items panel (the user, 2026-12-17): story and cave bosses, lit once the
+    # boss's own location is checked. Not Archipelago items: archipelago.lua lights them from
+    # BOSS_LOCATION_CODES. The face comes from Icon/Unit_Face_Timeline when the dump has it.
+    boss_codes: dict[int, str] = {}
+    for boss in data.BOSSES:
+        if boss.get("kind") not in BOSS_PANEL_KINDS:
+            continue
+        name = boss["name"]
+        code = alloc_code(f"boss_{_slug(name)}")
+        face = BOSS_FACE_IMAGES.get(name, "")
+        items_json.append({
+            "name": name,
+            "type": "toggle",
+            "img": icon_path(face or "images/icons/map/ICON_MAP_L_Check.png"),
+            "codes": code,
+        })
+        boss_codes[boss["id"]] = code
 
     key_codes: dict[int, str] = {}
     for ap_id in data.PROGRESSION["key"]:
         name = data.ITEMS[ap_id]["name"]
-        key_codes[ap_id] = add_toggle(ap_id, name, f"key_{_slug(name)}")
+        # The game has one icon for every key item (Icon/menu); its name shows on hover.
+        key_codes[ap_id] = add_toggle(ap_id, name, f"key_{_slug(name)}",
+                                      icon_path(f"images/icons/menu/{KEY_ITEM_ICON}") if KEY_ITEM_ICON else "")
 
     add_consumable(25004001, "Tablet Shard", "tablet_shard", 99)
     add_consumable(data.FRAGMENT_ITEM, "Crystal Fragment", "crystal_fragment", len(data.BOSSES))
@@ -276,14 +335,18 @@ def build_item_catalog(data: Any, has_textures: bool) -> tuple[list[dict[str, An
 
     tracked_equip_ap_ids = sorted(set(arms_weapons) | set(gear_by_game_id.values()))
     equip_codes: dict[int, str] = {}
+    # Each piece shows its type's icon from Icon/menu (the user, 2026-12-17: an Armaments tab).
+    equip_detail = {int(r["id"]): r["detail"] for r in _read_tsv(DATA_DIR / "game" / "items.tsv")}
     for ap_id in tracked_equip_ap_ids:
         name = data.ITEMS[ap_id]["name"]
-        equip_codes[ap_id] = add_toggle(ap_id, name, f"gear_{_slug(name)}")
+        icon = EQUIP_TYPE_ICONS.get(equip_detail.get(data.ITEMS[ap_id]["game_id"], "None"), "")
+        equip_codes[ap_id] = add_toggle(ap_id, name, f"gear_{_slug(name)}",
+                                        icon_path(f"images/icons/menu/{icon}") if icon else "")
 
     for ap_id in data.ESPER_ITEMS:
         name = data.ITEMS[ap_id]["name"]
         img_id = ESPER_IMAGE_IDS.get(name)
-        img = icon_path(f"images/icons/visions/ICON_UnitFace_summon{img_id}.png") if img_id else ""
+        img = icon_path(f"images/icons/faces/ICON_UnitFace_summon{img_id}.png") if img_id else ""
         add_toggle(ap_id, name, f"esper_{_slug(name)}", img)
 
     prog_skill_codes: dict[int, str] = {}
@@ -330,6 +393,7 @@ def build_item_catalog(data: Any, has_textures: bool) -> tuple[list[dict[str, An
         "continent_codes": continent_codes,
         "unit_codes": unit_codes,
         "vision_codes": vision_codes,
+        "boss_codes": boss_codes,
         "key_codes": key_codes,
         "equip_codes": equip_codes,
         "gear_codes": {gid: equip_codes[ap_id] for gid, ap_id in gear_by_game_id.items()},
@@ -705,6 +769,11 @@ def build_locations_and_records(
             if pt_path in seen_paths:
                 raise ValueError(f"Duplicate PopTracker path: {pt_path} (id={loc['id']})")
             seen_paths.add(pt_path)
+            # A check with its own pin in map_coords.json (keyed by the check's name) becomes a child
+            # location of its town or dungeon, with one section, so each chest gets its own pin.
+            own_pins = coords.get(loc["name"]) if loc["name"] != pt_loc else None
+            if own_pins:
+                pt_path = f"@{pt_loc}/{pt_sec}/{pt_sec}"
             location_mapping[loc["id"]] = pt_path
 
             access = location_access_rules(loc, lookups)
@@ -725,7 +794,12 @@ def build_locations_and_records(
             if has_textures and cat_name in ("CHESTS", "TABLET_SHINIES", "RADAR_PART_CHESTS"):
                 sec_entry["chest_unopened_img"] = "images/icons/map/ICON_MAP_L_TresureBox.png"
                 sec_entry["chest_opened_img"] = "images/icons/map/ICON_MAP_L_Check.png"
-            file_bucket[pt_loc]["sections"].append(sec_entry)
+            if own_pins:
+                file_bucket[pt_loc].setdefault("children", []).append(
+                    {"name": pt_sec, "sections": [sec_entry], "map_locations": own_pins}
+                )
+            else:
+                file_bucket[pt_loc]["sections"].append(sec_entry)
 
             map_num, x, y, z = _locate_coords(loc, cat_name, spatial)
             map_id_str, map_name = resolve_map_info(spatial, map_num)
@@ -1453,7 +1527,22 @@ def build_location_mapping_lua(location_mapping: dict[int, str]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def build_archipelago_lua() -> str:
+def build_archipelago_lua(boss_codes: dict[int, str] | None = None, has_map_areas: bool = False,
+                          lookups: dict[str, Any] | None = None) -> str:
+    boss_lua = _to_lua(boss_codes or {}, 0)
+    lookups = lookups or {}
+    visions: dict[int, dict[str, Any]] = {}
+    for ap_id, code in lookups.get("vision_codes", {}).items():
+        entry: dict[str, Any] = {"code": code}
+        if ap_id in lookups.get("prog_awaken_codes", {}):
+            entry["prog"] = lookups["prog_awaken_codes"][ap_id]
+        levels = [lookups.get("awaken_codes", {}).get(f"{ap_id}:{lv}") for lv in (1, 2, 3)]
+        if any(levels):
+            entry["levels"] = [c or "" for c in levels]
+        visions[ap_id // 1000] = entry
+    vision_lua = _to_lua(visions, 0)
+    areas_line = ('ScriptHost:LoadScript("scripts/autotracking/map_areas.lua")' if has_map_areas
+                  else "-- no map_areas.lua: run tools/place_poptracker_pins.py to follow the player's map")
     return """-- Auto-generated by tools/gen_poptracker.py. Do not edit by hand.
 ScriptHost:LoadScript("scripts/autotracking/item_mapping.lua")
 ScriptHost:LoadScript("scripts/autotracking/location_mapping.lua")
@@ -1633,6 +1722,154 @@ end
 Archipelago:AddClearHandler("ffr_clear", onClear)
 Archipelago:AddItemHandler("ffr_item", onItem)
 Archipelago:AddLocationHandler("ffr_location", onLocation)
+""" + FOLLOW_LUA.replace("@BOSSES@", boss_lua).replace("@AREAS@", areas_line).replace("@VISIONS@", vision_lua)
+
+
+# Bosses in the items panel, and following the player's map (idea 47, the user 2026-12-17). The mod
+# writes `where <map> <x> <y> <z>`; the client puts it in data storage under ffr_where_<team>_<slot>;
+# this opens the map tab the player stands on. MAP_AREAS comes from tools/place_poptracker_pins.py.
+FOLLOW_LUA = """
+-- Story and cave bosses light up once their location is checked.
+BOSS_LOCATION_CODES = @BOSSES@
+
+local function reset_bosses()
+  for _, code in pairs(BOSS_LOCATION_CODES) do set_toggle(code, false) end
+end
+
+local function light_boss(location_id)
+  local code = BOSS_LOCATION_CODES[location_id]
+  if code then set_toggle(code, true) end
+end
+
+-- Each Vision's stars (the user, 2026-12-17): the more of the save's stars (the mod's `stars` line,
+-- in data storage under ffr_stars_<team>_<slot>) and its awakening items received, drawn on the icon.
+VISION_STARS = @VISIONS@
+FFR_SAVE_STARS = {}
+
+local function item_stars(v)
+  local n = 0
+  if v.prog then
+    local obj = Tracker:FindObjectForCode(v.prog)
+    if obj and obj.AcquiredCount then n = obj.AcquiredCount end
+  end
+  if v.levels then
+    for lv, code in ipairs(v.levels) do
+      local obj = code ~= "" and Tracker:FindObjectForCode(code)
+      if obj and obj.Active and lv > n then n = lv end
+    end
+  end
+  return n
+end
+
+function FFR_DrawStars()
+  for id, v in pairs(VISION_STARS) do
+    local n = math.max(FFR_SAVE_STARS[id] or 0, item_stars(v))
+    local obj = Tracker:FindObjectForCode(v.code)
+    if obj and obj.SetOverlay then
+      obj:SetOverlay(n > 0 and string.rep("\\u{2605}", math.min(n, 3)) or "")
+    end
+  end
+end
+
+@AREAS@
+
+FFR_WHERE = { key = nil, tab = nil, stars = nil }
+
+-- The area picture the player stands in, picked the way the pins are placed: inside the area's box
+-- (or its square picture), the lowest camera above the player, then the higher priority.
+local function inside(a, x, y, square)
+  local bx, by = a.bx, a.by
+  if square then
+    local m = math.max(bx, by)
+    bx, by = m, m
+  end
+  return math.abs(y - a.wx) <= bx / 2 and math.abs(-x - a.wy) <= by / 2
+end
+
+function FFR_PickArea(map_id, x, y, z)
+  local cands = MAP_AREAS and MAP_AREAS[map_id]
+  if not cands then return nil end
+  local hits = {}
+  for _, a in ipairs(cands) do if inside(a, x, y, false) then hits[#hits + 1] = a end end
+  if #hits == 0 then
+    for _, a in ipairs(cands) do if inside(a, x, y, true) then hits[#hits + 1] = a end end
+  end
+  if #hits == 0 then
+    -- Not in any picture (between areas): stay on the map's first tab.
+    return cands[1]
+  end
+  local best, above = nil, false
+  for _, a in ipairs(hits) do if a.cam > z then above = true end end
+  for _, a in ipairs(hits) do
+    if (not above) or a.cam > z then
+      if best == nil then
+        best = a
+      else
+        local ka = above and a.cam or 0
+        local kb = above and best.cam or 0
+        if ka < kb or (ka == kb and a.prio > best.prio) then best = a end
+      end
+    end
+  end
+  return best
+end
+
+local function follow(value)
+  if type(value) ~= "table" or value.map == nil then return end
+  local a = FFR_PickArea(tonumber(value.map), tonumber(value.x) or 0, tonumber(value.y) or 0, tonumber(value.z) or 0)
+  if not a or a.tab == FFR_WHERE.tab then return end
+  FFR_WHERE.tab = a.tab
+  if a.group then Tracker:UiHint("ActivateTab", a.group) end
+  Tracker:UiHint("ActivateTab", a.tab)
+end
+
+local function onWhere(key, value, old_value)
+  if key == FFR_WHERE.key then
+    follow(value)
+  elseif key == FFR_WHERE.stars then
+    FFR_SAVE_STARS = {}
+    if type(value) == "table" then
+      for id, n in pairs(value) do FFR_SAVE_STARS[tonumber(id)] = tonumber(n) or 0 end
+    end
+    FFR_DrawStars()
+  end
+end
+
+local function watch_where()
+  if not (Archipelago.SetNotify and Archipelago.PlayerNumber) then return end
+  FFR_WHERE.key = string.format("ffr_where_%d_%d", Archipelago.TeamNumber or 0, Archipelago.PlayerNumber)
+  FFR_WHERE.stars = string.format("ffr_stars_%d_%d", Archipelago.TeamNumber or 0, Archipelago.PlayerNumber)
+  FFR_WHERE.tab = nil
+  Archipelago:SetNotify({ FFR_WHERE.key, FFR_WHERE.stars })
+  Archipelago:Get({ FFR_WHERE.key, FFR_WHERE.stars })
+end
+
+local base_onClear, base_onLocation, base_onItem = onClear, onLocation, onItem
+function onClear(slot_data)
+  base_onClear(slot_data)
+  reset_bosses()
+  FFR_SAVE_STARS = {}
+  FFR_DrawStars()
+  watch_where()
+end
+
+function onItem(index, item_id, item_name, player_number)
+  base_onItem(index, item_id, item_name, player_number)
+  FFR_DrawStars()
+end
+
+function onLocation(location_id, location_name)
+  base_onLocation(location_id, location_name)
+  light_boss(location_id)
+end
+
+Archipelago:AddClearHandler("ffr_clear", onClear)
+Archipelago:AddItemHandler("ffr_item", onItem)
+Archipelago:AddLocationHandler("ffr_location", onLocation)
+if Archipelago.AddSetReplyHandler then
+  Archipelago:AddSetReplyHandler("ffr_where", onWhere)
+  Archipelago:AddRetrievedHandler("ffr_where", onWhere)
+end
 """
 
 
@@ -1658,34 +1895,61 @@ end
 """
 
 
-def build_starter_layouts() -> tuple[dict[str, Any], dict[str, Any]]:
+def _rows(codes: list[str], width: int) -> list[list[str]]:
+    return [codes[i:i + width] for i in range(0, len(codes), width)]
+
+
+def _grid(rows: list[list[str]], size: int | str, margin: str = "3,3") -> dict[str, Any]:
+    return {"type": "itemgrid", "item_margin": margin, "item_size": size, "h_alignment": "left", "rows": rows}
+
+
+def build_starter_layouts(lookups: dict[str, Any] | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
+    """The items panel (the user, 2026-12-17): unlocks and key items, the party and the Visions as
+    big pictures that light up when received, the story and cave bosses lit when beaten, and the
+    Chamber of Arms and capability gear on their own tab with each item type's icon."""
+    lookups = lookups or {}
+    vision_codes = list(lookups.get("vision_codes", {}).values())
+    boss_codes = list(lookups.get("boss_codes", {}).values())
+    gear_codes = list(dict.fromkeys(lookups.get("equip_codes", {}).values()))
+    key_codes = list(lookups.get("key_codes", {}).values())
+    main_tab = {
+        "type": "array",
+        "orientation": "vertical",
+        "margin": "5,5",
+        "content": [
+            _grid([
+                [
+                    "unlock_grandshelt", "unlock_lanzelt", "unlock_kolobos",
+                    "unlock_dirnado", "unlock_olderion", "unlock_zoldaad",
+                    "unlock_mysidia", "unlock_gronoa", "unlock_pharm",
+                ],
+                [
+                    "chocobo", "airship", "progressive_radar",
+                    "adamantite", "gaia_hammer", "tablet_shard",
+                    "crystal_fragment", "magicite_shard", "magicite", "magicite_cryst",
+                ],
+            ], 40, "4,4"),
+            {"type": "group", "header": "Party", "content": _grid([
+                ["party_rain", "party_lasswell", "party_fina", "party_lid"],
+                ["party_nichol", "party_archwitch_fina", "party_jake", "party_sakura"],
+            ], "56,112", "4,4")},
+            {"type": "group", "header": "Visions", "content": _grid(_rows(vision_codes, 7), 48)},
+            {"type": "group", "header": "Key Items", "content": _grid(_rows(key_codes, 9), 40)},
+        ],
+    }
+    bosses_tab = {"type": "array", "orientation": "vertical", "margin": "5,5", "content": [
+        {"type": "group", "header": "Story and cave bosses", "content": _grid(_rows(boss_codes, 7), 48)},
+    ]}
+    arms_tab = {"type": "array", "orientation": "vertical", "margin": "5,5", "content": [
+        {"type": "group", "header": "Armaments", "content": _grid(_rows(gear_codes, 7), 48)},
+    ]}
     items_layout = {
         "shared_item_grid": {
-            "type": "array",
-            "orientation": "vertical",
-            "margin": "5,5",
-            "content": [
-                {
-                    "type": "itemgrid",
-                    "item_margin": "4,4",
-                    "h_alignment": "left",
-                    "rows": [
-                        [
-                            "unlock_grandshelt", "unlock_lanzelt", "unlock_kolobos",
-                            "unlock_dirnado", "unlock_olderion", "unlock_zoldaad",
-                            "unlock_mysidia", "unlock_gronoa", "unlock_pharm",
-                        ],
-                        [
-                            "chocobo", "airship", "progressive_radar",
-                            "adamantite", "gaia_hammer", "tablet_shard",
-                            "crystal_fragment", "magicite_shard", "magicite", "magicite_cryst",
-                        ],
-                        [
-                            "party_rain", "party_lasswell", "party_fina", "party_lid",
-                            "party_nichol", "party_archwitch_fina", "party_jake", "party_sakura",
-                        ],
-                    ],
-                }
+            "type": "tabbed",
+            "tabs": [
+                {"title": "Items", "content": main_tab},
+                {"title": "Bosses", "content": bosses_tab},
+                {"title": "Armaments", "content": arms_tab},
             ],
         }
     }
@@ -1882,6 +2146,9 @@ def copy_filtered_textures(textures_dir: Path, out_dir: Path, with_checks: list[
         (textures_dir / "FFRS" / "Content" / "UI" / "Textures" / "Icon" / "Map", out_dir / "images" / "icons" / "map"),
         (textures_dir / "FFRS" / "Content" / "UI" / "Textures" / "Icon" / "Vision_Face", out_dir / "images" / "icons" / "visions"),
         (textures_dir / "FFRS" / "Content" / "UI" / "Textures" / "Picture" / "Char", out_dir / "images" / "icons" / "party"),
+        (textures_dir / "FFRS" / "Content" / "UI" / "Textures" / "Icon" / "menu", out_dir / "images" / "icons" / "menu"),
+        (textures_dir / "FFRS" / "Content" / "UI" / "Textures" / "Icon" / "Unit_Face_Timeline",
+         out_dir / "images" / "icons" / "faces"),
     ]
     for src_root, dest_root in icon_groups:
         if not src_root.is_dir():
@@ -1956,6 +2223,7 @@ def generate_pack(
     textures_dir: Path | None,
     coords_path: Path | None,
     copy_textures: bool = True,
+    refresh_layouts: bool = False,
 ) -> dict[str, Any]:
     data = _load_module("ffr_data", APWORLD_DIR / "data.py")
     boss_ast = parse_boss_logic_source(APWORLD_DIR / "boss_logic.py")
@@ -1997,15 +2265,18 @@ def generate_pack(
 
     _write_text(out_dir / "scripts" / "autotracking" / "item_mapping.lua", build_item_mapping_lua(item_mapping))
     _write_text(out_dir / "scripts" / "autotracking" / "location_mapping.lua", build_location_mapping_lua(location_mapping))
-    _write_text(out_dir / "scripts" / "autotracking" / "archipelago.lua", build_archipelago_lua())
+    _write_text(out_dir / "scripts" / "autotracking" / "archipelago.lua",
+                build_archipelago_lua(lookups["boss_codes"],
+                                      (out_dir / "scripts" / "autotracking" / "map_areas.lua").is_file(),
+                                      lookups))
     _write_text(out_dir / "scripts" / "logic" / "logic_data.lua", build_logic_data_lua(data, boss_ast, lookups))
     _write_text(out_dir / "scripts" / "logic" / "logic.lua", build_logic_lua(boss_ast))
 
     has_maps_json = (out_dir / "maps" / "maps.json").is_file()
     _write_text(out_dir / "scripts" / "init.lua", build_init_lua(list(location_files.keys()), has_maps_json))
 
-    items_layout, tracker_layout = build_starter_layouts()
-    if not (out_dir / "layouts" / "items.json").is_file():
+    items_layout, tracker_layout = build_starter_layouts(lookups)
+    if refresh_layouts or not (out_dir / "layouts" / "items.json").is_file():
         _write_json(out_dir / "layouts" / "items.json", items_layout)
     if not (out_dir / "layouts" / "tracker.json").is_file():
         _write_json(out_dir / "layouts" / "tracker.json", tracker_layout)
@@ -2063,6 +2334,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--textures", type=Path, default=DEFAULT_TEXTURES, help="Extracted PNG root (default: dump/textures)")
     parser.add_argument("--coords", type=Path, default=None, help="Optional map_coords.json path to preserve pin locations")
     parser.add_argument("--no-textures", action="store_true", help="Skip copying PNGs even if --textures exists")
+    parser.add_argument("--refresh-layouts", action="store_true",
+                        help="Write layouts/items.json again (the items panel) even if it exists")
     args = parser.parse_args(argv)
 
     stats = generate_pack(
@@ -2070,6 +2343,7 @@ def main(argv: list[str] | None = None) -> int:
         textures_dir=None if args.no_textures else args.textures,
         coords_path=args.coords,
         copy_textures=not args.no_textures,
+        refresh_layouts=args.refresh_layouts,
     )
     print(
         f"poptracker: {stats['total_locations']} locations, {stats['total_items']} items "

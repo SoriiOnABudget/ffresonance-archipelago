@@ -171,6 +171,10 @@ class FFResonanceContext(BaseContext):
         self.out_head = b""                   # out_file_head of the ap_out.txt being read
         self.max_story = 0
         self.battles_won: set[int] = set()
+        self.where: tuple[int, int, int, int] | None = None   # the mod's last `where` line: map, x, y, z
+        self.where_sent: tuple[int, int, int, int] | None = None  # the last one put in data storage
+        self.stars: dict[str, int] | None = None   # the mod's last `stars` line: Vision id -> stars
+        self.stars_sent: dict[str, int] | None = None
         self.mod_version: str | None = None
         self.goal_announced = False           # the in-game toast was sent; a reconnect re-sends only the status
         self.scouts_written = False           # scout lines are in ap_in.txt for this session
@@ -604,7 +608,54 @@ class FFResonanceContext(BaseContext):
                 self.battles_won.add(int(val))
             elif kind == "death":
                 self.note_mod_death(fields)
+            elif kind == "where":
+                self.note_where(fields)
+            elif kind == "stars":
+                self.note_stars(val)
         return checks, story
+
+    def note_where(self, fields: list[str]) -> None:
+        """The mod's `where <map> <x> <y> <z>` line: the player's map and position, for trackers."""
+        try:
+            self.where = tuple(int(float(v)) for v in fields[1:5])
+        except ValueError:
+            return
+        if len(self.where) != 4:
+            self.where = None
+
+    def note_stars(self, val: str) -> None:
+        """The mod's `stars <vision>=<n>,...` line: each owned Vision's stars, `-` for none."""
+        stars: dict[str, int] = {}
+        for part in val.split(","):
+            vision, _, n = part.partition("=")
+            if vision.isdigit() and n.isdigit():
+                stars[vision] = min(int(n), 3)
+        self.stars = stars
+
+    def where_key(self) -> str:
+        """The data storage key a tracker (the PopTracker pack) reads to follow the player's map."""
+        return f"ffr_where_{self.team}_{self.slot}"
+
+    async def send_where(self) -> bool:
+        """Put the player's map and position in data storage when they changed. True if sent."""
+        if self.where is None or self.where == self.where_sent or self.slot is None:
+            return False
+        map_id, x, y, z = self.where
+        await self.send_msgs([{"cmd": "Set", "key": self.where_key(), "default": {}, "want_reply": False,
+                               "operations": [{"operation": "replace",
+                                               "value": {"map": map_id, "x": x, "y": y, "z": z}}]}])
+        self.where_sent = self.where
+        return True
+
+    async def send_stars(self) -> bool:
+        """Put the Visions' stars in data storage (ffr_stars_<team>_<slot>) when they changed."""
+        if self.stars is None or self.stars == self.stars_sent or self.slot is None:
+            return False
+        await self.send_msgs([{"cmd": "Set", "key": f"ffr_stars_{self.team}_{self.slot}", "default": {},
+                               "want_reply": False,
+                               "operations": [{"operation": "replace", "value": dict(self.stars)}]}])
+        self.stars_sent = dict(self.stars)
+        return True
 
     def write_scouts(self, items: list) -> int:
         """A Base64-encoded `scout` line per location of this slot: what it holds and for whom.
@@ -678,6 +729,8 @@ class FFResonanceContext(BaseContext):
             self.session_key = f"{seed}:{self.team}:{self.slot}"
             self.max_story = 0
             self.battles_won = set()
+            self.where_sent = None                 # a reconnect puts the last position in data storage again
+            self.stars_sent = None
             self.start_session()
             self.write_config(slot_data)
             self.write_death_config()
@@ -721,6 +774,8 @@ async def game_loop(ctx: FFResonanceContext) -> None:
                 ctx.check_death_support()
                 ctx.flush_death()
                 await ctx.send_mod_deaths()
+                await ctx.send_where()
+                await ctx.send_stars()
                 if checks:
                     sent = await ctx.check_locations(checks)
                     # if sent:

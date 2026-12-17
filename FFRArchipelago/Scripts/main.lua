@@ -64,7 +64,7 @@
 -- follows the save slots the linked game is saved to. While any other save is loaded, the mod
 -- grants nothing, reports nothing and leaves the chests vanilla.
 
-local VERSION = "1.1.3"
+local VERSION = "1.1.4"
 local PROTOCOL = 3        -- the bridge protocol; 3 adds DeathLink (deathlink.lua). The apworld's MOD_PROTOCOL is the oldest it takes
 
 local MOD_DIR = (debug.getinfo(1, "S").source:gsub("^@", ""):gsub("\\", "/"):match("^(.*/)Scripts/[^/]+$"))
@@ -1658,6 +1658,41 @@ local function syncFromSave()
     return new
 end
 
+-- Idea 47: the player's map and position for a tracker. The client puts the `where` line in data
+-- storage and the PopTracker pack opens the map tab the player stands on. Written on each map
+-- change, then only after a move of PLACE.whereStep units, so the file stays small.
+PLACE.whereStep = 400
+function PLACE.reportWhere(mapId)
+    if not sessionSave() then return end
+    local pose = game.PlayerPose()
+    if not (pose and pose.x and pose.y) then return end
+    local z = pose.z or 0
+    local last = PLACE.where
+    if last and last.map == mapId
+        and (pose.x - last.x) ^ 2 + (pose.y - last.y) ^ 2 + (z - last.z) ^ 2 < PLACE.whereStep ^ 2 then
+        return
+    end
+    PLACE.where = { map = mapId, x = pose.x, y = pose.y, z = z }
+    bridge.write("where", mapId, math.floor(pose.x + 0.5), math.floor(pose.y + 0.5), math.floor(z + 0.5))
+end
+
+-- Idea 47: each owned Vision's stars (the save's awakeningPoint, 0 to 3) for the tracker, as
+-- `stars <vision>=<n>,...`, written when they change. The PopTracker pack draws them on the Visions.
+function PLACE.reportStars()
+    if not sessionSave() then return end
+    local ok, owned = pcall(state.awakening.SaveState)
+    if not (ok and owned) then return end
+    local parts = {}
+    for id, point in pairs(owned) do
+        if id and id > 0 then parts[#parts + 1] = id .. "=" .. math.max(0, math.min(point or 0, 3)) end
+    end
+    table.sort(parts)
+    local text = table.concat(parts, ",")
+    if text == PLACE.stars then return end
+    PLACE.stars = text
+    bridge.write("stars", text ~= "" and text or "-")
+end
+
 local function scanLoot()
     local mapId = game.CurrentMap()
     if not mapId then return end
@@ -1687,6 +1722,8 @@ local function scanLoot()
     end
     visit.scans = visit.scans + 1
     if visit.scans <= MAP_SETTLE_SCANS then return end
+    PLACE.reportWhere(mapId)
+    PLACE.reportStars()
     scanChests(mapId)
     scanShinies(mapId)
     PLACE.logFar()

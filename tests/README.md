@@ -19,11 +19,13 @@ The runner runs every test and prints `ok`, `FAIL` (with the last lines of outpu
 | `mod/test_skip.py` | The prologue skip against a fake new-game save, and the new start against a fake start setting and `NewGame` row. |
 | `mod/test_mastery_list.py` | The Mastery Bonuses list (round 207): `mastery_list.lua` against fake list rows. Each check's line gets its scout and each missing skill's line its name, lit by what the member has reached and received; a received skill's row stays the game's; a second draw makes nothing new; a row used again gets its own name back; long lists and names are drawn smaller; nothing is loaded from the hook; other saves keep the game's list. |
 | `tools/test_gen_from_dump.py` | `tools/gen_from_dump.py` against a small fake dump: names, class defaults, map ids, party skills, Vision awakening and Mastery Rank rows, and the `--check` report. |
+| `tools/test_place_poptracker_pins.py` | `tools/place_poptracker_pins.py` and the PopTracker pack's map following (idea 47): a pin's pixel from a capture area, world map tabs named by continent, a pinned check as its own child location, and `archipelago.lua` against a fake `Tracker` opening the player's map tab, lighting a beaten boss and drawing a Vision's stars. |
 | `tools/test_crashstack.py` | `tools/crashstack.py`: a minidump read without the game, and the PDB chosen by the crashed UE4SS.dll's timestamp and size, or none. |
 | `tools/test_ue4ss_switch.py` | `tools/ue4ss_switch.py`: two UE4SS versions switched both ways beside a fake game, with the player's mods, mod list and settings kept. |
 | `tools/test_package_release.py` | `tools/package_release.py`: the release's three files, the mod zip's contents, and that the zip and the apworld carry the builds the script names. |
 | `tools/dump_game` (build) | The game dump tool builds. Running it needs the game, so the tests only build it. Skipped without the .NET SDK. |
 | `client/test_death_link.py` | The client's DeathLink side: `cfg deathlink`, `deathlink_mode` and `deathlink_hp` lines (death and 30 for a seed from before round 182), a received DeathLink written to `ap_death_in.txt`, and which `death` lines from the mod are sent (not another seed's, an old one, a malformed one, or one while off; at most one every 5 s). |
+| `client/test_where.py` | The `where` and `stars` lines from the mod put in data storage for the PopTracker pack (idea 47), once per change. |
 | `client/test_session_key.py` | The client's session key with Archipelago 0.6.7 (seed name from `RoomInfo`). |
 | `client/test_scout.py` | Location scouting and the `scout` lines. |
 | `client/test_version.py` | The client's world version and build, from the folder and from the built `.apworld`. |

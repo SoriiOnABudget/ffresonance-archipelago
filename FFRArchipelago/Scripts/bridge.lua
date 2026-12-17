@@ -56,6 +56,11 @@
 --     won <battle group>                          a victory that counts toward the goal (9056: final battle)
 --     applied <index>                             item <index> was handled
 --     death <sequence> <unix time> <cause>        DeathLink: the party was wiped out in a battle
+--     where <map> <x> <y> <z>                     the player's map and position (whole units), on each map
+--                                                 change and after a move of WHERE.step; the client puts it in
+--                                                 data storage so a tracker can show the player's map (idea 47)
+--     stars <vision>=<n>,...                       each owned Vision's stars (awakeningPoint 0 to 3), when they
+--                                                 change; `-` for none. The client puts them in data storage (idea 47)
 --
 --   ap_death_in.txt  client -> game, one line, rewritten for each DeathLink received
 --     <session> <sequence> <unix time> <source> <cause>

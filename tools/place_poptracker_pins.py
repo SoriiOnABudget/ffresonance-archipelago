@@ -1,0 +1,393 @@
+"""Places PopTracker map pins from the game's own map capture data (idea 47).
+
+Run from the repo root, after the textures dump and tools/gen_poptracker.py:
+    python tools/place_poptracker_pins.py [--research ../capture_research] [--pack dist/poptracker]
+    python tools/place_poptracker_pins.py --check-dir ../pin_check   (also draws check images)
+Then run tools/gen_poptracker.py again, so the locations pick up the pins.
+
+It reads:
+- capture_research/land_capture_areas.json: DA_MapLandCapture flattened, one row per area picture
+  (map_id, area_id, png, png_w, png_h, world_x, world_y, box_x, box_y, base_priority, camera_height).
+- dist/poptracker/reference/locations.csv: every check with its map and (x, y, z).
+- data/game/maps.tsv (the `same` column) and data/game/transitions.tsv (world map entrances).
+- dump/textures: the PNGs.
+
+How a game position maps onto a capture picture (fitted on 452 of 459 chests and field items,
+then checked by eye on Mitra, Research Center Ruins and the world map, 2026-12-17):
+    capture X = actor y, capture Y = -actor x, centred on WorldLocation.
+    The picture is a square capture whose side is max(BoxSize.X, BoxSize.Y) (= 2 * CaptureCameraHeight).
+    u = (0.5 + (y - WorldLocation.X) / side) * png_w
+    v = (0.5 + (-x - WorldLocation.Y) / side) * png_h      (v runs down the picture)
+
+It writes, inside the pack:
+- images/maps/<folder>/<file>.png: the pictures that get at least one pin.
+- maps/maps.json: one PopTracker map per picture. A world map picture is named after the continent
+  most of its pins belong to ("World Map - Grandshelt").
+- map_coords.json: one pin per check, keyed by the check's name (gen_poptracker.py makes each such
+  check a child location of its town or dungeon), and for each town or dungeon location only its
+  world map entrance pin. Entries for names this script does not know are kept as they are.
+- layouts/tracker.json: the items panel beside the maps, as tabs per continent.
+- scripts/autotracking/map_areas.lua: every map id's pictures, so the pack opens the tab the player
+  stands on (the mod's `where` line, put in data storage by the client).
+The map images are the game's own art: never ship them in a shared pack.
+Plain Python 3; no packages needed.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import re
+import shutil
+import struct
+import zlib
+from collections import Counter, defaultdict
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+V_DOWN = True
+WORLD_MAP = 1000
+
+
+# ---------- PNG (8-bit RGB/RGBA, not interlaced), for the check images ----------
+
+def png_read(path: Path) -> tuple[int, int, int, bytearray]:
+    data = path.read_bytes()
+    pos, idat = 8, b""
+    w = h = ctype = 0
+    while pos < len(data):
+        ln, = struct.unpack(">I", data[pos:pos + 4])
+        tag = data[pos + 4:pos + 8]
+        body = data[pos + 8:pos + 8 + ln]
+        pos += 12 + ln
+        if tag == b"IHDR":
+            w, h, depth, ctype, _, _, inter = struct.unpack(">IIBBBBB", body)
+            if depth != 8 or ctype not in (2, 6) or inter:
+                raise ValueError(f"{path.name}: unsupported PNG (depth {depth}, type {ctype})")
+        elif tag == b"IDAT":
+            idat += body
+    bpp = 4 if ctype == 6 else 3
+    raw = zlib.decompress(idat)
+    stride = w * bpp
+    out = bytearray(h * stride)
+    prev = bytearray(stride)
+    i = 0
+    for row in range(h):
+        f = raw[i]
+        line = bytearray(raw[i + 1:i + 1 + stride])
+        i += 1 + stride
+        for x in range(stride):
+            a = line[x - bpp] if x >= bpp else 0
+            b = prev[x]
+            c = prev[x - bpp] if x >= bpp else 0
+            if f == 1:
+                line[x] = (line[x] + a) & 255
+            elif f == 2:
+                line[x] = (line[x] + b) & 255
+            elif f == 3:
+                line[x] = (line[x] + ((a + b) >> 1)) & 255
+            elif f == 4:
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                line[x] = (line[x] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+        out[row * stride:(row + 1) * stride] = line
+        prev = line
+    return w, h, bpp, out
+
+
+def png_write(path: Path, w: int, h: int, bpp: int, px: bytearray) -> None:
+    stride = w * bpp
+    raw = b"".join(b"\0" + bytes(px[r * stride:(r + 1) * stride]) for r in range(h))
+
+    def chunk(tag, body):
+        return struct.pack(">I", len(body)) + tag + body + struct.pack(">I", zlib.crc32(tag + body) & 0xffffffff)
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"\x89PNG\r\n\x1a\n"
+                     + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6 if bpp == 4 else 2, 0, 0, 0))
+                     + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b""))
+
+
+def draw_dot(w, h, bpp, px, cx, cy, r=6, rgb=(255, 0, 0)):
+    for y in range(int(cy) - r, int(cy) + r + 1):
+        for x in range(int(cx) - r, int(cx) + r + 1):
+            if 0 <= x < w and 0 <= y < h and (x - cx) ** 2 + (y - cy) ** 2 <= r * r:
+                o = (y * w + x) * bpp
+                edge = (x - cx) ** 2 + (y - cy) ** 2 > (r - 2) ** 2
+                px[o:o + 3] = bytes((255, 255, 255) if edge else rgb)
+                if bpp == 4:
+                    px[o + 3] = 255
+
+
+# ---------- placement ----------
+
+def to_uv(area, x, y, v_down=V_DOWN):
+    # The capture is square: its side is the box's longer edge (CaptureCameraHeight is half of it),
+    # centred on WorldLocation. Stretching the picture to BoxSize put pins off the floor.
+    side = max(area["box_x"], area["box_y"])
+    fu = 0.5 + (y - area["world_x"]) / side
+    fv = 0.5 + (-x - area["world_y"]) / side
+    if not v_down:
+        fv = 1 - fv
+    return fu * area["png_w"], fv * area["png_h"]
+
+
+def inside(area, x, y, square=False):
+    bx, by = area["box_x"], area["box_y"]
+    if square:
+        bx = by = max(bx, by)
+    return abs(y - area["world_x"]) <= bx / 2 and abs(-x - area["world_y"]) <= by / 2
+
+
+def pick_area(cands, x, y, z):
+    """The picture a point shows on: inside the area's box (or else its square picture), then the
+    lowest camera above the point, then the higher BasePriolity. archipelago.lua does the same."""
+    hits = [a for a in cands if inside(a, x, y)]
+    if not hits:  # the picture is square, so it can show a point just outside the area's box
+        hits = [a for a in cands if inside(a, x, y, square=True)]
+    if not hits:
+        return None
+    above = [a for a in hits if a["camera_height"] > z]
+    pool = above or hits
+    return min(pool, key=lambda a: (a["camera_height"] if above else 0, -a["base_priority"]))
+
+
+def spaced(name: str) -> str:
+    """LandOfTheCrystals -> Land Of The Crystals."""
+    return re.sub(r"(?<=[a-z])(?=[A-Z])", " ", name)
+
+
+def lua_str(s: str) -> str:
+    return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def build_map_areas_lua(by_map_tabs: dict[int, list[dict]]) -> str:
+    """MAP_AREAS[map id] = the pictures with a tab that the player can stand in on that map."""
+    lines = ["-- Written by tools/place_poptracker_pins.py. Do not edit by hand.",
+             "-- MAP_AREAS[map id]: each picture's box (world centre wx, wy and size bx, by in capture",
+             "-- axes), camera height, priority, tab and tab group, for following the player's map.",
+             "MAP_AREAS = {"]
+    for mid in sorted(by_map_tabs):
+        lines.append(f"  [{mid}] = {{")
+        for a in by_map_tabs[mid]:
+            lines.append(
+                f"    {{ wx = {a['world_x']:g}, wy = {a['world_y']:g}, bx = {a['box_x']:g}, by = {a['box_y']:g}, "
+                f"cam = {a['camera_height']:g}, prio = {a['base_priority']}, "
+                f"tab = {lua_str(a['tab'])}, group = {lua_str(a['group'])} }},")
+        lines.append("  },")
+    lines.append("}")
+    return "\n".join(lines) + "\n"
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--research", type=Path, default=REPO.parent / "capture_research")
+    ap.add_argument("--pack", type=Path, default=REPO / "dist" / "poptracker")
+    ap.add_argument("--textures", type=Path, default=REPO / "dump" / "textures")
+    ap.add_argument("--check-dir", type=Path, default=None, help="draw check images both ways")
+    ap.add_argument("--check-maps", default="2000,1000", help="map ids for the check images")
+    ap.add_argument("--verbose", action="store_true", help="name every check that got no pin")
+    args = ap.parse_args(argv)
+
+    areas = [a for a in json.loads((args.research / "land_capture_areas.json").read_text(encoding="utf-8"))
+             if a["png"]]
+    by_map = defaultdict(list)
+    for a in areas:
+        by_map[a["map_id"]].append(a)
+    same_of, names, island = {}, {}, {}
+    with open(REPO / "data/game/maps.tsv", encoding="utf-8") as f:
+        for r in csv.DictReader(f, delimiter="\t"):
+            same_of[int(r["id"])] = int(r["same"])
+            names[int(r["id"])] = r["name"] or r["key"]
+            island[int(r["id"])] = r["island"]
+    group = defaultdict(set)  # map id -> itself plus maps that point at it with `same`
+    for mid, s in same_of.items():
+        group[mid].add(mid)
+        if s != -1:
+            group[s].add(mid)
+            group[mid].add(s)
+
+    with open(args.pack / "reference/locations.csv", encoding="utf-8") as f:
+        recs = list(csv.DictReader(f))
+    placed = defaultdict(list)          # (pt_loc, area key) -> [(u, v)]: world map entrances
+    check_pins = {}                     # check name -> (area key, (u, v))
+    area_of = {}
+    skipped = defaultdict(list)
+    loc_maps = defaultdict(set)         # pt_loc -> map ids of its checks
+    continent_of_loc = {}
+    for r in recs:
+        pt_loc = r["poptracker_path"][1:].split("/", 1)[0]
+        if r["map_id"]:
+            loc_maps[pt_loc].add(int(r["map_id"]))
+        continent_of_loc.setdefault(pt_loc, r["continent"])
+        if r["x"] == "":
+            continue
+        mid, x, y, z = int(r["map_id"]), float(r["x"]), float(r["y"]), float(r["z"] or 0)
+        cands = [a for m in sorted(group.get(mid, {mid})) for a in by_map.get(m, [])]
+        if not cands:
+            skipped["map has no capture picture"].append(r["name"])
+            continue
+        a = pick_area(cands, x, y, z)
+        if a is None:
+            skipped["outside every capture box of its map"].append(r["name"])
+            continue
+        key = (a["map_id"], a["area_id"])
+        area_of[key] = a
+        check_pins[r["name"]] = (key, to_uv(a, x, y))
+
+    # World map entrances: a door on map 1000 to map M pins every location with checks on M.
+    entrances = {}
+    with open(REPO / "data/game/transitions.tsv", encoding="utf-8") as f:
+        for t in csv.DictReader(f, delimiter="\t"):
+            if t["map"] == str(WORLD_MAP) and t["toMap"] not in ("", "-1"):
+                entrances.setdefault(int(t["toMap"]), (float(t["x"]), float(t["y"]), float(t["z"] or 0)))
+    entrance_pins = 0
+    for pt_loc, mids in loc_maps.items():
+        if WORLD_MAP in mids:
+            continue
+        for mid in sorted(mids):
+            hit = next((entrances[m] for m in sorted(group.get(mid, {mid})) if m in entrances), None)
+            if hit is None:
+                continue
+            a = pick_area(by_map[WORLD_MAP], *hit)
+            if a is None:
+                continue
+            key = (a["map_id"], a["area_id"])
+            area_of[key] = a
+            placed[(pt_loc, key)].append(to_uv(a, hit[0], hit[1]))
+            entrance_pins += 1
+            break
+
+    # Which continent each picture belongs to: the most common continent of its pins.
+    loc_of_check = {r["name"]: r["poptracker_path"][1:].split("/", 1)[0] for r in recs}
+    continent_of_check = {r["name"]: r["continent"] for r in recs}
+    votes = defaultdict(Counter)
+    for (pt_loc, key) in placed:
+        votes[key][continent_of_loc.get(pt_loc) or "Other"] += 1
+    for name, (key, _) in check_pins.items():
+        votes[key][continent_of_check.get(name) or continent_of_loc.get(loc_of_check[name]) or "Other"] += 1
+
+    def continent(key):
+        a = area_of[key]
+        if a["map_id"] != WORLD_MAP:
+            c = island.get(a["map_id"])
+            if c and c != "None":
+                return c
+        common = [c for c, _ in votes[key].most_common() if c and c != "None"]
+        return common[0] if common else "Other"
+
+    # Map tabs. A world map picture takes its continent's name (the user, 2026-12-17).
+    used_names = defaultdict(set)
+    for k in area_of:
+        used_names[names.get(k[0], str(k[0]))].add(k[0])
+    world_names = Counter(spaced(continent(k)) for k in area_of if k[0] == WORLD_MAP)
+    tab_names = {}
+    for key in sorted(area_of):
+        a = area_of[key]
+        if a["map_id"] == WORLD_MAP:
+            c = spaced(continent(key))
+            tab_names[key] = f"World Map - {c}" + (f" {a['area_id']}" if world_names[c] > 1 else "")
+            continue
+        base = names.get(a["map_id"], str(a["map_id"]))
+        if len(used_names.get(base, ())) > 1:  # two maps share a name (Fina's Psyche)
+            base = f"{base} ({a['map_id']})"
+        tab_names[key] = f"{base} {a['area_id']}"
+
+    def tab_name(key):
+        return tab_names[key]
+
+    def img_rel(a):
+        p = Path(a["png"])
+        return f"images/maps/{p.parent.name}/{p.name}"
+
+    maps_json = []
+    for key in sorted(area_of):
+        a = area_of[key]
+        src = args.textures / a["png"]
+        dst = args.pack / img_rel(a)
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, dst)
+        maps_json.append({"name": tab_name(key), "location_size": 16, "location_border_thickness": 2,
+                          "img": img_rel(a)})
+    (args.pack / "maps").mkdir(exist_ok=True)
+    (args.pack / "maps/maps.json").write_text(json.dumps(maps_json, indent=2), encoding="utf-8")
+
+    # Pins.
+    coords_path = args.pack / "map_coords.json"
+    coords = json.loads(coords_path.read_text(encoding="utf-8")) if coords_path.is_file() else {}
+    # A town or dungeon keeps only its world map entrance pin; each check gets its own pin, keyed
+    # by the check's name, which gen_poptracker.py turns into a child location.
+    new = {loc: [] for loc in loc_maps}
+    for (pt_loc, key), pts in sorted(placed.items()):
+        u, v = pts[0]
+        new[pt_loc].append({"map": tab_name(key), "x": round(u), "y": round(v)})
+    for name, (key, (u, v)) in sorted(check_pins.items()):
+        new[name] = [{"map": tab_name(key), "x": round(u), "y": round(v)}]
+    coords.update(new)
+    coords_path.write_text(json.dumps(coords, indent=2), encoding="utf-8")
+
+    # Layout: the items panel on the left, maps as tabs grouped by continent.
+    group_of = {key: ("World Map" if key[0] == WORLD_MAP else spaced(continent(key))) for key in area_of}
+    groups = defaultdict(list)
+    for key in sorted(area_of):
+        groups[group_of[key]].append(key)
+    order = ["World Map"] + sorted(g for g in groups if g != "World Map")
+    tabs = []
+    for g in order:
+        if g not in groups:
+            continue
+        inner = [{"title": tab_name(k), "content": {"type": "map", "maps": [tab_name(k)]}} for k in groups[g]]
+        tabs.append({"title": g, "content": {"type": "tabbed", "tabs": inner}})
+    tracker = {"tracker_default": {"type": "dock", "dropshadow": True, "content": [
+        {"type": "dock", "dock": "left", "v_alignment": "stretch",
+         "content": {"type": "layout", "key": "shared_item_grid"}},
+        {"type": "tabbed", "tabs": tabs},
+    ]}}
+    (args.pack / "layouts").mkdir(exist_ok=True)
+    (args.pack / "layouts/tracker.json").write_text(json.dumps(tracker, indent=2), encoding="utf-8")
+
+    # Following the player: every map id that has a picture with a tab, its own and its `same` maps'.
+    by_map_tabs = defaultdict(list)
+    for mid in sorted(set(same_of) | set(by_map)):
+        for m in sorted(group.get(mid, {mid})):
+            for a in by_map.get(m, []):
+                key = (a["map_id"], a["area_id"])
+                if key in area_of:
+                    by_map_tabs[mid].append(dict(a, tab=tab_name(key), group=group_of[key]))
+    lua_path = args.pack / "scripts/autotracking/map_areas.lua"
+    lua_path.parent.mkdir(parents=True, exist_ok=True)
+    lua_path.write_text(build_map_areas_lua(by_map_tabs), encoding="utf-8")
+
+    # Check images.
+    if args.check_dir:
+        args.check_dir.mkdir(parents=True, exist_ok=True)
+        for mid_s in args.check_maps.split(","):
+            mid = int(mid_s)
+            for v_down in (True, False):
+                per_area = defaultdict(list)
+                for r in recs:
+                    if r["x"] == "" or int(r["map_id"]) not in group.get(mid, {mid}):
+                        continue
+                    cands = [a for m in sorted(group.get(mid, {mid})) for a in by_map.get(m, [])]
+                    a = pick_area(cands, float(r["x"]), float(r["y"]), float(r["z"] or 0))
+                    if a:
+                        per_area[(a["map_id"], a["area_id"])].append(
+                            to_uv(a, float(r["x"]), float(r["y"]), v_down))
+                for (am, aid), pts in sorted(per_area.items(), key=lambda kv: -len(kv[1]))[:2]:
+                    a = next(x for x in areas if x["map_id"] == am and x["area_id"] == aid)
+                    w, h, bpp, px = png_read(args.textures / a["png"])
+                    for u, v in pts:
+                        draw_dot(w, h, bpp, px, u, v)
+                    png_write(args.check_dir / f"{am}_{aid}_{'vdown' if v_down else 'vup'}.png", w, h, bpp, px)
+
+    total_checks = sum(1 for r in recs if r["x"] != "")
+    n_skip = sum(len(v) for v in skipped.values())
+    print(f"pins: {total_checks - n_skip} of {total_checks} checks with a position placed, "
+          f"{len(check_pins)} check pins, {entrance_pins} world map entrance pins, "
+          f"{len(maps_json)} map tabs in {len(tabs)} groups, {len(by_map_tabs)} map ids followed")
+    for why, names_ in skipped.items():
+        print(f"skipped ({why}): {len(names_)}" + (": " + "; ".join(names_) if args.verbose else ""))
+
+
+if __name__ == "__main__":
+    main()
