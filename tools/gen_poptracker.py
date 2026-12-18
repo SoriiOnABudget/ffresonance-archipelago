@@ -97,6 +97,12 @@ def tint_icons(out_dir: Path) -> int:
     return made
 
 
+# Icons for the progression items in the top row (the user, 2026-12-18). The game gives every
+# valuable the key icon (DT_ItemIcon has one icon per category), so these are picked by eye:
+# the Material A/B/C icons for the three magicite sizes, the Vision-gear crystal for a Crystal
+# Fragment, a stone for Adamantite, a crosshair for the radar. No tablet icon exists.
+MENU_ICON = "images/icons/menu/"
+
 # items.tsv `detail` (equipment type) -> its icon file in Icon/menu (checked by eye, 2026-12-17).
 EQUIP_TYPE_ICONS: dict[str, str] = {
     "GreatSowrd": "ICON_Item_Brade.png", "Katana": "ICON_Item_Katana.png", "Hammer": "ICON_Item_Hummer.png",
@@ -306,9 +312,11 @@ def build_item_catalog(
 
     add_toggle(data.CHOCOBO_ITEM, "Chocobo", "chocobo", icon_path(TINTED_ICONS["chocobo"][1]))
     add_toggle(data.AIRSHIP_ITEM, "Airship", "airship", icon_path("images/icons/map/ICON_MAP_L_AirShip.png"))
-    add_toggle(data.GAIA_HAMMER_ITEM, "Gaia Hammer", "gaia_hammer")
-    add_consumable(data.RADAR_ITEM, "Progressive Radar", "progressive_radar", 3)
-    add_consumable(data.ADAMANTITE_ITEM, "Adamantite", "adamantite", 8)
+    add_toggle(data.GAIA_HAMMER_ITEM, "Gaia Hammer", "gaia_hammer", icon_path(MENU_ICON + "ICON_Item_Hummer.png"))
+    add_consumable(data.RADAR_ITEM, "Progressive Radar", "progressive_radar", 3,
+                   icon_path(MENU_ICON + "ICON_BST_Aim.png"))
+    add_consumable(data.ADAMANTITE_ITEM, "Adamantite", "adamantite", 8,
+                   icon_path(MENU_ICON + "ICON_BST_Stone.png"))
 
     unit_codes: dict[int, str] = {}
     for ap_id in data.PROGRESSION["party"]:
@@ -358,11 +366,12 @@ def build_item_catalog(
         key_codes[ap_id] = add_toggle(ap_id, name, f"key_{_slug(name)}",
                                       icon_path(f"images/icons/menu/{KEY_ITEM_ICON}") if KEY_ITEM_ICON else "")
 
-    add_consumable(25004001, "Tablet Shard", "tablet_shard", 99)
-    add_consumable(data.FRAGMENT_ITEM, "Crystal Fragment", "crystal_fragment", len(data.BOSSES))
-    add_consumable(25000001, "Magicite Shard", "magicite_shard", 99)
-    add_consumable(25001001, "Magicite", "magicite", 99)
-    add_consumable(25002001, "Magicite Cryst", "magicite_cryst", 99)
+    add_consumable(25004001, "Tablet Shard", "tablet_shard", 99, icon_path(MENU_ICON + "ICON_Item_Key.png"))
+    add_consumable(data.FRAGMENT_ITEM, "Crystal Fragment", "crystal_fragment", len(data.BOSSES),
+                   icon_path(MENU_ICON + "ICON_Item_Crystal.png"))
+    add_consumable(25000001, "Magicite Shard", "magicite_shard", 99, icon_path(MENU_ICON + "ICON_Item_Material01.png"))
+    add_consumable(25001001, "Magicite", "magicite", 99, icon_path(MENU_ICON + "ICON_Item_Material02.png"))
+    add_consumable(25002001, "Magicite Cryst", "magicite_cryst", 99, icon_path(MENU_ICON + "ICON_Item_Material03.png"))
 
     arms_weapons = sorted({b["weapon"] for b in data.BOSSES if "weapon" in b})
     gear_game_ids = sorted({gid for src in data.CAPABILITIES.values() for gid in src["gear"]})
