@@ -50,8 +50,33 @@ def ref(name):
     return {"ObjectName": f"DataTable'{name}'", "ObjectPath": f"/Game/Datatable/Map/Gimmick/TreasureBox/{name}.0"}
 
 
+def land_area(texture, wx, wy, bx, by, prio, cam, debug_only=False):
+    """One area of DA_MapLandCapture, as dump_game's assets command writes it."""
+    path = f"/Game/{texture}.{texture.rsplit('/', 1)[-1]}"
+    entries = [] if debug_only else [{"Key": "eLandTexturePackageType::Shipping",
+                                      "Value": {"AssetPathName": path, "SubPathString": ""}}]
+    entries.append({"Key": "eLandTexturePackageType::Development",
+                    "Value": {"AssetPathName": path.replace("/Game/UI/", "/Game/Debug/UI/"), "SubPathString": ""}})
+    return {"LandTextureMap": entries, "WorldLocation": {"X": wx, "Y": wy}, "BoxSize": {"X": bx, "Y": by},
+            "AreaBoxSet": {"Boxes": []}, "BasePriolity": prio, "CaptureCameraHeight": cam}
+
+
 def make_dump(root):
     write(root, "manifest.json", {"failures": []})
+    # Idea 47 (PR #3 review): the map pictures' places, for the PopTracker pins.
+    write(root, "assets/FFRS/Content/Datatable/Map/Land/DA_MapLandCapture.json", [{
+        "Type": "CPP_DA_MapLandCapture", "Name": "DA_MapLandCapture", "Properties": {"MapLandCaptureDataMap": [
+            {"Key": "2000", "Value": {"LandWholeSize": {"X": 53550.0, "Y": 11000.0}, "AreaLandCaptureDataMap": [
+                {"Key": "2", "Value": land_area("UI/Textures/MapCapture/Town_01Gra_20/Town_01Gra_20_2",
+                                                13900.0, 1100.0, 1800.0, 1300.0, 1, 900.0)},
+                {"Key": "1", "Value": land_area("UI/Textures/MapCapture/Town_01Gra_20/Town_01Gra_20_1",
+                                                3800.0, -575.0, 5600.0, 6450.0, 0, 3225.0)},
+            ]}},
+            {"Key": "1000", "Value": {"AreaLandCaptureDataMap": [
+                {"Key": "1", "Value": land_area("UI/Textures/MapCapture/Wld/Wld_1",
+                                                20200.0, -15100.0, 7000.0, 9000.0, 18, 4500.0, debug_only=True)},
+            ]}},
+        ]}}])
     write(root, f"{T}/Item/DT_ConsumablesItemData.json", {"Rows": {
         "potion": item(1, "Potion"),
         "ether": item(3, "Ether　"),                       # a stray ideographic space
@@ -390,6 +415,14 @@ def main():
             # a Boss no talk row starts: listed with no row; its win row and the row after it count
             (str(GUARDIAN_GROUP), "Guardian", "true", "2170", "212", "0=2100", "4:1", "", "", "", ""),
         ], fights                                              # the Sandworm's random battle is left out
+
+        land = [(r["map"], r["area"], r["texture"], r["world_x"], r["box_y"], r["priority"], r["camera_height"])
+                for r in tsv(game / "land_capture.tsv")]
+        assert land == [
+            ("1000", "1", "Debug/UI/Textures/MapCapture/Wld/Wld_1", "20200.0", "9000.0", "18", "4500.0"),  # Debug only
+            ("2000", "1", "UI/Textures/MapCapture/Town_01Gra_20/Town_01Gra_20_1", "3800.0", "6450.0", "0", "3225.0"),
+            ("2000", "2", "UI/Textures/MapCapture/Town_01Gra_20/Town_01Gra_20_2", "13900.0", "1300.0", "1", "900.0"),
+        ], land
 
         # The comparison with data/*.tsv.
         assert "missing from item_names.tsv" not in log, log

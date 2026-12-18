@@ -24,7 +24,7 @@ HERE = Path(__file__).resolve().parent
 
 def lua_python() -> Path | None:
     for candidate in (os.environ.get("FFRAP_LUA_PYTHON"), paths.REPO / ".venv-tests" / "Scripts" / "python.exe",
-                      sys.executable):
+                      paths.REPO / ".venv-tests" / "bin" / "python", sys.executable):
         if candidate and Path(candidate).exists():
             ok = subprocess.run([str(candidate), "-c", "import lupa"], capture_output=True).returncode == 0
             if ok:
@@ -60,8 +60,12 @@ def main() -> int:
     else:
         skipped.append("mod tests: no Python with lupa (python -m venv .venv-tests, then pip install lupa)")
 
+    # The tools tests run with the Lua-capable Python too: the PopTracker pack's Lua (map following,
+    # bosses, stars) is tested through lupa there, and was skipped under a Python without it (PR #3 review).
     for test in sorted((HERE / "tools").glob("test_*.py")):
-        failed += not run(Path(sys.executable), test)
+        failed += not run(py or Path(sys.executable), test)
+    if not py:
+        skipped.append("tools tests' Lua parts (the PopTracker pack's scripts): no Python with lupa")
 
     # The game dump tool only has to build: running it needs the game installed.
     if has_dotnet_sdk():

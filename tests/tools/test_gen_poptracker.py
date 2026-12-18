@@ -125,6 +125,46 @@ class TestGenPoptracker(unittest.TestCase):
         for ap_id in required_ids:
             self.assertIn(ap_id, mapped_items, f"Missing progression item ID {ap_id}")
 
+    def test_bosses_on_first_items_tab(self) -> None:
+        """The user (2026-12-18): story and cave bosses sit under the key items on the first tab."""
+        layout = json.loads((self.out / "layouts" / "items.json").read_text(encoding="utf-8"))
+        tabs = layout["shared_item_grid"]["tabs"]
+        self.assertEqual([t["title"] for t in tabs], ["Items", "Armaments"])
+        groups = {g.get("header"): sum(len(r) for r in g["content"]["rows"])
+                  for g in tabs[0]["content"]["content"] if g.get("type") == "group"}
+        self.assertEqual(list(groups)[-3:], ["Key Items", "Story Bosses", "Cave Bosses"])
+        self.assertGreater(groups["Story Bosses"], 0)
+        self.assertGreater(groups["Cave Bosses"], 0)
+
+    def test_top_row_items_have_icons(self) -> None:
+        """The user (2026-12-18): no blank pictures in the top row once the textures are in."""
+        items, _, _ = gen_poptracker.build_item_catalog(self.ap_data, has_textures=True)
+        by_code = {i["codes"]: i for i in items}
+        for code in ("progressive_radar", "adamantite", "gaia_hammer", "tablet_shard",
+                     "crystal_fragment", "magicite_shard", "magicite", "magicite_cryst"):
+            self.assertTrue(by_code[code].get("img", "").startswith("images/icons/menu/"), code)
+
+    def test_compact_variant(self) -> None:
+        """The user (2026-12-18): a compact items panel for 1080p, picked as a pack variant."""
+        manifest = json.loads((self.out / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(set(manifest["variants"]), {"standard", "compact"})
+        # The build stamp is in every variant's name (the user, 2026-12-18: no version in PopTracker).
+        for variant in manifest["variants"].values():
+            self.assertIn(self.stats["pack_build"], variant["display_name"])
+        self.assertRegex(self.stats["pack_build"], r"^v\d+\.\d+\.\d+ build [0-9a-f]{8}$")
+        layout = json.loads((self.out / "layouts" / "items_compact.json").read_text(encoding="utf-8"))
+        tabs = layout["shared_item_grid"]["tabs"]
+        self.assertEqual([t["title"] for t in tabs], ["Items", "Armaments"])
+        headers = [g.get("header") for g in tabs[0]["content"]["content"] if g.get("type") == "group"]
+        self.assertEqual(headers[-2:], ["Story Bosses", "Cave Bosses"])
+        init = (self.out / "scripts" / "init.lua").read_text(encoding="utf-8")
+        self.assertIn('Tracker.ActiveVariantUID == "compact"', init)
+        self.assertIn("layouts/items_compact.json", init)
+        for rel in ("layouts/items.json", "layouts/items_compact.json"):
+            items_tab = json.loads((self.out / rel).read_text(encoding="utf-8"))["shared_item_grid"]["tabs"][0]
+            party = [g for g in items_tab["content"]["content"] if g.get("header") == "Party"][0]
+            self.assertEqual([len(r) for r in party["content"]["rows"]], [8], rel)
+
     def test_reference_csvs(self) -> None:
         with (self.out / "reference" / "locations.csv").open(encoding="utf-8") as f:
             loc_rows = list(csv.DictReader(f))
@@ -304,6 +344,14 @@ class TestGenPoptracker(unittest.TestCase):
         clear()
         item_idx[0] = 0
         give(13024001)
+
+        # A boss lit in the panel counts as beaten (the user, 2026-12-18: the Forest Path past Ignis).
+        self.assertFalse(fn.can_beat_boss("9046"))
+        ignis = L.eval("LOGIC_DATA.BEATEN_BOSS_CODES[9046]")
+        self.assertTrue(ignis)
+        L.eval(f'Tracker:FindObjectForCode("{ignis}")').Active = True
+        self.assertTrue(fn.can_beat_boss("9046"))
+        L.eval(f'Tracker:FindObjectForCode("{ignis}")').Active = False
 
         # Liquid Flame (9088): Tier B (3 party, 3 visions, 2 continents, heal, ice_magic or water_magic).
         self.assertFalse(fn.can_beat_boss("9088"))

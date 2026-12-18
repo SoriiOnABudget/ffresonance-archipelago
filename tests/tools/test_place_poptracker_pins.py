@@ -1,0 +1,193 @@
+"""Tests for tools/place_poptracker_pins.py and the map following in gen_poptracker.py (idea 47):
+a pin's pixel from a capture area, the world map tabs named by continent, each pinned check made
+its own child location with its AP id pointing at it, and archipelago.lua opening the tab the
+player stands on and lighting a beaten boss (via lupa).
+"""
+from __future__ import annotations
+
+import csv
+import json
+import shutil
+import struct
+import sys
+import tempfile
+import unittest
+import zlib
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import paths  # noqa: E402
+
+sys.path.insert(0, str(paths.REPO / "tools"))
+import gen_poptracker  # noqa: E402
+import place_poptracker_pins as pins  # noqa: E402
+
+try:
+    from lupa import lua54
+    HAS_LUPA = True
+except ImportError:
+    lua54 = None
+    HAS_LUPA = False
+
+MC = "FFRS/Content/UI/Textures/MapCapture/"
+# Real rows of DA_MapLandCapture (2026-12-17): Mitra's town picture, one of its houses, and the
+# world map's Grandshelt picture.
+AREAS = [
+    dict(map_id=2000, area_id=1, png=MC + "Town_01Gra_20/Town_01Gra_20_1.png", png_w=512, png_h=512,
+         world_x=3800, world_y=-575, box_x=5600, box_y=6450, base_priority=0, camera_height=3225),
+    dict(map_id=2000, area_id=10, png=MC + "Town_01Gra_20/Town_01Gra_20_10.png", png_w=512, png_h=512,
+         world_x=2340, world_y=-1810, box_x=1400, box_y=1570, base_priority=5, camera_height=785),
+    dict(map_id=1000, area_id=1, png=MC + "Wld/Wld_1.png", png_w=1024, png_h=1024,
+         world_x=20200, world_y=-15100, box_x=7000, box_y=9000, base_priority=18, camera_height=4500),
+]
+
+
+def png_header(w: int, h: int) -> bytes:
+    """A PNG's signature and header chunk: all place_poptracker_pins reads for a picture's size."""
+    body = struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)
+    return (b"\x89PNG\r\n\x1a\n" + struct.pack(">I", len(body)) + b"IHDR" + body
+            + struct.pack(">I", zlib.crc32(b"IHDR" + body) & 0xffffffff))
+
+
+def land_capture_tsv(path: Path) -> None:
+    """AREAS as data/game/land_capture.tsv has them (tools/gen_from_dump.py, PR #3 review)."""
+    with open(path, "w", encoding="utf-8", newline="") as f:
+        w = csv.writer(f, delimiter="\t", lineterminator="\n")
+        w.writerow(["map", "area", "texture", "world_x", "world_y", "box_x", "box_y", "priority", "camera_height"])
+        for a in AREAS:
+            w.writerow([a["map_id"], a["area_id"], a["png"][len("FFRS/Content/"):-len(".png")], a["world_x"],
+                        a["world_y"], a["box_x"], a["box_y"], a["base_priority"], a["camera_height"]])
+
+
+class TestPlacePins(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.work = Path(tempfile.mkdtemp(prefix="ffrap_pins_"))
+        cls.pack = cls.work / "pack"
+        table = cls.work / "land_capture.tsv"
+        textures = cls.work / "textures"
+        land_capture_tsv(table)
+        for a in AREAS:
+            p = textures / a["png"]
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_bytes(png_header(a["png_w"], a["png_h"]))
+        gen_poptracker.generate_pack(out_dir=cls.pack, textures_dir=None, coords_path=None, copy_textures=False)
+        pins.main(["--land-capture", str(table), "--pack", str(cls.pack), "--textures", str(textures)])
+        cls.areas = pins.load_areas(table, textures)
+        cls.stats = gen_poptracker.generate_pack(out_dir=cls.pack, textures_dir=None, coords_path=None,
+                                                 copy_textures=False)
+        cls.coords = json.loads((cls.pack / "map_coords.json").read_text(encoding="utf-8"))
+        cls.maps = json.loads((cls.pack / "maps" / "maps.json").read_text(encoding="utf-8"))
+        with open(cls.pack / "reference" / "locations.csv", encoding="utf-8") as f:
+            cls.recs = list(csv.DictReader(f))
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        shutil.rmtree(cls.work, ignore_errors=True)
+
+    def test_areas_from_the_table(self) -> None:
+        """Each row's picture path and size come from the textures dump (PR #3 review)."""
+        self.assertEqual(len(self.areas), len(AREAS))
+        for got, want in zip(self.areas, AREAS):
+            self.assertEqual({k: got[k] for k in want}, {k: type(got[k])(v) for k, v in want.items()})
+
+    def test_pixel_from_capture(self) -> None:
+        a = AREAS[0]
+        # The centre of the box is the centre of the picture; the picture's side is the longer edge.
+        self.assertEqual(pins.to_uv(a, -a["world_y"], a["world_x"]), (256.0, 256.0))
+        u, v = pins.to_uv(a, -a["world_y"], a["world_x"] + 6450 / 2)
+        self.assertEqual((u, v), (512.0, 256.0))
+
+    def test_mitra_chest_pinned_on_its_picture(self) -> None:
+        pinned = self.coords["Town of Mitra - NW Alley Chest"]
+        self.assertEqual(len(pinned), 1)
+        self.assertTrue(pinned[0]["map"].startswith("Town of Mitra "))
+        self.assertTrue(0 <= pinned[0]["x"] <= 512 and 0 <= pinned[0]["y"] <= 512)
+
+    def test_world_map_tab_named_by_continent(self) -> None:
+        names = [m["name"] for m in self.maps]
+        self.assertIn("World Map - Grandshelt", names)
+        self.assertFalse(any(n.startswith("World Map 1") for n in names))
+
+    def test_pinned_check_is_a_child_with_its_id(self) -> None:
+        rec = next(r for r in self.recs if r["name"] == "Town of Mitra - NW Alley Chest")
+        self.assertEqual(rec["poptracker_path"], "@Town of Mitra/NW Alley Chest/NW Alley Chest")
+        mitra = json.loads((self.pack / "locations" / "continents" / "grandshelt.json").read_text(encoding="utf-8"))
+        town = next(loc for loc in mitra if loc["name"] == "Town of Mitra")
+        child = next(c for c in town["children"] if c["name"] == "NW Alley Chest")
+        self.assertEqual(child["map_locations"], self.coords["Town of Mitra - NW Alley Chest"])
+        mapping = (self.pack / "scripts" / "autotracking" / "location_mapping.lua").read_text(encoding="utf-8")
+        self.assertIn(f'[{rec["ap_id"]}] = {{ "@Town of Mitra/NW Alley Chest/NW Alley Chest" }}', mapping)
+
+    def test_map_areas_written(self) -> None:
+        text = (self.pack / "scripts" / "autotracking" / "map_areas.lua").read_text(encoding="utf-8")
+        self.assertIn("[2000] = {", text)
+        self.assertIn('group = "World Map"', text)
+        arch = (self.pack / "scripts" / "autotracking" / "archipelago.lua").read_text(encoding="utf-8")
+        self.assertIn('ScriptHost:LoadScript("scripts/autotracking/map_areas.lua")', arch)
+
+    @unittest.skipUnless(HAS_LUPA, "lupa not installed")
+    def test_lua_follows_player_and_lights_bosses(self) -> None:
+        lua = lua54.LuaRuntime(unpack_returned_tuples=True)
+        lua.execute("""
+            HINTS, HANDLERS, OBJ = {}, {}, {}
+            Tracker = {
+              FindObjectForCode = function(self, code)
+                OBJ[code] = OBJ[code] or { Active = false, AcquiredCount = 0, ChestCount = 1, AvailableChestCount = 1,
+                                           SetOverlay = function(self, text) self.overlay = text end,
+                                           SetOverlayColor = function(self, c) self.overlay_color = c end,
+                                           SetOverlayAlign = function(self, a) self.overlay_align = a end }
+                return OBJ[code]
+              end,
+              UiHint = function(self, name, value) HINTS[#HINTS + 1] = name .. ":" .. value end,
+            }
+            Archipelago = { PlayerNumber = 2, TeamNumber = 0, WATCHED = nil }
+            function Archipelago:AddClearHandler(n, f) HANDLERS.clear = f end
+            function Archipelago:AddItemHandler(n, f) end
+            function Archipelago:AddLocationHandler(n, f) HANDLERS.location = f end
+            function Archipelago:AddSetReplyHandler(n, f) HANDLERS.set = f end
+            function Archipelago:AddRetrievedHandler(n, f) HANDLERS.get = f end
+            function Archipelago:SetNotify(keys) self.WATCHED = keys[1] end
+            function Archipelago:Get(keys) end
+        """)
+        root = str(self.pack).replace("\\", "/")
+        lua.execute(f"""
+            ScriptHost = {{ LoadScript = function(self, rel) dofile("{root}/" .. rel) end }}
+            dofile("{root}/scripts/logic/logic_data.lua")
+            dofile("{root}/scripts/logic/logic.lua")
+            dofile("{root}/scripts/autotracking/archipelago.lua")
+        """)
+        lua.execute("HANDLERS.clear({})")
+        self.assertEqual(lua.eval("Archipelago.WATCHED"), "ffr_where_0_2")
+        # Standing in the middle of Mitra's town picture opens its tab, under its continent's group.
+        lua.execute("HANDLERS.set('ffr_where_0_2', { map = 2000, x = 575, y = 3800, z = 100 }, nil)")
+        self.assertEqual(lua.eval("HINTS[#HINTS]"), "ActivateTab:Town of Mitra 1")
+        self.assertEqual(lua.eval("HINTS[#HINTS - 1]"), "ActivateTab:Grandshelt")
+        n = lua.eval("#HINTS")
+        lua.execute("HANDLERS.set('ffr_where_0_2', { map = 2000, x = 600, y = 3810, z = 100 }, nil)")
+        self.assertEqual(lua.eval("#HINTS"), n, "the same picture is not opened again")
+        lua.execute("HANDLERS.set('ffr_where_9_9', { map = 1000, x = 15100, y = 20200, z = 0 }, nil)")
+        self.assertEqual(lua.eval("#HINTS"), n, "another slot's key is ignored")
+        lua.execute("HANDLERS.set('ffr_where_0_2', { map = 1000, x = 15100, y = 20200, z = 0 }, nil)")
+        self.assertEqual(lua.eval("HINTS[#HINTS]"), "ActivateTab:World Map - Grandshelt")
+        # A story boss lights up when its location is checked, and goes dark on a new connection.
+        boss = next(b for b in gen_poptracker._load_module("d", gen_poptracker.APWORLD_DIR / "data.py").BOSSES
+                    if b["kind"] == "story")
+        code = lua.eval(f"BOSS_LOCATION_CODES[{boss['id']}]")
+        self.assertTrue(code)
+        lua.execute(f"HANDLERS.location({boss['id']}, 'x')")
+        self.assertTrue(lua.eval(f"OBJ['{code}'].Active"))
+        lua.execute("HANDLERS.clear({})")
+        self.assertFalse(lua.eval(f"OBJ['{code}'].Active"))
+        # A Vision's stars: the save's (the mod's `stars` line) or its awakening items, the more.
+        self.assertEqual(lua.eval("OBJ['vision_amelia'].overlay"), "")
+        lua.execute("HANDLERS.set('ffr_stars_0_2', { ['13017'] = 2 }, nil)")
+        self.assertEqual(lua.eval("OBJ['vision_amelia'].overlay"), "\u2605\u2605")
+        self.assertEqual(lua.eval("OBJ['vision_amelia'].overlay_color"), "#ffd700")  # gold, the user 2026-12-18
+        self.assertEqual(lua.eval("OBJ['vision_amelia'].overlay_align"), "center")
+        lua.execute("OBJ['prog_awaken_13017'].AcquiredCount = 3; FFR_DrawStars()")
+        self.assertEqual(lua.eval("OBJ['vision_amelia'].overlay"), "\u2605" * 3)
+
+
+if __name__ == "__main__":
+    unittest.main()
