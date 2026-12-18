@@ -125,6 +125,17 @@ class TestGenPoptracker(unittest.TestCase):
         for ap_id in required_ids:
             self.assertIn(ap_id, mapped_items, f"Missing progression item ID {ap_id}")
 
+    def test_bosses_on_first_items_tab(self) -> None:
+        """The user (2026-12-18): story and cave bosses sit under the key items on the first tab."""
+        layout = json.loads((self.out / "layouts" / "items.json").read_text(encoding="utf-8"))
+        tabs = layout["shared_item_grid"]["tabs"]
+        self.assertEqual([t["title"] for t in tabs], ["Items", "Armaments"])
+        groups = {g.get("header"): sum(len(r) for r in g["content"]["rows"])
+                  for g in tabs[0]["content"]["content"] if g.get("type") == "group"}
+        self.assertEqual(list(groups)[-3:], ["Key Items", "Story Bosses", "Cave Bosses"])
+        self.assertGreater(groups["Story Bosses"], 0)
+        self.assertGreater(groups["Cave Bosses"], 0)
+
     def test_reference_csvs(self) -> None:
         with (self.out / "reference" / "locations.csv").open(encoding="utf-8") as f:
             loc_rows = list(csv.DictReader(f))

@@ -299,6 +299,7 @@ def build_item_catalog(data: Any, has_textures: bool) -> tuple[list[dict[str, An
     # boss's own location is checked. Not Archipelago items: archipelago.lua lights them from
     # BOSS_LOCATION_CODES. The face comes from Icon/Unit_Face_Timeline when the dump has it.
     boss_codes: dict[int, str] = {}
+    boss_kinds: dict[str, str] = {}
     for boss in data.BOSSES:
         if boss.get("kind") not in BOSS_PANEL_KINDS:
             continue
@@ -312,6 +313,7 @@ def build_item_catalog(data: Any, has_textures: bool) -> tuple[list[dict[str, An
             "codes": code,
         })
         boss_codes[boss["id"]] = code
+        boss_kinds[code] = boss["kind"]
 
     key_codes: dict[int, str] = {}
     for ap_id in data.PROGRESSION["key"]:
@@ -394,6 +396,7 @@ def build_item_catalog(data: Any, has_textures: bool) -> tuple[list[dict[str, An
         "unit_codes": unit_codes,
         "vision_codes": vision_codes,
         "boss_codes": boss_codes,
+        "boss_kinds": boss_kinds,
         "key_codes": key_codes,
         "equip_codes": equip_codes,
         "gear_codes": {gid: equip_codes[ap_id] for gid, ap_id in gear_by_game_id.items()},
@@ -1906,10 +1909,14 @@ def _grid(rows: list[list[str]], size: int | str, margin: str = "3,3") -> dict[s
 def build_starter_layouts(lookups: dict[str, Any] | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
     """The items panel (the user, 2026-12-17): unlocks and key items, the party and the Visions as
     big pictures that light up when received, the story and cave bosses lit when beaten, and the
-    Chamber of Arms and capability gear on their own tab with each item type's icon."""
+    Chamber of Arms and capability gear on their own tab with each item type's icon. The bosses
+    sit on the first tab under the key items (the user, 2026-12-18: room to spare at 1440p)."""
     lookups = lookups or {}
     vision_codes = list(lookups.get("vision_codes", {}).values())
     boss_codes = list(lookups.get("boss_codes", {}).values())
+    boss_kinds = lookups.get("boss_kinds", {})
+    story_bosses = [c for c in boss_codes if boss_kinds.get(c, "story") != "cave"]
+    cave_bosses = [c for c in boss_codes if boss_kinds.get(c) == "cave"]
     gear_codes = list(dict.fromkeys(lookups.get("equip_codes", {}).values()))
     key_codes = list(lookups.get("key_codes", {}).values())
     main_tab = {
@@ -1935,11 +1942,10 @@ def build_starter_layouts(lookups: dict[str, Any] | None = None) -> tuple[dict[s
             ], "56,112", "4,4")},
             {"type": "group", "header": "Visions", "content": _grid(_rows(vision_codes, 7), 48)},
             {"type": "group", "header": "Key Items", "content": _grid(_rows(key_codes, 9), 40)},
+            {"type": "group", "header": "Story Bosses", "content": _grid(_rows(story_bosses, 9), 48)},
+            {"type": "group", "header": "Cave Bosses", "content": _grid(_rows(cave_bosses, 9), 48)},
         ],
     }
-    bosses_tab = {"type": "array", "orientation": "vertical", "margin": "5,5", "content": [
-        {"type": "group", "header": "Story and cave bosses", "content": _grid(_rows(boss_codes, 7), 48)},
-    ]}
     arms_tab = {"type": "array", "orientation": "vertical", "margin": "5,5", "content": [
         {"type": "group", "header": "Armaments", "content": _grid(_rows(gear_codes, 7), 48)},
     ]}
@@ -1948,7 +1954,6 @@ def build_starter_layouts(lookups: dict[str, Any] | None = None) -> tuple[dict[s
             "type": "tabbed",
             "tabs": [
                 {"title": "Items", "content": main_tab},
-                {"title": "Bosses", "content": bosses_tab},
                 {"title": "Armaments", "content": arms_tab},
             ],
         }
