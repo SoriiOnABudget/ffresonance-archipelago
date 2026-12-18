@@ -2,17 +2,28 @@
 
 Only open items that still need to be tested in game live here. Once tested, record the results in [docs/playtesting_archive.md](playtesting_archive.md) and remove completed items from this file. Automated suite tests are documented in [tests/README.md](../tests/README.md).
 
-Current builds: mod and world `1.1.4` (mod build `d2b7c333`, apworld build `67e92685`), on the game as updated on 2026-12-10. The last release is v1.1.3 (tester pre-release, tag `1.1.3`, from 38a153c, 2026-12-16).
+Current builds: mod and world `1.1.4` (mod build `fb4b7122`, apworld build `67e92685`), on the game as updated on 2026-12-10. The last release is v1.1.3 (tester pre-release, tag `1.1.3`, from 38a153c, 2026-12-16).
 
 Install: copy `Scripts`, `Assets` and the apworld from `dist`. Send the `[FFRAP]` lines of `UE4SS.log`. If the game crashes, send `Mods/FFRArchipelago/ap_trace.txt`, the crash folder, and the log before starting the game again.
 
 ## Open
 
+### Round 214: shops and the Arena in another language
+
+A tester playing in another language saw the stand-ins in shops, not the Archipelago items: the mod matched the stand-ins' English names. It now reads them from the game in its own language. Copy `Scripts`; the apworld is unchanged. It needs a seed with shopsanity on, and for the last check `arena_ranks` 1 or more. Set the game's text language to anything but English (German, French, Japanese).
+
+- [ ] The log shows mod `1.1.4` (build `fb4b7122`) and the line `shops: stand-in names read in the game's language (item 1 reads "...")`, with Potion's name in that language.
+- [ ] A shop's slots show the Archipelago items' names in their colors, not the stand-ins' names (a knife, a Shuriken, a Golden Shell).
+- [ ] Hovering a slot shows no stand-in description.
+- [ ] The buy dialog names the Archipelago item. Buying it sends the check.
+- [ ] Optional: the Colosseum's first-time reward line names the Archipelago item.
+- [ ] Switch back to English: shops still show the Archipelago items.
+
 ### Round 213: Normal's band, the low-level cap, small parties, late Cave Masters (ideas 65 and 68)
 
 Copy `Scripts` and the apworld, and generate a new seed. Play on vanilla skills (no `mixed_skill_chaos`) unless a check says otherwise. The `scale:` line in the log gives each band.
 
-- [ ] The log shows mod `1.1.4` (build `d2b7c333`) and the client apworld build `67e92685`.
+- [ ] The log shows mod `1.1.4` (build `fb4b7122`, round 214's) and the client apworld build `67e92685`.
 - [ ] A level 1 start off Grandshelt (Mysidia, Pharm or Gronoa) on Normal: enemies are at level 1 (`1 to 1` in the `scale:` line), and the first fights can be won. Say how hard they hit.
 - [ ] A Grandshelt start on Normal at party level 3 to 5: field enemies take more than one or two hits, and the first boss is a real fight (round 159's report, which this round must not bring back).
 - [ ] Party level 20 to 30 on Normal with four members, in a region ahead of the party: enemies sit two levels over the centre at most. Say how long hallway fights take, and whether they still feel spongy.

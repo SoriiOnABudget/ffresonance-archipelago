@@ -3132,6 +3132,7 @@ end
 -- Clear cached paths on map load; old map objects are freed and dereferencing stale handles crashes.
 function G.ForgetObjects()
     liveCache = {}
+    G.CONSUMABLE_TEXT.byId = nil
     popupMsgCache, popupWasShown, popupHidden = nil, false, nil
     popupCandidates = {}
 end
@@ -4249,6 +4250,39 @@ G.SHOP = { list = "/Game/Datatable/Shop/DT_ShopList.DT_ShopList", HANDLED = 2, E
                detail = "/Game/UI/Shop/widget/Detail/WBP_SHOP_ItemDetailEntry.WBP_SHOP_ItemDetailEntry_C:SetItemID",
                buy = "/Game/UI/Shop/widget/WBP_SHOP_TradeWindow.WBP_SHOP_TradeWindow_C:HandleOpenTradeDialog",
            } }
+-- Round 214 (a tester playing in another language): the shop's names and hover box, and the Arena's
+-- reward line, were matched on the stand-ins' English text, so nothing matched and the stand-in
+-- showed. The stand-ins are all consumables: their name and description as the game shows them
+-- come from DT_ConsumablesItemData. Read on the tick only (`G.ConsumableTexts`), since reading a
+-- string table can load it and a load in a hook on a Blueprint function hangs the game (round
+-- 207); the hooks read the cache (`G.ConsumableText`). Cleared on a map load, in case the
+-- language changed.
+G.CONSUMABLE_TEXT = { table = "/Game/Datatable/Item/DT_ConsumablesItemData.DT_ConsumablesItemData", byId = nil }
+function G.ConsumableTexts()
+    local T = G.CONSUMABLE_TEXT
+    if T.byId then return true end
+    local dt = G.LoadObject(T.table)
+    if not dt then return false end
+    local byId = {}
+    pcall(function()
+        dt:ForEachRow(function(_, row)
+            local name, desc
+            pcall(function() name, desc = row.Name:ToString(), row.Description:ToString() end)
+            if name and desc and name ~= "" and not name:find("MISSING", 1, true) and not desc:find("MISSING", 1, true) then
+                byId[Int(row.ID)] = { name = name, desc = desc }
+            end
+        end)
+    end)
+    if next(byId) == nil then return false end
+    T.byId = byId
+    return true
+end
+-- A consumable's name and description in the game's language, or nil before the tick has read them.
+function G.ConsumableText(id)
+    local t = G.CONSUMABLE_TEXT.byId and G.CONSUMABLE_TEXT.byId[id]
+    if t then return t.name, t.desc end
+    return nil
+end
 function G.ShopKey(shop, item) return "shop:" .. shop .. ":" .. item end
 -- DT_ShopList: each slot not in `done` (key -> true) sells its stand-in, one at most, at the ratio
 -- that keeps its price, or at the seed's price (`prices`: key -> gil, round 163); each in `done`
@@ -4396,6 +4430,8 @@ end
 -- Potion showed first. `instant` hooks the line's SetItemData, which writes its name: the detail's
 -- Set Rank Battle Data writes the battle's Name first, then the reward lists (the bytecode), so the
 -- hook knows the battle. `spans` is kept by the tick for the hook.
+-- Round 214: the stand-in's name is read in the game's language (G.ConsumableText); STAND_IN is
+-- its English name, used until that is read.
 G.ARENA_COLORS = { rows = {}, spans = {}, instant = true, hooked = false,
                    DETAIL = "WBP_Coliseum_Detail_C", LINE = "WBP_Quest_Reward_Item_C",
                    SET_ITEM = "/Game/UI/Quest/Bounty/Widget/Detail/WBP_Quest_Reward_Item.WBP_Quest_Reward_Item_C:SetItemData",
@@ -4472,8 +4508,10 @@ function G.ArenaRewardColors(spans, say, line)
         pcall(function() name = detail.Name:GetText():ToString() end)
         battle = name and G.ArenaBattleByName(name)
     end
+    if not line then G.ConsumableTexts() end
+    local standIn = G.ConsumableText(BOSS_STAND_IN) or C.STAND_IN
     local lineSpans = {}
-    if battle and spans[battle] then lineSpans[C.STAND_IN] = spans[battle] end
+    if battle and spans[battle] then lineSpans[standIn] = spans[battle] end
     -- The stand-in's line reads the same for every battle: a row made for another battle goes.
     if battle ~= C.battle then
         for path, r in pairs(C.rows) do out[#out + 1] = G.ColourRestore(C, path, r) end
@@ -4486,7 +4524,7 @@ function G.ArenaRewardColors(spans, say, line)
     local ok, all = pcall(FindAllOf, C.LINE)
     all = ok and all or {}
     G.ColourTidy(C, all, lineSpans, out)
-    if not lineSpans[C.STAND_IN] then return out end
+    if not lineSpans[standIn] then return out end
     for _, w in ipairs(all) do
         if Alive(w) and Shown(w) then G.QUEST_COLORS.line(w, lineSpans, say, out, seen, C) end
     end

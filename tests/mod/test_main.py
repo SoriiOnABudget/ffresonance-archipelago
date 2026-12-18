@@ -358,6 +358,11 @@ G.shopPriceColorsCalls = 0
 function G.ShopPriceColors() G.shopPriceColorsCalls = G.shopPriceColorsCalls + 1; return 2 end
 function G.ShopNameColors(spans) G.shopSpans = spans; return {}, 0, 0, 0 end
 function G.ShopTooltipTick(descs) G.shopDescs = descs end
+function G.ConsumableTexts() return G.consumableTexts ~= nil end
+function G.ConsumableText(id)
+  local t = G.consumableTexts and G.consumableTexts[id]
+  if t then return t[1], t[2] end
+end
 function G.ShopHooks(h)
   G.shopHookHandlers = h
   G.SHOP_COLORS.allHooked = G.shopAllHooked == true
@@ -4480,6 +4485,23 @@ assert L.eval("G.shopSpans") is not None, "the names come on the fast tick"
 L.execute("G.shopOnScreen = nil")
 L.execute("fastFn()")
 print("shops on the fast tick: ok")
+
+# Round 214 (a tester playing in German): the shop's names and hover box matched the stand-ins'
+# English text, so the stand-in showed. They are keyed on the game's own text once it is read.
+SMOKE_BOMB_DE, SMOKE_BOMB_DE_DESC = "Rauchbombe", "Ermöglicht die Flucht aus einem Kampf."
+L.execute(f'G.consumableTexts = {{ [{SMOKE_BOMB}] = {{ "{SMOKE_BOMB_DE}", "{SMOKE_BOMB_DE_DESC}" }}, [1] = {{ "Trank", "x" }} }}')
+tick(2)
+assert any('stand-in names read in the game\'s language (item 1 reads "Trank")' in l for l in logs()), logs()
+L.execute("G.shopRecords = {}; G.shopOnScreen = 25")
+L.execute("fastFn()")
+assert L.eval(f"G.shopSpans['{SMOKE_BOMB_DE}'].show") == "Alice's Hookshot", "the German name is matched"
+assert L.eval("G.shopSpans['Smoke Bomb']") is None, "not the English"
+assert L.eval(f"G.dialogNames['{SMOKE_BOMB_DE}']") == "Alice's Hookshot"
+assert L.eval("G.shopDescs['ErmöglichtdieFluchtauseinemKampf.']") is True, "the German hover box is hidden"
+L.execute(f"G.consumableTexts = nil; G.shopOnScreen = nil; G.shopRecords = {{ {{ shop = 25, item = {SMOKE_BOMB}, max = 1, bought = 1, index = 1 }} }}")
+tick(2)
+L.execute("fastFn()")
+print("shops in another language: ok")
 
 # Part eight: Sell tab keeps the shop open (slots are not rewritten yet), restores Buy-tab colours
 # and tooltips, and stops renaming rows; `ffrap_shop instant on` enables the hook handlers and

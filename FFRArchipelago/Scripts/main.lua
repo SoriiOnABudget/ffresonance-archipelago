@@ -2256,6 +2256,10 @@ state.shopProcessPurchases = function(isOpen)
 end
 state.shopTick = function()
     state.mark("patches: shops, records")
+    if game.ConsumableTexts() and not state.consumableTextLogged then
+        state.consumableTextLogged = true
+        log("shops: stand-in names read in the game's language (item 1 reads \"" .. tostring(game.ConsumableText(1)) .. "\")")
+    end
     local shop, open = game.ShopOnScreen()
     state.shopOpen = shop
     local write = state.shopProcessPurchases(shop or open)
@@ -2277,9 +2281,12 @@ state.shopView = function(shop)
             -- Part ten (the user): another player's item reads "Rat's Clump of Hair", as in the
             -- pop-up and the feed; the row's ScaleBox shrinks a long name to fit.
             local label = s.own and s.item or (s.player .. "'s " .. s.item)
-            spans[slot.standinName] = { text = s.item, flags = s.flags, show = label, color = sold[key] and state.SOLD_GREY or nil }
-            names[slot.standinName] = label
-            descs[(slot.standinDesc:gsub("%s", ""))] = true
+            -- Round 214: the stand-in's text in the game's language; the English, until it is read.
+            local name, desc = game.ConsumableText(slot.standin)
+            name, desc = name or slot.standinName, desc or slot.standinDesc
+            spans[name] = { text = s.item, flags = s.flags, show = label, color = sold[key] and state.SOLD_GREY or nil }
+            names[name] = label
+            descs[(desc:gsub("%s", ""))] = true
         end
     end
     state.shopSpans, state.shopNames, state.shopDescs, state.shopViewOf = spans, names, descs, shop

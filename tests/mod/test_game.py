@@ -1013,6 +1013,28 @@ L.execute('arenaName = "Brawler Battle 4"')
 lines = list(L.eval("(G.ArenaRewardColors(arenaSpans))").values())
 assert lines == ["taken out: Potion"] and L.eval("rewardSlot.content == rewardBlock") is True, "a battle with no location: the game's"
 assert L.eval(f"G.ArenaBattleByName('Brawler Battle 4')") == BRAWLER_4
+# Round 214 (a tester playing in German): the stand-ins' names are read from the game's own item
+# table, in its language. Text whose string table has not loaded is not kept.
+POTION, SMOKE_BOMB = 1, 24
+L.execute(r"""
+consumableMissing = true
+local function ftext(s) return { ToString = function() return consumableMissing and "<MISSING STRING TABLE ENTRY>" or s end } end
+fakePaths[G.CONSUMABLE_TEXT.table] = { IsValid = function() return true end, ForEachRow = function(_, fn)
+  fn(nil, { ID = 1, Name = ftext("Trank"), Description = ftext("Stellt 200 KP wieder her.") })
+  fn(nil, { ID = 24, Name = ftext("Rauchbombe"), Description = ftext("Ermöglicht die Flucht.") }) end }
+""")
+assert L.eval("G.ConsumableTexts()") is False and L.eval(f"G.ConsumableText({POTION})") is None, "not loaded yet"
+L.execute("consumableMissing = false")
+assert L.eval("G.ConsumableTexts()") is True
+assert list(L.eval(f"{{ G.ConsumableText({SMOKE_BOMB}) }}").values()) == ["Rauchbombe", "Ermöglicht die Flucht."]
+L.execute('arenaName = "Brawler Battle 3"; rewardBlock.text = "Trank"')
+lines = list(L.eval("(G.ArenaRewardColors(arenaSpans))").values())
+assert lines == ["coloured: Trank (in a NamedSlot, in its place)"], lines
+L.execute('arenaName = "Brawler Battle 4"')
+assert list(L.eval("(G.ArenaRewardColors(arenaSpans))").values()) == ["taken out: Trank"]
+L.execute("fakePaths[G.CONSUMABLE_TEXT.table] = nil; G.ForgetObjects()")
+assert L.eval(f"G.ConsumableText({POTION})") is None, "read again after a map load"
+L.execute('rewardBlock.text = "Potion"')
 # Round 169 (the user): the tick drew the item half a second late, so the Potion showed first. A
 # hook on the line's SetItemData colours it as the game writes it. The detail writes its Name
 # before its reward lists, so the hook finds the battle through the detail that holds the line.

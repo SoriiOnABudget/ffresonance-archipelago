@@ -528,3 +528,11 @@ Along the same lines, I would also want an option for players to start with all 
 **Known:** this is Alluvion's second fight, 9047 (level 48, tier C), battle event 7110 at story 7040. Her first fight, 9061 in the Water Shrine, has been a location since round 134. Round 134 left 9047 out: her fight plays on arrival in Lake Ryusei (2180, a town), and her row in `docs/bosses.md` says she shares map 3260 (Mt. Reizan) with Ignis (9046), whose fight is already there.
 
 **To find out:** where the mod can start her fight at story 8000 without blocking the town. Options: a zone or door in Lake Ryusei with her sprite (as the other story bosses have), or a second fight on Mt. Reizan next to Ignis's (round 134 part two put several bosses on one map).
+
+## 74. Playing in another language
+
+**Found (a tester, 2026-12-18):** shopsanity "did not work" for a player whose game is not in English. Their log showed an old mod (0.62.0, from v0.31.0) with the 1.0.0 apworld, which was the real cause. But the code had a language bug too: the shop list's names, the buy dialog and the hover box were matched on the stand-ins' English names and descriptions (`shops.lua`), and the Arena's reward line on "Potion". In another language nothing matched, so the stand-ins showed. Buying a slot still sent its check, since slots and purchases go by item ID.
+
+**Built (round 214, mod 1.1.4 build fb4b7122):** `G.ConsumableTexts` reads every consumable's name and description from `DT_ConsumablesItemData` on the tick, in the game's language, and `G.ConsumableText` gives them to the shop view and the Arena line. The English ones are used until the text is read. It is read again after a map load. The log names Potion's text once.
+
+**Known:** the mod's own text (the item feed, pop-ups, the Archipelago page, the merchant ships' offer lines, quest reward lines) is English, and Archipelago item names are English. Each place the mod matches the game's text matches text it wrote itself or read from the game's tables (the ships' own lines, the Arena's battle names, skill names). Not yet tested in game in another language.
