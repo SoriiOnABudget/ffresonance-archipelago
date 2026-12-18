@@ -1,13 +1,14 @@
 """Places PopTracker map pins from the game's own map capture data (idea 47).
 
 Run from the repo root, after the textures dump and tools/gen_poptracker.py:
-    python tools/place_poptracker_pins.py [--research ../capture_research] [--pack dist/poptracker]
+    python tools/place_poptracker_pins.py [--pack dist/poptracker] [--textures dump/textures]
     python tools/place_poptracker_pins.py --check-dir ../pin_check   (also draws check images)
 Then run tools/gen_poptracker.py again, so the locations pick up the pins.
 
 It reads:
-- capture_research/land_capture_areas.json: DA_MapLandCapture flattened, one row per area picture
-  (map_id, area_id, png, png_w, png_h, world_x, world_y, box_x, box_y, base_priority, camera_height).
+- data/game/land_capture.tsv: DA_MapLandCapture, one row per area picture (map, area, texture,
+  world_x, world_y, box_x, box_y, priority, camera_height), written by tools/gen_from_dump.py.
+  Each picture's size in pixels is read from its PNG in dump/textures.
 - dist/poptracker/reference/locations.csv: every check with its map and (x, y, z).
 - data/game/maps.tsv (the `same` column) and data/game/transitions.tsv (world map entrances).
 - dump/textures: the PNGs.
@@ -179,9 +180,47 @@ def build_map_areas_lua(by_map_tabs: dict[int, list[dict]]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def png_size(path: Path) -> tuple[int, int] | None:
+    """A PNG's width and height, from its header."""
+    try:
+        with open(path, "rb") as f:
+            head = f.read(24)
+    except OSError:
+        return None
+    if len(head) < 24 or head[:8] != b"\x89PNG\r\n\x1a\n":
+        return None
+    return struct.unpack(">II", head[16:24])
+
+
+def load_areas(table: Path, textures: Path) -> list[dict]:
+    """The land capture rows whose picture is in the textures dump, with its path and size. A map
+    with only a Debug picture has it as its texture; one whose shipping picture is missing from
+    the dump falls back to the Debug copy."""
+    areas = []
+    with open(table, encoding="utf-8") as f:
+        for r in csv.DictReader(f, delimiter="\t"):
+            if not r["texture"]:
+                continue
+            for rel in (r["texture"], "Debug/" + r["texture"]):
+                png = f"FFRS/Content/{rel}.png"
+                size = png_size(textures / png)
+                if size:
+                    break
+            else:
+                continue
+            areas.append({
+                "map_id": int(r["map"]), "area_id": int(r["area"]), "png": png,
+                "png_w": size[0], "png_h": size[1],
+                "world_x": float(r["world_x"]), "world_y": float(r["world_y"]),
+                "box_x": float(r["box_x"]), "box_y": float(r["box_y"]),
+                "base_priority": int(r["priority"]), "camera_height": float(r["camera_height"]),
+            })
+    return areas
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("--research", type=Path, default=REPO.parent / "capture_research")
+    ap.add_argument("--land-capture", type=Path, default=REPO / "data" / "game" / "land_capture.tsv")
     ap.add_argument("--pack", type=Path, default=REPO / "dist" / "poptracker")
     ap.add_argument("--textures", type=Path, default=REPO / "dump" / "textures")
     ap.add_argument("--check-dir", type=Path, default=None, help="draw check images both ways")
@@ -189,8 +228,7 @@ def main(argv=None):
     ap.add_argument("--verbose", action="store_true", help="name every check that got no pin")
     args = ap.parse_args(argv)
 
-    areas = [a for a in json.loads((args.research / "land_capture_areas.json").read_text(encoding="utf-8"))
-             if a["png"]]
+    areas = load_areas(args.land_capture, args.textures)
     by_map = defaultdict(list)
     for a in areas:
         by_map[a["map_id"]].append(a)

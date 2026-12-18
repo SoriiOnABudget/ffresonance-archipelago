@@ -80,9 +80,12 @@ var json = new JsonSerializerSettings { Formatting = Formatting.Indented, Refere
 var failures = new List<string>();
 var classDefaults = new SortedDictionary<string, object>(StringComparer.Ordinal);
 
+// The map pictures' places (a data asset, not a DataTable), for data/game/land_capture.tsv (idea 47).
+const string LAND_CAPTURE = "FFRS/Content/Datatable/Map/Land/DA_MapLandCapture";
+
 switch (command)
 {
-    case "all": DumpFiles(); DumpEnums(); DumpText(); DumpTables(); DumpMaps(); break;
+    case "all": DumpFiles(); DumpEnums(); DumpText(); DumpTables(); DumpMaps(); DumpAssets(LAND_CAPTURE); break;
     case "files": DumpFiles(); break;
     case "enums": DumpEnums(); break;
     case "text": DumpText(); break;

@@ -48,9 +48,11 @@ Say which build you have when you report something.
 
 The pictures come from the game's files, so the pack is built on a PC with the game:
 
-1. `dotnet run --project tools/dump_game -- textures ...` (see the README's "The game data dump").
+1. `dotnet run --project tools/dump_game -- textures FFRS/Content/UI/Textures` (see the README's
+   "The game data dump"). The pins also need `data/game/land_capture.tsv`, which is in the repo
+   (`tools/gen_from_dump.py` writes it from `DA_MapLandCapture`, which `dump_game all` dumps).
 2. `python tools/gen_poptracker.py`
-3. `python tools/place_poptracker_pins.py --research <capture research folder>`
+3. `python tools/place_poptracker_pins.py`
 4. `python tools/crop_boss_sprites.py --textures dump/textures --out dist/poptracker`
 5. `python tools/gen_poptracker.py --refresh-layouts`, then zip `dist/poptracker`.
 

@@ -8,9 +8,11 @@ from __future__ import annotations
 import csv
 import json
 import shutil
+import struct
 import sys
 import tempfile
 import unittest
+import zlib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -40,21 +42,38 @@ AREAS = [
 ]
 
 
+def png_header(w: int, h: int) -> bytes:
+    """A PNG's signature and header chunk: all place_poptracker_pins reads for a picture's size."""
+    body = struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)
+    return (b"\x89PNG\r\n\x1a\n" + struct.pack(">I", len(body)) + b"IHDR" + body
+            + struct.pack(">I", zlib.crc32(b"IHDR" + body) & 0xffffffff))
+
+
+def land_capture_tsv(path: Path) -> None:
+    """AREAS as data/game/land_capture.tsv has them (tools/gen_from_dump.py, PR #3 review)."""
+    with open(path, "w", encoding="utf-8", newline="") as f:
+        w = csv.writer(f, delimiter="\t", lineterminator="\n")
+        w.writerow(["map", "area", "texture", "world_x", "world_y", "box_x", "box_y", "priority", "camera_height"])
+        for a in AREAS:
+            w.writerow([a["map_id"], a["area_id"], a["png"][len("FFRS/Content/"):-len(".png")], a["world_x"],
+                        a["world_y"], a["box_x"], a["box_y"], a["base_priority"], a["camera_height"]])
+
+
 class TestPlacePins(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.work = Path(tempfile.mkdtemp(prefix="ffrap_pins_"))
         cls.pack = cls.work / "pack"
-        research = cls.work / "research"
+        table = cls.work / "land_capture.tsv"
         textures = cls.work / "textures"
-        research.mkdir()
-        (research / "land_capture_areas.json").write_text(json.dumps(AREAS), encoding="utf-8")
+        land_capture_tsv(table)
         for a in AREAS:
             p = textures / a["png"]
             p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_bytes(b"")
+            p.write_bytes(png_header(a["png_w"], a["png_h"]))
         gen_poptracker.generate_pack(out_dir=cls.pack, textures_dir=None, coords_path=None, copy_textures=False)
-        pins.main(["--research", str(research), "--pack", str(cls.pack), "--textures", str(textures)])
+        pins.main(["--land-capture", str(table), "--pack", str(cls.pack), "--textures", str(textures)])
+        cls.areas = pins.load_areas(table, textures)
         cls.stats = gen_poptracker.generate_pack(out_dir=cls.pack, textures_dir=None, coords_path=None,
                                                  copy_textures=False)
         cls.coords = json.loads((cls.pack / "map_coords.json").read_text(encoding="utf-8"))
@@ -65,6 +84,12 @@ class TestPlacePins(unittest.TestCase):
     @classmethod
     def tearDownClass(cls) -> None:
         shutil.rmtree(cls.work, ignore_errors=True)
+
+    def test_areas_from_the_table(self) -> None:
+        """Each row's picture path and size come from the textures dump (PR #3 review)."""
+        self.assertEqual(len(self.areas), len(AREAS))
+        for got, want in zip(self.areas, AREAS):
+            self.assertEqual({k: got[k] for k in want}, {k: type(got[k])(v) for k, v in want.items()})
 
     def test_pixel_from_capture(self) -> None:
         a = AREAS[0]

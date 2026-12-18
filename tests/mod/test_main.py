@@ -691,6 +691,43 @@ assert read("ap_out.txt").count("chest:3020:3") == 1        # sync twice reports
 L.execute('commands["ffrap_status"]("ffrap_status", {})')
 print("main: ok")
 
+# Idea 47 (PR #3 review): the PopTracker pack's `where` and `stars` lines. `where` is written on a
+# map change and after a move of PLACE.whereStep (400) units, never for a smaller move; `stars`
+# only when a Vision's stars change, and `-` when no Vision is owned.
+def lines(kind):
+    return [l for l in read("ap_out.txt").splitlines() if l.startswith(kind + "\t")]
+
+
+L.execute('package.loaded.awakening.SaveState = function() return STARS_OWNED end')
+L.execute('STARS_OWNED = {}')
+L.execute('package.loaded.game.PlayerPose = function() return { x = PX or 0, y = PY or 0, z = 0 } end')
+G.map = 2002
+tick(14)
+wheres = len(lines("where"))
+L.execute("PX, PY = 300, 0")                               # 300 units: under the step
+tick(2)
+assert len(lines("where")) == wheres, lines("where")
+L.execute("PX, PY = 300, 500")                             # 500 more: past it
+tick(2)
+assert lines("where")[-1] == "where\t2002\t300\t500\t0", lines("where")
+assert len(lines("where")) == wheres + 1
+G.map = 2003                                               # a map change, standing still
+tick(14)
+assert lines("where")[-1] == "where\t2003\t300\t500\t0", lines("where")
+assert lines("stars")[-1:] == ["stars\t-"], lines("stars")  # no Vision owned
+stars = len(lines("stars"))
+tick(3)
+assert len(lines("stars")) == stars, "written once, not every tick"
+L.execute("STARS_OWNED = { [13017] = 2, [13024] = 0, [13001] = 5 }")
+tick(2)
+assert lines("stars")[-1] == "stars\t13001=3,13017=2,13024=0", lines("stars")   # capped at 3, sorted
+assert len(lines("stars")) == stars + 1
+tick(3)
+assert len(lines("stars")) == stars + 1, "unchanged: not written again"
+G.map = 2002
+tick(14)
+print("where and stars: ok")
+
 # 4. 0.4.0: sessions, cfg, sync, gil, and blanking that leaves key-item chests alone
 L = runtime()
 L.execute(r'''
@@ -820,6 +857,7 @@ out = read("ap_out.txt")
 assert list(G.log.values()) == [], "no grant into an unlinked save"
 assert "check" not in out and "story" not in out, "round 5 bug 2: nothing reported from an unlinked save: " + out
 assert True not in list(G.blankCalls.values()), "chests stay vanilla in an unlinked save"
+assert "where\t" not in out and "stars\t" not in out, "idea 47: no tracker lines from an unlinked save"
 assert state_slots() == "", state_slots()
 
 # b: /bind links it: the item arrives, the save's loot is synced, the slot is kept

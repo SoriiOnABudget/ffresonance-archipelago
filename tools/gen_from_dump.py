@@ -29,6 +29,9 @@ Outputs (data/game/):
     vision_mastery.tsv each Vision's Mastery Rank skills, with the MRP each rank needs
     encounters.tsv   each area's random battles: the area's table (04Dir_Wld_03), battle group,
                      ratio, and the units in the group
+    land_capture.tsv each map picture (DA_MapLandCapture): map, area, its texture, the box it
+                     covers (WorldLocation is its centre), its priority and capture camera height.
+                     The PopTracker pins are placed with it (tools/place_poptracker_pins.py, idea 47)
     event_fights.tsv each fight a talk row starts, and each battle group with a Boss unit that is
                      not a random battle, once per way it starts: the fight's talk row, the map
                      actor leading to it, and what its win writes
@@ -854,6 +857,34 @@ def check(item_rows, chest_rows, field_rows, box_rows):
     return problems
 
 
+LAND_CAPTURE = "assets/FFRS/Content/Datatable/Map/Land/DA_MapLandCapture.json"
+
+
+def texture_path(asset_path):
+    """/Game/UI/Textures/MapCapture/Wld/Wld_1.Wld_1 -> UI/Textures/MapCapture/Wld/Wld_1"""
+    return asset_path.split(".")[0][len("/Game/"):] if asset_path else ""
+
+
+def land_capture():
+    """Idea 47 (PR #3 review): the map pictures' places, so the pins can be built from the repo.
+    `texture` is the shipping picture, or the Debug one where the map has only that."""
+    if not os.path.exists(os.path.join(DUMP, LAND_CAPTURE)):
+        print("land_capture.tsv: skipped, no dump/" + LAND_CAPTURE + " (dump_game all writes it)")
+        return []
+    rows = []
+    for m in load(LAND_CAPTURE)[0]["Properties"]["MapLandCaptureDataMap"]:
+        for a in m["Value"]["AreaLandCaptureDataMap"]:
+            v = a["Value"]
+            tex = {e["Key"].split("::")[-1]: e["Value"]["AssetPathName"] for e in v.get("LandTextureMap", [])}
+            rows.append([int(m["Key"]), int(a["Key"]), texture_path(tex.get("Shipping") or tex.get("Development")),
+                         v["WorldLocation"]["X"], v["WorldLocation"]["Y"], v["BoxSize"]["X"], v["BoxSize"]["Y"],
+                         v["BasePriolity"], v["CaptureCameraHeight"]])
+    rows.sort(key=lambda r: (r[0], r[1]))
+    write_tsv("land_capture.tsv", ["map", "area", "texture", "world_x", "world_y", "box_x", "box_y",
+                                   "priority", "camera_height"], rows)
+    return rows
+
+
 def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -877,6 +908,7 @@ def main():
     npc_gifts(starts)
     board_quests()
     event_fights(starts, encounters())
+    land_capture()
     if args.check:
         problems = check(item_rows, chest_rows, field_rows, box_rows)
         print(f"\n{problems} differences")
