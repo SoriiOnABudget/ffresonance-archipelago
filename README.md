@@ -7,22 +7,23 @@ To report a bug or send feedback, use the template in the [Playtester guide](doc
 ## What it does
 
 - **New Game (Archipelago)** on the title screen skips the main story. You start in an open world on your starting continent, with your starting party.
-- These locations are shuffled into the multiworld: chests that hold consumables, equipment, gil or magicite, world-map shinies, Tablet Shard shinies, Sanctum crystals, every boss (story bosses, cave masters and optional bosses), the one-time NPC gifts, the Research Center Ruins' key card spots, and airship radar treasures. Continent unlocks, the Airship, the Chocobo, party members, visions, key items and Progressive Radars can all go in the item pool.
+- These locations are shuffled into the multiworld: chests that hold consumables, equipment, gil or magicite, world-map shinies, Tablet Shard shinies, Sanctum crystals, every boss (story bosses, espers, cave masters and optional bosses), the one-time NPC gifts, the Research Center Ruins' key card spots, airship radar treasures, the rewards of 28 side quests, and the first two Arena ranks. More can be turned on (see [Other options](#other-options)): shops, more Arena ranks, the Chamber of Arms, the merchant ships and Aileen's forge. Continent unlocks, the Airship, the Chocobo, party members, visions, summons, key items and Progressive Radars can all go in the item pool.
 - A locked continent has no airship landings, bridges or ferry routes until you receive its Unlock item.
 - Logic only puts a boss in reach when your party can handle it: you need its weakness, a heal, and for some bosses a way through their worst attack. Bosses also wait on your progress, by tier: party members, open continents, Visions (one per party member the tier asks for) and, for the last tier, the Airship.
 - There are two goals. `final_boss` asks you to collect enough party members, visions and Crystal Fragments (every boss gives one) to unseal the top of the Crystal Tower, then beat the final boss. `tablet_shards` asks you to receive a set number of Tablet Shards.
 - With side quests on, the Rewards on the Quests screen name the Archipelago item each quest holds.
-- Item names show in bold, in Archipelago's colors: purple for progression, dark blue for useful, light blue for filler, red for traps. You'll see this in the item feed, the chest and reward pop-ups, and the Rewards on the Quests screen.
+- Item names show in bold, in Archipelago's colors: purple for progression, dark blue for useful, light blue for filler, red for traps. You'll see this in the item feed, the chest and reward pop-ups, the Rewards on the Quests screen, and shop slots with shopsanity on.
+- The game can be set to any language. The mod's own text and Archipelago's item names stay in English.
 - The main menu gets an **Archipelago** entry above System, next to other mods' entries such as FFR Bestiary's. Its **Settings** tab holds the mod's settings. Its **Seed** tab shows your goal, the Crystal Tower's counts, checks done, items received, Tablet Shards collected, Oblivion Palace chests ready to open, which continents are open, and the seed's settings.
 - On the Load and Save screens, an Archipelago save's card has a gold line with your slot name and the server, so you can tell your seeds' saves apart.
 - A new Archipelago game opens with a welcome window that lists your goal and what it needs, what your seed shuffles, and which optional checks are on. Run `ffrap_welcome` in the UE4SS console to see it again.
-- Enemies and bosses scale to your party level by default. In the **Archipelago** entry you can change the EXP, Gil and MRP multipliers, random encounters, the encounter rate, and enemy and boss scaling. Each of the scaling settings can be turned on or off and has its own strength (`Casual`, `Normal`, `Expert`). **AP: Custom scaling** replaces the strengths with six sliders: level, HP and power (Attack and Intelligence), for enemies and for bosses. **AP: Instant scene skip** (on by default) skips a scene on one press of the skip button, where the game wants you to hold it. These settings live only on that page, not in **Options**.
+- Enemies and bosses scale to your party level by default. Regular enemies also get a little weaker for each empty slot in your party. In the **Archipelago** entry you can change the EXP, Gil and MRP multipliers, random encounters, the encounter rate, and enemy and boss scaling. Each of the scaling settings can be turned on or off and has its own strength (`Casual`, `Normal`, `Expert`). **AP: Custom scaling** replaces the strengths with six sliders: level, HP and power (Attack and Intelligence), for enemies and for bosses. **AP: Instant scene skip** (on by default) skips a scene on one press of the skip button, where the game wants you to hold it. These settings live only on that page, not in **Options**.
 - Each Archipelago session is linked to the save made by **New Game (Archipelago)** and to any slot you save it to. Plain **New Game** and other vanilla saves are left alone. While one of those is loaded, the mod pauses, the Archipelago entry leaves the main menu, and the EXP, Gil, MRP and encounter settings go back to the game's own. Running `/bind` in the client links that save and turns them back on.
 - On an open-world seed, Fast Travel works from inside dungeons too, and receiving the Airship adds it as a Fast Travel spot.
 - Universal Tracker works with it, for tracking logic and reachable locations.
 - A PopTracker map tracker (beta) shows every check on the game's maps and follows you as you move. See [docs/poptracker.md](docs/poptracker.md).
 
-DeathLink is optional (`death_link` in the player options): a party wiped out in a battle kills the other DeathLink players, and their deaths hit your party in a battle, at once or when your next one starts. `death_link_mode` picks the hit: Execution (you lose the battle), Doom, or a loss of a share of max HP on the next enemy's turn (`death_link_hp_loss`). The skill shows as "DeathLink: <name>" in battle. A battle lost to a DeathLink has no Retry: you load a save.
+DeathLink is optional (`death_link` in the player options): a party wiped out in a battle kills the other DeathLink players, and their deaths hit your party in a battle, at once or when your next one starts. `death_link_mode` picks the hit: Execution (you lose the battle), Doom, or a loss of a share of max HP on the next enemy's turn (`death_link_hp_loss`). The skill shows as "DeathLink: <name>" in battle. A battle lost to a DeathLink has no Retry: you load a save. Run `/deathlink` in the client to turn it on or off for the session.
 
 Party skills can be shuffled too (`shuffle_party_skills`, off by default). Each skill a character learns by level becomes a check, sent when they reach that level, and they can only use the skill once its item comes in. Limit Bursts always stay with their character. `party_skill_level_cutoff` (40 by default) leaves skills learned past that level alone, and `party_skill_items` picks one item per skill or one progressive item per character. With `shuffle_party_skills: chaos`, the skills are dealt out among the characters first, so Sakura might learn Rain's Tackle. After a battle, the Level Up window lists what each skill check holds in place of the skill's name.
 
@@ -33,6 +34,32 @@ Mastery Ranks can be shuffled too (`shuffle_mastery_ranks`, off by default). Eac
 `mixed_skill_chaos` (off by default) puts the party's skills and the Visions' skills in one pool. Rain might learn a Vision's Blade Dance, and Cloud might come with Fina's Arcane Guard. It sets `shuffle_party_skills` and `shuffle_vision_awakening` to chaos for you, and the Mastery Rank skills join the pool if `shuffle_mastery_ranks` is on. Characters can learn passives this way, which are always on and cost no AP. Signature moves, such as Cloud's Braver, always go to a Vision.
 
 `music_shuffle` (off by default) shuffles the music: map music among map music, battle music among battle music. `per_track` swaps each track for another, the same one wherever it plays. `every_area` rolls new music each time you enter an area. Only the seed's save is changed.
+
+### Other options
+
+The template yaml explains every option. The rest, in short:
+
+| Option | Default | What it does |
+|---|---|---|
+| `starting_continent` | random | The continent you start on. The others open with their Unlock items. |
+| `starting_roster`, `starting_character_1` to `_4` | 2, random | How many party members you start with, and who they are. |
+| `start_with_airship` | off | When off, the Airship is an item, and until it arrives you travel on foot, by ferry and over bridges. |
+| `start_with_chocobo` | on | Start with the Chocobo. |
+| `starting_gil` | 5000 | The gil a new Archipelago game starts with. |
+| `shopsanity` | off | About 430 shop slots in towns, on the airship and at the Colosseum become checks. Each slot names its Archipelago item. The Colosseum's slots need Proofs of Victory from the Arena. Logic doesn't count gil. |
+| `shop_price_min`, `shop_price_max` | 500, 5000 | The price range for shopsanity slots. |
+| `restock_shop` | on | A bought slot sells its own item again. When off, the slot stays empty, and logic counts that gear only once you've received it. |
+| `arena_ranks` | 2 | How many Arena ranks (0 to 4) are checks: each rank's first clear and its five first-time battle rewards. |
+| `include_chamber_of_arms` | off | Up to eleven Chamber of Arms fights become checks. Their base weapons become progression items. |
+| `include_merchant_ships` | off | The four one-time merchant ship sales become checks. They need the Airship and still cost their gil (35,000 to 60,000). |
+| `include_aileens_forge` | off | Adds 8 checks at Aileen's forge on the airship. |
+| `include_side_quests`, `hide_quest_rewards` | on, off | The quest-log rewards are checks. `hide_quest_rewards` shows them as ??? on the Quests screen. |
+| `include_radar_treasures` | on | The 13 sea radar treasures are checks, with 3 Progressive Radars in the pool. They need the Airship. |
+| `shuffle_party_members`, `shuffle_visions`, `shuffle_key_items`, `shuffle_summons` | on | Party members, Visions, key items and summons are items. When off, you get them as in the base game. |
+| `early_healing_vision` | on | Puts a heal early in your own world: a Vision with Cure or Esuna, or a healing skill for a starting character. |
+| `extra_magicite` | 9 | Extra Magicite in the pool, in place of cheap consumables. |
+| `priority_bosses`, `priority_story_bosses`, `priority_espers` | on | Bosses are more likely to hold progression items. |
+| `excluded_regions` | none | Regions that only ever hold your own filler. |
 
 ## Requirements
 
@@ -53,7 +80,7 @@ Known conflict: the `ModSettings` UE4SS Lua mod (`Mods/ModSettings`, from FFR Mo
 
 ## Installation
 
-Download the `FFRArchipelago` mod zip and `ff_resonance.apworld` from the [latest GitHub release](https://github.com/wrjones104/ffresonance-archipelago/releases/latest).
+Download the `FFRArchipelago` mod zip and `ff_resonance.apworld` from the same release on the [GitHub releases page](https://github.com/wrjones104/ffresonance-archipelago/releases). The newest builds are pre-releases, and GitHub's "Latest" link skips those. DeathLink, the skill shuffles, the music shuffle and the PopTracker pack are only in the 1.1 pre-releases. Each release also has the template yaml.
 
 ### 1. Install UE4SS
 
@@ -69,7 +96,8 @@ Skip this step if you already have a UE 5.6 build of UE4SS, for example from FFR
 1. Extract the `FFRArchipelago` zip into your game's UE4SS `Mods` folder. The `FFRArchipelago` folder (with `enabled.txt`, `Scripts/` and `Assets/` in it) should end up at:
    `...\FINAL FANTASY RESONANCE\FFRS\Binaries\Win64\ue4ss\Mods\FFRArchipelago`
    Check that there's no extra folder level, such as `Mods\FFRArchipelago\FFRArchipelago\`.
-2. If you're updating in the middle of a seed, replace `Scripts` and `Assets` and keep the rest of the folder. Before a new seed, you can delete `ap_in.txt`, `ap_out.txt` and `ap_state.txt` first; keep `seen.tsv`. Since mod 0.60.0 a save records its seed and the items it holds, so it also works on another PC without `/bind`.
+2. If you're updating in the middle of a seed, replace `Scripts` and `Assets` and keep the rest of the folder. Before a new seed, you can delete `ap_in.txt`, `ap_out.txt` and `ap_state.txt` first; keep `seen.tsv`. A save records its seed and the items it holds, so it also works on another PC without `/bind`.
+3. Always use the mod and the apworld from the same release. The title screen shows the mod's version, and `UE4SS.log` shows its version and build (`[FFRAP]` lines).
 
 ### 3. Install the Archipelago world
 
