@@ -1942,8 +1942,8 @@ def build_starter_layouts(lookups: dict[str, Any] | None = None) -> tuple[dict[s
             ], "56,112", "4,4")},
             {"type": "group", "header": "Visions", "content": _grid(_rows(vision_codes, 7), 48)},
             {"type": "group", "header": "Key Items", "content": _grid(_rows(key_codes, 9), 40)},
-            {"type": "group", "header": "Story Bosses", "content": _grid(_rows(story_bosses, 9), 48)},
-            {"type": "group", "header": "Cave Bosses", "content": _grid(_rows(cave_bosses, 9), 48)},
+            {"type": "group", "header": "Story Bosses", "content": _grid(_rows(story_bosses, 7), 64)},
+            {"type": "group", "header": "Cave Bosses", "content": _grid(_rows(cave_bosses, 7), 64)},
         ],
     }
     arms_tab = {"type": "array", "orientation": "vertical", "margin": "5,5", "content": [
