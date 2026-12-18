@@ -142,9 +142,9 @@ class TestGenPoptracker(unittest.TestCase):
         self.assertEqual(set(manifest["variants"]), {"standard", "compact"})
         layout = json.loads((self.out / "layouts" / "items_compact.json").read_text(encoding="utf-8"))
         tabs = layout["shared_item_grid"]["tabs"]
-        self.assertEqual([t["title"] for t in tabs], ["Items", "Bosses", "Armaments"])
-        headers = [g.get("header") for g in tabs[1]["content"]["content"]]
-        self.assertEqual(headers, ["Story Bosses", "Cave Bosses"])
+        self.assertEqual([t["title"] for t in tabs], ["Items", "Armaments"])
+        headers = [g.get("header") for g in tabs[0]["content"]["content"] if g.get("type") == "group"]
+        self.assertEqual(headers[-2:], ["Story Bosses", "Cave Bosses"])
         init = (self.out / "scripts" / "init.lua").read_text(encoding="utf-8")
         self.assertIn('Tracker.ActiveVariantUID == "compact"', init)
         self.assertIn("layouts/items_compact.json", init)

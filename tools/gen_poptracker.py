@@ -1948,12 +1948,13 @@ def _grid(rows: list[list[str]], size: int | str, margin: str = "3,3") -> dict[s
 
 
 # Item sizes for each pack variant (the user, 2026-12-18). Standard fits a 1440p window, about
-# 1,300 px tall; Compact fits 1080p, with smaller pictures and the bosses on their own tab.
+# 1,300 px tall; Compact fits 1080p with smaller pictures, the bosses on the first tab too
+# (the user, 2026-12-18: room to spare at 1080p).
 LAYOUT_SIZES: dict[str, dict[str, Any]] = {
     "standard": {"top": 40, "party": "56,112", "vision": 48, "vision_row": 7, "key": 40,
                  "boss": 64, "boss_row": 7, "gear": 48, "gear_row": 7, "boss_tab": False},
     "compact": {"top": 32, "party": "36,72", "vision": 36, "vision_row": 9, "key": 32,
-                "boss": 40, "boss_row": 8, "gear": 40, "gear_row": 8, "boss_tab": True},
+                "boss": 40, "boss_row": 8, "gear": 40, "gear_row": 8, "boss_tab": False},
 }
 VARIANT_LAYOUT_FILES = {"standard": "layouts/items.json", "compact": "layouts/items_compact.json"}
 
