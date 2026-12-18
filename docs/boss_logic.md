@@ -156,12 +156,12 @@ Each boss's tier, its logic level (the level its capabilities are counted at, no
 | 9037 | Archwitch Fina | story | 10042 Battlefield | 38 | 3 | `water or light or aoe_heal` |
 | 9031 | Tellus | story | 3180 Nameless Ruins | 39 | 3 | `wind and (aoe_heal or resist_earth)` |
 | 9038 | Tellus | story | 3200 Tower of Mysidia | 39 | 4 (acts twice) | `wind and (aoe_heal or resist_earth)` |
-| 9109 | Salome Cave | cave | 10057 Salome Cave | 39 | 4 (acts twice) | `wind and (cleanse or immune_charm)` |
 
 ### Tier C (4 in the party, 4 Visions, 4 continents, a group heal or a revive)
 
 | Group | Boss | Kind | Map | Logic level | Party | Rule beyond the baseline |
 |---|---|---|---|---|---|---|
+| 9109 | Salome Cave | cave | 10057 Salome Cave | 39 | 5 (acts twice) | `wind and (cleanse or immune_charm)` |
 | 9071 | Arch Gargoyles | story | 3250 Sanctissimus Shrine | 40 | 4 | `wind or light` |
 | 9072 | Yakhanati | story | 3250 Sanctissimus Shrine | 40 | 5 (acts twice) | `(wind or dark) and any_magic` |
 | 9073 | Test Rider | story | 3250 Sanctissimus Shrine | 40 | 5 (acts twice) | `earth or light` |
@@ -170,9 +170,7 @@ Each boss's tier, its logic level (the level its capabilities are counted at, no
 | 9039 | Lux | story | 3230 Rugged Mountain Path | 41 | 5 (acts twice) | `dark or resist_light` |
 | 9040 | Elfdrit | story | 3240 Gronoa Shrine | 42 | 5 (acts twice) | `(fire or light) and (cleanse or immune_poison)` |
 | 9076 | Dragon | story | 3250 Sanctissimus Shrine | 42 | 5 (acts twice) | `lightning` |
-| 9110 | Jotunn Cave | cave | 10058 Jotunn Cave | 42 | 5 (acts twice) | `fire or dark` |
 | 9044 | Gelidus | story | 3250 Sanctissimus Shrine | 43 | 5 (acts twice) | `fire and (resist_ice or cleanse)` |
-| 9111 | Malboro Varietas Cave | cave | 10059 Malboro Varietas Cave | 45 | 5 (acts twice) | `fire and cleanse` |
 | 9913 | Odin's Shadow | esper | 1000 Field | 45 | 4 | `lightning` |
 | 9046 | Ignis | story | 3260 Mt. Reizan | 47 | 4 | `water and (resist_fire or aoe_heal)` |
 | 9709 | Arena Rank 2 | arena | 2016 Colosseum | 48 | 4 | `any_magic and cleanse` |
@@ -182,6 +180,8 @@ Each boss's tier, its logic level (the level its capabilities are counted at, no
 
 | Group | Boss | Kind | Map | Logic level | Party | Rule beyond the baseline |
 |---|---|---|---|---|---|---|
+| 9110 | Jotunn Cave | cave | 10058 Jotunn Cave | 42 | 5 (acts twice) | `fire or dark` |
+| 9111 | Malboro Varietas Cave | cave | 10059 Malboro Varietas Cave | 45 | 5 (acts twice) | `fire and cleanse` |
 | 9138 | Sephiroth | optional | 10218 Whirlpool Hollow | 45 | 5 | `light and aoe_heal and revive and (mechamog_scan or (any_magic and 3 of water, fire, earth, ice))` |
 | 9050 | Dante | story | 3280 Crystal Tower | 50 | 5 | `earth or light` |
 | 9112 | Tartarosaurus Cave | cave | 10061 Tartarosaurus Cave | 50 | 5 | `ice` |

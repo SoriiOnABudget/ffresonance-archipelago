@@ -445,6 +445,8 @@ Along the same lines, I would also want an option for players to start with all 
 
 **Round 167 (the user):** the scaling "feels great all around now" on Normal. Still nobody has compared the three strengths.
 
+**Round 213 (1.1.4, and v1.0.1 without the enemy cut):** a level 1 start in Mysidia met every enemy at level 4, and mid-game regions ahead were spongy. Both came from Normal's +3 band, which is +1 again; below counted level 9 every band's top is capped at `floor(level / 3)`. Normal enemies also lose 6% HP and power per empty party slot. The percentages stay: a first pass that moved every strength down one is held (`hold/main-scaling-reset`), since Grandshelt's in-band enemies were too easy at those numbers in round 159. History in open_world.md, section 5. Chaos seeds (`mixed_skill_chaos`) leave far fewer Vision passives; Casual is the suggestion there.
+
 **To find out:** whether testers can tell the three apart after round 159. Dropping one means a strength row of two choices (every radio button table in the game is in use, round 52), and saved settings of 2 must map to the new top.
 
 ## 66. The game slows to a crawl in a long session
@@ -470,6 +472,8 @@ Along the same lines, I would also want an option for players to start with all 
 **Round 167 (the user, mod build 19c49d8c, apworld build 7a95ed67):** scaling passed: it "feels great all around now". But a tester on v0.33.6 met Behemoth in logic with every tier need and no Vision, and could not beat him, and others found him hard too. Behemoth is tier D at 52 now (five members, six continents, the Airship), and every tier from B asks for a Vision per party member (docs/boss_logic.md, section 1).
 
 **Round 169 (the user):** Behemoth in tier D passed: a party with five members and five Visions can beat him when he comes into logic. The Vision pacing passed too.
+
+**Round 213 (the user, 1.1.4):** three late Cave Masters move up a tier, to match HP pools about 1.8 to 2.0 times a story boss's of the same level: Salome B to C, Jotunn C to D, Malboro Varietas C to D. Salome now needs five members (she acts twice) and four continents. Jotunn and Malboro Varietas needed five members already; tier D adds six continents and the Airship. Not on the 1.0 line: the v1.0.1 hotfix that carried it is held.
 
 **To find out:** whether boss HP past level 40 is still too high; whether the top of the scaling is too steep past party level 40 (field attack 115% on Normal since round 159); whether bosses whose first turn hits the whole party need a fire or other resist in logic, or a lower power.
 
