@@ -1823,6 +1823,14 @@ function FFR_DrawStars()
     local obj = Tracker:FindObjectForCode(v.code)
     if obj and obj.SetOverlay then
       obj:SetOverlay(n > 0 and string.rep("\\u{2605}", math.min(n, 3)) or "")
+      -- Gold stars on a dark strip, bigger than the default: white on the silver Vision frame was
+      -- hard to read (the user, 2026-12-18). Each in a pcall, for older PopTrackers.
+      if n > 0 then
+        -- Colours are (A)RGB. SetOverlayColor needs PopTracker 0.31; the font size 0.17.2.
+        pcall(function() obj:SetOverlayColor("#ffd700") end)
+        pcall(function() obj:SetOverlayBackground("#c0000000") end)
+        pcall(function() obj:SetOverlayFontSize(14) end)
+      end
     end
   end
 end
