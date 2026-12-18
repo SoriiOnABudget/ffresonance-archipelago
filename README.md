@@ -20,6 +20,7 @@ To report a bug or send feedback, use the template in the [Playtester guide](doc
 - Each Archipelago session is linked to the save made by **New Game (Archipelago)** and to any slot you save it to. Plain **New Game** and other vanilla saves are left alone. While one of those is loaded, the mod pauses, the Archipelago entry leaves the main menu, and the EXP, Gil, MRP and encounter settings go back to the game's own. Running `/bind` in the client links that save and turns them back on.
 - On an open-world seed, Fast Travel works from inside dungeons too, and receiving the Airship adds it as a Fast Travel spot.
 - Universal Tracker works with it, for tracking logic and reachable locations.
+- A PopTracker map tracker (beta) shows every check on the game's maps and follows you as you move. See [docs/poptracker.md](docs/poptracker.md).
 
 DeathLink is optional (`death_link` in the player options): a party wiped out in a battle kills the other DeathLink players, and their deaths hit your party in a battle, at once or when your next one starts. `death_link_mode` picks the hit: Execution (you lose the battle), Doom, or a loss of a share of max HP on the next enemy's turn (`death_link_hp_loss`). The skill shows as "DeathLink: <name>" in battle. A battle lost to a DeathLink has no Retry: you load a save.
 
