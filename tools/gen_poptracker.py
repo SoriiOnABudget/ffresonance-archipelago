@@ -1996,8 +1996,9 @@ def build_starter_layouts(
                 ],
             ], sz["top"], "4,4"),
             {"type": "group", "header": "Party", "content": _grid([
-                ["party_rain", "party_lasswell", "party_fina", "party_lid"],
-                ["party_nichol", "party_archwitch_fina", "party_jake", "party_sakura"],
+                # One row of eight (the user, 2026-12-18).
+                ["party_rain", "party_lasswell", "party_fina", "party_lid",
+                 "party_nichol", "party_archwitch_fina", "party_jake", "party_sakura"],
             ], sz["party"], "4,4")},
             {"type": "group", "header": "Visions", "content": _grid(_rows(vision_codes, sz["vision_row"]), sz["vision"])},
             {"type": "group", "header": "Key Items", "content": _grid(_rows(key_codes, 9), sz["key"])},

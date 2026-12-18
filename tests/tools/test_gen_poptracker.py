@@ -148,6 +148,10 @@ class TestGenPoptracker(unittest.TestCase):
         init = (self.out / "scripts" / "init.lua").read_text(encoding="utf-8")
         self.assertIn('Tracker.ActiveVariantUID == "compact"', init)
         self.assertIn("layouts/items_compact.json", init)
+        for rel in ("layouts/items.json", "layouts/items_compact.json"):
+            items_tab = json.loads((self.out / rel).read_text(encoding="utf-8"))["shared_item_grid"]["tabs"][0]
+            party = [g for g in items_tab["content"]["content"] if g.get("header") == "Party"][0]
+            self.assertEqual([len(r) for r in party["content"]["rows"]], [8], rel)
 
     def test_reference_csvs(self) -> None:
         with (self.out / "reference" / "locations.csv").open(encoding="utf-8") as f:
