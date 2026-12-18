@@ -4999,6 +4999,9 @@ local SEED_SCALES = {
 }
 -- Round 77: bosses lose `emptySlotCut` % power for each empty slot of the `slots` in the party.
 -- Small parties were wiped by bosses' opening attacks and ran short of turns.
+-- Round 213 (the user, party level 20 to 32 with three members): hallway fights took 60 to 190 s
+-- and dropped to about 32 s when the fourth joined. Normal enemies lose `enemyEmptySlotCut` % HP
+-- and power for each empty slot, half the bosses' cut.
 -- Round 100: above party level `slowFrom`, the level the bands are taken from grows `slowRate` of
 -- a level for each party level. The enemy curve grows faster than the party: from level 40 to 60
 -- a player's Attack grows x1.4, a curve enemy's x2.05, its HP x6.9. On Normal the user found
@@ -5016,7 +5019,7 @@ local SEED_SCALES = {
 -- where it is at level 30. In the `scale:` line, power is after the taper.
 -- Round 213: a band's upper offset is at most `floor(counted / abovePer)`, so a level 1 or 2 party
 -- meets enemies and bosses ahead at its own level, not two or three over (Expert's +3, bosses' +2).
-local SEED_RAMP = { below = 1, bossRange = 2, abovePer = 3, rampFrom = 5, rampTo = 25, slots = 4, emptySlotCut = 12,
+local SEED_RAMP = { below = 1, bossRange = 2, abovePer = 3, rampFrom = 5, rampTo = 25, slots = 4, emptySlotCut = 12, enemyEmptySlotCut = 6,
                     slowFrom = 30, slowRate = 0.75,
                     taperFrom = 30, hpTaper = 0.045, hpFloor = 0.2, bossHpTaper = 0.01, bossHpFloor = 0.5,
                     attackTaper = 0.015, attackFloor = 0.5, bossPowerTaper = 0.01, bossPowerFloor = 0.6 }
@@ -5086,10 +5089,11 @@ local function seedScaleToParty()
     local size = #(game.PartyIds() or {})
     local empty = math.max(0, SEED_RAMP.slots - size)
     local cut = (100 - SEED_RAMP.emptySlotCut * empty) / 100
+    local enemyCut = (100 - SEED_RAMP.enemyEmptySlotCut * empty) / 100
     local counted = math.min(lv, SEED_RAMP.slowFrom + (lv - SEED_RAMP.slowFrom) * SEED_RAMP.slowRate)
     local over = math.max(0, counted - SEED_RAMP.taperFrom)
-    hp = math.floor(hp * math.max(SEED_RAMP.hpFloor, math.exp(-SEED_RAMP.hpTaper * over)) + 0.5)
-    attack = math.floor(attack * math.max(SEED_RAMP.attackFloor, math.exp(-SEED_RAMP.attackTaper * over)) + 0.5)
+    hp = math.floor(hp * enemyCut * math.max(SEED_RAMP.hpFloor, math.exp(-SEED_RAMP.hpTaper * over)) + 0.5)
+    attack = math.floor(attack * enemyCut * math.max(SEED_RAMP.attackFloor, math.exp(-SEED_RAMP.attackTaper * over)) + 0.5)
     local bossTaper = math.max(SEED_RAMP.bossHpFloor, math.exp(-SEED_RAMP.bossHpTaper * over))
     local bossPowerTaper = math.max(SEED_RAMP.bossPowerFloor, math.exp(-SEED_RAMP.bossPowerTaper * over))
     bossHp, bossPower = math.floor(bossHp * cut * bossTaper + 0.5), math.floor(bossPower * cut * bossPowerTaper + 0.5)

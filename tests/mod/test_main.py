@@ -2338,13 +2338,13 @@ SET("reset")
 tick(10)
 assert calls()[-1] == NORMAL_3, calls()
 # Round 77: bosses lose 12% power for each empty slot of four. Two in the party: HP 110% x 76%,
-# power 108% x 76%.
+# power 108% x 76%. Round 213: enemies lose 6% a slot: 95% x 88% = 84%.
 G.party = L.table_from([1001, 1002])
 tick(10)
-assert calls()[-1] == "clamp 2 4 true hp95 atk95 mag95; bosses 1 4 hp84 atk82; MRP +0/+0", calls()
+assert calls()[-1] == "clamp 2 4 true hp84 atk84 mag84; bosses 1 4 hp84 atk82; MRP +0/+0", calls()
 G.party = L.table_from([1001])
 tick(10)
-assert calls()[-1] == "clamp 2 4 true hp95 atk95 mag95; bosses 1 4 hp70 atk69; MRP +0/+0", "one in the party: x 64%"
+assert calls()[-1] == "clamp 2 4 true hp78 atk78 mag78; bosses 1 4 hp70 atk69; MRP +0/+0", "one in the party: bosses x 64%, enemies x 82%"
 n = len(calls())
 tick(10)
 assert len(calls()) == n, "no rescale while nothing changes"
