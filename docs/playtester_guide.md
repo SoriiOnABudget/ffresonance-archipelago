@@ -14,7 +14,7 @@ There are two goals:
 - `final_boss`: collect enough party members, visions and Crystal Fragments (every boss gives one) to open the top of the Crystal Tower, then beat the final boss.
 - `tablet_shards`: receive the required number of Tablet Shards.
 
-Universal Tracker works if you want to see what's in logic while you play.
+Universal Tracker works if you want to see what's in logic while you play. There's also a PopTracker map tracker (beta) that puts every check on the game's maps and follows you as you move: see [docs/poptracker.md](poptracker.md).
 
 Things to know, some still in progress:
 - A few NPCs and pickup spots that hold key items or visions in the base game aren't shuffled yet. They still give their normal contents, so you might get a key item or vision you already received from the multiworld. A quest's own fetch items (Ruby Fragments and the like) also stay where they are.
@@ -37,12 +37,13 @@ Things to know, some still in progress:
 
 ## Installing a release
 
-Download the `FFRArchipelago` mod zip and `ff_resonance.apworld` from the [latest GitHub release](https://github.com/wrjones104/ffresonance-archipelago/releases/latest).
+Download the `FFRArchipelago` mod zip and `ff_resonance.apworld` from the same release on the [GitHub releases page](https://github.com/wrjones104/ffresonance-archipelago/releases). Tester builds are pre-releases, and GitHub's "Latest" link skips them, so take the newest one from the list. An old mod with a new apworld (or the other way around) breaks things in odd ways: an `[FFRAP]` line near the top of the log names the mod's version and build.
 
 1. If you don't have it yet, install a UE 5.6 build of [UE4SS](https://github.com/UE4SS-RE/RE-UE4SS/releases) into `...\FINAL FANTASY RESONANCE\FFRS\Binaries\Win64\`. The [README](../README.md#1-install-ue4ss) has the details.
 2. Extract the `FFRArchipelago` zip into `...\FINAL FANTASY RESONANCE\FFRS\Binaries\Win64\ue4ss\Mods\`, so `enabled.txt`, `Scripts/` and `Assets/` sit directly in `Mods\FFRArchipelago\`.
-3. If you're updating in the middle of a seed, replace only `Scripts` and `Assets`. Before a new seed you can delete `ap_in.txt`, `ap_out.txt` and `ap_state.txt` from `Mods\FFRArchipelago\` (keep `seen.tsv` if you have one). Since mod 0.60.0 a save records its seed and items, so it works on another PC without `/bind`.
+3. If you're updating in the middle of a seed, replace only `Scripts` and `Assets`. Before a new seed you can delete `ap_in.txt`, `ap_out.txt` and `ap_state.txt` from `Mods\FFRArchipelago\` (keep `seen.tsv` if you have one). A save records its seed and items, so it works on another PC without `/bind`.
 4. Install `ff_resonance.apworld` by double-clicking it, or copy it into Archipelago's `custom_worlds` folder over any older copy.
+5. Optional: for the map tracker, drop the release's `ffr_poptracker_maps_<version>.zip` into PopTracker's `packs` folder without unzipping it.
 
 ## Before you start
 
