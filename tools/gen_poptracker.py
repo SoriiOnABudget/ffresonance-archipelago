@@ -2302,6 +2302,22 @@ python tools/gen_poptracker.py
 """
 
 
+def pack_build_hash(out_dir: Path) -> str:
+    """A short hash of what makes a pack differ: this generator, the pin placer, the boss crops,
+    the apworld's data and the pack's own pins."""
+    import hashlib
+
+    h = hashlib.sha256()
+    tools = Path(__file__).resolve().parent
+    for path in (tools / "gen_poptracker.py", tools / "place_poptracker_pins.py",
+                 tools / "boss_sprites.json", APWORLD_DIR / "data.py", APWORLD_DIR / "boss_logic.py",
+                 out_dir / "map_coords.json", out_dir / "maps" / "maps.json"):
+        if path.is_file():
+            h.update(path.name.encode())
+            h.update(path.read_bytes().replace(b"\r\n", b"\n"))
+    return h.hexdigest()[:8]
+
+
 def generate_pack(
     out_dir: Path,
     textures_dir: Path | None,
@@ -2329,6 +2345,9 @@ def generate_pack(
         data, lookups, spatial, coords, has_textures=use_textures,
     )
 
+    # PopTracker's title bar shows the pack and variant names, never the version: the stamp goes in
+    # the variant's name so a player can tell builds apart (the user, 2026-12-18).
+    stamp = f"v{ap_meta['world_version']} build {pack_build_hash(out_dir)}"
     manifest = {
         "name": "Final Fantasy Resonance AP",
         "game_name": "Final Fantasy Resonance",
@@ -2337,8 +2356,8 @@ def generate_pack(
         "min_poptracker_version": "0.25.0",
         "platform": "pc",
         "variants": {
-            "standard": {"display_name": "Map Tracker (1440p and up)", "flags": ["ap"]},
-            "compact": {"display_name": "Map Tracker, compact (1080p)", "flags": ["ap"]},
+            "standard": {"display_name": f"Map Tracker (1440p and up), {stamp}", "flags": ["ap"]},
+            "compact": {"display_name": f"Map Tracker, compact (1080p), {stamp}", "flags": ["ap"]},
         },
     }
     _write_json(out_dir / "manifest.json", manifest)
@@ -2405,6 +2424,7 @@ def generate_pack(
     stats = {
         "total_locations": len(location_mapping),
         "total_items": len(items_json),
+        "pack_build": stamp,
         "mapped_item_ids": len(item_mapping),
         "maps_with_checks": len(with_checks),
         "maps_without_checks": len(without_checks),
@@ -2437,6 +2457,7 @@ def main(argv: list[str] | None = None) -> int:
         f"({stats['maps_without_checks']} empty skipped), "
         f"copied PNGs: {stats['copied']['map_pngs']} maps + {stats['copied']['world_pngs']} world + {stats['copied']['icons']} icons"
     )
+    print(f"pack {stats['pack_build']} (shown in PopTracker's title bar with the layout's name)")
     return 0
 
 

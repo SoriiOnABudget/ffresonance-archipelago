@@ -148,6 +148,10 @@ class TestGenPoptracker(unittest.TestCase):
         """The user (2026-12-18): a compact items panel for 1080p, picked as a pack variant."""
         manifest = json.loads((self.out / "manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(set(manifest["variants"]), {"standard", "compact"})
+        # The build stamp is in every variant's name (the user, 2026-12-18: no version in PopTracker).
+        for variant in manifest["variants"].values():
+            self.assertIn(self.stats["pack_build"], variant["display_name"])
+        self.assertRegex(self.stats["pack_build"], r"^v\d+\.\d+\.\d+ build [0-9a-f]{8}$")
         layout = json.loads((self.out / "layouts" / "items_compact.json").read_text(encoding="utf-8"))
         tabs = layout["shared_item_grid"]["tabs"]
         self.assertEqual([t["title"] for t in tabs], ["Items", "Armaments"])
