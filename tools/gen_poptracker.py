@@ -922,6 +922,10 @@ def _locate_coords(loc: dict[str, Any], category: str, spatial: dict[str, Any]) 
 
 
 def build_logic_data_lua(data: Any, boss_ast: dict[str, Any], lookups: dict[str, Any]) -> str:
+    # A boss lit in the panel (its location checked) counts as beaten in the tracker's logic, so
+    # the places past it open (the user, 2026-12-18: the Forest Path stayed red after Ignis).
+    beaten_codes = {int(b["key"].split(":")[1]): lookups["boss_codes"][b["id"]]
+                    for b in data.BOSSES if b["id"] in lookups.get("boss_codes", {})}
     arms_weapons = {int(b["key"].split(":")[1]): b["weapon"] for b in data.BOSSES if "weapon" in b}
     weapon_sources: dict[int, dict[str, Any]] = {}
     chest_weapons = {loc["vanilla"] for loc in data.CHESTS}
@@ -1002,6 +1006,7 @@ def build_logic_data_lua(data: Any, boss_ast: dict[str, Any], lookups: dict[str,
         f"  PROG_AWAKEN_CODES = {_to_lua(lookups['prog_awaken_codes'], 1)},",
         f"  AWAKEN_CODES = {_to_lua(lookups['awaken_codes'], 1)},",
         f"  BOSS_INFO = {_to_lua(boss_info, 1)},",
+        f"  BEATEN_BOSS_CODES = {_to_lua(beaten_codes, 1)},",
         f"  ARMS_SOURCES = {_to_lua(weapon_sources, 1)},",
         f"  CAPABILITIES = {_to_lua(caps_data, 1)},",
         f"  PARTY_SKILLS = {_to_lua(party_skills_data, 1)},",
@@ -1392,6 +1397,9 @@ local BOSS_NEEDS = {{
 
 function can_beat_boss(group_id)
   group_id = tonumber(group_id)
+  -- Already beaten (its picture lit): the tracker counts it as passed, whatever the logic wants.
+  local beaten = (LOGIC_DATA.BEATEN_BOSS_CODES or {{}})[group_id]
+  if beaten and count_code(beaten) > 0 then return true end
   local info = LOGIC_DATA.BOSS_INFO[group_id]
   if not info then return false end
   local tier, level = info.tier, info.level

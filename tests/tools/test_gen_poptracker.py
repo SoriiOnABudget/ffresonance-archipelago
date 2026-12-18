@@ -341,6 +341,14 @@ class TestGenPoptracker(unittest.TestCase):
         item_idx[0] = 0
         give(13024001)
 
+        # A boss lit in the panel counts as beaten (the user, 2026-12-18: the Forest Path past Ignis).
+        self.assertFalse(fn.can_beat_boss("9046"))
+        ignis = L.eval("LOGIC_DATA.BEATEN_BOSS_CODES[9046]")
+        self.assertTrue(ignis)
+        L.eval(f'Tracker:FindObjectForCode("{ignis}")').Active = True
+        self.assertTrue(fn.can_beat_boss("9046"))
+        L.eval(f'Tracker:FindObjectForCode("{ignis}")').Active = False
+
         # Liquid Flame (9088): Tier B (3 party, 3 visions, 2 continents, heal, ice_magic or water_magic).
         self.assertFalse(fn.can_beat_boss("9088"))
         give(self.ap_data.CONTINENT_UNLOCKS["Lanzelt"])
