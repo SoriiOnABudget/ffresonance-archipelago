@@ -61,5 +61,20 @@ class TestCropBossSprites(unittest.TestCase):
         self.assertIn("ICON_UnitFace_mons", by_name["Rukh Cave"]["img"])
 
 
+    def test_chocobo_is_tinted_yellow(self) -> None:
+        """The user (2026-12-18): the chocobo in chocobo yellow, from the game's grey map icon."""
+        out = self.work / "pack"
+        src_rel, dest_rel, _ = gen_poptracker.TINTED_ICONS["chocobo"]
+        png_write(out / src_rel, 2, 1, 4, bytearray(b"\xc8\xc8\xc8\xff\x00\x00\x00\x00"))
+        self.assertEqual(gen_poptracker.tint_icons(out), 1)
+        w, h, bpp, px = png_read(out / dest_rel)
+        r, g, b, a = px[0:4]
+        self.assertEqual(a, 255)
+        self.assertGreater(r, 150)
+        self.assertGreater(g, 120)
+        self.assertLess(b, 60)
+        self.assertEqual(px[7], 0)  # see-through stays see-through
+
+
 if __name__ == "__main__":
     unittest.main()

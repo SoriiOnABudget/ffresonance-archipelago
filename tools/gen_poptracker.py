@@ -67,6 +67,36 @@ BOSS_FACE_IDS: dict[str, int] = {
 BOSS_FACE_IMAGES: dict[str, str] = {
     name: f"images/icons/faces/ICON_UnitFace_mons{face:04d}.png" for name, face in BOSS_FACE_IDS.items()
 }
+# Icons recoloured when the pack is built: name -> (source in the pack, tinted copy, RGB).
+# The chocobo in chocobo yellow (the user, 2026-12-18); the game's map icon is grey.
+TINTED_ICONS: dict[str, tuple[str, str, tuple[int, int, int]]] = {
+    "chocobo": ("images/icons/map/ICON_MAP_L_Chocobo.png", "images/icons/tinted/chocobo.png", (248, 200, 40)),
+}
+
+
+def tint_icons(out_dir: Path) -> int:
+    """Write each TINTED_ICONS copy: the source's brightness times the colour, its alpha kept."""
+    from place_poptracker_pins import png_read, png_write
+
+    made = 0
+    for src_rel, dest_rel, (r, g, b) in TINTED_ICONS.values():
+        src = out_dir / src_rel
+        if not src.is_file():
+            continue
+        w, h, bpp, px = png_read(src)
+        out = bytearray(w * h * 4)
+        for i in range(w * h):
+            pr, pg, pb = px[i * bpp], px[i * bpp + 1], px[i * bpp + 2]
+            lum = (pr * 299 + pg * 587 + pb * 114) // 1000
+            # Lift the darks a little so the bird stays yellow, not brown.
+            lum = 64 + lum * 191 // 255
+            out[i * 4:i * 4 + 4] = bytes((r * lum // 255, g * lum // 255, b * lum // 255,
+                                          px[i * bpp + 3] if bpp == 4 else 255))
+        png_write(out_dir / dest_rel, w, h, 4, out)
+        made += 1
+    return made
+
+
 # items.tsv `detail` (equipment type) -> its icon file in Icon/menu (checked by eye, 2026-12-17).
 EQUIP_TYPE_ICONS: dict[str, str] = {
     "GreatSowrd": "ICON_Item_Brade.png", "Katana": "ICON_Item_Katana.png", "Hammer": "ICON_Item_Hummer.png",
@@ -274,7 +304,7 @@ def build_item_catalog(
             icon_path("images/icons/map/ICON_MAP_L_Town.png"),
         )
 
-    add_toggle(data.CHOCOBO_ITEM, "Chocobo", "chocobo", icon_path("images/icons/map/ICON_MAP_L_Chocobo.png"))
+    add_toggle(data.CHOCOBO_ITEM, "Chocobo", "chocobo", icon_path(TINTED_ICONS["chocobo"][1]))
     add_toggle(data.AIRSHIP_ITEM, "Airship", "airship", icon_path("images/icons/map/ICON_MAP_L_AirShip.png"))
     add_toggle(data.GAIA_HAMMER_ITEM, "Gaia Hammer", "gaia_hammer")
     add_consumable(data.RADAR_ITEM, "Progressive Radar", "progressive_radar", 3)
@@ -2171,6 +2201,7 @@ def copy_filtered_textures(textures_dir: Path, out_dir: Path, with_checks: list[
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src_file, dest)
             copied["icons"] += 1
+    copied["icons"] += tint_icons(out_dir)
     return copied
 
 
