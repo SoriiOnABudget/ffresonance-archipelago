@@ -1925,7 +1925,12 @@ ScriptHost:LoadScript("scripts/logic/logic.lua")
 {maps_line}
 {loc_lines}
 
-Tracker:AddLayouts("layouts/items.json")
+-- The items panel for the variant the player picked (compact for 1080p, the user 2026-12-18).
+if Tracker.ActiveVariantUID == "compact" then
+  Tracker:AddLayouts("layouts/items_compact.json")
+else
+  Tracker:AddLayouts("layouts/items.json")
+end
 Tracker:AddLayouts("layouts/tracker.json")
 
 if PopVersion and PopVersion >= "0.18.0" then
@@ -1942,7 +1947,20 @@ def _grid(rows: list[list[str]], size: int | str, margin: str = "3,3") -> dict[s
     return {"type": "itemgrid", "item_margin": margin, "item_size": size, "h_alignment": "left", "rows": rows}
 
 
-def build_starter_layouts(lookups: dict[str, Any] | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
+# Item sizes for each pack variant (the user, 2026-12-18). Standard fits a 1440p window, about
+# 1,300 px tall; Compact fits 1080p, with smaller pictures and the bosses on their own tab.
+LAYOUT_SIZES: dict[str, dict[str, Any]] = {
+    "standard": {"top": 40, "party": "56,112", "vision": 48, "vision_row": 7, "key": 40,
+                 "boss": 64, "boss_row": 7, "gear": 48, "gear_row": 7, "boss_tab": False},
+    "compact": {"top": 32, "party": "36,72", "vision": 36, "vision_row": 9, "key": 32,
+                "boss": 40, "boss_row": 8, "gear": 40, "gear_row": 8, "boss_tab": True},
+}
+VARIANT_LAYOUT_FILES = {"standard": "layouts/items.json", "compact": "layouts/items_compact.json"}
+
+
+def build_starter_layouts(
+    lookups: dict[str, Any] | None = None, variant: str = "standard",
+) -> tuple[dict[str, Any], dict[str, Any]]:
     """The items panel (the user, 2026-12-17): unlocks and key items, the party and the Visions as
     big pictures that light up when received, the story and cave bosses lit when beaten, and the
     Chamber of Arms and capability gear on their own tab with each item type's icon. The bosses
@@ -1955,6 +1973,11 @@ def build_starter_layouts(lookups: dict[str, Any] | None = None) -> tuple[dict[s
     cave_bosses = [c for c in boss_codes if boss_kinds.get(c) == "cave"]
     gear_codes = list(dict.fromkeys(lookups.get("equip_codes", {}).values()))
     key_codes = list(lookups.get("key_codes", {}).values())
+    sz = LAYOUT_SIZES[variant]
+    boss_groups = [
+        {"type": "group", "header": "Story Bosses", "content": _grid(_rows(story_bosses, sz["boss_row"]), sz["boss"])},
+        {"type": "group", "header": "Cave Bosses", "content": _grid(_rows(cave_bosses, sz["boss_row"]), sz["boss"])},
+    ]
     main_tab = {
         "type": "array",
         "orientation": "vertical",
@@ -1971,27 +1994,27 @@ def build_starter_layouts(lookups: dict[str, Any] | None = None) -> tuple[dict[s
                     "adamantite", "gaia_hammer", "tablet_shard",
                     "crystal_fragment", "magicite_shard", "magicite", "magicite_cryst",
                 ],
-            ], 40, "4,4"),
+            ], sz["top"], "4,4"),
             {"type": "group", "header": "Party", "content": _grid([
                 ["party_rain", "party_lasswell", "party_fina", "party_lid"],
                 ["party_nichol", "party_archwitch_fina", "party_jake", "party_sakura"],
-            ], "56,112", "4,4")},
-            {"type": "group", "header": "Visions", "content": _grid(_rows(vision_codes, 7), 48)},
-            {"type": "group", "header": "Key Items", "content": _grid(_rows(key_codes, 9), 40)},
-            {"type": "group", "header": "Story Bosses", "content": _grid(_rows(story_bosses, 7), 64)},
-            {"type": "group", "header": "Cave Bosses", "content": _grid(_rows(cave_bosses, 7), 64)},
-        ],
+            ], sz["party"], "4,4")},
+            {"type": "group", "header": "Visions", "content": _grid(_rows(vision_codes, sz["vision_row"]), sz["vision"])},
+            {"type": "group", "header": "Key Items", "content": _grid(_rows(key_codes, 9), sz["key"])},
+        ] + ([] if sz["boss_tab"] else boss_groups),
     }
     arms_tab = {"type": "array", "orientation": "vertical", "margin": "5,5", "content": [
-        {"type": "group", "header": "Armaments", "content": _grid(_rows(gear_codes, 7), 48)},
+        {"type": "group", "header": "Armaments", "content": _grid(_rows(gear_codes, sz["gear_row"]), sz["gear"])},
     ]}
+    tabs = [{"title": "Items", "content": main_tab}]
+    if sz["boss_tab"]:
+        tabs.append({"title": "Bosses", "content": {"type": "array", "orientation": "vertical",
+                                                     "margin": "5,5", "content": boss_groups}})
+    tabs.append({"title": "Armaments", "content": arms_tab})
     items_layout = {
         "shared_item_grid": {
             "type": "tabbed",
-            "tabs": [
-                {"title": "Items", "content": main_tab},
-                {"title": "Armaments", "content": arms_tab},
-            ],
+            "tabs": tabs,
         }
     }
     tracker_layout = {
@@ -2295,10 +2318,8 @@ def generate_pack(
         "min_poptracker_version": "0.25.0",
         "platform": "pc",
         "variants": {
-            "standard": {
-                "display_name": "Map Tracker",
-                "flags": ["ap"],
-            }
+            "standard": {"display_name": "Map Tracker (1440p and up)", "flags": ["ap"]},
+            "compact": {"display_name": "Map Tracker, compact (1080p)", "flags": ["ap"]},
         },
     }
     _write_json(out_dir / "manifest.json", manifest)
@@ -2321,8 +2342,9 @@ def generate_pack(
     _write_text(out_dir / "scripts" / "init.lua", build_init_lua(list(location_files.keys()), has_maps_json))
 
     items_layout, tracker_layout = build_starter_layouts(lookups)
-    if refresh_layouts or not (out_dir / "layouts" / "items.json").is_file():
-        _write_json(out_dir / "layouts" / "items.json", items_layout)
+    for variant, rel in VARIANT_LAYOUT_FILES.items():
+        if refresh_layouts or not (out_dir / rel).is_file():
+            _write_json(out_dir / rel, build_starter_layouts(lookups, variant)[0])
     if not (out_dir / "layouts" / "tracker.json").is_file():
         _write_json(out_dir / "layouts" / "tracker.json", tracker_layout)
 

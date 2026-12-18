@@ -136,6 +136,19 @@ class TestGenPoptracker(unittest.TestCase):
         self.assertGreater(groups["Story Bosses"], 0)
         self.assertGreater(groups["Cave Bosses"], 0)
 
+    def test_compact_variant(self) -> None:
+        """The user (2026-12-18): a compact items panel for 1080p, picked as a pack variant."""
+        manifest = json.loads((self.out / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(set(manifest["variants"]), {"standard", "compact"})
+        layout = json.loads((self.out / "layouts" / "items_compact.json").read_text(encoding="utf-8"))
+        tabs = layout["shared_item_grid"]["tabs"]
+        self.assertEqual([t["title"] for t in tabs], ["Items", "Bosses", "Armaments"])
+        headers = [g.get("header") for g in tabs[1]["content"]["content"]]
+        self.assertEqual(headers, ["Story Bosses", "Cave Bosses"])
+        init = (self.out / "scripts" / "init.lua").read_text(encoding="utf-8")
+        self.assertIn('Tracker.ActiveVariantUID == "compact"', init)
+        self.assertIn("layouts/items_compact.json", init)
+
     def test_reference_csvs(self) -> None:
         with (self.out / "reference" / "locations.csv").open(encoding="utf-8") as f:
             loc_rows = list(csv.DictReader(f))
