@@ -110,7 +110,8 @@ class TestPlacePins(unittest.TestCase):
               FindObjectForCode = function(self, code)
                 OBJ[code] = OBJ[code] or { Active = false, AcquiredCount = 0, ChestCount = 1, AvailableChestCount = 1,
                                            SetOverlay = function(self, text) self.overlay = text end,
-                                           SetOverlayColor = function(self, c) self.overlay_color = c end }
+                                           SetOverlayColor = function(self, c) self.overlay_color = c end,
+                                           SetOverlayAlign = function(self, a) self.overlay_align = a end }
                 return OBJ[code]
               end,
               UiHint = function(self, name, value) HINTS[#HINTS + 1] = name .. ":" .. value end,
@@ -158,6 +159,7 @@ class TestPlacePins(unittest.TestCase):
         lua.execute("HANDLERS.set('ffr_stars_0_2', { ['13017'] = 2 }, nil)")
         self.assertEqual(lua.eval("OBJ['vision_amelia'].overlay"), "\u2605\u2605")
         self.assertEqual(lua.eval("OBJ['vision_amelia'].overlay_color"), "#ffd700")  # gold, the user 2026-12-18
+        self.assertEqual(lua.eval("OBJ['vision_amelia'].overlay_align"), "center")
         lua.execute("OBJ['prog_awaken_13017'].AcquiredCount = 3; FFR_DrawStars()")
         self.assertEqual(lua.eval("OBJ['vision_amelia'].overlay"), "\u2605" * 3)
 

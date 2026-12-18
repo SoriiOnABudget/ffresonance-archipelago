@@ -1830,6 +1830,7 @@ function FFR_DrawStars()
         pcall(function() obj:SetOverlayColor("#ffd700") end)
         pcall(function() obj:SetOverlayBackground("#c0000000") end)
         pcall(function() obj:SetOverlayFontSize(14) end)
+        pcall(function() obj:SetOverlayAlign("center") end)  -- PopTracker 0.25.9; default is right
       end
     end
   end
