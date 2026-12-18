@@ -218,8 +218,12 @@ def parse_boss_logic_source(path: Path) -> dict[str, Any]:
     return env
 
 
-def build_item_catalog(data: Any, has_textures: bool) -> tuple[list[dict[str, Any]], dict[int, tuple[str, str, int]], dict[str, Any]]:
-    """Returns (items_json_entries, item_mapping, lookup_tables)."""
+def build_item_catalog(
+    data: Any, has_textures: bool, boss_sprites: set[str] | None = None,
+) -> tuple[list[dict[str, Any]], dict[int, tuple[str, str, int]], dict[str, Any]]:
+    """Returns (items_json_entries, item_mapping, lookup_tables). `boss_sprites` names the bosses
+    (by slug) with a whole-body picture in images/icons/bosses, cut by crop_boss_sprites.py."""
+    boss_sprites = boss_sprites or set()
     items_json: list[dict[str, Any]] = []
     item_mapping: dict[int, tuple[str, str, int]] = {}
     used_codes: set[str] = set()
@@ -306,6 +310,8 @@ def build_item_catalog(data: Any, has_textures: bool) -> tuple[list[dict[str, An
         name = boss["name"]
         code = alloc_code(f"boss_{_slug(name)}")
         face = BOSS_FACE_IMAGES.get(name, "")
+        if _slug(name) in boss_sprites:
+            face = f"images/icons/bosses/{_slug(name)}.png"
         items_json.append({
             "name": name,
             "type": "toggle",
@@ -2241,7 +2247,10 @@ def generate_pack(
         coords = json.loads(coords_source.read_text(encoding="utf-8"))
 
     use_textures = bool(copy_textures and textures_dir and textures_dir.is_dir())
-    items_json, item_mapping, lookups = build_item_catalog(data, has_textures=use_textures)
+    sprite_dir = out_dir / "images" / "icons" / "bosses"
+    boss_sprites = {p.stem for p in sprite_dir.glob("*.png")} if sprite_dir.is_dir() else set()
+    items_json, item_mapping, lookups = build_item_catalog(
+        data, has_textures=use_textures or bool(boss_sprites), boss_sprites=boss_sprites)
     settings_json = build_settings_json()
     location_files, location_mapping, records = build_locations_and_records(
         data, lookups, spatial, coords, has_textures=use_textures,
