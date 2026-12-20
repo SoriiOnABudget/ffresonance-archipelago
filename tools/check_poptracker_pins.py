@@ -39,6 +39,8 @@ def off_picture(pack: Path, radius: int = 4) -> list[tuple[str, str, int, int]]:
     pics: dict[str, tuple] = {}
     bad = []
     for name, pins in sorted(coords.items()):
+        if name.startswith("_"):  # "_door_groups" and other notes, not pins
+            continue
         for p in pins or []:
             img = maps.get(p["map"])
             if img is None:

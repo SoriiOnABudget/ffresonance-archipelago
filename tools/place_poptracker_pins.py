@@ -571,6 +571,11 @@ def main(argv=None):
     skipped = defaultdict(list)
     loc_maps = defaultdict(set)         # pt_loc -> map ids of its checks
     continent_of_loc = {}
+    # A shop and an Arena rank are one pin for the whole list, at the shopkeeper or the Arena's
+    # host, not a pin per item (2026-12-20).
+    whole = {r["poptracker_path"][1:].split("/", 1)[0] for r in recs
+             if r["category"] in ("SHOPS", "ARENA_BATTLES")}
+    loc_pin_of = {}                     # pt_loc -> the check whose place its own pin takes
     for r in recs:
         pt_loc = r["poptracker_path"][1:].split("/", 1)[0]
         if r["map_id"]:
@@ -578,6 +583,10 @@ def main(argv=None):
         continent_of_loc.setdefault(pt_loc, r["continent"])
         if r["x"] == "":
             continue
+        if pt_loc in whole:
+            if pt_loc in loc_pin_of:
+                continue
+            loc_pin_of[pt_loc] = r["name"]
         mid, x, y, z = int(r["map_id"]), float(r["x"]), float(r["y"]), float(r["z"] or 0)
         cands = [a for m in sorted(group.get(mid, {mid})) for a in by_map.get(m, [])]
         if not cands:
@@ -598,7 +607,8 @@ def main(argv=None):
     links = map_links(REPO / "data/game/transitions.tsv")
     doors = world_doors(REPO / "data/game/transitions.tsv")
     for pt_loc, mids in loc_maps.items():
-        if WORLD_MAP in mids:
+        # Side quests are one list across the world, each pinned at its own place.
+        if WORLD_MAP in mids or pt_loc == "Side Quests":
             continue
         for mid in sorted(mids):
             hits = next((doors[m] for m in sorted(group.get(mid, {mid})) if m in doors), None)
@@ -726,10 +736,34 @@ def main(argv=None):
         x, y = check_xy[name]
         tabs_with = [key] + [t for t in sorted(frames) if t != key
                              and any((m["map_id"], m["area_id"]) == key for m in members_of[t])]
-        new[name] = []
+        pins_here = []
         for t in tabs_with:
             u2, v2 = frame_uv(frames[t], x, y)
-            new[name].append({"map": tab_name(t), "x": round(u2), "y": round(v2)})
+            pins_here.append({"map": tab_name(t), "x": round(u2), "y": round(v2)})
+        new[name] = pins_here
+    # A whole shop's or Arena rank's pin goes on its own location, beside its world map door pin.
+    for pt_loc, name in sorted(loc_pin_of.items()):
+        if name in new and name in check_pins:
+            new[pt_loc] = new.get(pt_loc, []) + new.pop(name)
+            check_pins.pop(name)
+    # One pin per door: places whose world map pins stand on the same door (a town and its
+    # shops) become one pin, the town's, that lists their checks too (gen_poptracker.py adds
+    # them as `ref` sections from "_door_groups"). Stacked, only the top one could be clicked.
+    at_door = defaultdict(list)
+    for (pt_loc, key), pts in sorted(placed.items()):
+        for u, v in pts:
+            at_door[(tab_name(key), round(u), round(v))].append(pt_loc)
+    door_groups = defaultdict(set)
+    for spot, locs in sorted(at_door.items()):
+        locs = sorted(set(locs), key=lambda n: (len(n), n))
+        if len(locs) < 2:
+            continue
+        host = locs[0]
+        for other in locs[1:]:
+            door_groups[host].add(other)
+            new[other] = [pin for pin in new[other]
+                          if (pin["map"], pin["x"], pin["y"]) != spot]
+    new["_door_groups"] = {h: sorted(o) for h, o in sorted(door_groups.items())}
     # Two checks at one place (a world map boss and its Crystal Fragment) would hide each other:
     # the later one moves right until it is clear. Only check pins: a town's shops all have their
     # own pin on its door, and moved apart they showed as double and triple squares (the user,
@@ -743,6 +777,7 @@ def main(argv=None):
     coords.update(new)
     coords_path.write_text(json.dumps(coords, indent=2), encoding="utf-8")
 
+    pinned_tabs = {pin["map"] for name, pins in new.items() if not name.startswith("_") for pin in pins}
     # Layout: the items panel on the left, maps as tabs grouped by continent.
     group_of = {key: ("World Map" if key[0] == WORLD_MAP else spaced(continent(key))) for key in area_of}
     groups = defaultdict(list)
@@ -760,8 +795,12 @@ def main(argv=None):
         per_loc = defaultdict(list)
         for k in groups[g]:
             per_loc[loc_names.get(k)].append(k)
+        # A place's pictures with no pin go to the end of its row: they are kept only so the
+        # tracker can follow the player into them (2026-12-20).
+        for ln in per_loc:
+            per_loc[ln].sort(key=lambda k: (tab_name(k) not in pinned_tabs, k))
         inner = []
-        for k in groups[g]:
+        for k in sorted(groups[g], key=lambda k: (loc_names.get(k) or tab_name(k), per_loc[loc_names.get(k)].index(k))):
             ln = loc_names.get(k)
             if ln is None or len(per_loc[ln]) == 1:
                 inner.append({"title": tab_name(k), "content": {"type": "map", "maps": [tab_name(k)]}})

@@ -653,9 +653,29 @@ def load_spatial_lookup(data: Any) -> dict[str, Any]:
     for row in _read_tsv(DATA_DIR / "game" / "event_fights.tsv"):
         if int(row["group"]) in boss_coords or not row["map"].isdigit():
             continue
-        xyz = actor_xyz.get((row["map"], row["actor"], row["uid"]))
+        # The table's own x, y, z (gen_from_dump, 2026-12-20) reach the NPCs too: the cave masters,
+        # the Arena's host, Mom Bomb. Before them, only triggers other tables place were found.
+        xyz = (row["x"], row["y"], row["z"]) if row.get("x") else actor_xyz.get((row["map"], row["actor"], row["uid"]))
         if xyz and xyz[0] != "":
             boss_coords[int(row["group"])] = (int(row["map"]), *xyz)
+
+    # A side quest is pinned where its reward row is reached: the person who hands it out
+    # (quest_steps.tsv; the user, 2026-12-20). A step with no place (0, 0) is left out.
+    step_xyz: dict[str, tuple[int, str, str, str]] = {}
+    for row in _read_tsv(DATA_DIR / "game" / "quest_steps.tsv"):
+        if row["x"] and row["map"].isdigit() and (row["x"], row["y"]) != ("0", "0"):
+            step_xyz.setdefault(row["row"], (int(row["map"]), row["x"], row["y"], row["z"]))
+    quest_coords = {}
+    for q in data.SIDE_QUESTS:
+        hit = next((step_xyz[r] for r in q.get("rows") or [] if r in step_xyz), None)
+        if hit:
+            quest_coords[q["key"]] = hit
+
+    # A shop is pinned at its shopkeeper (shop_npcs.tsv x, y, z, from gen_from_dump, 2026-12-20).
+    shop_coords: dict[int, tuple[int, str, str, str]] = {}
+    for row in _read_tsv(DATA_DIR / "game" / "shop_npcs.tsv"):
+        if row.get("x") and int(row["shop"]) not in shop_coords:
+            shop_coords[int(row["shop"])] = (int(row["map"]), row["x"], row["y"], row["z"])
 
     crystal_maps = {}
     for row in _read_tsv(DATA_DIR / "crystals.tsv"):
@@ -680,6 +700,8 @@ def load_spatial_lookup(data: Any) -> dict[str, Any]:
         "radar_coords": radar_coords,
         "boss_maps": boss_maps,
         "boss_coords": boss_coords,
+        "quest_coords": quest_coords,
+        "shop_coords": shop_coords,
         "crystal_maps": crystal_maps,
         "gift_coords": gift_coords,
         "shop_maps": shop_maps,
@@ -986,6 +1008,24 @@ def build_locations_and_records(
     if "Goals" in coords and coords["Goals"]:
         goal_entry["map_locations"] = coords["Goals"]
 
+    # One pin per door (place_poptracker_pins.py's "_door_groups"): the host's pin lists the checks
+    # of the places on the same door, a town's shops, as `ref` sections (2026-12-20).
+    by_name = {name: entry for bucket in files.values() for name, entry in bucket.items()}
+    for host, others in sorted((coords.get("_door_groups") or {}).items()):
+        if host not in by_name:
+            continue
+        for other in others:
+            o = by_name.get(other)
+            if o is None:
+                continue
+            for sec in o["sections"]:
+                by_name[host]["sections"].append(
+                    {"ref": sec["ref"]} if "ref" in sec else {"name": sec["name"], "ref": f"{other}/{sec['name']}"})
+            for child in o.get("children", []):
+                for sec in child["sections"]:
+                    by_name[host]["sections"].append(
+                        {"name": sec["name"], "ref": f"{other}/{child['name']}/{sec['name']}"})
+
     json_files = {rel: list(bucket.values()) for rel, bucket in files.items()}
     json_files.setdefault("locations/crystal_tower.json", []).append(goal_entry)
     return json_files, location_mapping, records
@@ -1013,10 +1053,18 @@ def _locate_coords(loc: dict[str, Any], category: str, spatial: dict[str, Any]) 
             return spatial["boss_coords"][loc["boss"]]
         return spatial["boss_maps"].get(loc["boss"]), "", "", ""
     if category == "SHOPS":
+        if loc["shop"] in spatial["shop_coords"]:
+            return spatial["shop_coords"][loc["shop"]]
         return spatial["shop_maps"].get(loc["shop"]), "", "", ""
+    if category == "SIDE_QUESTS" and key in spatial["quest_coords"]:
+        return spatial["quest_coords"][key]
     if category == "SUMMONS":
         return 3111, "", "", ""
     if category == "ARENA_BATTLES":
+        # The Arena's host, who starts every rank (Arena Rank 1's fight, group 9704).
+        hit = spatial["boss_coords"].get(9704)
+        if hit and hit[0] == 2016:
+            return hit
         return 2016, "", "", ""
     if category in ("CHESTS", "SHINIES", "TABLET_SHINIES", "RADAR_PART_CHESTS"):
         return int(key.split(":")[1]), "", "", ""
@@ -1991,8 +2039,24 @@ local function follow(value)
   Tracker:UiHint("ActivateTab", a.tab)
 end
 
+-- A hinted check of this slot is marked Priority on the map (the user, 2026-12-20), and back to
+-- none once it is found. Highlight needs PopTracker 0.26 or newer.
+local function mark_hints(value)
+  if type(value) ~= "table" or not Highlight then return end
+  for _, h in pairs(value) do
+    if type(h) == "table" and h.finding_player == Archipelago.PlayerNumber then
+      for _, path in ipairs(LOCATION_MAPPING[h.location] or {}) do
+        local obj = Tracker:FindObjectForCode(path)
+        if obj then obj.Highlight = h.found and Highlight.None or Highlight.Priority end
+      end
+    end
+  end
+end
+
 local function onWhere(key, value, old_value)
-  if key == FFR_WHERE.key then
+  if key == FFR_WHERE.hints then
+    mark_hints(value)
+  elseif key == FFR_WHERE.key then
     follow(value)
   elseif key == FFR_WHERE.stars then
     FFR_SAVE_STARS = {}
@@ -2007,9 +2071,10 @@ local function watch_where()
   if not (Archipelago.SetNotify and Archipelago.PlayerNumber) then return end
   FFR_WHERE.key = string.format("ffr_where_%d_%d", Archipelago.TeamNumber or 0, Archipelago.PlayerNumber)
   FFR_WHERE.stars = string.format("ffr_stars_%d_%d", Archipelago.TeamNumber or 0, Archipelago.PlayerNumber)
+  FFR_WHERE.hints = string.format("_read_hints_%d_%d", Archipelago.TeamNumber or 0, Archipelago.PlayerNumber)
   FFR_WHERE.tab = nil
-  Archipelago:SetNotify({ FFR_WHERE.key, FFR_WHERE.stars })
-  Archipelago:Get({ FFR_WHERE.key, FFR_WHERE.stars })
+  Archipelago:SetNotify({ FFR_WHERE.key, FFR_WHERE.stars, FFR_WHERE.hints })
+  Archipelago:Get({ FFR_WHERE.key, FFR_WHERE.stars, FFR_WHERE.hints })
 end
 
 local base_onClear, base_onLocation, base_onItem = onClear, onLocation, onItem

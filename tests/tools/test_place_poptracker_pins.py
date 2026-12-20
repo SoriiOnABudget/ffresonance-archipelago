@@ -181,6 +181,19 @@ class TestPlacePins(unittest.TestCase):
         self.assertEqual(out[3], 255, "the tab's own part is bright")
         self.assertEqual(out[(0 * 8 + 7) * 4 + 3], int(255 * pins.DIM_ALPHA), "the other part is dimmed")
 
+    def test_one_pin_per_door_and_side_quests_placed(self) -> None:
+        """A town's shops share its door: one pin, the town's, lists their checks (2026-12-20)."""
+        groups = self.coords["_door_groups"]
+        self.assertIn("Town of Mitra Item Shop", groups["Town of Mitra"])
+        self.assertNotIn("World Map - Grandshelt", [p["map"] for p in self.coords["Town of Mitra Item Shop"]])
+        mitra = json.loads((self.pack / "locations" / "continents" / "grandshelt.json").read_text(encoding="utf-8"))
+        town = next(loc for loc in mitra if loc["name"] == "Town of Mitra")
+        self.assertIn({"name": "Potion", "ref": "Town of Mitra Item Shop/Potion"}, town["sections"])
+        # Side quests are pinned at the person who hands out the reward, with no door pin.
+        quest = next(r for r in self.recs if r["name"] == "Quest: Secrets Unearthed")
+        self.assertEqual((quest["map_id"], quest["x"], quest["y"]), ("2040", "-1073", "3763"))
+        self.assertEqual(self.coords.get("Side Quests"), [])
+
     def test_places_have_their_own_tab_row(self) -> None:
         """A continent's tabs hold a tab per place; a place with several pictures holds those."""
         layout = json.loads((self.pack / "layouts" / "tracker.json").read_text(encoding="utf-8"))
@@ -342,6 +355,13 @@ class TestPlacePins(unittest.TestCase):
         self.assertEqual(lua.eval("OBJ['vision_amelia'].overlay_align"), "center")
         lua.execute("OBJ['prog_awaken_13017'].AcquiredCount = 3; FFR_DrawStars()")
         self.assertEqual(lua.eval("OBJ['vision_amelia'].overlay"), "\u2605" * 3)
+        # A hinted check of this slot is marked Priority, and back to None once found (2026-12-20).
+        rec = next(r for r in self.recs if r["name"] == "Town of Mitra - NW Alley Chest")
+        lua.execute("Highlight = { None = 0, Priority = 3 }")
+        lua.execute(f"HANDLERS.set('_read_hints_0_2', {{ {{ finding_player = 2, location = {rec['ap_id']}, found = false }} }}, nil)")
+        self.assertEqual(lua.eval(f"OBJ['{rec['poptracker_path']}'].Highlight"), 3)
+        lua.execute(f"HANDLERS.set('_read_hints_0_2', {{ {{ finding_player = 2, location = {rec['ap_id']}, found = true }} }}, nil)")
+        self.assertEqual(lua.eval(f"OBJ['{rec['poptracker_path']}'].Highlight"), 0)
 
 
 if __name__ == "__main__":

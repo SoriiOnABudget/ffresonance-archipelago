@@ -30,8 +30,9 @@ Say which build you have when you report something.
 
 - **Maps.** The world map is split by continent ("World Map - Grandshelt" and so on). Towns and
   dungeons have their own tabs, under their continent; a place with several floors or parts has a
-  tab for each. A world map pin holds every check inside its place. The tab follows you as you move
-  in the game.
+  tab for each. A world map pin holds every check inside its place, its shops too. Side quests sit
+  where you get the reward, a shop at its shopkeeper, a boss where the fight starts. A check that
+  Archipelago has hinted is marked. The tab follows you as you move in the game.
 - **Colours.** Green: in logic. Red: out of logic, for example past a boss the logic does not think
   you can beat yet. You can still take a red check if you get there; it counts as normal.
 - **Items tab.** The continent unlocks and progression items, the party, the Visions with their
