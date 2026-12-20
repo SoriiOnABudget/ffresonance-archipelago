@@ -396,6 +396,53 @@ def overlap(m1: set, m2: set) -> float:
     return len(m1 & m2) / min(len(m1), len(m2))
 
 
+HOLD_RATIO = 2.0   # a part this many times the anchor's drawn cells can hold it
+HOLD_INSIDE = 0.9  # share of the anchor's drawn cells that must lie in the holder's box
+
+
+def in_box(mask: set, b) -> float:
+    """The share of a mask's cells whose centre lies in b's capture box."""
+    if not mask:
+        return 0.0
+    x0, x1 = b["world_x"] - b["box_x"] / 2, b["world_x"] + b["box_x"] / 2
+    y0, y1 = b["world_y"] - b["box_y"] / 2, b["world_y"] + b["box_y"] / 2
+    n = sum(1 for (i, j) in mask
+            if x0 <= (i + 0.5) * MASK_CELL <= x1 and y0 <= (j + 0.5) * MASK_CELL <= y1)
+    return n / len(mask)
+
+
+def holds(big, big_mask: set, small, small_mask: set) -> bool:
+    """Whether `big` is the place around `small`: many times its size, with `small` inside its box."""
+    return (len(big_mask) >= HOLD_RATIO * max(1, len(small_mask))
+            and in_box(small_mask, big) >= HOLD_INSIDE)
+
+
+STACK_BOX = 0.9     # parts sharing this much of their boxes...
+STACK_CELLS = 300   # ...and both drawing at least this many cells are stacked floors
+
+
+def box_share(a, b) -> float:
+    """How much of the smaller of two capture boxes the other covers (0 to 1)."""
+    def rect(r):
+        return (r["world_x"] - r["box_x"] / 2, r["world_x"] + r["box_x"] / 2,
+                r["world_y"] - r["box_y"] / 2, r["world_y"] + r["box_y"] / 2)
+    ax0, ax1, ay0, ay1 = rect(a)
+    bx0, bx1, by0, by1 = rect(b)
+    w = max(0.0, min(ax1, bx1) - max(ax0, bx0))
+    h = max(0.0, min(ay1, by1) - max(ay0, by0))
+    small = min(a["box_x"] * a["box_y"], b["box_x"] * b["box_y"]) or 1.0
+    return w * h / small
+
+
+def apart_ok(a, ma: set, c, mc: set, anchor, limit: float) -> bool:
+    """Whether part `a` may be drawn with the chosen part `c`."""
+    if overlap(ma, mc) > limit:
+        # Over a quarter of the smaller one's drawing is shared: another floor, unless `a` is
+        # the place around a much smaller anchor.
+        return c is anchor and holds(a, ma, c, mc)
+    return not (box_share(a, c) >= STACK_BOX and min(len(ma), len(mc)) >= STACK_CELLS)
+
+
 def joined_members(anchor, parts, masks, limit=0.25, near_only=True) -> list:
     """The parts drawn with `anchor`: those that cover little of what the parts already chosen
     cover. Another floor in the same place, or an overview of the whole, is left out."""
@@ -408,7 +455,13 @@ def joined_members(anchor, parts, masks, limit=0.25, near_only=True) -> list:
         # under it, the user, 2026-12-20). A rule by boxes (a part mostly inside a chosen part's
         # box) split seven more maps, Mt. Thunderclap and Mt. Reizan among them: a small ledge or
         # bridge lies inside a big part's box. Measured on the real pictures, 2026-12-20.
-        if all(overlap(masks[id(a)], masks[id(c)]) <= limit for c in chosen):
+        # A part that holds a much smaller anchor (a balcony, a ledge or a room over the town)
+        # is the place around it, not another floor: Felicitas's small room, Dilmagia's and
+        # Sian's bars and 14 more lit parts floated alone with the town left out (map check,
+        # 2026-12-20). The overlap is counted on the smaller part, so it read as a floor.
+        # Two big parts in nearly the same box whose drawings barely meet are stacked floors (the
+        # Tower of Mysidia's round floors, the Dwarven Forge's levels, map check 2026-12-20).
+        if all(apart_ok(a, masks[id(a)], c, masks[id(c)], anchor, limit) for c in chosen):
             chosen.append(a)
     # Only what is next to the parts already joined: the game keeps a town's houses far off in the
     # level, and joining them made Mitra a long strip with the town a speck at one end (v16).

@@ -314,15 +314,45 @@ class TestPlacePins(unittest.TestCase):
         """Rugged Mountain Path's part 3 (82 cells) shares 10 cells (12%) with part 0 under it: it
         joins, so the tab is not cut in pieces (the user, 2026-12-20). A part sharing over 25%
         is another floor."""
-        p0 = dict(map_id=3230, area_id=0)
-        p3 = dict(map_id=3230, area_id=3)
-        p4 = dict(map_id=3230, area_id=4)
+        p0 = dict(map_id=3230, area_id=0, world_x=0000.0, world_y=0.0, box_x=900.0, box_y=900.0)
+        p3 = dict(map_id=3230, area_id=3, world_x=3000.0, world_y=0.0, box_x=900.0, box_y=900.0)
+        p4 = dict(map_id=3230, area_id=4, world_x=4000.0, world_y=0.0, box_x=900.0, box_y=900.0)
         path = {(i, 0) for i in range(1822)}
         strip = {(i, 0) for i in range(10)} | {(i, 1) for i in range(72)}
         floor = {(i, 0) for i in range(30)} | {(i, 2) for i in range(52)}
         masks = {id(p0): path, id(p3): strip, id(p4): floor}
         got = [x["area_id"] for x in pins.joined_members(p3, [p0, p3, p4], masks, near_only=False)]
         self.assertEqual(sorted(got), [0, 3])
+
+    def test_town_holds_a_small_lit_part(self) -> None:
+        """Felicitas's room 1 (127 cells) lies inside the town's box and 69% on the town's cells:
+        its tab showed the room alone, the town left out (map check, 2026-12-20). The town holds
+        it now. Two parts of a size that overlap stay apart (another floor)."""
+        town = dict(map_id=2040, area_id=0, world_x=0.0, world_y=0.0, box_x=6000.0, box_y=6000.0)
+        room = dict(map_id=2040, area_id=1, world_x=500.0, world_y=500.0, box_x=1200.0, box_y=1200.0)
+        floor = dict(map_id=2040, area_id=2, world_x=0.0, world_y=0.0, box_x=6000.0, box_y=6000.0)
+        town_m = {(i, j) for i in range(-25, 25) for j in range(-25, 25) if (i + j) % 2 == 0}
+        room_m = {(i, j) for i in range(0, 11) for j in range(0, 11)}
+        floor_m = set(list(town_m)[:900])
+        masks = {id(town): town_m, id(room): room_m, id(floor): floor_m}
+        got = [x["area_id"] for x in pins.joined_members(room, [town, room], masks, near_only=False)]
+        self.assertEqual(sorted(got), [0, 1])
+        got = [x["area_id"] for x in pins.joined_members(floor, [town, floor], masks, near_only=False)]
+        self.assertEqual(got, [2], "a floor of a size with the town stays apart")
+
+    def test_stacked_floors_stay_apart(self) -> None:
+        """The Dwarven Forge's parts 1 and 2 share one box and 6.5% of their drawing: stacked
+        floors, each on its own picture (map check, 2026-12-20). A small ledge in the same box
+        still joins (Mt. Thunderclap)."""
+        def part(aid):
+            return dict(map_id=2050, area_id=aid, world_x=0.0, world_y=0.0, box_x=10000.0, box_y=10000.0)
+        f1, f2, ledge = part(1), part(2), part(4)
+        m1 = {(i, j) for i in range(-40, 0) for j in range(-40, 2)}
+        m2 = {(i, j) for i in range(0, 40) for j in range(-12, 0)} | {(-1, 0)}
+        m4 = {(i, 30) for i in range(20)}
+        masks = {id(f1): m1, id(f2): m2, id(ledge): m4}
+        got = [x["area_id"] for x in pins.joined_members(f2, [f1, f2, ledge], masks, near_only=False)]
+        self.assertEqual(sorted(got), [2, 4])
 
     def test_long_strip_wrapped_into_rows(self) -> None:
         """Eight rooms in a row came out as a thin strip (Cave of Waters, map audit 2026-12-20):
