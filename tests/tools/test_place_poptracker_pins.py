@@ -171,6 +171,12 @@ class TestPlacePins(unittest.TestCase):
         self.assertEqual(out[3], 255, "the tab's own part is bright")
         self.assertEqual(out[(0 * 8 + 7) * 4 + 3], int(255 * pins.DIM_ALPHA), "the other part is dimmed")
 
+    def test_no_pin_on_an_empty_part(self) -> None:
+        """tools/check_poptracker_pins.py finds pins on empty parts of their picture (the Cave of
+        Waters, the user, 2026-12-20); in the test pack every pin sits on a drawn part."""
+        import check_poptracker_pins
+        self.assertEqual(check_poptracker_pins.off_picture(self.pack), [])
+
     def test_check_goes_on_the_picture_with_land(self) -> None:
         """A Gronoa shiny sat in the black sea of Dirnado's picture, whose box held it too
         (the user, 2026-12-20). The picture that shows land at the point wins."""
