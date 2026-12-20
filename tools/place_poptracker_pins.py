@@ -731,9 +731,11 @@ def main(argv=None):
             u2, v2 = frame_uv(frames[t], x, y)
             new[name].append({"map": tab_name(t), "x": round(u2), "y": round(v2)})
     # Two checks at one place (a world map boss and its Crystal Fragment) would hide each other:
-    # the later one moves right until it is clear.
+    # the later one moves right until it is clear. Only check pins: a town's shops all have their
+    # own pin on its door, and moved apart they showed as double and triple squares (the user,
+    # 2026-12-20).
     taken = set()
-    for name in sorted(new):
+    for name in sorted(check_pins):
         for pin in new[name]:
             while (pin["map"], pin["x"], pin["y"]) in taken:
                 pin["x"] += 14
