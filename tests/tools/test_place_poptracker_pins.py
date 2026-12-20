@@ -193,6 +193,10 @@ class TestPlacePins(unittest.TestCase):
     def test_world_map_boss_pinned_at_its_trigger(self) -> None:
         """Ifrit is fought on the world map, at a trigger on the mountain; he had no pin (the user,
         2026-12-20). His Crystal Fragment stands beside him, not under him."""
+        # A dungeon boss is placed at the trigger in his dungeon too, for its map tab.
+        belmodar = next(r for r in self.recs if r["name"] == "Earth Shrine: Belmodar")
+        self.assertEqual(belmodar["map_id"], "3000")
+        self.assertNotEqual(belmodar["x"], "")
         rec = next(r for r in self.recs if r["name"] == "World Map: Ifrit")
         self.assertEqual((rec["x"], rec["y"]), ("-11624", "15843"))
         boss = self.coords["World Map: Ifrit"]

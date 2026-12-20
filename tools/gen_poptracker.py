@@ -639,9 +639,9 @@ def load_spatial_lookup(data: Any) -> dict[str, Any]:
     for row in _read_tsv(DATA_DIR / "bosses.tsv"):
         boss_maps[int(row["group"])] = int(row["map"])
 
-    # Bosses fought on the world map (Ifrit, Titan, Shiva, Odin's Shadow, Antlion) are started by a
-    # trigger there: its place is their pin. They had none, as no dungeon pin holds them (the user,
-    # 2026-12-20: "Ifrit should be located in the middle of the mountain").
+    # A boss whose fight a trigger starts is pinned at the trigger: on the world map (Ifrit, Titan,
+    # Shiva, Odin's Shadow, Antlion) they had no pin at all (the user, 2026-12-20: "Ifrit should be
+    # located in the middle of the mountain"), and in a dungeon they now show on its map too.
     actor_xyz: dict[tuple[str, str, str], tuple[str, str, str]] = {}
     for row in _read_tsv(DATA_DIR / "game" / "quest_steps.tsv"):
         actor_xyz.setdefault((row["map"], row["actor"], row["uid"]), (row["x"], row["y"], row["z"]))
@@ -651,11 +651,11 @@ def load_spatial_lookup(data: Any) -> dict[str, Any]:
         actor_xyz.setdefault((row["map"], "BP_MapTransitionTrigger_C", row["uid"]), (row["x"], row["y"], row["z"]))
     boss_coords: dict[int, tuple[int, str, str, str]] = {}
     for row in _read_tsv(DATA_DIR / "game" / "event_fights.tsv"):
-        if row["map"] != "1000" or int(row["group"]) in boss_coords:
+        if int(row["group"]) in boss_coords or not row["map"].isdigit():
             continue
         xyz = actor_xyz.get((row["map"], row["actor"], row["uid"]))
         if xyz and xyz[0] != "":
-            boss_coords[int(row["group"])] = (1000, *xyz)
+            boss_coords[int(row["group"])] = (int(row["map"]), *xyz)
 
     crystal_maps = {}
     for row in _read_tsv(DATA_DIR / "crystals.tsv"):
@@ -1005,11 +1005,11 @@ def _locate_coords(loc: dict[str, Any], category: str, spatial: dict[str, Any]) 
         return spatial["crystal_maps"][key], "", "", ""
     if category == "BOSSES":
         group = int(key.split(":")[1])
-        if spatial["boss_maps"].get(group) == 1000 and group in spatial["boss_coords"]:
+        if group in spatial["boss_coords"]:
             return spatial["boss_coords"][group]
         return spatial["boss_maps"].get(group), "", "", ""
     if category == "FRAGMENTS":
-        if spatial["boss_maps"].get(loc["boss"]) == 1000 and loc["boss"] in spatial["boss_coords"]:
+        if loc["boss"] in spatial["boss_coords"]:
             return spatial["boss_coords"][loc["boss"]]
         return spatial["boss_maps"].get(loc["boss"]), "", "", ""
     if category == "SHOPS":
