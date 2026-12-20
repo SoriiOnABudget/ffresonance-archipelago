@@ -122,6 +122,10 @@ class TestPlacePins(unittest.TestCase):
         town = next(loc for loc in mitra if loc["name"] == "Town of Mitra")
         child = next(c for c in town["children"] if c["name"] == "NW Alley Chest")
         self.assertEqual(child["map_locations"], self.coords["Town of Mitra - NW Alley Chest"])
+        # The town's world map pin refers to the child's section, so the pin is coloured by it
+        # (Mt. Thunderclap's pins stayed grey with chests open, the user, 2026-12-20).
+        self.assertIn({"name": "NW Alley Chest", "ref": "Town of Mitra/NW Alley Chest/NW Alley Chest"},
+                      town["sections"])
         mapping = (self.pack / "scripts" / "autotracking" / "location_mapping.lua").read_text(encoding="utf-8")
         self.assertIn(f'[{rec["ap_id"]}] = {{ "@Town of Mitra/NW Alley Chest/NW Alley Chest" }}', mapping)
 
@@ -166,6 +170,12 @@ class TestPlacePins(unittest.TestCase):
         w, h, out = pins.draw_joined(west, members, frame, cache)
         self.assertEqual(out[3], 255, "the tab's own part is bright")
         self.assertEqual(out[(0 * 8 + 7) * 4 + 3], int(255 * pins.DIM_ALPHA), "the other part is dimmed")
+
+    def test_every_world_door_pinned(self) -> None:
+        """Mt. Thunderclap (3050) has five doors on the world map; each gets a pin (the user,
+        2026-12-20: the doors had no or grey pins)."""
+        doors = pins.world_doors(pins.REPO / "data/game/transitions.tsv")
+        self.assertEqual(len(doors[3050]), 5)
 
     def test_castle_pinned_at_the_capital_door(self) -> None:
         """The user (2026-12-20): Grandshelt Castle (2012) had no pin; it is reached through the

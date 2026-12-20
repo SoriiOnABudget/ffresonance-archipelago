@@ -38,6 +38,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import math
 import re
 import shutil
 import struct
@@ -220,6 +221,21 @@ def world_entrances(path: Path) -> dict[int, tuple[float, float, float]]:
             for m in door_targets(t):
                 entrances.setdefault(m, (float(t["x"]), float(t["y"]), float(t["z"] or 0)))
     return entrances
+
+
+def world_doors(path: Path, near: float = 600.0) -> dict[int, list[tuple[float, float, float]]]:
+    """Map id -> every door it has on the world map, doors closer than `near` counted once.
+    Mt. Thunderclap has four; only the first had a pin (the user, 2026-12-20)."""
+    doors: dict[int, list[tuple[float, float, float]]] = defaultdict(list)
+    with open(path, encoding="utf-8") as f:
+        for t in csv.DictReader(f, delimiter="\t"):
+            if t["map"] != str(WORLD_MAP):
+                continue
+            xyz = (float(t["x"]), float(t["y"]), float(t["z"] or 0))
+            for m in door_targets(t):
+                if all(math.hypot(xyz[0] - d[0], xyz[1] - d[1]) >= near for d in doors[m]):
+                    doors[m].append(xyz)
+    return dict(doors)
 
 
 # ---------- whole-location pictures (the user, 2026-12-20) ----------
@@ -552,23 +568,27 @@ def main(argv=None):
     entrances = world_entrances(REPO / "data/game/transitions.tsv")
     entrance_pins = 0
     links = map_links(REPO / "data/game/transitions.tsv")
+    doors = world_doors(REPO / "data/game/transitions.tsv")
     for pt_loc, mids in loc_maps.items():
         if WORLD_MAP in mids:
             continue
         for mid in sorted(mids):
-            hit = next((entrances[m] for m in sorted(group.get(mid, {mid})) if m in entrances), None)
-            if hit is None:
+            hits = next((doors[m] for m in sorted(group.get(mid, {mid})) if m in doors), None)
+            if hits is None:
                 hit = nearest_entrance(mid, links, entrances)
-            if hit is None:
-                continue
-            a = pick_area(by_map[WORLD_MAP], *hit)
-            if a is None:
-                continue
-            key = (a["map_id"], a["area_id"])
-            area_of[key] = a
-            placed[(pt_loc, key)].append(to_uv(a, hit[0], hit[1]))
-            entrance_pins += 1
-            break
+                hits = [hit] if hit is not None else []
+            found = False
+            for hit in hits:
+                a = pick_area(by_map[WORLD_MAP], *hit)
+                if a is None:
+                    continue
+                key = (a["map_id"], a["area_id"])
+                area_of[key] = a
+                placed[(pt_loc, key)].append(to_uv(a, hit[0], hit[1]))
+                entrance_pins += 1
+                found = True
+            if found:
+                break
 
     # Whole-location pictures for every tab off the world map. Each part a whole picture shows gets
     # a tab of its own, so the part the player stands in can be lit: the castle's throne room has
@@ -667,8 +687,8 @@ def main(argv=None):
     # by the check's name, which gen_poptracker.py turns into a child location.
     new = {loc: [] for loc in loc_maps}
     for (pt_loc, key), pts in sorted(placed.items()):
-        u, v = pts[0]
-        new[pt_loc].append({"map": tab_name(key), "x": round(u), "y": round(v)})
+        for u, v in pts:
+            new[pt_loc].append({"map": tab_name(key), "x": round(u), "y": round(v)})
     for name, (key, (u, v)) in sorted(check_pins.items()):
         if key not in frames:
             new[name] = [{"map": tab_name(key), "x": round(u), "y": round(v)}]

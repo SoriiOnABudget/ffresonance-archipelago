@@ -921,6 +921,10 @@ def build_locations_and_records(
                 file_bucket[pt_loc].setdefault("children", []).append(
                     {"name": pt_sec, "sections": [sec_entry], "map_locations": own_pins}
                 )
+                # The town's or dungeon's own pin on the world map shows the check too: PopTracker
+                # colours a pin by its own sections only, so a dungeon whose chests are all
+                # children stayed grey with chests still open (Mt. Thunderclap, the user, 2026-12-20).
+                file_bucket[pt_loc]["sections"].append({"name": pt_sec, "ref": f"{pt_loc}/{pt_sec}/{pt_sec}"})
             else:
                 file_bucket[pt_loc]["sections"].append(sec_entry)
 
