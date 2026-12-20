@@ -245,6 +245,22 @@ class TestPlacePins(unittest.TestCase):
         doors = pins.world_doors(pins.REPO / "data/game/transitions.tsv")
         self.assertEqual(len(doors[3050]), 5)
 
+    def test_dungeon_rooms_moved_together(self) -> None:
+        """The Water Shrine's rooms lie far apart in its level; its picture showed one room alone
+        (the user, 2026-12-20). A dungeon joins them all and closes the space between them."""
+        def room(aid, wx):
+            return dict(map_id=3110, area_id=aid, world_x=wx, world_y=0.0, box_x=1000.0, box_y=1000.0)
+        a, b = room(1, 0.0), room(2, 20000.0)
+        masks = {id(a): {(0, 0)}, id(b): {(200, 0)}}
+        self.assertEqual(len(pins.joined_members(a, [a, b], masks)), 1, "a town keeps only what touches")
+        members = pins.joined_members(a, [a, b], masks, near_only=False)
+        self.assertEqual(len(members), 2)
+        plan = pins.compact(members)
+        b2 = pins.moved(members, plan)[1]
+        self.assertEqual(b2["world_x"], 1000.0 + pins.COMPACT_GAP)
+        # A point in the far room moves with it (capture X is world y).
+        self.assertEqual(pins.moved_xy(plan, 0.0, 20100.0), (0.0, 1100.0 + pins.COMPACT_GAP))
+
     def test_castle_pinned_at_the_capital_door(self) -> None:
         """The user (2026-12-20): Grandshelt Castle (2012) had no pin; it is reached through the
         capital, so it takes the capital's world map door."""

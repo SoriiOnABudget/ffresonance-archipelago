@@ -302,7 +302,7 @@ def overlap(m1: set, m2: set) -> float:
     return len(m1 & m2) / min(len(m1), len(m2))
 
 
-def joined_members(anchor, parts, masks, limit=0.25) -> list:
+def joined_members(anchor, parts, masks, limit=0.25, near_only=True) -> list:
     """The parts drawn with `anchor`: those that cover little of what the parts already chosen
     cover. Another floor in the same place, or an overview of the whole, is left out."""
     chosen = [anchor]
@@ -313,6 +313,10 @@ def joined_members(anchor, parts, masks, limit=0.25) -> list:
             chosen.append(a)
     # Only what is next to the parts already joined: the game keeps a town's houses far off in the
     # level, and joining them made Mitra a long strip with the town a speck at one end (v16).
+    # A dungeon's rooms lie far apart too, but belong in one picture (the Water Shrine, 2026-12-20):
+    # `compact` closes the space between them.
+    if not near_only:
+        return chosen
     near = [anchor]
     rest = [a for a in chosen if a is not anchor]
     grew = True
@@ -333,6 +337,56 @@ def square_gap(a, b) -> float:
     gx = max(0.0, max(ax, bx) - min(ax + asd, bx + bsd))
     gy = max(0.0, max(ay, by) - min(ay + asd, by + bsd))
     return max(gx, gy)
+
+
+COMPACT_GAP = 300.0  # capture units left between a dungeon's rooms once moved together
+
+
+def compact(members, gap: float = COMPACT_GAP):
+    """How far to move each part so the empty space between parts is at most `gap`, along each
+    capture axis: two lists of (start, end, shift) spans. The Water Shrine's rooms lie thousands
+    of units apart in its level, so one picture of them was mostly empty."""
+    def plan(spans):
+        merged = []
+        for lo, hi in sorted(spans):
+            if merged and lo <= merged[-1][1]:
+                merged[-1][1] = max(merged[-1][1], hi)
+            else:
+                merged.append([lo, hi])
+        out, d, prev = [], 0.0, None
+        for lo, hi in merged:
+            if prev is not None and lo - prev > gap:
+                d += lo - prev - gap
+            out.append((lo, hi, d))
+            prev = hi
+        return out
+    sq = [square(a) for a in members]
+    return plan([(q[0], q[0] + q[2]) for q in sq]), plan([(q[1], q[1] + q[2]) for q in sq])
+
+
+def shift_by(spans, v: float) -> float:
+    """The shift of the last span that starts at or before v (0 before the first)."""
+    d = 0.0
+    for lo, _hi, s in spans:
+        if lo <= v:
+            d = s
+    return d
+
+
+def moved(members, plan):
+    """Copies of the parts moved by `compact`'s plan."""
+    xs, ys = plan
+    out = []
+    for a in members:
+        x0, y0, _ = square(a)
+        out.append(dict(a, world_x=a["world_x"] - shift_by(xs, x0), world_y=a["world_y"] - shift_by(ys, y0)))
+    return out
+
+
+def moved_xy(plan, x: float, y: float) -> tuple[float, float]:
+    """A world point moved by `compact`'s plan (capture X is world y, capture Y is -world x)."""
+    xs, ys = plan
+    return x + shift_by(ys, -x), y - shift_by(xs, y)
 
 
 def canvas_frame(members):
@@ -558,9 +612,9 @@ def main(argv=None):
     cache = {}
 
     def px_cache(a):
-        if id(a) not in cache:
-            cache[id(a)] = png_read(args.textures / a["png"])
-        return cache[id(a)]
+        if a["png"] not in cache:
+            cache[a["png"]] = png_read(args.textures / a["png"])
+        return cache[a["png"]]
 
     with open(args.pack / "reference/locations.csv", encoding="utf-8") as f:
         recs = list(csv.DictReader(f))
@@ -638,7 +692,7 @@ def main(argv=None):
         for b in by_map.get(mid, []):
             if b["map_id"] == mid:
                 area_of.setdefault((mid, b["area_id"]), b)
-    frames, members_of, mask_cache = {}, {}, {}
+    frames, members_of, mask_cache, drawn_of, plan_of = {}, {}, {}, {}, {}
     todo = sorted(k for k in area_of if k[0] != WORLD_MAP)
     while todo:
         key = todo.pop(0)
@@ -650,9 +704,12 @@ def main(argv=None):
             if id(b) not in mask_cache:
                 mask_cache[id(b)] = area_mask(b, px_cache)
         masks = {id(b): mask_cache[id(b)] for b in parts}
-        members = joined_members(area_of[key], parts, masks)
+        dungeon = key[0] >= 3000
+        members = joined_members(area_of[key], parts, masks, near_only=not dungeon)
         members_of[key] = members
-        frames[key] = canvas_frame(members)
+        plan_of[key] = compact(members) if dungeon else ([], [])
+        drawn_of[key] = moved(members, plan_of[key])
+        frames[key] = canvas_frame(drawn_of[key])
         for m in members:
             mk = (m["map_id"], m["area_id"])
             if mk not in area_of:
@@ -708,7 +765,9 @@ def main(argv=None):
         dst = args.pack / img_rel(a)
         dst.parent.mkdir(parents=True, exist_ok=True)
         if key in frames:
-            cw, ch, out = draw_joined(a, members_of[key], frames[key], px_cache)
+            drawn = drawn_of[key]
+            anchor = next(m for m in drawn if m["area_id"] == a["area_id"])
+            cw, ch, out = draw_joined(anchor, drawn, frames[key], px_cache)
             cw, ch, out, cols, rows = squeeze(cw, ch, out)
             frames[key] = frames[key][:5] + (cols, rows)
             png_write(dst, cw, ch, 4, out)
@@ -738,7 +797,7 @@ def main(argv=None):
                              and any((m["map_id"], m["area_id"]) == key for m in members_of[t])]
         pins_here = []
         for t in tabs_with:
-            u2, v2 = frame_uv(frames[t], x, y)
+            u2, v2 = frame_uv(frames[t], *moved_xy(plan_of[t], x, y))
             pins_here.append({"map": tab_name(t), "x": round(u2), "y": round(v2)})
         new[name] = pins_here
     # A whole shop's or Arena rank's pin goes on its own location, beside its world map door pin.
