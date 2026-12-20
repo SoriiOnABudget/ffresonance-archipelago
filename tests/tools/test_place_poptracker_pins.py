@@ -139,6 +139,11 @@ class TestPlacePins(unittest.TestCase):
         masks = {id(a): pins.area_mask(a, cache) for a in (west, east, upstairs)}
         members = pins.joined_members(west, [west, east, upstairs], masks)
         self.assertEqual([m["area_id"] for m in members], [1, 2], "the floor on top is left out")
+        # A room far off in the level (a town's house) stays on its own tab.
+        house = part(4, 30000, 0, 1000, 1)
+        pics[id(house)] = pics[id(west)]
+        masks[id(house)] = pins.area_mask(house, cache)
+        self.assertEqual([m["area_id"] for m in pins.joined_members(west, [west, east, house], masks)], [1, 2])
         frame = pins.canvas_frame(members)
         x0, y0, k, cw, ch = frame
         self.assertEqual((cw, ch), (8, 4), "two pictures side by side")

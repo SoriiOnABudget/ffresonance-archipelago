@@ -274,7 +274,28 @@ def joined_members(anchor, parts, masks, limit=0.25) -> list:
             continue
         if all(overlap(masks[id(a)], masks[id(c)]) <= limit for c in chosen):
             chosen.append(a)
-    return chosen
+    # Only what is next to the parts already joined: the game keeps a town's houses far off in the
+    # level, and joining them made Mitra a long strip with the town a speck at one end (v16).
+    near = [anchor]
+    rest = [a for a in chosen if a is not anchor]
+    grew = True
+    while grew:
+        grew = False
+        for a in list(rest):
+            if any(square_gap(a, b) <= 0.1 * min(square(a)[2], square(b)[2]) for b in near):
+                near.append(a)
+                rest.remove(a)
+                grew = True
+    return near
+
+
+def square_gap(a, b) -> float:
+    """The gap between two capture squares, 0 when they touch or overlap."""
+    ax, ay, asd = square(a)
+    bx, by, bsd = square(b)
+    gx = max(0.0, max(ax, bx) - min(ax + asd, bx + bsd))
+    gy = max(0.0, max(ay, by) - min(ay + asd, by + bsd))
+    return max(gx, gy)
 
 
 def canvas_frame(members):
