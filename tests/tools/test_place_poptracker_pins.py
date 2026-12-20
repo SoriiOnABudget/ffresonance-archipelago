@@ -403,9 +403,9 @@ class TestPlacePins(unittest.TestCase):
         box = pins.zoom_crop(cw, ch, out)
         self.assertIsNotNone(box)
         x, y, w, h = box
-        self.assertEqual((w, h), (50, 50))
+        self.assertEqual((w, h), (pins.ZOOM_MIN_PX, pins.ZOOM_MIN_PX))
         self.assertTrue(x <= 350 and x + w >= 370 and y <= 300 and y + h >= 320)
-        self.assertEqual(len(pins.crop(cw, out, box)), 50 * 50 * 4)
+        self.assertEqual(len(pins.crop(cw, out, box)), w * h * 4)
         frame = (0.0, 0.0, 1.0, cw, ch, list(range(cw)), list(range(ch)), box)
         self.assertEqual(pins.frame_uv(frame, -310, 360), (360 - x, 310 - y))
         self.assertFalse(pins.in_frame(frame, *pins.frame_uv(frame, -10, 10)))

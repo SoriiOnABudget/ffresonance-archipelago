@@ -678,6 +678,10 @@ def in_frame(frame, u, v) -> bool:
 # specks, and the Water Shrine's rooms small islands (the user, 2026-12-20).
 ZOOM_BELOW = 0.25
 ZOOM_FILL = 0.4
+# The window is at least this share of the picture's longer side and this many pixels: a lit
+# part a few pixels wide gave a 28 px tab, blown up and blurred (v28 check, 2026-12-20).
+ZOOM_MIN_SHARE = 0.3
+ZOOM_MIN_PX = 250
 LIT_ALPHA = 110  # the lit part is drawn at full alpha, the others at DIM_ALPHA (at most 102)
 
 
@@ -698,7 +702,7 @@ def zoom_crop(cw: int, ch: int, out: bytearray):
     lit = max(x1 - x0 + 1, y1 - y0 + 1)
     if lit >= ZOOM_BELOW * max(cw, ch):
         return None
-    side = lit / ZOOM_FILL
+    side = max(lit / ZOOM_FILL, ZOOM_MIN_SHARE * max(cw, ch), ZOOM_MIN_PX)
     w, h = min(cw, round(side)), min(ch, round(side))
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
     wx = int(min(max(0, cx - w / 2), cw - w))
@@ -1073,7 +1077,7 @@ def main(argv=None):
         p = Path(a["png"])
         return f"images/maps/{p.parent.name}/{p.name}"
 
-    maps_json = []
+    maps_json, tab_w = [], {}
     for key in sorted(area_of):
         a = area_of[key]
         dst = args.pack / img_rel(a)
@@ -1083,13 +1087,17 @@ def main(argv=None):
             anchor = next(m for m in drawn if m["area_id"] == a["area_id"])
             cw, ch, out = draw_joined(anchor, drawn, frames[key], px_cache)
             cw, ch, out, cols, rows = squeeze(cw, ch, out)
-            box = zoom_crop(cw, ch, out)
+            # Dungeons only: a town's house shown without the town read as "the house is single
+            # again" (the user, 2026-12-20).
+            box = zoom_crop(cw, ch, out) if a["map_id"] >= 3000 else None
             if box:
                 out, cw, ch = crop(cw, out, box), box[2], box[3]
             frames[key] = frames[key][:5] + (cols, rows, box)
             png_write(dst, cw, ch, 4, out)
+            tab_w[tab_name(key)] = cw
         else:
             shutil.copy2(args.textures / a["png"], dst)
+            tab_w[tab_name(key)] = a["png_w"]
         maps_json.append({"name": tab_name(key), "location_size": 16, "location_border_thickness": 2,
                           "img": img_rel(a)})
     (args.pack / "maps").mkdir(exist_ok=True)
@@ -1153,8 +1161,12 @@ def main(argv=None):
     taken = set()
     for name in sorted(check_pins):
         for pin in new[name]:
+            step = 14
             while (pin["map"], pin["x"], pin["y"]) in taken:
-                pin["x"] += 14
+                # Leftwards at the picture's right edge (a fragment fell off a cropped tab, v28).
+                if pin["x"] + step >= tab_w.get(pin["map"], 1 << 30):
+                    step = -14
+                pin["x"] += step
             taken.add((pin["map"], pin["x"], pin["y"]))
     coords.update(new)
     coords_path.write_text(json.dumps(coords, indent=2), encoding="utf-8")
