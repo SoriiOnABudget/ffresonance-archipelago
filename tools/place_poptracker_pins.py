@@ -192,6 +192,36 @@ def png_size(path: Path) -> tuple[int, int] | None:
     return struct.unpack(">II", head[16:24])
 
 
+def door_targets(t: dict[str, str]) -> list[int]:
+    """The maps a door really leads to: each map in its `destinations` (one per flag condition,
+    such as `10223[{flag:1003}]; 10203[!{flag:1003}]`), else its `toMap`.
+
+    A door's `toMap` can be a leftover: every sanctum door on the world map says 10200, and the
+    Lanzelt and Kolobos sanctum doors name each other's map. Pinned by `toMap`, the Warrior of
+    Light's Crystal sat on the Kolobos door, red there, while that door is Terra's (the user,
+    2026-12-20)."""
+    out = []
+    for part in (t.get("destinations") or "").split(";"):
+        head = part.strip().split("[", 1)[0].strip()
+        if head.lstrip("-").isdigit() and int(head) > 0 and int(head) not in out:
+            out.append(int(head))
+    if not out and t.get("toMap") not in (None, "", "-1"):
+        out.append(int(t["toMap"]))
+    return out
+
+
+def world_entrances(path: Path) -> dict[int, tuple[float, float, float]]:
+    """Map id -> where its door stands on the world map."""
+    entrances: dict[int, tuple[float, float, float]] = {}
+    with open(path, encoding="utf-8") as f:
+        for t in csv.DictReader(f, delimiter="\t"):
+            if t["map"] != str(WORLD_MAP):
+                continue
+            for m in door_targets(t):
+                entrances.setdefault(m, (float(t["x"]), float(t["y"]), float(t["z"] or 0)))
+    return entrances
+
+
 def load_areas(table: Path, textures: Path) -> list[dict]:
     """The land capture rows whose picture is in the textures dump, with its path and size. A map
     with only a Debug picture has it as its texture; one whose shipping picture is missing from
@@ -274,11 +304,7 @@ def main(argv=None):
         check_pins[r["name"]] = (key, to_uv(a, x, y))
 
     # World map entrances: a door on map 1000 to map M pins every location with checks on M.
-    entrances = {}
-    with open(REPO / "data/game/transitions.tsv", encoding="utf-8") as f:
-        for t in csv.DictReader(f, delimiter="\t"):
-            if t["map"] == str(WORLD_MAP) and t["toMap"] not in ("", "-1"):
-                entrances.setdefault(int(t["toMap"]), (float(t["x"]), float(t["y"]), float(t["z"] or 0)))
+    entrances = world_entrances(REPO / "data/game/transitions.tsv")
     entrance_pins = 0
     for pt_loc, mids in loc_maps.items():
         if WORLD_MAP in mids:

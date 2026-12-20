@@ -126,6 +126,19 @@ class TestPlacePins(unittest.TestCase):
         arch = (self.pack / "scripts" / "autotracking" / "archipelago.lua").read_text(encoding="utf-8")
         self.assertIn('ScriptHost:LoadScript("scripts/autotracking/map_areas.lua")', arch)
 
+    def test_sanctum_doors_by_destination(self) -> None:
+        """The user (2026-12-20): the Warrior of Light's Crystal was pinned on Kolobos's sanctum
+        door, red while they stood in it. A door's toMap can be a leftover; its destinations hold."""
+        ent = pins.world_entrances(pins.REPO / "data/game/transitions.tsv")
+        self.assertEqual(ent[10203][:2], (13650.0, 14398.0))  # Warrior of Light: Lanzelt's door
+        self.assertEqual(ent[10201][:2], (2279.0, 10291.0))   # Terra: Kolobos's door
+        self.assertEqual(ent[10208][:2], (13585.0, 10300.0))  # Cloud: had no pin before
+        self.assertEqual(ent[10210][:2], (-3230.0, 16310.0))  # Shantotto: its door has no toMap
+        self.assertEqual(pins.door_targets({"toMap": "10200", "destinations": "10220[{flag:1000}]; 10200[!{flag:1000}]; 10220"}),
+                         [10220, 10200])
+        self.assertEqual(pins.door_targets({"toMap": "2180", "destinations": ""}), [2180])
+        self.assertEqual(pins.door_targets({"toMap": "10218", "destinations": "10218[x]; -1[y]"}), [10218])
+
     @unittest.skipUnless(HAS_LUPA, "lupa not installed")
     def test_lua_follows_player_and_lights_bosses(self) -> None:
         lua = lua54.LuaRuntime(unpack_returned_tuples=True)
