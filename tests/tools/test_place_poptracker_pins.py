@@ -298,6 +298,20 @@ class TestPlacePins(unittest.TestCase):
         # A point in the far room moves with it (capture X is world y).
         self.assertEqual(pins.moved_xy(plan, 0.0, 20100.0), (0.0, 1100.0 + pins.COMPACT_GAP))
 
+    def test_long_strip_wrapped_into_rows(self) -> None:
+        """Eight rooms in a row came out as a thin strip (Cave of Waters, map audit 2026-12-20):
+        they are wrapped into rows, and a point moves with its room."""
+        rooms = [dict(map_id=3080, area_id=i, world_x=i * 5000.0, world_y=0.0, box_x=1000.0, box_y=1000.0,
+                      png_w=64, png_h=64) for i in range(8)]
+        plan = pins.compact(rooms)
+        moved = pins.moved(rooms, plan)
+        x0, y0, k, cw, ch = pins.canvas_frame(moved)
+        self.assertLessEqual(max(cw, ch), pins.WRAP_ASPECT * min(cw, ch))
+        last = moved[-1]
+        self.assertGreater(last["world_y"], 0.0, "the last room moved to a lower row")
+        x, y = pins.moved_xy(plan, 0.0, 35000.0, 7)
+        self.assertEqual((-x, y), (last["world_y"], last["world_x"]))
+
     def test_castle_pinned_at_the_capital_door(self) -> None:
         """The user (2026-12-20): Grandshelt Castle (2012) had no pin; it is reached through the
         capital, so it takes the capital's world map door."""

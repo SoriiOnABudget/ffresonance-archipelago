@@ -396,7 +396,7 @@ def overlap(m1: set, m2: set) -> float:
     return len(m1 & m2) / min(len(m1), len(m2))
 
 
-def joined_members(anchor, parts, masks, limit=0.25, near_only=True) -> list:
+def joined_members(anchor, parts, masks, limit=0.1, near_only=True) -> list:
     """The parts drawn with `anchor`: those that cover little of what the parts already chosen
     cover. Another floor in the same place, or an overview of the whole, is left out."""
     chosen = [anchor]
@@ -436,10 +436,16 @@ def square_gap(a, b) -> float:
 COMPACT_GAP = 300.0  # capture units left between a dungeon's rooms once moved together
 
 
+WRAP_ASPECT = 3.0  # a whole picture longer than this many times its height is wrapped into rows
+
+
 def compact(members, gap: float = COMPACT_GAP):
-    """How far to move each part so the empty space between parts is at most `gap`, along each
-    capture axis: two lists of (start, end, shift) spans. The Water Shrine's rooms lie thousands
-    of units apart in its level, so one picture of them was mostly empty."""
+    """How to move each part so the empty space between parts is at most `gap` along each
+    capture axis (the Water Shrine's rooms lie thousands of units apart in its level, so one
+    picture of them was mostly empty), and then wrap a long strip into rows, or a tall one into
+    columns (the Cave of Waters and the Dungeon came out 1300 x 260, their rooms tiny; map audit,
+    2026-12-20). Returns {"xs", "ys": (start, end, shift) spans, "extra": {area id: (dx, dy)},
+    "squares": the parts' squares with their area ids}."""
     def plan(spans):
         merged = []
         for lo, hi in sorted(spans):
@@ -455,7 +461,29 @@ def compact(members, gap: float = COMPACT_GAP):
             prev = hi
         return out
     sq = [square(a) for a in members]
-    return plan([(q[0], q[0] + q[2]) for q in sq]), plan([(q[1], q[1] + q[2]) for q in sq])
+    xs = plan([(q[0], q[0] + q[2]) for q in sq])
+    ys = plan([(q[1], q[1] + q[2]) for q in sq])
+    extra = {a["area_id"]: (0.0, 0.0) for a in members}
+    if members:
+        cx = [q[0] - shift_by(xs, q[0]) for q in sq]
+        cy = [q[1] - shift_by(ys, q[1]) for q in sq]
+        x0, x1 = min(cx), max(c + q[2] for c, q in zip(cx, sq))
+        y0, y1 = min(cy), max(c + q[2] for c, q in zip(cy, sq))
+        w, h = x1 - x0, y1 - y0
+        if w > WRAP_ASPECT * h or h > WRAP_ASPECT * w:
+            wide = w > h
+            long_, short = (w, h) if wide else (h, w)
+            k = max(2, round((long_ / (1.5 * short)) ** 0.5))
+            band = long_ / k
+            for a, c_x, c_y in zip(members, cx, cy):
+                start = (c_x - x0) if wide else (c_y - y0)
+                r = min(k - 1, int(start // band))
+                if wide:
+                    extra[a["area_id"]] = (-r * band, r * (short + gap))
+                else:
+                    extra[a["area_id"]] = (r * (short + gap), -r * band)
+    return {"xs": xs, "ys": ys, "extra": extra,
+            "squares": [(q[0], q[1], q[2], a["area_id"]) for q, a in zip(sq, members)]}
 
 
 def shift_by(spans, v: float) -> float:
@@ -469,18 +497,34 @@ def shift_by(spans, v: float) -> float:
 
 def moved(members, plan):
     """Copies of the parts moved by `compact`'s plan."""
-    xs, ys = plan
+    if not plan:
+        return list(members)
     out = []
     for a in members:
         x0, y0, _ = square(a)
-        out.append(dict(a, world_x=a["world_x"] - shift_by(xs, x0), world_y=a["world_y"] - shift_by(ys, y0)))
+        ex, ey = plan["extra"].get(a["area_id"], (0.0, 0.0))
+        out.append(dict(a, world_x=a["world_x"] - shift_by(plan["xs"], x0) + ex,
+                        world_y=a["world_y"] - shift_by(plan["ys"], y0) + ey))
     return out
 
 
-def moved_xy(plan, x: float, y: float) -> tuple[float, float]:
-    """A world point moved by `compact`'s plan (capture X is world y, capture Y is -world x)."""
-    xs, ys = plan
-    return x + shift_by(ys, -x), y - shift_by(xs, y)
+def moved_xy(plan, x: float, y: float, area_id=None) -> tuple[float, float]:
+    """A world point moved by `compact`'s plan (capture X is world y, capture Y is -world x),
+    with the part it lies in."""
+    if not plan:
+        return x, y
+    cx, cy = y, -x
+    ex = ey = 0.0
+    if area_id in plan["extra"]:
+        ex, ey = plan["extra"][area_id]
+    else:
+        for qx, qy, side, aid in plan["squares"]:
+            if qx <= cx <= qx + side and qy <= cy <= qy + side:
+                ex, ey = plan["extra"].get(aid, (0.0, 0.0))
+                break
+    mx = cx - shift_by(plan["xs"], cx) + ex
+    my = cy - shift_by(plan["ys"], cy) + ey
+    return -my, mx
 
 
 def canvas_frame(members):
@@ -898,7 +942,7 @@ def main(argv=None):
                              and any((m["map_id"], m["area_id"]) == key for m in members_of[t])]
         pins_here = []
         for t in tabs_with:
-            u2, v2 = frame_uv(frames[t], *moved_xy(plan_of[t], x, y))
+            u2, v2 = frame_uv(frames[t], *moved_xy(plan_of[t], x, y, key[1]))
             pins_here.append({"map": tab_name(t), "x": round(u2), "y": round(v2)})
         new[name] = pins_here
     # A whole shop's or Arena rank's pin goes on its own location, beside its world map door pin.
