@@ -2001,6 +2001,20 @@ local function inside(a, x, y, square)
   return math.abs(y - a.wx) <= bx / 2 and math.abs(-x - a.wy) <= by / 2
 end
 
+-- Whether the picture has something drawn where the player stands (a.grid: 32 x 32 cells, hex,
+-- 4 cells a digit). A small part's box can hold the main street (Felicitas, 2026-12-20).
+local function drawn(a, x, y)
+  if not a.grid or a.grid == "" then return true end
+  local side = math.max(a.bx, a.by)
+  local n = 32
+  local cx = math.floor((0.5 + (y - a.wx) / side) * n)
+  local cy = math.floor((0.5 + (-x - a.wy) / side) * n)
+  if cx < 0 or cy < 0 or cx >= n or cy >= n then return false end
+  local i = cy * n + cx
+  local d = tonumber(a.grid:sub(i // 4 + 1, i // 4 + 1), 16) or 0
+  return (d // (2 ^ (i % 4))) % 2 == 1
+end
+
 function FFR_PickArea(map_id, x, y, z)
   local cands = MAP_AREAS and MAP_AREAS[map_id]
   if not cands then return nil end
@@ -2009,6 +2023,9 @@ function FFR_PickArea(map_id, x, y, z)
   if #hits == 0 then
     for _, a in ipairs(cands) do if inside(a, x, y, true) then hits[#hits + 1] = a end end
   end
+  local on_land = {}
+  for _, a in ipairs(hits) do if drawn(a, x, y) then on_land[#on_land + 1] = a end end
+  if #on_land > 0 then hits = on_land end
   if #hits == 0 then
     -- Not in any picture (between areas): stay on the map's first tab.
     return cands[1]

@@ -113,9 +113,10 @@ class TestPlacePins(unittest.TestCase):
 
     def test_mitra_chest_pinned_on_its_picture(self) -> None:
         pinned = self.coords["Town of Mitra - NW Alley Chest"]
-        self.assertEqual(len(pinned), 1)
-        self.assertTrue(pinned[0]["map"].startswith("Town of Mitra "))
-        self.assertTrue(0 <= pinned[0]["x"] <= 512 and 0 <= pinned[0]["y"] <= 512)
+        # On its own picture's tab first, then on every tab whose whole picture shows that part.
+        self.assertGreaterEqual(len(pinned), 1)
+        self.assertTrue(all(p["map"].startswith("Town of Mitra ") for p in pinned))
+        self.assertEqual(len({p["map"] for p in pinned}), len(pinned))
 
     def test_world_map_tab_named_by_continent(self) -> None:
         names = [m["name"] for m in self.maps]
@@ -143,6 +144,7 @@ class TestPlacePins(unittest.TestCase):
         self.assertIn("[2012] = {", text)
         self.assertIn("[2002] = {", text)
         # Every part of the castle's whole picture has a tab, so the part the player is in lights up.
+        self.assertIn("grid = ", text, "the follow knows where each picture is drawn")
         mitra = text[text.index("[2000] = {"):]
         mitra = mitra[:mitra.index("\n  },")]
         self.assertIn("wx = 3000, wy = 0, bx = 300", mitra, "the small room has a tab")
@@ -244,6 +246,17 @@ class TestPlacePins(unittest.TestCase):
         2026-12-20: the doors had no or grey pins)."""
         doors = pins.world_doors(pins.REPO / "data/game/transitions.tsv")
         self.assertEqual(len(doors[3050]), 5)
+
+    def test_drawn_grid(self) -> None:
+        """The follow skips a picture with nothing drawn under the player (Felicitas, 2026-12-20)."""
+        w = h = 64
+        px = bytearray(w * h * 4)
+        for y in range(h):
+            for x in range(w // 2):  # the left half is drawn
+                px[(y * w + x) * 4:(y * w + x) * 4 + 4] = b"\x80\x80\x80\xff"
+        grid = pins.drawn_grid({"png": "x"}, lambda a: (w, h, 4, px), n=8)
+        bits = [(int(grid[i // 4], 16) >> (i % 4)) & 1 for i in range(64)]
+        self.assertEqual(bits[0:8], [1, 1, 1, 1, 1, 0, 0, 0], "the left half and one cell more")
 
     def test_dungeon_rooms_moved_together(self) -> None:
         """The Water Shrine's rooms lie far apart in its level; its picture showed one room alone

@@ -197,6 +197,34 @@ def land_near(a, x, y, px_cache, radius: int = 6) -> bool:
 EVENT_PLACED = ("BOSSES", "FRAGMENTS", "SIDE_QUESTS", "SHOPS", "ARENA_BATTLES")
 
 
+GRID = 32  # cells per side of an area's drawn-cells grid in map_areas.lua
+
+
+def drawn_grid(a, px_cache, n: int = GRID) -> str:
+    """Which cells of the area's square picture have something drawn, as hex (4 cells a digit,
+    row by row), one cell around each drawn cell included. The follow skips a picture whose
+    cell under the player is empty: in Felicitas a small part's box held the main street, and
+    the tracker showed that part while the player stood in the street (the user, 2026-12-20)."""
+    try:
+        w, h, bpp, px = px_cache(a)
+    except OSError:
+        return ""
+    cells = [[False] * n for _ in range(n)]
+    step = max(1, min(w, h) // (n * 4))
+    for py in range(0, h, step):
+        cy = min(n - 1, py * n // h)
+        row = py * w
+        for qx in range(0, w, step):
+            o = (row + qx) * bpp
+            if (bpp == 4 and px[o + 3] <= 16) or px[o] + px[o + 1] + px[o + 2] < 24:
+                continue
+            cells[cy][min(n - 1, qx * n // w)] = True
+    grown = [[any(cells[j][i] for j in range(max(0, y - 1), min(n, y + 2)) for i in range(max(0, x - 1), min(n, x + 2)))
+              for x in range(n)] for y in range(n)]
+    bits = [grown[y][x] for y in range(n) for x in range(n)]
+    return "".join(f"{sum(1 << b for b in range(4) if bits[i + b]):x}" for i in range(0, len(bits), 4))
+
+
 def spaced(name: str) -> str:
     """LandOfTheCrystals -> Land Of The Crystals."""
     return re.sub(r"(?<=[a-z])(?=[A-Z])", " ", name)
@@ -219,6 +247,7 @@ def build_map_areas_lua(by_map_tabs: dict[int, list[dict]]) -> str:
                 f"    {{ wx = {a['world_x']:g}, wy = {a['world_y']:g}, bx = {a['box_x']:g}, by = {a['box_y']:g}, "
                 f"cam = {a['camera_height']:g}, prio = {a['base_priority']}, "
                 f"tab = {lua_str(a['tab'])}, group = {lua_str(a['group'])}"
+                + (f", grid = {lua_str(a['grid'])}" if a.get("grid") else "")
                 + (f", loc = {lua_str(a['loc'])}" if a.get("loc") else "") + " },")
         lines.append("  },")
     lines.append("}")
@@ -732,10 +761,12 @@ def main(argv=None):
             if id(b) not in mask_cache:
                 mask_cache[id(b)] = area_mask(b, px_cache)
         masks = {id(b): mask_cache[id(b)] for b in parts}
-        dungeon = key[0] >= 3000
-        members = joined_members(area_of[key], parts, masks, near_only=not dungeon)
+        # Every map joins all its parts and moves them together, towns too: a Felicitas house
+        # stood alone on its tab, apart from the town (the user, 2026-12-20). `compact` keeps a
+        # town's far-off houses from making a long strip (Mitra, v16).
+        members = joined_members(area_of[key], parts, masks, near_only=False)
         members_of[key] = members
-        plan_of[key] = compact(members) if dungeon else ([], [])
+        plan_of[key] = compact(members)
         drawn_of[key] = moved(members, plan_of[key])
         frames[key] = canvas_frame(drawn_of[key])
         for m in members:
@@ -916,6 +947,8 @@ def main(argv=None):
             for a in by_map.get(m, []):
                 key = (a["map_id"], a["area_id"])
                 if key in area_of:
+                    if "grid" not in a:
+                        a["grid"] = drawn_grid(a, px_cache)
                     by_map_tabs[mid].append(dict(a, tab=tab_name(key), group=group_of[key],
                                                    loc=loc_tab.get(key)))
     # A map with no tab of its own follows a map of the same name with the same pictures' boxes:
