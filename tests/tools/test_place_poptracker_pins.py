@@ -46,6 +46,9 @@ AREAS = [
     # so the tracker can follow into it (Waterfall Way, the user, 2026-12-20).
     dict(map_id=2000, area_id=11, png=MC + "Town_01Gra_20/Town_01Gra_20_11.png", png_w=512, png_h=512,
          world_x=3000, world_y=0, box_x=300, box_y=300, base_priority=5, camera_height=150),
+    # A world map picture around Ifrit's mountain (made up for the test).
+    dict(map_id=1000, area_id=6, png=MC + "Wld/Wld_6.png", png_w=256, png_h=256,
+         world_x=15843, world_y=11624, box_x=2000, box_y=2000, base_priority=18, camera_height=1000),
     dict(map_id=1000, area_id=1, png=MC + "Wld/Wld_1.png", png_w=1024, png_h=1024,
          world_x=20200, world_y=-15100, box_x=7000, box_y=9000, base_priority=18, camera_height=4500),
 ]
@@ -177,6 +180,16 @@ class TestPlacePins(unittest.TestCase):
         w, h, out = pins.draw_joined(west, members, frame, cache)
         self.assertEqual(out[3], 255, "the tab's own part is bright")
         self.assertEqual(out[(0 * 8 + 7) * 4 + 3], int(255 * pins.DIM_ALPHA), "the other part is dimmed")
+
+    def test_world_map_boss_pinned_at_its_trigger(self) -> None:
+        """Ifrit is fought on the world map, at a trigger on the mountain; he had no pin (the user,
+        2026-12-20). His Crystal Fragment stands beside him, not under him."""
+        rec = next(r for r in self.recs if r["name"] == "World Map: Ifrit")
+        self.assertEqual((rec["x"], rec["y"]), ("-11624", "15843"))
+        boss = self.coords["World Map: Ifrit"]
+        frag = self.coords["World Map: Ifrit - Crystal Fragment"]
+        self.assertEqual(boss[0]["map"], frag[0]["map"])
+        self.assertNotEqual((boss[0]["x"], boss[0]["y"]), (frag[0]["x"], frag[0]["y"]))
 
     def test_no_pin_on_an_empty_part(self) -> None:
         """tools/check_poptracker_pins.py finds pins on empty parts of their picture (the Cave of
