@@ -628,7 +628,10 @@ def main(argv=None):
 
     # Following the player: every map id that has a picture with a tab, its own and its `same` maps'.
     by_map_tabs = defaultdict(list)
-    for mid in sorted(set(same_of) | set(by_map)):
+    # `group` also holds the sameMapIds, such as 2002 for the castle, which are not maps of their own
+    # but are what the game reports there (GetSameMapId): the tracker never followed into the castle
+    # or the capital (the user, 2026-12-20).
+    for mid in sorted(set(same_of) | set(by_map) | set(group)):
         for m in sorted(group.get(mid, {mid})):
             for a in by_map.get(m, []):
                 key = (a["map_id"], a["area_id"])

@@ -37,6 +37,8 @@ AREAS = [
          world_x=3800, world_y=-575, box_x=5600, box_y=6450, base_priority=0, camera_height=3225),
     dict(map_id=2000, area_id=10, png=MC + "Town_01Gra_20/Town_01Gra_20_10.png", png_w=512, png_h=512,
          world_x=2340, world_y=-1810, box_x=1400, box_y=1570, base_priority=5, camera_height=785),
+    dict(map_id=2012, area_id=6, png=MC + "Town_01Gra_21/Town_01Gra_21_6.png", png_w=512, png_h=512,
+         world_x=-8780, world_y=13450, box_x=2000, box_y=3000, base_priority=4, camera_height=1500),
     dict(map_id=1000, area_id=1, png=MC + "Wld/Wld_1.png", png_w=1024, png_h=1024,
          world_x=20200, world_y=-15100, box_x=7000, box_y=9000, base_priority=18, camera_height=4500),
 ]
@@ -123,6 +125,9 @@ class TestPlacePins(unittest.TestCase):
     def test_map_areas_written(self) -> None:
         text = (self.pack / "scripts" / "autotracking" / "map_areas.lua").read_text(encoding="utf-8")
         self.assertIn("[2000] = {", text)
+        # The castle reports its sameMapId, 2002, which is not a map of its own (the user, 2026-12-20).
+        self.assertIn("[2012] = {", text)
+        self.assertIn("[2002] = {", text)
         self.assertIn('group = "World Map"', text)
         arch = (self.pack / "scripts" / "autotracking" / "archipelago.lua").read_text(encoding="utf-8")
         self.assertIn('ScriptHost:LoadScript("scripts/autotracking/map_areas.lua")', arch)
