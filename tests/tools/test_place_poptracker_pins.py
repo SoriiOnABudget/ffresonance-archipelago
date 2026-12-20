@@ -384,6 +384,9 @@ class TestPlacePins(unittest.TestCase):
         sx, sy = pins.snap_to_map(room, x, y, cache, pins.SNAP_CELLS)
         self.assertTrue(pins.land_near(room, sx, sy, cache))
         self.assertLess(abs(sy - y), 1500)
+        # It lands a cell inside the floor, not on its edge.
+        col = round((0.5 + sy / 12800) * 128 - 0.5)
+        self.assertLessEqual(col, 59)
         self.assertIsNone(pins.snap_to_map(room, 2400.0, 5000.0, cache, pins.SNAP_CELLS))
 
     def test_long_strip_wrapped_into_rows(self) -> None:

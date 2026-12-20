@@ -247,12 +247,22 @@ def snap_to_map(a, x, y, px_cache, radius: int):
     n = INSIDE_N
     cx = int((0.5 + (y - a["world_x"]) / side) * n)
     cy = int((0.5 + (-x - a["world_y"]) / side) * n)
+    def deep(xx, yy):
+        # A cell with the map two cells all round it (the map is widened by one): the edge of a strip's soft glow counts as drawn, and
+        # the Zoldaad capital's shops sat just off its market (v26 check, 2026-12-20).
+        return all(0 <= xx + dx < n and 0 <= yy + dy < n and cells[(yy + dy) * n + xx + dx]
+                   for dx in range(-2, 3) for dy in range(-2, 3))
+
     best = None
-    for yy in range(max(0, cy - radius), min(n, cy + radius + 1)):
-        for xx in range(max(0, cx - radius), min(n, cx + radius + 1)):
-            d = (xx - cx) ** 2 + (yy - cy) ** 2
-            if cells[yy * n + xx] and d <= radius * radius and (best is None or d < best[0]):
-                best = (d, xx, yy)
+    for want_deep in (True, False):
+        for yy in range(max(0, cy - radius), min(n, cy + radius + 1)):
+            for xx in range(max(0, cx - radius), min(n, cx + radius + 1)):
+                d = (xx - cx) ** 2 + (yy - cy) ** 2
+                if (cells[yy * n + xx] and d <= radius * radius and (best is None or d < best[0])
+                        and (not want_deep or deep(xx, yy))):
+                    best = (d, xx, yy)
+        if best is not None:
+            break
     if best is None:
         return None
     _, xx, yy = best
@@ -892,7 +902,9 @@ def main(argv=None):
         if a is None:
             skipped["outside every capture box of its map"].append(r["name"])
             continue
-        if r["category"] in SNAPPED and mid != WORLD_MAP and not land_near(a, x, y, px_cache):
+        # By the place, not the row: an Arena rank's first row with a position is its BOSSES row.
+        if (r["category"] in SNAPPED or pt_loc in whole) and mid != WORLD_MAP \
+                and not land_near(a, x, y, px_cache):
             x, y = snap_to_map(a, x, y, px_cache, SNAP_CELLS) or (x, y)
         if r["category"] in EVENT_PLACED and mid != WORLD_MAP and not land_near(a, x, y, px_cache):
             skipped["event off its map's pictures"].append(r["name"])
