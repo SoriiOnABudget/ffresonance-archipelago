@@ -954,9 +954,13 @@ def main(argv=None):
     for (pt_loc, key), pts in sorted(placed.items()):
         for u, v in pts:
             new[pt_loc].append({"map": tab_name(key), "x": round(u), "y": round(v)})
+    # A check named like its place (a cave master: "Humbaba Cave") is the place's own section,
+    # so its pins join the place's world map pin instead of replacing it: the caves lost their
+    # world map pin (the user, 2026-12-20).
     for name, (key, (u, v)) in sorted(check_pins.items()):
+        keep = new.get(name, []) if name in loc_maps else []
         if key not in frames:
-            new[name] = [{"map": tab_name(key), "x": round(u), "y": round(v)}]
+            new[name] = keep + [{"map": tab_name(key), "x": round(u), "y": round(v)}]
             continue
         # On every tab whose whole picture shows the check's part, its own tab first.
         x, y = check_xy[name]
@@ -966,7 +970,7 @@ def main(argv=None):
         for t in tabs_with:
             u2, v2 = frame_uv(frames[t], *moved_xy(plan_of[t], x, y, key[1]))
             pins_here.append({"map": tab_name(t), "x": round(u2), "y": round(v2)})
-        new[name] = pins_here
+        new[name] = keep + pins_here
     # A whole shop's or Arena rank's pin goes on its own location, beside its world map door pin.
     for pt_loc, name in sorted(loc_pin_of.items()):
         if name in new and name in check_pins:

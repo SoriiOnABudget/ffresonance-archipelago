@@ -46,6 +46,11 @@ AREAS = [
     # so the tracker can follow into it (Waterfall Way, the user, 2026-12-20).
     dict(map_id=2000, area_id=11, png=MC + "Town_01Gra_20/Town_01Gra_20_11.png", png_w=512, png_h=512,
          world_x=3000, world_y=0, box_x=300, box_y=300, base_priority=5, camera_height=150),
+    # Humbaba Cave (a cave master's cave) and a world map picture around its door (made up).
+    dict(map_id=10064, area_id=0, png=MC + "Dng_08Gro_46/Dng_08Gro_46_0.png", png_w=256, png_h=256,
+         world_x=0, world_y=-3030, box_x=3000, box_y=8000, base_priority=0, camera_height=4000),
+    dict(map_id=1000, area_id=7, png=MC + "Wld/Wld_7.png", png_w=256, png_h=256,
+         world_x=-5700, world_y=-21232, box_x=2000, box_y=2000, base_priority=18, camera_height=1000),
     # A world map picture around Ifrit's mountain (made up for the test).
     dict(map_id=1000, area_id=6, png=MC + "Wld/Wld_6.png", png_w=256, png_h=256,
          world_x=15843, world_y=11624, box_x=2000, box_y=2000, base_priority=18, camera_height=1000),
@@ -182,6 +187,13 @@ class TestPlacePins(unittest.TestCase):
         w, h, out = pins.draw_joined(west, members, frame, cache)
         self.assertEqual(out[3], 255, "the tab's own part is bright")
         self.assertEqual(out[(0 * 8 + 7) * 4 + 3], int(255 * pins.DIM_ALPHA), "the other part is dimmed")
+
+    def test_cave_master_keeps_its_world_pin(self) -> None:
+        """A cave master's check is named like its cave, so its pin inside replaced the cave's
+        world map pin (Humbaba Cave, the user, 2026-12-20). The cave has both now."""
+        maps = [p["map"] for p in self.coords["Humbaba Cave"]]
+        self.assertTrue(any(m.startswith("World Map") for m in maps), maps)
+        self.assertIn("Humbaba Cave 0", maps)
 
     def test_one_pin_per_door_and_side_quests_placed(self) -> None:
         """A town's shops share its door: one pin, the town's, lists their checks (2026-12-20)."""
