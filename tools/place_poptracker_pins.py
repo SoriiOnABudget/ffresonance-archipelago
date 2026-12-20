@@ -237,6 +237,37 @@ def land_near(a, x, y, px_cache, radius: int = 2) -> bool:
     return on_map(a, x, y, px_cache, tol=radius)
 
 
+def snap_to_map(a, x, y, px_cache, radius: int):
+    """The world point of the nearest cell on the area's picture within `radius` cells of world
+    (x, y), or None."""
+    cells = inside_cells(a, px_cache)
+    if cells is None:
+        return x, y
+    side = max(a["box_x"], a["box_y"])
+    n = INSIDE_N
+    cx = int((0.5 + (y - a["world_x"]) / side) * n)
+    cy = int((0.5 + (-x - a["world_y"]) / side) * n)
+    best = None
+    for yy in range(max(0, cy - radius), min(n, cy + radius + 1)):
+        for xx in range(max(0, cx - radius), min(n, cx + radius + 1)):
+            d = (xx - cx) ** 2 + (yy - cy) ** 2
+            if cells[yy * n + xx] and d <= radius * radius and (best is None or d < best[0]):
+                best = (d, xx, yy)
+    if best is None:
+        return None
+    _, xx, yy = best
+    wy = a["world_x"] + ((xx + 0.5) / n - 0.5) * side
+    wx = -(a["world_y"] + ((yy + 0.5) / n - 0.5) * side)
+    return wx, wy
+
+
+# A shopkeeper or the Arena's host stands behind a counter, on the empty part of a 512 px room
+# picture (21 to 65 px from the floor, 36 shops and Arena ranks with no pin, the user in Duggle,
+# 2026-12-20). Their pin moves to the nearest floor within this many cells (70 px at 512).
+SNAP_CELLS = 18
+SNAPPED = ("SHOPS", "ARENA_BATTLES")
+
+
 # Checks placed from where an event starts, not from an object in the level: a fight's trigger
 # or an NPC can stand outside every picture (Kolobos Ruins' Hunger sat on the top edge of 9
 # tabs, 2026-12-20). Off the picture, such a check keeps no pin of its own and stays listed on
@@ -396,8 +427,8 @@ def overlap(m1: set, m2: set) -> float:
     return len(m1 & m2) / min(len(m1), len(m2))
 
 
-HOLD_RATIO = 2.0   # a part this many times the anchor's drawn cells can hold it
-HOLD_INSIDE = 0.9  # share of the anchor's drawn cells that must lie in the holder's box
+HOLD_RATIO = 1.8   # a part this many times the anchor's drawn cells can hold it
+HOLD_INSIDE = 0.85  # share of the anchor's drawn cells that must lie in the holder's box
 
 
 def in_box(mask: set, b) -> float:
@@ -434,8 +465,23 @@ def box_share(a, b) -> float:
     return w * h / small
 
 
+# Pairs no measure tells apart, judged by eye on the user's PC (map check, 2026-12-20):
+# (map, part, part) -> True to draw them together, False to keep them apart. Mysidia's arch and
+# Dragon's Maw's hook lie in a big part's box like Mt. Thunderclap's other floor, with the same
+# overlap (12%), but belong to it; the Weapons Factory's part 1 runs through part 4.
+PAIR_RULES: dict[tuple[int, int, int], bool] = {
+    (2130, 0, 2): True,
+    (3010, 1, 2): True,
+    (3130, 1, 4): False,
+}
+
+
 def apart_ok(a, ma: set, c, mc: set, anchor, limit: float) -> bool:
     """Whether part `a` may be drawn with the chosen part `c`."""
+    lo, hi = sorted((a.get("area_id"), c.get("area_id")))
+    rule = PAIR_RULES.get((a.get("map_id"), lo, hi))
+    if rule is not None:
+        return rule
     if overlap(ma, mc) > limit:
         # Over a quarter of the smaller one's drawing is shared: another floor, unless `a` is
         # the place around a much smaller anchor.
@@ -846,6 +892,8 @@ def main(argv=None):
         if a is None:
             skipped["outside every capture box of its map"].append(r["name"])
             continue
+        if r["category"] in SNAPPED and mid != WORLD_MAP and not land_near(a, x, y, px_cache):
+            x, y = snap_to_map(a, x, y, px_cache, SNAP_CELLS) or (x, y)
         if r["category"] in EVENT_PLACED and mid != WORLD_MAP and not land_near(a, x, y, px_cache):
             skipped["event off its map's pictures"].append(r["name"])
             if loc_pin_of.get(pt_loc) == r["name"]:

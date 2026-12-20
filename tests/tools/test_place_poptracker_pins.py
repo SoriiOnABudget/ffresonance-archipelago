@@ -354,6 +354,38 @@ class TestPlacePins(unittest.TestCase):
         got = [x["area_id"] for x in pins.joined_members(f2, [f1, f2, ledge], masks, near_only=False)]
         self.assertEqual(sorted(got), [2, 4])
 
+    def test_pair_rules(self) -> None:
+        """Pairs judged by eye: Mysidia's arch joins the lower town; the Weapons Factory's part 1
+        stays off part 4 (map check, 2026-12-20)."""
+        def part(mid, aid):
+            return dict(map_id=mid, area_id=aid, world_x=0.0, world_y=0.0, box_x=9000.0, box_y=9000.0)
+        town, arch = part(2130, 0), part(2130, 2)
+        m_town = {(i, j) for i in range(60) for j in range(50)}
+        m_arch = {(i, j) for i in range(0, 25) for j in range(0, 18)}
+        self.assertTrue(pins.apart_ok(town, m_town, arch, m_arch, arch, 0.25))
+        wf1, wf4 = part(3130, 1), part(3130, 4)
+        self.assertFalse(pins.apart_ok(wf1, m_town, wf4, m_arch, wf4, 0.25))
+
+    def test_shopkeeper_snaps_to_the_floor(self) -> None:
+        """A shopkeeper behind the counter stood on the empty part of the room's picture, and the
+        shop lost its pin (Duggle, the user, 2026-12-20). It moves to the nearest floor within
+        SNAP_CELLS; farther off it stays off."""
+        w = h = 128
+        px = bytearray(w * h * 4)
+        for yy in range(20, 61):
+            for xx in range(20, 61):
+                px[(yy * w + xx) * 4:(yy * w + xx) * 4 + 4] = b"\xff\xff\xff\xff"
+        room = dict(map_id=2160, area_id=2, png="test_snap_room.png", world_x=0.0, world_y=0.0,
+                    box_x=12800.0, box_y=12800.0)
+        cache = lambda a: (w, h, 4, px)  # noqa: E731
+        # Pixel (column 70, row 40): world y = (70 - 64) * 100, world x = -(40 - 64) * 100.
+        x, y = 2400.0, 600.0
+        self.assertFalse(pins.land_near(room, x, y, cache))
+        sx, sy = pins.snap_to_map(room, x, y, cache, pins.SNAP_CELLS)
+        self.assertTrue(pins.land_near(room, sx, sy, cache))
+        self.assertLess(abs(sy - y), 1500)
+        self.assertIsNone(pins.snap_to_map(room, 2400.0, 5000.0, cache, pins.SNAP_CELLS))
+
     def test_long_strip_wrapped_into_rows(self) -> None:
         """Eight rooms in a row came out as a thin strip (Cave of Waters, map audit 2026-12-20):
         they are wrapped into rows, and a point moves with its room."""
