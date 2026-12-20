@@ -660,7 +660,58 @@ def frame_uv(frame, x, y):
         cols, rows = frame[5], frame[6]
         u = cols[min(len(cols) - 1, max(0, int(u)))] + (u - int(u))
         v = rows[min(len(rows) - 1, max(0, int(v)))] + (v - int(v))
+    if len(frame) > 7 and frame[7]:  # zoomed in on the lit part: the crop's corner
+        u, v = u - frame[7][0], v - frame[7][1]
     return u, v
+
+
+def in_frame(frame, u, v) -> bool:
+    """Whether a pixel lies on the (cropped) picture."""
+    if len(frame) > 7 and frame[7]:
+        return 0 <= u < frame[7][2] and 0 <= v < frame[7][3]
+    return True
+
+
+# A lit part smaller than this share of its whole picture's longer side is zoomed in on: the
+# picture is cut to a window round it, the lit part about ZOOM_FILL of the window, the rest still
+# seen around it. Waterfall Way's tall basin and Sanctissimus's big hall made the other parts
+# specks, and the Water Shrine's rooms small islands (the user, 2026-12-20).
+ZOOM_BELOW = 0.25
+ZOOM_FILL = 0.4
+LIT_ALPHA = 110  # the lit part is drawn at full alpha, the others at DIM_ALPHA (at most 102)
+
+
+def zoom_crop(cw: int, ch: int, out: bytearray):
+    """The window (x, y, w, h) round the lit part, or None to keep the whole picture."""
+    x0 = y0 = None
+    x1 = y1 = -1
+    for y in range(ch):
+        row = out[y * cw * 4 + 3:(y + 1) * cw * 4:4]
+        xs = [x for x, a in enumerate(row) if a > LIT_ALPHA]
+        if xs:
+            x0 = xs[0] if x0 is None else min(x0, xs[0])
+            x1 = max(x1, xs[-1])
+            y0 = y if y0 is None else y0
+            y1 = y
+    if x0 is None:
+        return None
+    lit = max(x1 - x0 + 1, y1 - y0 + 1)
+    if lit >= ZOOM_BELOW * max(cw, ch):
+        return None
+    side = lit / ZOOM_FILL
+    w, h = min(cw, round(side)), min(ch, round(side))
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    wx = int(min(max(0, cx - w / 2), cw - w))
+    wy = int(min(max(0, cy - h / 2), ch - h))
+    return wx, wy, w, h
+
+
+def crop(cw: int, out: bytearray, box) -> bytearray:
+    x, y, w, h = box
+    new = bytearray(w * h * 4)
+    for r in range(h):
+        new[r * w * 4:(r + 1) * w * 4] = out[((y + r) * cw + x) * 4:((y + r) * cw + x + w) * 4]
+    return new
 
 
 SQUEEZE_GAP = 24  # pixels left between parts once the empty space is taken out
@@ -1032,7 +1083,10 @@ def main(argv=None):
             anchor = next(m for m in drawn if m["area_id"] == a["area_id"])
             cw, ch, out = draw_joined(anchor, drawn, frames[key], px_cache)
             cw, ch, out, cols, rows = squeeze(cw, ch, out)
-            frames[key] = frames[key][:5] + (cols, rows)
+            box = zoom_crop(cw, ch, out)
+            if box:
+                out, cw, ch = crop(cw, out, box), box[2], box[3]
+            frames[key] = frames[key][:5] + (cols, rows, box)
             png_write(dst, cw, ch, 4, out)
         else:
             shutil.copy2(args.textures / a["png"], dst)
@@ -1065,6 +1119,8 @@ def main(argv=None):
         pins_here = []
         for t in tabs_with:
             u2, v2 = frame_uv(frames[t], *moved_xy(plan_of[t], x, y, key[1]))
+            if t != key and not in_frame(frames[t], u2, v2):
+                continue  # cut off a tab zoomed in on another part
             pins_here.append({"map": tab_name(t), "x": round(u2), "y": round(v2)})
         new[name] = keep + pins_here
     # A whole shop's or Arena rank's pin goes on its own location, beside its world map door pin.

@@ -389,6 +389,32 @@ class TestPlacePins(unittest.TestCase):
         self.assertLessEqual(col, 59)
         self.assertIsNone(pins.snap_to_map(room, 2400.0, 5000.0, cache, pins.SNAP_CELLS))
 
+    def test_zoom_on_a_small_lit_part(self) -> None:
+        """Waterfall Way's tall basin made the other parts specks (the user, 2026-12-20): a small
+        lit part gets a window round it, and pins move with the crop."""
+        cw = ch = 400
+        out = bytearray(cw * ch * 4)
+        for y in range(ch):
+            for x in range(cw):
+                out[(y * cw + x) * 4 + 3] = 100            # the dimmed parts
+        for y in range(300, 320):
+            for x in range(350, 370):
+                out[(y * cw + x) * 4 + 3] = 255            # the lit part
+        box = pins.zoom_crop(cw, ch, out)
+        self.assertIsNotNone(box)
+        x, y, w, h = box
+        self.assertEqual((w, h), (50, 50))
+        self.assertTrue(x <= 350 and x + w >= 370 and y <= 300 and y + h >= 320)
+        self.assertEqual(len(pins.crop(cw, out, box)), 50 * 50 * 4)
+        frame = (0.0, 0.0, 1.0, cw, ch, list(range(cw)), list(range(ch)), box)
+        self.assertEqual(pins.frame_uv(frame, -310, 360), (360 - x, 310 - y))
+        self.assertFalse(pins.in_frame(frame, *pins.frame_uv(frame, -10, 10)))
+        # A big lit part keeps the whole picture.
+        for y in range(0, 200):
+            for x in range(0, 200):
+                out[(y * cw + x) * 4 + 3] = 255
+        self.assertIsNone(pins.zoom_crop(cw, ch, out))
+
     def test_long_strip_wrapped_into_rows(self) -> None:
         """Eight rooms in a row came out as a thin strip (Cave of Waters, map audit 2026-12-20):
         they are wrapped into rows, and a point moves with its room."""
