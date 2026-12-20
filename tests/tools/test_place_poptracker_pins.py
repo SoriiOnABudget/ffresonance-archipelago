@@ -39,6 +39,9 @@ AREAS = [
          world_x=2340, world_y=-1810, box_x=1400, box_y=1570, base_priority=5, camera_height=785),
     dict(map_id=2012, area_id=6, png=MC + "Town_01Gra_21/Town_01Gra_21_6.png", png_w=512, png_h=512,
          world_x=-8780, world_y=13450, box_x=2000, box_y=3000, base_priority=4, camera_height=1500),
+    # A castle part with no check, beside area 6 (the throne room had no tab, the user, 2026-12-20).
+    dict(map_id=2012, area_id=1, png=MC + "Town_01Gra_21/Town_01Gra_21_1.png", png_w=512, png_h=512,
+         world_x=-8780, world_y=16450, box_x=3000, box_y=3000, base_priority=4, camera_height=1500),
     dict(map_id=1000, area_id=1, png=MC + "Wld/Wld_1.png", png_w=1024, png_h=1024,
          world_x=20200, world_y=-15100, box_x=7000, box_y=9000, base_priority=18, camera_height=4500),
 ]
@@ -128,6 +131,11 @@ class TestPlacePins(unittest.TestCase):
         # The castle reports its sameMapId, 2002, which is not a map of its own (the user, 2026-12-20).
         self.assertIn("[2012] = {", text)
         self.assertIn("[2002] = {", text)
+        # Every part of the castle's whole picture has a tab, so the part the player is in lights up.
+        castle = text[text.index("[2012] = {"):]
+        castle = castle[:castle.index("\n  },")]
+        self.assertEqual(castle.count("wx = "), 2, castle)
+        self.assertNotIn('tab = ""', castle)
         self.assertIn('group = "World Map"', text)
         arch = (self.pack / "scripts" / "autotracking" / "archipelago.lua").read_text(encoding="utf-8")
         self.assertIn('ScriptHost:LoadScript("scripts/autotracking/map_areas.lua")', arch)
@@ -178,6 +186,20 @@ class TestPlacePins(unittest.TestCase):
         self.assertEqual(pins.map_aliases(by_map, names, {2012}), {2014: 2012})
         by_map[2014] = [a(2014, 99.0)]
         self.assertEqual(pins.map_aliases(by_map, names, {2012}), {}, "different pictures")
+
+    def test_squeeze_takes_out_empty_space(self) -> None:
+        """The user (2026-12-20): the castle's floors sat far apart in a mostly black picture."""
+        cw, ch = 100, 10
+        out = bytearray(cw * ch * 4)
+        for x in (0, 1, 98, 99):  # two parts at the far ends of a wide picture
+            for y in range(ch):
+                out[(y * cw + x) * 4:(y * cw + x) * 4 + 4] = b"\xff\xff\xff\xff"
+        nw, nh, new, cols, rows = pins.squeeze(cw, ch, out, gap=4)
+        self.assertEqual((nw, nh), (2 + 4 + 2, 10))
+        self.assertEqual(cols[98], 6)
+        self.assertEqual(new[(0 * nw + 6) * 4 + 3], 255)
+        frame = (0.0, 0.0, 1.0, cw, ch, cols, rows)
+        self.assertEqual(pins.frame_uv(frame, -5, 98.5), (6.5, 5.0))
 
     def test_sanctum_doors_by_destination(self) -> None:
         """The user (2026-12-20): the Warrior of Light's Crystal was pinned on Kolobos's sanctum

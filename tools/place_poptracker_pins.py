@@ -311,8 +311,75 @@ def canvas_frame(members):
 
 
 def frame_uv(frame, x, y):
-    x0, y0, k, _, _ = frame
-    return (y - x0) * k, (-x - y0) * k
+    x0, y0, k = frame[0], frame[1], frame[2]
+    u, v = (y - x0) * k, (-x - y0) * k
+    if len(frame) > 5:  # squeezed: move the point the way its row and column moved
+        cols, rows = frame[5], frame[6]
+        u = cols[min(len(cols) - 1, max(0, int(u)))] + (u - int(u))
+        v = rows[min(len(rows) - 1, max(0, int(v)))] + (v - int(v))
+    return u, v
+
+
+SQUEEZE_GAP = 24  # pixels left between parts once the empty space is taken out
+
+
+def squeeze(cw: int, ch: int, out: bytearray, gap: int = SQUEEZE_GAP):
+    """Take out empty rows and columns, leaving `gap` pixels between parts and at the edges.
+
+    The game keeps the castle's floors far apart in its level, so the joined picture was mostly
+    black, the floors small dots in it (the user, 2026-12-20). Returns the new size and picture,
+    and where each old column and row went."""
+    col_used = [False] * cw
+    row_used = [False] * ch
+    for y in range(ch):
+        base = y * cw * 4
+        alphas = out[base + 3:base + cw * 4:4]
+        if any(alphas):
+            row_used[y] = True
+            for x, a in enumerate(alphas):
+                if a:
+                    col_used[x] = True
+
+    def plan(used):
+        keep, run = [], 0
+        for i, u in enumerate(used):
+            if u:
+                keep.append(i)
+                run = 0
+            else:
+                run += 1
+                if run <= gap:
+                    keep.append(i)
+        # Trim the empty edges down to `gap` too.
+        while len(keep) > 1 and keep[-1] >= len(used) - 1 and not used[keep[-1]] \
+                and sum(1 for i in keep[-gap - 1:] if not used[i]) > gap:
+            keep.pop()
+        lead = 0
+        while lead < len(used) and not used[lead]:
+            lead += 1
+        if lead > gap:
+            keep = [i for i in keep if i >= lead - gap]
+        mapping, j = [], 0
+        kept = set(keep)
+        for i in range(len(used)):
+            mapping.append(j)
+            if i in kept:
+                j += 1
+        return keep, mapping
+
+    if not any(row_used):
+        return cw, ch, out, list(range(cw)), list(range(ch))
+    keep_c, col_map = plan(col_used)
+    keep_r, row_map = plan(row_used)
+    nw, nh = len(keep_c), len(keep_r)
+    new = bytearray(nw * nh * 4)
+    for ny, oy in enumerate(keep_r):
+        src = out[oy * cw * 4:(oy + 1) * cw * 4]
+        row = bytearray(nw * 4)
+        for nx, ox in enumerate(keep_c):
+            row[nx * 4:nx * 4 + 4] = src[ox * 4:ox * 4 + 4]
+        new[ny * nw * 4:(ny + 1) * nw * 4] = row
+    return nw, nh, new, col_map, row_map
 
 
 def draw_joined(anchor, members, frame, px_cache) -> tuple[int, int, bytearray]:
@@ -503,6 +570,37 @@ def main(argv=None):
             entrance_pins += 1
             break
 
+    # Whole-location pictures for every tab off the world map. Each part a whole picture shows gets
+    # a tab of its own, so the part the player stands in can be lit: the castle's throne room has
+    # no check, and the middle floor lit up while the player stood in it (the user, 2026-12-20).
+    cache = {}
+
+    def px_cache(a):
+        if id(a) not in cache:
+            cache[id(a)] = png_read(args.textures / a["png"])
+        return cache[id(a)]
+
+    frames, members_of, mask_cache = {}, {}, {}
+    todo = sorted(k for k in area_of if k[0] != WORLD_MAP)
+    while todo:
+        key = todo.pop(0)
+        if key in members_of:
+            continue
+        parts = [b for m in sorted(group.get(key[0], {key[0]})) for b in by_map.get(m, [])
+                 if b["map_id"] == key[0]]
+        for b in parts:
+            if id(b) not in mask_cache:
+                mask_cache[id(b)] = area_mask(b, px_cache)
+        masks = {id(b): mask_cache[id(b)] for b in parts}
+        members = joined_members(area_of[key], parts, masks)
+        members_of[key] = members
+        frames[key] = canvas_frame(members)
+        for m in members:
+            mk = (m["map_id"], m["area_id"])
+            if mk not in area_of:
+                area_of[mk] = m
+                todo.append(mk)
+
     # Which continent each picture belongs to: the most common continent of its pins.
     loc_of_check = {r["name"]: r["poptracker_path"][1:].split("/", 1)[0] for r in recs}
     continent_of_check = {r["name"]: r["continent"] for r in recs}
@@ -545,28 +643,6 @@ def main(argv=None):
         p = Path(a["png"])
         return f"images/maps/{p.parent.name}/{p.name}"
 
-    # Whole-location pictures for every tab off the world map.
-    cache = {}
-
-    def px_cache(a):
-        if id(a) not in cache:
-            cache[id(a)] = png_read(args.textures / a["png"])
-        return cache[id(a)]
-
-    frames, members_of, mask_cache = {}, {}, {}
-    for key in sorted(area_of):
-        if key[0] == WORLD_MAP:
-            continue
-        parts = [b for m in sorted(group.get(key[0], {key[0]})) for b in by_map.get(m, [])
-                 if b["map_id"] == key[0]]
-        for b in parts:
-            if id(b) not in mask_cache:
-                mask_cache[id(b)] = area_mask(b, px_cache)
-        masks = {id(b): mask_cache[id(b)] for b in parts}
-        members = joined_members(area_of[key], parts, masks)
-        members_of[key] = members
-        frames[key] = canvas_frame(members)
-
     maps_json = []
     for key in sorted(area_of):
         a = area_of[key]
@@ -574,6 +650,8 @@ def main(argv=None):
         dst.parent.mkdir(parents=True, exist_ok=True)
         if key in frames:
             cw, ch, out = draw_joined(a, members_of[key], frames[key], px_cache)
+            cw, ch, out, cols, rows = squeeze(cw, ch, out)
+            frames[key] = frames[key][:5] + (cols, rows)
             png_write(dst, cw, ch, 4, out)
         else:
             shutil.copy2(args.textures / a["png"], dst)
