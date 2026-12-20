@@ -1987,6 +1987,7 @@ local function follow(value)
   if not a or a.tab == FFR_WHERE.tab then return end
   FFR_WHERE.tab = a.tab
   if a.group then Tracker:UiHint("ActivateTab", a.group) end
+  if a.loc then Tracker:UiHint("ActivateTab", a.loc) end
   Tracker:UiHint("ActivateTab", a.tab)
 end
 

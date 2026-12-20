@@ -181,6 +181,15 @@ class TestPlacePins(unittest.TestCase):
         self.assertEqual(out[3], 255, "the tab's own part is bright")
         self.assertEqual(out[(0 * 8 + 7) * 4 + 3], int(255 * pins.DIM_ALPHA), "the other part is dimmed")
 
+    def test_places_have_their_own_tab_row(self) -> None:
+        """A continent's tabs hold a tab per place; a place with several pictures holds those."""
+        layout = json.loads((self.pack / "layouts" / "tracker.json").read_text(encoding="utf-8"))
+        tabs = layout["tracker_default"]["content"][1]["tabs"]
+        gra = next(t for t in tabs if t["title"] == "Grandshelt")["content"]["tabs"]
+        mitra = next(t for t in gra if t["title"] == "Town of Mitra")
+        self.assertEqual([t["title"] for t in mitra["content"]["tabs"]],
+                         ["Town of Mitra 1", "Town of Mitra 10", "Town of Mitra 11"])
+
     def test_world_map_boss_pinned_at_its_trigger(self) -> None:
         """Ifrit is fought on the world map, at a trigger on the mountain; he had no pin (the user,
         2026-12-20). His Crystal Fragment stands beside him, not under him."""
@@ -302,7 +311,9 @@ class TestPlacePins(unittest.TestCase):
         # Standing in the middle of Mitra's town picture opens its tab, under its continent's group.
         lua.execute("HANDLERS.set('ffr_where_0_2', { map = 2000, x = 575, y = 3800, z = 100 }, nil)")
         self.assertEqual(lua.eval("HINTS[#HINTS]"), "ActivateTab:Town of Mitra 1")
-        self.assertEqual(lua.eval("HINTS[#HINTS - 1]"), "ActivateTab:Grandshelt")
+        # Mitra has more than one picture, so its own row of tabs sits between (1080p, 2026-12-20).
+        self.assertEqual(lua.eval("HINTS[#HINTS - 1]"), "ActivateTab:Town of Mitra")
+        self.assertEqual(lua.eval("HINTS[#HINTS - 2]"), "ActivateTab:Grandshelt")
         n = lua.eval("#HINTS")
         lua.execute("HANDLERS.set('ffr_where_0_2', { map = 2000, x = 600, y = 3810, z = 100 }, nil)")
         self.assertEqual(lua.eval("#HINTS"), n, "the same picture is not opened again")

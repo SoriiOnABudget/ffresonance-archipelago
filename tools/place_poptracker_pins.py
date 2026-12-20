@@ -195,7 +195,8 @@ def build_map_areas_lua(by_map_tabs: dict[int, list[dict]]) -> str:
             lines.append(
                 f"    {{ wx = {a['world_x']:g}, wy = {a['world_y']:g}, bx = {a['box_x']:g}, by = {a['box_y']:g}, "
                 f"cam = {a['camera_height']:g}, prio = {a['base_priority']}, "
-                f"tab = {lua_str(a['tab'])}, group = {lua_str(a['group'])} }},")
+                f"tab = {lua_str(a['tab'])}, group = {lua_str(a['group'])}"
+                + (f", loc = {lua_str(a['loc'])}" if a.get("loc") else "") + " },")
         lines.append("  },")
     lines.append("}")
     return "\n".join(lines) + "\n"
@@ -671,7 +672,7 @@ def main(argv=None):
     for k in area_of:
         used_names[names.get(k[0], str(k[0]))].add(k[0])
     world_names = Counter(spaced(continent(k)) for k in area_of if k[0] == WORLD_MAP)
-    tab_names = {}
+    tab_names, loc_names = {}, {}
     for key in sorted(area_of):
         a = area_of[key]
         if a["map_id"] == WORLD_MAP:
@@ -682,6 +683,7 @@ def main(argv=None):
         if len(used_names.get(base, ())) > 1:  # two maps share a name (Fina's Psyche)
             base = f"{base} ({a['map_id']})"
         tab_names[key] = f"{base} {a['area_id']}"
+        loc_names[key] = base
 
     def tab_name(key):
         return tab_names[key]
@@ -746,10 +748,27 @@ def main(argv=None):
         groups[group_of[key]].append(key)
     order = ["World Map"] + sorted(g for g in groups if g != "World Map")
     tabs = []
+    # A place with more than one picture gets its own row of tabs inside its continent's: one row
+    # of every picture of a continent grew taller than a 1080p window and cut the map off at the
+    # bottom (Weapons Factory, the user, 2026-12-20).
+    loc_tab = {}
     for g in order:
         if g not in groups:
             continue
-        inner = [{"title": tab_name(k), "content": {"type": "map", "maps": [tab_name(k)]}} for k in groups[g]]
+        per_loc = defaultdict(list)
+        for k in groups[g]:
+            per_loc[loc_names.get(k)].append(k)
+        inner = []
+        for k in groups[g]:
+            ln = loc_names.get(k)
+            if ln is None or len(per_loc[ln]) == 1:
+                inner.append({"title": tab_name(k), "content": {"type": "map", "maps": [tab_name(k)]}})
+            elif per_loc[ln][0] == k:
+                parts = [{"title": tab_name(m), "content": {"type": "map", "maps": [tab_name(m)]}}
+                         for m in per_loc[ln]]
+                inner.append({"title": ln, "content": {"type": "tabbed", "tabs": parts}})
+                for m in per_loc[ln]:
+                    loc_tab[m] = ln
         tabs.append({"title": g, "content": {"type": "tabbed", "tabs": inner}})
     tracker = {"tracker_default": {"type": "dock", "dropshadow": True, "content": [
         {"type": "dock", "dock": "left", "v_alignment": "stretch",
@@ -769,7 +788,8 @@ def main(argv=None):
             for a in by_map.get(m, []):
                 key = (a["map_id"], a["area_id"])
                 if key in area_of:
-                    by_map_tabs[mid].append(dict(a, tab=tab_name(key), group=group_of[key]))
+                    by_map_tabs[mid].append(dict(a, tab=tab_name(key), group=group_of[key],
+                                                   loc=loc_tab.get(key)))
     # A map with no tab of its own follows a map of the same name with the same pictures' boxes:
     # Grandshelt Castle is 2014 early in the story and 2012 later, and all its checks are on
     # 2012, so the tracker stayed put inside the castle (the user, 2026-12-20).
