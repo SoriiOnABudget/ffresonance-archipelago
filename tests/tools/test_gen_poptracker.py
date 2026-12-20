@@ -320,6 +320,36 @@ class TestGenPoptracker(unittest.TestCase):
 
         clear()
         fn = L.globals()
+        # The check counters (the user, 2026-12-20): in logic and not done, done of the seed's.
+        L.execute('''
+        AccessibilityLevel = { None = 0, Partial = 1, Normal = 6 }
+        local ids = {}
+        for id in pairs(LOCATION_MAPPING) do ids[#ids + 1] = id end
+        table.sort(ids)
+        Archipelago.CheckedLocations = { ids[1] }
+        Archipelago.MissingLocations = { ids[2], ids[3], ids[4] }
+        Tracker:FindObjectForCode(LOCATION_MAPPING[ids[2]][1]).AccessibilityLevel = 6
+        Tracker:FindObjectForCode(LOCATION_MAPPING[ids[3]][1]).AccessibilityLevel = 0
+        Tracker:FindObjectForCode(LOCATION_MAPPING[ids[4]][1]).AvailableChestCount = 0
+        ''')
+        self.assertEqual(tuple(fn.FFR_CountChecks()), (1, 2, 4))
+        fn.FFR_DrawCounters()
+        L.execute('''
+        Archipelago.CheckedLocations, Archipelago.MissingLocations = {}, {}
+        for _, paths in pairs(LOCATION_MAPPING) do
+          Tracker:FindObjectForCode(paths[1]).AvailableChestCount = 1
+          Tracker:FindObjectForCode(paths[1]).AccessibilityLevel = 0
+        end
+        ''')
+        logic, done, total = fn.FFR_CountChecks()
+        self.assertEqual((logic, done), (0, 0))
+        n_all = L.eval("(function() local n = 0 for _ in pairs(LOCATION_MAPPING) do n = n + 1 end return n end)()")
+        self.assertEqual(total, n_all, "before connecting, every location of the pack")
+        self.assertTrue((self.out / "images/icons/counter.png").is_file())
+        items = json.loads((self.out / "items/items.json").read_text(encoding="utf-8"))
+        self.assertIn("ffr_count_logic", {i["codes"] for i in items})
+        layout = (self.out / "layouts/items.json").read_text(encoding="utf-8")
+        self.assertIn("ffr_count_done", layout)
         self.assertTrue(fn.can_reach("Grandshelt"))
         self.assertFalse(fn.can_reach("Lanzelt"))
         self.assertFalse(fn.can_reach("Dirnado"))

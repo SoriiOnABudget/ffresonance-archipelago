@@ -35,6 +35,9 @@ Say which build you have when you report something.
   Archipelago has hinted is marked. The tab follows you as you move in the game.
 - **Colours.** Green: in logic. Red: out of logic, for example past a boss the logic does not think
   you can beat yet. You can still take a red check if you get there; it counts as normal.
+- **Check counters.** At the top of the Items tab: how many checks are in logic and not done, and
+  how many are done of all. Once connected, "all" is your seed's checks; before that, every check
+  the pack knows. They update about once a second.
 - **Items tab.** The continent unlocks and progression items, the party, the Visions with their
   stars (0 to 3, from the save or from awakening items), key items, and the story and cave bosses.
   A boss lights up once its check is sent, and a lit boss counts as passed for the logic.

@@ -144,6 +144,25 @@ def bake_label(w: int, h: int, px: bytearray, label: str) -> None:
                                 px[(y * w + x) * 4:(y * w + x) * 4 + 4] = b"\xff\xff\xff\xff"
 
 
+# The check counters' background (the user, 2026-12-20: a count of checks in logic and of all
+# checks). A dark bar the Lua writes its numbers on; made here, so it needs no game art.
+COUNTER_IMAGE = "images/icons/counter.png"
+COUNTER_SIZE = (160, 32)
+COUNTER_CODES = {"logic": "ffr_count_logic", "done": "ffr_count_done"}
+
+
+def write_counter_image(out_dir: Path) -> None:
+    from place_poptracker_pins import png_write
+
+    w, h = COUNTER_SIZE
+    px = bytearray(w * h * 4)
+    for y in range(h):
+        for x in range(w):
+            edge = x in (0, w - 1) or y in (0, h - 1)
+            px[(y * w + x) * 4:(y * w + x) * 4 + 4] = bytes((90, 90, 90, 255) if edge else (24, 24, 24, 230))
+    png_write(out_dir / COUNTER_IMAGE, w, h, 4, px)
+
+
 def tint_icons(out_dir: Path) -> int:
     """Write each TINTED_ICONS copy: the source's brightness times the colour, its alpha kept."""
     from place_poptracker_pins import png_read, png_write
@@ -525,6 +544,10 @@ def build_item_catalog(
         "prog_awaken_codes": prog_awaken_codes,
         "awaken_codes": awaken_codes,
     }
+    # The check counters: not Archipelago items, archipelago.lua writes their numbers.
+    for kind, name in (("logic", "Checks in logic"), ("done", "Checks done")):
+        items_json.append({"name": name, "type": "static", "img": COUNTER_IMAGE,
+                           "codes": COUNTER_CODES[kind]})
     return items_json, item_mapping, lookups
 
 
@@ -1928,7 +1951,7 @@ end
 Archipelago:AddClearHandler("ffr_clear", onClear)
 Archipelago:AddItemHandler("ffr_item", onItem)
 Archipelago:AddLocationHandler("ffr_location", onLocation)
-""" + FOLLOW_LUA.replace("@BOSSES@", boss_lua).replace("@AREAS@", areas_line).replace("@VISIONS@", vision_lua)
+""" + FOLLOW_LUA.replace("@BOSSES@", boss_lua).replace("@AREAS@", areas_line).replace("@VISIONS@", vision_lua).replace("@LOGIC_CODE@", COUNTER_CODES["logic"]).replace("@DONE_CODE@", COUNTER_CODES["done"])
 
 
 # Bosses in the items panel, and following the player's map (idea 47, the user 2026-12-17). The mod
@@ -2100,12 +2123,76 @@ function onClear(slot_data)
   reset_bosses()
   FFR_SAVE_STARS = {}
   FFR_DrawStars()
+  FFR_COUNT.sections, FFR_COUNT.text = {}, {}
   watch_where()
 end
 
 function onItem(index, item_id, item_name, player_number)
   base_onItem(index, item_id, item_name, player_number)
   FFR_DrawStars()
+end
+
+-- The check counters (the user, 2026-12-20): checks in logic and not done, and checks done of all.
+-- Connected, "all" is the seed's own locations (Archipelago's checked and missing lists); before
+-- that, every location of the pack. Counted again once a second, as logic changes with items.
+FFR_COUNT = { wait = 0, sections = {}, text = {} }
+
+local function count_section(id)
+  local sec = FFR_COUNT.sections[id]
+  if sec == nil then
+    local paths = LOCATION_MAPPING[id]
+    sec = paths and paths[1] and Tracker:FindObjectForCode(paths[1]) or false
+    FFR_COUNT.sections[id] = sec
+  end
+  return sec or nil
+end
+
+function FFR_CountChecks()
+  local done, total, logic = 0, 0, 0
+  local function one(id, checked)
+    total = total + 1
+    local sec = count_section(id)
+    if checked or (sec and sec.AvailableChestCount == 0) then
+      done = done + 1
+    elseif sec and sec.AccessibilityLevel == AccessibilityLevel.Normal then
+      logic = logic + 1
+    end
+  end
+  local checked_ids, missing_ids = Archipelago.CheckedLocations, Archipelago.MissingLocations
+  if (checked_ids and #checked_ids > 0) or (missing_ids and #missing_ids > 0) then
+    for _, id in ipairs(checked_ids or {}) do one(id, true) end
+    for _, id in ipairs(missing_ids or {}) do one(id, false) end
+  else
+    for id in pairs(LOCATION_MAPPING) do one(id, false) end
+  end
+  return logic, done, total
+end
+
+local function set_counter(code, text)
+  if FFR_COUNT.text[code] == text then return end
+  local obj = Tracker:FindObjectForCode(code)
+  if obj and obj.SetOverlay then
+    obj:SetOverlay(text)
+    pcall(function() obj:SetOverlayFontSize(Tracker.ActiveVariantUID == "compact" and 12 or 15) end)
+    pcall(function() obj:SetOverlayAlign("center") end)
+    pcall(function() obj:SetOverlayBackground("#00000000") end)
+    FFR_COUNT.text[code] = text
+  end
+end
+
+function FFR_DrawCounters()
+  local logic, done, total = FFR_CountChecks()
+  set_counter("@LOGIC_CODE@", "In logic: " .. logic)
+  set_counter("@DONE_CODE@", "Done: " .. done .. " / " .. total)
+end
+
+if ScriptHost.AddOnFrameHandler then
+  ScriptHost:AddOnFrameHandler("ffr_counters", function(elapsed)
+    FFR_COUNT.wait = FFR_COUNT.wait - (elapsed or 0)
+    if FFR_COUNT.wait > 0 then return end
+    FFR_COUNT.wait = 1.0
+    FFR_DrawCounters()
+  end)
 end
 
 function onLocation(location_id, location_name)
@@ -2163,9 +2250,11 @@ def _grid(rows: list[list[str]], size: int | str, margin: str = "3,3") -> dict[s
 # (the user, 2026-12-18: room to spare at 1080p).
 LAYOUT_SIZES: dict[str, dict[str, Any]] = {
     "standard": {"top": 40, "party": "56,112", "vision": 48, "vision_row": 7, "key": 40,
-                 "boss": 64, "boss_row": 7, "gear": 48, "gear_row": 7, "boss_tab": False},
+                 "boss": 64, "boss_row": 7, "gear": 48, "gear_row": 7, "boss_tab": False,
+                 "counter": "160,32"},
     "compact": {"top": 32, "party": "36,72", "vision": 36, "vision_row": 9, "key": 32,
-                "boss": 40, "boss_row": 8, "gear": 40, "gear_row": 8, "boss_tab": False},
+                "boss": 40, "boss_row": 8, "gear": 40, "gear_row": 8, "boss_tab": False,
+                 "counter": "130,26"},
 }
 VARIANT_LAYOUT_FILES = {"standard": "layouts/items.json", "compact": "layouts/items_compact.json"}
 
@@ -2195,6 +2284,7 @@ def build_starter_layouts(
         "orientation": "vertical",
         "margin": "5,5",
         "content": [
+            _grid([[COUNTER_CODES["logic"], COUNTER_CODES["done"]]], sz["counter"], "4,4"),
             _grid([
                 [
                     "unlock_grandshelt", "unlock_lanzelt", "unlock_kolobos",
@@ -2556,6 +2646,7 @@ def generate_pack(
     }
     _write_json(out_dir / "manifest.json", manifest)
     _write_json(out_dir / "items" / "items.json", items_json)
+    write_counter_image(out_dir)
     _write_json(out_dir / "items" / "settings.json", settings_json)
 
     for rel, payload in location_files.items():
