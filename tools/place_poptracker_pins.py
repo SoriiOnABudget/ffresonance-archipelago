@@ -174,6 +174,29 @@ def shows_land(a, x, y, px_cache) -> bool:
     return px[o] + px[o + 1] + px[o + 2] >= 24
 
 
+def land_near(a, x, y, px_cache, radius: int = 6) -> bool:
+    """Whether the area's picture has something drawn within `radius` pixels of world (x, y)."""
+    try:
+        w, h, bpp, px = px_cache(a)
+    except OSError:
+        return True
+    u, v = to_uv(dict(a, png_w=w, png_h=h), x, y)
+    for py in range(int(v) - radius, int(v) + radius + 1):
+        for qx in range(int(u) - radius, int(u) + radius + 1):
+            if 0 <= qx < w and 0 <= py < h:
+                o = (py * w + qx) * bpp
+                if (bpp != 4 or px[o + 3] > 16) and px[o] + px[o + 1] + px[o + 2] >= 24:
+                    return True
+    return False
+
+
+# Checks placed from where an event starts, not from an object in the level: a fight's trigger
+# or an NPC can stand outside every picture (Kolobos Ruins' Hunger sat on the top edge of 9
+# tabs, 2026-12-20). Off the picture, such a check keeps no pin of its own and stays listed on
+# its place's pin.
+EVENT_PLACED = ("BOSSES", "FRAGMENTS", "SIDE_QUESTS", "SHOPS", "ARENA_BATTLES")
+
+
 def spaced(name: str) -> str:
     """LandOfTheCrystals -> Land Of The Crystals."""
     return re.sub(r"(?<=[a-z])(?=[A-Z])", " ", name)
@@ -649,6 +672,11 @@ def main(argv=None):
         a = pick_area(cands, x, y, z, land=lambda b, px_, py_: shows_land(b, px_, py_, px_cache))
         if a is None:
             skipped["outside every capture box of its map"].append(r["name"])
+            continue
+        if r["category"] in EVENT_PLACED and mid != WORLD_MAP and not land_near(a, x, y, px_cache):
+            skipped["event off its map's pictures"].append(r["name"])
+            if loc_pin_of.get(pt_loc) == r["name"]:
+                del loc_pin_of[pt_loc]
             continue
         key = (a["map_id"], a["area_id"])
         area_of[key] = a
