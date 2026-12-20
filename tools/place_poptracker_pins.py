@@ -396,14 +396,36 @@ def overlap(m1: set, m2: set) -> float:
     return len(m1 & m2) / min(len(m1), len(m2))
 
 
-def joined_members(anchor, parts, masks, limit=0.1, near_only=True) -> list:
+def box_share(a, b) -> float:
+    """How much of the smaller of two capture boxes the other covers (0 to 1)."""
+    def rect(r):
+        return (r["world_x"] - r["box_x"] / 2, r["world_x"] + r["box_x"] / 2,
+                r["world_y"] - r["box_y"] / 2, r["world_y"] + r["box_y"] / 2)
+    ax0, ax1, ay0, ay1 = rect(a)
+    bx0, bx1, by0, by1 = rect(b)
+    w = max(0.0, min(ax1, bx1) - max(ax0, bx0))
+    h = max(0.0, min(ay1, by1) - max(ay0, by0))
+    small = min(a["box_x"] * a["box_y"], b["box_x"] * b["box_y"]) or 1.0
+    return w * h / small
+
+
+BOX_LIMIT = 0.5  # a part whose box lies over half inside a chosen part's box is another floor
+
+
+def joined_members(anchor, parts, masks, limit=0.25, near_only=True) -> list:
     """The parts drawn with `anchor`: those that cover little of what the parts already chosen
     cover. Another floor in the same place, or an overview of the whole, is left out."""
     chosen = [anchor]
     for a in sorted(parts, key=lambda a: (-len(masks[id(a)]), a["area_id"])):
         if a is anchor:
             continue
-        if all(overlap(masks[id(a)], masks[id(c)]) <= limit for c in chosen):
+        # Another floor: its drawn cells lie on a chosen part's, or its box lies mostly inside a
+        # chosen part's box and it draws there too. The Weapons Factory's part 1 shares few cells
+        # with parts 2 and 4 but lies over them, its rooms scattered as grey rectangles (map
+        # audit, 2026-12-20); a 10% cell limit split castles and the Dwarven Forge instead.
+        if all(overlap(masks[id(a)], masks[id(c)]) <= limit
+               and not (box_share(a, c) > BOX_LIMIT and overlap(masks[id(a)], masks[id(c)]) > 0)
+               for c in chosen):
             chosen.append(a)
     # Only what is next to the parts already joined: the game keeps a town's houses far off in the
     # level, and joining them made Mitra a long strip with the town a speck at one end (v16).

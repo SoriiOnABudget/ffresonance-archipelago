@@ -298,6 +298,16 @@ class TestPlacePins(unittest.TestCase):
         # A point in the far room moves with it (capture X is world y).
         self.assertEqual(pins.moved_xy(plan, 0.0, 20100.0), (0.0, 1100.0 + pins.COMPACT_GAP))
 
+    def test_other_floor_by_its_box(self) -> None:
+        """The Weapons Factory's part 1 lies over parts 2 and 4 (another floor), while the Dwarven
+        Forge's parts 0 and 1 only meet (map audit, 2026-12-20; land_capture.tsv rows)."""
+        def box(wx, wy, bx, by):
+            return dict(world_x=wx, world_y=wy, box_x=bx, box_y=by)
+        self.assertGreater(pins.box_share(box(12850, -4150, 5500, 8400), box(10675, -2410, 3750, 2880)),
+                           pins.BOX_LIMIT)
+        self.assertLess(pins.box_share(box(-1000, -1500, 3000, 6000), box(-2100, -6800, 10000, 10000)),
+                        pins.BOX_LIMIT)
+
     def test_long_strip_wrapped_into_rows(self) -> None:
         """Eight rooms in a row came out as a thin strip (Cave of Waters, map audit 2026-12-20):
         they are wrapped into rows, and a point moves with its room."""
