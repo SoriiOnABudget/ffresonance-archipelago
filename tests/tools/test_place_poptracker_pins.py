@@ -42,6 +42,10 @@ AREAS = [
     # A castle part with no check, beside area 6 (the throne room had no tab, the user, 2026-12-20).
     dict(map_id=2012, area_id=1, png=MC + "Town_01Gra_21/Town_01Gra_21_1.png", png_w=512, png_h=512,
          world_x=-8780, world_y=16450, box_x=3000, box_y=3000, base_priority=4, camera_height=1500),
+    # A small room on another floor of Mitra, inside the town's box, with no check: it gets a tab
+    # so the tracker can follow into it (Waterfall Way, the user, 2026-12-20).
+    dict(map_id=2000, area_id=11, png=MC + "Town_01Gra_20/Town_01Gra_20_11.png", png_w=512, png_h=512,
+         world_x=3000, world_y=0, box_x=300, box_y=300, base_priority=5, camera_height=150),
     dict(map_id=1000, area_id=1, png=MC + "Wld/Wld_1.png", png_w=1024, png_h=1024,
          world_x=20200, world_y=-15100, box_x=7000, box_y=9000, base_priority=18, camera_height=4500),
 ]
@@ -136,6 +140,9 @@ class TestPlacePins(unittest.TestCase):
         self.assertIn("[2012] = {", text)
         self.assertIn("[2002] = {", text)
         # Every part of the castle's whole picture has a tab, so the part the player is in lights up.
+        mitra = text[text.index("[2000] = {"):]
+        mitra = mitra[:mitra.index("\n  },")]
+        self.assertIn("wx = 3000, wy = 0, bx = 300", mitra, "the small room has a tab")
         castle = text[text.index("[2012] = {"):]
         castle = castle[:castle.index("\n  },")]
         self.assertEqual(castle.count("wx = "), 2, castle)

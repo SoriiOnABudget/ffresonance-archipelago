@@ -620,6 +620,13 @@ def main(argv=None):
     # Whole-location pictures for every tab off the world map. Each part a whole picture shows gets
     # a tab of its own, so the part the player stands in can be lit: the castle's throne room has
     # no check, and the middle floor lit up while the player stood in it (the user, 2026-12-20).
+    # Every other picture of a map with a tab gets one too: a small room on another floor, such as
+    # one in Waterfall Way, is in no whole picture, and the tracker stayed on the basin while the
+    # player stood in it (the user, 2026-12-20).
+    for mid in sorted({k[0] for k in area_of if k[0] != WORLD_MAP}):
+        for b in by_map.get(mid, []):
+            if b["map_id"] == mid:
+                area_of.setdefault((mid, b["area_id"]), b)
     frames, members_of, mask_cache = {}, {}, {}
     todo = sorted(k for k in area_of if k[0] != WORLD_MAP)
     while todo:
