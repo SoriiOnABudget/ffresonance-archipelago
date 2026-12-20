@@ -144,6 +144,17 @@ class TestGenPoptracker(unittest.TestCase):
                      "crystal_fragment", "magicite_shard", "magicite", "magicite_cryst"):
             self.assertTrue(by_code[code].get("img", "").startswith("images/icons/menu/"), code)
 
+    def test_continent_unlocks_have_own_colours(self) -> None:
+        """The user (2026-12-20): each continent unlock in its element's colour, not nine grey towns."""
+        items, _, _ = gen_poptracker.build_item_catalog(self.ap_data, has_textures=True)
+        by_code = {i["codes"]: i for i in items}
+        imgs = [by_code[f"unlock_{c.lower()}"]["img"] for c in gen_poptracker.CONTINENT_ORDER]
+        self.assertEqual(len(set(imgs)), 9)
+        self.assertTrue(all(i.startswith("images/icons/tinted/town_") for i in imgs))
+        colours = [rgb for _, rgb in gen_poptracker.CONTINENT_LOOKS.values()]
+        self.assertEqual(len(set(colours)), 9)
+        self.assertEqual(gen_poptracker.CONTINENT_LOOKS["Olderion"][1], (140, 195, 255))  # pastel blue
+
     def test_compact_variant(self) -> None:
         """The user (2026-12-18): a compact items panel for 1080p, picked as a pack variant."""
         manifest = json.loads((self.out / "manifest.json").read_text(encoding="utf-8"))
