@@ -347,6 +347,40 @@ def draw_joined(anchor, members, frame, px_cache) -> tuple[int, int, bytearray]:
     return cw, ch, out
 
 
+def map_links(path: Path) -> dict[int, set[int]]:
+    """Map id -> the maps its doors lead to and the maps whose doors lead to it (not the world map)."""
+    links: dict[int, set[int]] = defaultdict(set)
+    with open(path, encoding="utf-8") as f:
+        for t in csv.DictReader(f, delimiter="\t"):
+            if not t["map"].isdigit() or int(t["map"]) == WORLD_MAP:
+                continue
+            for m in door_targets(t):
+                if m != WORLD_MAP and m != int(t["map"]):
+                    links[int(t["map"])].add(m)
+                    links[m].add(int(t["map"]))
+    return links
+
+
+def nearest_entrance(mid: int, links: dict[int, set[int]], entrances: dict, depth: int = 3):
+    """The world map door of the nearest map that has one, a few doors away at most.
+
+    Grandshelt Castle has no door on the world map: it is reached through the capital, so it had
+    no pin at all (the user, 2026-12-20). It now takes the capital's door."""
+    seen, frontier = {mid}, [mid]
+    for _ in range(depth):
+        nxt = []
+        for m in frontier:
+            for n in sorted(links.get(m, ())):
+                if n in seen:
+                    continue
+                if n in entrances:
+                    return entrances[n]
+                seen.add(n)
+                nxt.append(n)
+        frontier = nxt
+    return None
+
+
 def load_areas(table: Path, textures: Path) -> list[dict]:
     """The land capture rows whose picture is in the textures dump, with its path and size. A map
     with only a Debug picture has it as its texture; one whose shipping picture is missing from
@@ -433,11 +467,14 @@ def main(argv=None):
     # World map entrances: a door on map 1000 to map M pins every location with checks on M.
     entrances = world_entrances(REPO / "data/game/transitions.tsv")
     entrance_pins = 0
+    links = map_links(REPO / "data/game/transitions.tsv")
     for pt_loc, mids in loc_maps.items():
         if WORLD_MAP in mids:
             continue
         for mid in sorted(mids):
             hit = next((entrances[m] for m in sorted(group.get(mid, {mid})) if m in entrances), None)
+            if hit is None:
+                hit = nearest_entrance(mid, links, entrances)
             if hit is None:
                 continue
             a = pick_area(by_map[WORLD_MAP], *hit)

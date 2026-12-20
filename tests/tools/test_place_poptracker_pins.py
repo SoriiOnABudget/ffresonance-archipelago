@@ -154,6 +154,16 @@ class TestPlacePins(unittest.TestCase):
         self.assertEqual(out[3], 255, "the tab's own part is bright")
         self.assertEqual(out[(0 * 8 + 7) * 4 + 3], int(255 * pins.DIM_ALPHA), "the other part is dimmed")
 
+    def test_castle_pinned_at_the_capital_door(self) -> None:
+        """The user (2026-12-20): Grandshelt Castle (2012) had no pin; it is reached through the
+        capital, so it takes the capital's world map door."""
+        path = pins.REPO / "data/game/transitions.tsv"
+        ent = pins.world_entrances(path)
+        self.assertNotIn(2012, ent)
+        hit = pins.nearest_entrance(2012, pins.map_links(path), ent)
+        self.assertIsNotNone(hit)
+        self.assertIn(hit, [ent[m] for m in (2010, 2011, 2013, 2014, 2017) if m in ent])
+
     def test_sanctum_doors_by_destination(self) -> None:
         """The user (2026-12-20): the Warrior of Light's Crystal was pinned on Kolobos's sanctum
         door, red while they stood in it. A door's toMap can be a leftover; its destinations hold."""
