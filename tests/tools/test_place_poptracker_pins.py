@@ -310,15 +310,19 @@ class TestPlacePins(unittest.TestCase):
         # A point in the far room moves with it (capture X is world y).
         self.assertEqual(pins.moved_xy(plan, 0.0, 20100.0), (0.0, 1100.0 + pins.COMPACT_GAP))
 
-    def test_other_floor_by_its_box(self) -> None:
-        """The Weapons Factory's part 1 lies over parts 2 and 4 (another floor), while the Dwarven
-        Forge's parts 0 and 1 only meet (map audit, 2026-12-20; land_capture.tsv rows)."""
-        def box(wx, wy, bx, by):
-            return dict(world_x=wx, world_y=wy, box_x=bx, box_y=by)
-        self.assertGreater(pins.box_share(box(12850, -4150, 5500, 8400), box(10675, -2410, 3750, 2880)),
-                           pins.BOX_LIMIT)
-        self.assertLess(pins.box_share(box(-1000, -1500, 3000, 6000), box(-2100, -6800, 10000, 10000)),
-                        pins.BOX_LIMIT)
+    def test_small_strip_on_a_path_joins_it(self) -> None:
+        """Rugged Mountain Path's part 3 (82 cells) shares 10 cells (12%) with part 0 under it: it
+        joins, so the tab is not cut in pieces (the user, 2026-12-20). A part sharing over 25%
+        is another floor."""
+        p0 = dict(map_id=3230, area_id=0)
+        p3 = dict(map_id=3230, area_id=3)
+        p4 = dict(map_id=3230, area_id=4)
+        path = {(i, 0) for i in range(1822)}
+        strip = {(i, 0) for i in range(10)} | {(i, 1) for i in range(72)}
+        floor = {(i, 0) for i in range(30)} | {(i, 2) for i in range(52)}
+        masks = {id(p0): path, id(p3): strip, id(p4): floor}
+        got = [x["area_id"] for x in pins.joined_members(p3, [p0, p3, p4], masks, near_only=False)]
+        self.assertEqual(sorted(got), [0, 3])
 
     def test_long_strip_wrapped_into_rows(self) -> None:
         """Eight rooms in a row came out as a thin strip (Cave of Waters, map audit 2026-12-20):
