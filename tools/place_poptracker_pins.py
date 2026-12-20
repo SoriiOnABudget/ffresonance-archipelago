@@ -141,17 +141,37 @@ def inside(area, x, y, square=False):
     return abs(y - area["world_x"]) <= bx / 2 and abs(-x - area["world_y"]) <= by / 2
 
 
-def pick_area(cands, x, y, z):
+def pick_area(cands, x, y, z, land=None):
     """The picture a point shows on: inside the area's box (or else its square picture), then the
-    lowest camera above the point, then the higher BasePriolity. archipelago.lua does the same."""
+    lowest camera above the point, then the higher BasePriolity. archipelago.lua does the same.
+    With `land(a, x, y)`, a picture that is not empty at the point comes first: a Gronoa shiny
+    sat in the black sea of Dirnado's picture, whose box also holds it (the user, 2026-12-20)."""
     hits = [a for a in cands if inside(a, x, y)]
     if not hits:  # the picture is square, so it can show a point just outside the area's box
         hits = [a for a in cands if inside(a, x, y, square=True)]
     if not hits:
         return None
+    if land is not None:
+        hits = [a for a in hits if land(a, x, y)] or hits
     above = [a for a in hits if a["camera_height"] > z]
     pool = above or hits
     return min(pool, key=lambda a: (a["camera_height"] if above else 0, -a["base_priority"]))
+
+
+def shows_land(a, x, y, px_cache) -> bool:
+    """Whether the area's picture has something drawn at world (x, y), not empty or black."""
+    try:
+        w, h, bpp, px = px_cache(a)
+    except OSError:
+        return True
+    u, v = to_uv(dict(a, png_w=w, png_h=h), x, y)
+    qx, py = int(u), int(v)
+    if not (0 <= qx < w and 0 <= py < h):
+        return False
+    o = (py * w + qx) * bpp
+    if bpp == 4 and px[o + 3] <= 16:
+        return False
+    return px[o] + px[o + 1] + px[o + 2] >= 24
 
 
 def spaced(name: str) -> str:
@@ -534,6 +554,13 @@ def main(argv=None):
             group[s].add(mid)
             group[mid].add(s)
 
+    cache = {}
+
+    def px_cache(a):
+        if id(a) not in cache:
+            cache[id(a)] = png_read(args.textures / a["png"])
+        return cache[id(a)]
+
     with open(args.pack / "reference/locations.csv", encoding="utf-8") as f:
         recs = list(csv.DictReader(f))
     placed = defaultdict(list)          # (pt_loc, area key) -> [(u, v)]: world map entrances
@@ -555,7 +582,7 @@ def main(argv=None):
         if not cands:
             skipped["map has no capture picture"].append(r["name"])
             continue
-        a = pick_area(cands, x, y, z)
+        a = pick_area(cands, x, y, z, land=lambda b, px_, py_: shows_land(b, px_, py_, px_cache))
         if a is None:
             skipped["outside every capture box of its map"].append(r["name"])
             continue
@@ -593,13 +620,6 @@ def main(argv=None):
     # Whole-location pictures for every tab off the world map. Each part a whole picture shows gets
     # a tab of its own, so the part the player stands in can be lit: the castle's throne room has
     # no check, and the middle floor lit up while the player stood in it (the user, 2026-12-20).
-    cache = {}
-
-    def px_cache(a):
-        if id(a) not in cache:
-            cache[id(a)] = png_read(args.textures / a["png"])
-        return cache[id(a)]
-
     frames, members_of, mask_cache = {}, {}, {}
     todo = sorted(k for k in area_of if k[0] != WORLD_MAP)
     while todo:

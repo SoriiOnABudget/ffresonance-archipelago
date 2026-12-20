@@ -171,6 +171,22 @@ class TestPlacePins(unittest.TestCase):
         self.assertEqual(out[3], 255, "the tab's own part is bright")
         self.assertEqual(out[(0 * 8 + 7) * 4 + 3], int(255 * pins.DIM_ALPHA), "the other part is dimmed")
 
+    def test_check_goes_on_the_picture_with_land(self) -> None:
+        """A Gronoa shiny sat in the black sea of Dirnado's picture, whose box held it too
+        (the user, 2026-12-20). The picture that shows land at the point wins."""
+        def area(aid, cam):
+            return dict(map_id=1000, area_id=aid, world_x=0, world_y=0, box_x=100, box_y=100,
+                        camera_height=cam, base_priority=0)
+        sea, land = area(4, 50), area(8, 90)
+        pics = {4: (2, 2, 4, bytearray(b"\0\0\0\xff") * 4), 8: (2, 2, 4, bytearray(b"\x60\x80\x40\xff") * 4)}
+        cache = lambda a: pics[a["area_id"]]
+        self.assertIs(pins.pick_area([sea, land], 0, 0, 0), sea, "the lower camera without the test")
+        got = pins.pick_area([sea, land], 0, 0, 0, land=lambda a, x, y: pins.shows_land(a, x, y, cache))
+        self.assertIs(got, land)
+        pics[8] = pics[4]
+        got = pins.pick_area([sea, land], 0, 0, 0, land=lambda a, x, y: pins.shows_land(a, x, y, cache))
+        self.assertIs(got, sea, "with no land anywhere, the old rule")
+
     def test_every_world_door_pinned(self) -> None:
         """Mt. Thunderclap (3050) has five doors on the world map; each gets a pin (the user,
         2026-12-20: the doors had no or grey pins)."""
