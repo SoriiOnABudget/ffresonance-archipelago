@@ -84,7 +84,7 @@ CONTINENT_LOOKS: dict[str, tuple[str, tuple[int, int, int]]] = {
     "Zoldaad": ("ZOL", (240, 85, 30)),       # lava and fire
     "Mysidia": ("MYS", (230, 240, 255)),     # snow
     "Gronoa": ("GRO", (155, 90, 210)),       # decay and purple mist
-    "Pharm": ("PHA", (245, 145, 195)),       # cherry blossom (a guess; the user was unsure)
+    "Pharm": ("PHA", (245, 145, 195)),       # cherry blossom (Sian; the user agreed)
 }
 for _name, (_label, _rgb) in CONTINENT_LOOKS.items():
     TINTED_ICONS[f"continent_{_name.lower()}"] = (
