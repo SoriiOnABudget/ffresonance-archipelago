@@ -229,8 +229,8 @@ class TestPlacePins(unittest.TestCase):
         """A Gronoa shiny sat in the black sea of Dirnado's picture, whose box held it too
         (the user, 2026-12-20). The picture that shows land at the point wins."""
         def area(aid, cam):
-            return dict(map_id=1000, area_id=aid, world_x=0, world_y=0, box_x=100, box_y=100,
-                        camera_height=cam, base_priority=0)
+            return dict(map_id=1000, area_id=aid, png=f"test_land_{aid}.png", world_x=0, world_y=0,
+                        box_x=100, box_y=100, camera_height=cam, base_priority=0)
         sea, land = area(4, 50), area(8, 90)
         pics = {4: (2, 2, 4, bytearray(b"\0\0\0\xff") * 4), 8: (2, 2, 4, bytearray(b"\x60\x80\x40\xff") * 4)}
         cache = lambda a: pics[a["area_id"]]
@@ -238,6 +238,7 @@ class TestPlacePins(unittest.TestCase):
         got = pins.pick_area([sea, land], 0, 0, 0, land=lambda a, x, y: pins.shows_land(a, x, y, cache))
         self.assertIs(got, land)
         pics[8] = pics[4]
+        pins._inside_cache.clear()
         got = pins.pick_area([sea, land], 0, 0, 0, land=lambda a, x, y: pins.shows_land(a, x, y, cache))
         self.assertIs(got, sea, "with no land anywhere, the old rule")
 
@@ -247,6 +248,21 @@ class TestPlacePins(unittest.TestCase):
         doors = pins.world_doors(pins.REPO / "data/game/transitions.tsv")
         self.assertEqual(len(doors[3050]), 5)
 
+    def test_inside_an_outline_is_on_the_map(self) -> None:
+        """Town interiors are wall outlines with a clear floor: a shopkeeper in a room is on the
+        map, the empty space outside the walls is not (34 shops lost their pin, 2026-12-20)."""
+        w = h = 128
+        px = bytearray(w * h * 4)
+        for y in range(32, 96):
+            for x in range(32, 96):
+                if y in (32, 95) or x in (32, 95):  # a square wall
+                    px[(y * w + x) * 4:(y * w + x) * 4 + 4] = b"\x80\x80\x80\xff"
+        room = dict(png="test_room.png", world_x=0.0, world_y=0.0, box_x=128.0, box_y=128.0)
+        cache = lambda a: (w, h, 4, px)
+        pins._inside_cache.pop("test_room.png", None)
+        self.assertTrue(pins.on_map(room, 0.0, 0.0, cache), "the middle of the room")
+        self.assertFalse(pins.on_map(room, -60.0, -60.0, cache), "outside the walls")
+
     def test_drawn_grid(self) -> None:
         """The follow skips a picture with nothing drawn under the player (Felicitas, 2026-12-20)."""
         w = h = 64
@@ -254,7 +270,8 @@ class TestPlacePins(unittest.TestCase):
         for y in range(h):
             for x in range(w // 2):  # the left half is drawn
                 px[(y * w + x) * 4:(y * w + x) * 4 + 4] = b"\x80\x80\x80\xff"
-        grid = pins.drawn_grid({"png": "x"}, lambda a: (w, h, 4, px), n=8)
+        pins._inside_cache.pop("test_half.png", None)
+        grid = pins.drawn_grid({"png": "test_half.png"}, lambda a: (w, h, 4, px), n=8)
         bits = [(int(grid[i // 4], 16) >> (i % 4)) & 1 for i in range(64)]
         self.assertEqual(bits[0:8], [1, 1, 1, 1, 1, 0, 0, 0], "the left half and one cell more")
 

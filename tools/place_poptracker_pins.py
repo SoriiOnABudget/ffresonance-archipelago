@@ -158,36 +158,83 @@ def pick_area(cands, x, y, z, land=None):
     return min(pool, key=lambda a: (a["camera_height"] if above else 0, -a["base_priority"]))
 
 
-def shows_land(a, x, y, px_cache) -> bool:
-    """Whether the area's picture has something drawn at world (x, y), not empty or black."""
+INSIDE_N = 128  # cells per side for the inside-the-map test
+_inside_cache: dict = {}
+
+
+def inside_cells(a, px_cache):
+    """The cells of the area's square picture that are on the map: drawn, or closed in by what is
+    drawn. Town interiors are drawn as wall outlines with a clear floor, so a shopkeeper in a room
+    was "off the picture" by the drawn pixels alone (34 shops lost their pin, 2026-12-20). A cell
+    the empty space from the picture's edge reaches is off the map; the drawn cells are widened
+    by one first, so a door gap does not let the outside in. None when the picture is missing."""
+    if a["png"] in _inside_cache:
+        return _inside_cache[a["png"]]
     try:
         w, h, bpp, px = px_cache(a)
     except OSError:
-        return True
-    u, v = to_uv(dict(a, png_w=w, png_h=h), x, y)
-    qx, py = int(u), int(v)
-    if not (0 <= qx < w and 0 <= py < h):
-        return False
-    o = (py * w + qx) * bpp
-    if bpp == 4 and px[o + 3] <= 16:
-        return False
-    return px[o] + px[o + 1] + px[o + 2] >= 24
+        _inside_cache[a["png"]] = None
+        return None
+    n = INSIDE_N
+    drawn = bytearray(n * n)
+    step = max(1, min(w, h) // (n * 2))
+    for py in range(0, h, step):
+        cy = min(n - 1, py * n // h)
+        row = py * w
+        for qx in range(0, w, step):
+            o = (row + qx) * bpp
+            if (bpp == 4 and px[o + 3] <= 16) or px[o] + px[o + 1] + px[o + 2] < 24:
+                continue
+            drawn[cy * n + min(n - 1, qx * n // w)] = 1
+    wall = bytearray(n * n)
+    for i in range(n * n):
+        if drawn[i]:
+            y, x = divmod(i, n)
+            for yy in range(max(0, y - 1), min(n, y + 2)):
+                for xx in range(max(0, x - 1), min(n, x + 2)):
+                    wall[yy * n + xx] = 1
+    outside = bytearray(n * n)
+    stack = [i for i in range(n * n) if (i < n or i >= n * (n - 1) or i % n in (0, n - 1)) and not wall[i]]
+    for i in stack:
+        outside[i] = 1
+    while stack:
+        i = stack.pop()
+        y, x = divmod(i, n)
+        for j in ((i - n) if y > 0 else -1, (i + n) if y < n - 1 else -1, (i - 1) if x > 0 else -1,
+                  (i + 1) if x < n - 1 else -1):
+            if j >= 0 and not wall[j] and not outside[j]:
+                outside[j] = 1
+                stack.append(j)
+    cells = bytearray(0 if outside[i] else 1 for i in range(n * n))
+    _inside_cache[a["png"]] = cells
+    return cells
 
 
-def land_near(a, x, y, px_cache, radius: int = 6) -> bool:
-    """Whether the area's picture has something drawn within `radius` pixels of world (x, y)."""
-    try:
-        w, h, bpp, px = px_cache(a)
-    except OSError:
+def on_map(a, x, y, px_cache, tol: int = 0) -> bool:
+    """Whether world (x, y) is on the area's picture (inside_cells), within `tol` cells."""
+    cells = inside_cells(a, px_cache)
+    if cells is None:
         return True
-    u, v = to_uv(dict(a, png_w=w, png_h=h), x, y)
-    for py in range(int(v) - radius, int(v) + radius + 1):
-        for qx in range(int(u) - radius, int(u) + radius + 1):
-            if 0 <= qx < w and 0 <= py < h:
-                o = (py * w + qx) * bpp
-                if (bpp != 4 or px[o + 3] > 16) and px[o] + px[o + 1] + px[o + 2] >= 24:
-                    return True
+    side = max(a["box_x"], a["box_y"])
+    n = INSIDE_N
+    cx = int((0.5 + (y - a["world_x"]) / side) * n)
+    cy = int((0.5 + (-x - a["world_y"]) / side) * n)
+    for yy in range(cy - tol, cy + tol + 1):
+        for xx in range(cx - tol, cx + tol + 1):
+            if 0 <= xx < n and 0 <= yy < n and cells[yy * n + xx]:
+                return True
     return False
+
+
+def shows_land(a, x, y, px_cache) -> bool:
+    """Whether the area's picture shows the map at world (x, y): a Gronoa shiny sat in the empty
+    sea of Dirnado's picture (2026-12-20)."""
+    return on_map(a, x, y, px_cache)
+
+
+def land_near(a, x, y, px_cache, radius: int = 2) -> bool:
+    """Whether world (x, y) is on the area's picture, within `radius` cells (4 px at 512)."""
+    return on_map(a, x, y, px_cache, tol=radius)
 
 
 # Checks placed from where an event starts, not from an object in the level: a fight's trigger
@@ -201,25 +248,20 @@ GRID = 32  # cells per side of an area's drawn-cells grid in map_areas.lua
 
 
 def drawn_grid(a, px_cache, n: int = GRID) -> str:
-    """Which cells of the area's square picture have something drawn, as hex (4 cells a digit,
-    row by row), one cell around each drawn cell included. The follow skips a picture whose
-    cell under the player is empty: in Felicitas a small part's box held the main street, and
+    """Which cells of the area's square picture are on the map (inside_cells), as hex (4 cells
+    a digit, row by row), one cell around each included. The follow skips a picture whose cell
+    under the player is off the map: in Felicitas a small part's box held the main street, and
     the tracker showed that part while the player stood in the street (the user, 2026-12-20)."""
-    try:
-        w, h, bpp, px = px_cache(a)
-    except OSError:
+    cells = inside_cells(a, px_cache)
+    if cells is None:
         return ""
-    cells = [[False] * n for _ in range(n)]
-    step = max(1, min(w, h) // (n * 4))
-    for py in range(0, h, step):
-        cy = min(n - 1, py * n // h)
-        row = py * w
-        for qx in range(0, w, step):
-            o = (row + qx) * bpp
-            if (bpp == 4 and px[o + 3] <= 16) or px[o] + px[o + 1] + px[o + 2] < 24:
-                continue
-            cells[cy][min(n - 1, qx * n // w)] = True
-    grown = [[any(cells[j][i] for j in range(max(0, y - 1), min(n, y + 2)) for i in range(max(0, x - 1), min(n, x + 2)))
+    m = INSIDE_N
+    on = [[False] * n for _ in range(n)]
+    for i, c in enumerate(cells):
+        if c:
+            y, x = divmod(i, m)
+            on[y * n // m][x * n // m] = True
+    grown = [[any(on[j][i] for j in range(max(0, y - 1), min(n, y + 2)) for i in range(max(0, x - 1), min(n, x + 2)))
               for x in range(n)] for y in range(n)]
     bits = [grown[y][x] for y in range(n) for x in range(n)]
     return "".join(f"{sum(1 << b for b in range(4) if bits[i + b]):x}" for i in range(0, len(bits), 4))
@@ -705,7 +747,7 @@ def main(argv=None):
         if r["category"] in EVENT_PLACED and mid != WORLD_MAP and not land_near(a, x, y, px_cache):
             skipped["event off its map's pictures"].append(r["name"])
             if loc_pin_of.get(pt_loc) == r["name"]:
-                del loc_pin_of[pt_loc]
+                loc_pin_of[pt_loc] = None  # one shop or Arena rank is tried once
             continue
         key = (a["map_id"], a["area_id"])
         area_of[key] = a
