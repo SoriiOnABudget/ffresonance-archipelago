@@ -164,6 +164,16 @@ class TestPlacePins(unittest.TestCase):
         self.assertIsNotNone(hit)
         self.assertIn(hit, [ent[m] for m in (2010, 2011, 2013, 2014, 2017) if m in ent])
 
+    def test_castle_followed_early_in_the_story(self) -> None:
+        """Grandshelt Castle is map 2014 early on and 2012 later; the checks are on 2012."""
+        def a(m, wx):
+            return dict(map_id=m, area_id=1, world_x=wx, world_y=0.0, box_x=10.0, box_y=10.0)
+        by_map = {2012: [a(2012, 0.0)], 2014: [a(2014, 0.0)], 2000: [a(2000, 5.0)]}
+        names = {2012: "Grandshelt Castle", 2014: "Grandshelt Castle", 2000: "Town of Mitra"}
+        self.assertEqual(pins.map_aliases(by_map, names, {2012}), {2014: 2012})
+        by_map[2014] = [a(2014, 99.0)]
+        self.assertEqual(pins.map_aliases(by_map, names, {2012}), {}, "different pictures")
+
     def test_sanctum_doors_by_destination(self) -> None:
         """The user (2026-12-20): the Warrior of Light's Crystal was pinned on Kolobos's sanctum
         door, red while they stood in it. A door's toMap can be a leftover; its destinations hold."""

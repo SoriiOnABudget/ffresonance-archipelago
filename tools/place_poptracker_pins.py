@@ -381,6 +381,23 @@ def nearest_entrance(mid: int, links: dict[int, set[int]], entrances: dict, dept
     return None
 
 
+def map_aliases(by_map: dict, names: dict, with_tabs: set) -> dict[int, int]:
+    """Map id -> a map with tabs that has the same name and the same capture boxes."""
+    def boxes(m):
+        return sorted((a["world_x"], a["world_y"], a["box_x"], a["box_y"]) for a in by_map.get(m, []))
+
+    out = {}
+    for mid in sorted(by_map):
+        if mid in with_tabs or mid == WORLD_MAP:
+            continue
+        for other in sorted(with_tabs):
+            if other != WORLD_MAP and names.get(other) == names.get(mid) and names.get(mid) \
+                    and boxes(other) and set(boxes(mid)) <= set(boxes(other)):
+                out[mid] = other
+                break
+    return out
+
+
 def load_areas(table: Path, textures: Path) -> list[dict]:
     """The land capture rows whose picture is in the textures dump, with its path and size. A map
     with only a Debug picture has it as its texture; one whose shipping picture is missing from
@@ -617,6 +634,12 @@ def main(argv=None):
                 key = (a["map_id"], a["area_id"])
                 if key in area_of:
                     by_map_tabs[mid].append(dict(a, tab=tab_name(key), group=group_of[key]))
+    # A map with no tab of its own follows a map of the same name with the same pictures' boxes:
+    # Grandshelt Castle is 2014 early in the story and 2012 later, and all its checks are on
+    # 2012, so the tracker stayed put inside the castle (the user, 2026-12-20).
+    for mid, alias in sorted(map_aliases(by_map, names, set(by_map_tabs)).items()):
+        if mid not in by_map_tabs:
+            by_map_tabs[mid] = list(by_map_tabs[alias])
     lua_path = args.pack / "scripts/autotracking/map_areas.lua"
     lua_path.parent.mkdir(parents=True, exist_ok=True)
     lua_path.write_text(build_map_areas_lua(by_map_tabs), encoding="utf-8")
