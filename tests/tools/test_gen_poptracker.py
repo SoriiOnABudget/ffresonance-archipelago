@@ -154,6 +154,16 @@ class TestGenPoptracker(unittest.TestCase):
         colours = [rgb for _, rgb in gen_poptracker.CONTINENT_LOOKS.values()]
         self.assertEqual(len(set(colours)), 9)
         self.assertEqual(gen_poptracker.CONTINENT_LOOKS["Olderion"][1], (140, 195, 255))  # pastel blue
+        # The short name is printed into the picture, so it shows without a connection (2026-12-20).
+        self.assertEqual(gen_poptracker.TINT_LABELS["images/icons/tinted/town_olderion.png"], "OLD")
+        for label, _ in gen_poptracker.CONTINENT_LOOKS.values():
+            self.assertTrue(all(ch in gen_poptracker.PIXEL_FONT for ch in label), label)
+        w = h = 64
+        px = bytearray(w * h * 4)
+        gen_poptracker.bake_label(w, h, px, "OLD")
+        white = sum(1 for i in range(0, len(px), 4) if px[i:i + 4] == b"\xff\xff\xff\xff")
+        self.assertGreater(white, 50)
+        self.assertEqual(px[:4], b"\x00\x00\x00\x00", "the top stays as it was")
 
     def test_compact_variant(self) -> None:
         """The user (2026-12-18): a compact items panel for 1080p, picked as a pack variant."""

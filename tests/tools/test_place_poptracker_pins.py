@@ -187,13 +187,6 @@ class TestPlacePins(unittest.TestCase):
         self.assertEqual(lua.eval("OBJ['vision_amelia'].overlay_align"), "center")
         lua.execute("OBJ['prog_awaken_13017'].AcquiredCount = 3; FFR_DrawStars()")
         self.assertEqual(lua.eval("OBJ['vision_amelia'].overlay"), "\u2605" * 3)
-        # Each continent unlock shows its short name: grey while locked, white once unlocked
-        # (the user, 2026-12-20).
-        self.assertEqual(lua.eval("OBJ['unlock_olderion'].overlay"), "OLD")
-        self.assertEqual(lua.eval("OBJ['unlock_olderion'].overlay_color"), "#909090")
-        lua.execute("OBJ['unlock_olderion'].Active = true; FFR_DrawContinents()")
-        self.assertEqual(lua.eval("OBJ['unlock_olderion'].overlay_color"), "#ffffff")
-        self.assertEqual(lua.eval("OBJ['unlock_pharm'].overlay"), "PHA")
 
 
 if __name__ == "__main__":
