@@ -73,18 +73,18 @@ TINTED_ICONS: dict[str, tuple[str, str, tuple[int, int, int]]] = {
     "chocobo": ("images/icons/map/ICON_MAP_L_Chocobo.png", "images/icons/tinted/chocobo.png", (248, 200, 40)),
 }
 # Each continent unlock gets its own colour and a short name on the town icon, so the nine look
-# different at a glance (the user, 2026-12-20). The colour follows the continent's element or look
-# (the user: "colour relating to their respective element or world colour"). Name -> (label, RGB).
+# different at a glance. The colours are the user's list of each continent's look (2026-12-20).
+# Name -> (label, RGB).
 CONTINENT_LOOKS: dict[str, tuple[str, tuple[int, int, int]]] = {
-    "Grandshelt": ("GRA", (205, 145, 60)),   # earth: the Earth Shrine
-    "Lanzelt": ("LAN", (165, 205, 60)),      # fields: the Village of Kol and its chocobos
-    "Kolobos": ("KOL", (40, 185, 190)),      # the island's sea and ruins
-    "Dirnado": ("DIR", (100, 235, 160)),     # wind: the Continent of Wind
-    "Olderion": ("OLD", (140, 195, 255)),    # water (pastel blue, the user): the Aquapolis and the Water Shrine
-    "Zoldaad": ("ZOL", (235, 65, 40)),       # fire: Ignis, the lava factory, Ifrit
-    "Mysidia": ("MYS", (170, 100, 240)),     # magic: the Magiapolis
-    "Gronoa": ("GRO", (250, 230, 150)),      # light: Holy clears the bog, Lux
-    "Pharm": ("PHA", (195, 55, 135)),        # darkness: the Dark Crystal, the Wandering Lands
+    "Grandshelt": ("GRA", (110, 205, 90)),   # green meadows
+    "Lanzelt": ("LAN", (235, 195, 120)),     # desert sand
+    "Kolobos": ("KOL", (60, 220, 205)),      # beaches: turquoise sea
+    "Dirnado": ("DIR", (250, 225, 60)),      # mountains and lightning
+    "Olderion": ("OLD", (140, 195, 255)),    # water, pastel blue
+    "Zoldaad": ("ZOL", (240, 85, 30)),       # lava and fire
+    "Mysidia": ("MYS", (230, 240, 255)),     # snow
+    "Gronoa": ("GRO", (155, 90, 210)),       # decay and purple mist
+    "Pharm": ("PHA", (245, 145, 195)),       # cherry blossom (a guess; the user was unsure)
 }
 for _name, (_label, _rgb) in CONTINENT_LOOKS.items():
     TINTED_ICONS[f"continent_{_name.lower()}"] = (
