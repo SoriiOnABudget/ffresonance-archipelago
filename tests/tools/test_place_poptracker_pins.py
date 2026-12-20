@@ -70,7 +70,8 @@ class TestPlacePins(unittest.TestCase):
         for a in AREAS:
             p = textures / a["png"]
             p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_bytes(png_header(a["png_w"], a["png_h"]))
+            # Solid pictures: Mitra's house lies on the town, so the two are not joined.
+            pins.png_write(p, a["png_w"], a["png_h"], 4, bytearray(b"\x50\x60\x70\xff") * (a["png_w"] * a["png_h"]))
         gen_poptracker.generate_pack(out_dir=cls.pack, textures_dir=None, coords_path=None, copy_textures=False)
         pins.main(["--land-capture", str(table), "--pack", str(cls.pack), "--textures", str(textures)])
         cls.areas = pins.load_areas(table, textures)
@@ -125,6 +126,28 @@ class TestPlacePins(unittest.TestCase):
         self.assertIn('group = "World Map"', text)
         arch = (self.pack / "scripts" / "autotracking" / "archipelago.lua").read_text(encoding="utf-8")
         self.assertIn('ScriptHost:LoadScript("scripts/autotracking/map_areas.lua")', arch)
+
+    def test_whole_location_picture(self) -> None:
+        """The user (2026-12-20): a tab showing one part of a place alone jumped "like a puzzle".
+        Parts side by side are joined, the tab's own part bright; a floor on top is left out."""
+        def part(aid, wx, wy, side, fill):
+            return dict(map_id=3000, area_id=aid, png="", png_w=4, png_h=4, world_x=wx, world_y=wy,
+                        box_x=side, box_y=side, base_priority=0, camera_height=side / 2, fill=fill)
+        west, east, upstairs = part(1, 0, 0, 1000, 1), part(2, 1000, 0, 1000, 1), part(3, 0, 0, 1000, 1)
+        pics = {id(a): (4, 4, 4, bytearray(bytes((200, 100, 50, 255)) * 16)) for a in (west, east, upstairs)}
+        cache = lambda a: pics[id(a)]
+        masks = {id(a): pins.area_mask(a, cache) for a in (west, east, upstairs)}
+        members = pins.joined_members(west, [west, east, upstairs], masks)
+        self.assertEqual([m["area_id"] for m in members], [1, 2], "the floor on top is left out")
+        frame = pins.canvas_frame(members)
+        x0, y0, k, cw, ch = frame
+        self.assertEqual((cw, ch), (8, 4), "two pictures side by side")
+        # A point in the east part lands in the right half.
+        u, v = pins.frame_uv(frame, 0, 1000)
+        self.assertEqual((u, v), (6.0, 2.0))
+        w, h, out = pins.draw_joined(west, members, frame, cache)
+        self.assertEqual(out[3], 255, "the tab's own part is bright")
+        self.assertEqual(out[(0 * 8 + 7) * 4 + 3], int(255 * pins.DIM_ALPHA), "the other part is dimmed")
 
     def test_sanctum_doors_by_destination(self) -> None:
         """The user (2026-12-20): the Warrior of Light's Crystal was pinned on Kolobos's sanctum

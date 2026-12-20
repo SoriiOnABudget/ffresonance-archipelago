@@ -222,6 +222,110 @@ def world_entrances(path: Path) -> dict[int, tuple[float, float, float]]:
     return entrances
 
 
+# ---------- whole-location pictures (the user, 2026-12-20) ----------
+# The game keeps a town or dungeon as several pictures, one per part, and its own map draws them
+# together. A tab showing one part alone jumped from piece to piece "like a puzzle". Each tab now
+# shows the whole location: every part that does not lie on top of this one (another floor, or an
+# overview of the whole), the tab's own part bright and the others dimmed.
+
+MASK_CELL = 100.0      # world units per mask cell
+MAX_CANVAS = 1600      # pixels, the longer side of a joined picture
+DIM_ALPHA = 0.4        # the other parts' opacity
+
+
+def square(a):
+    """The capture square in capture space (X = world y, Y = -world x): x0, y0, side."""
+    side = max(a["box_x"], a["box_y"])
+    return a["world_x"] - side / 2, a["world_y"] - side / 2, side
+
+
+def area_mask(a, px_cache) -> set:
+    """The capture cells this part's picture covers (alpha over 16)."""
+    w, h, bpp, px = px_cache(a)
+    x0, y0, side = square(a)
+    cells = set()
+    step = max(1, w // 128)
+    for py in range(0, h, step):
+        row = py * w
+        for qx in range(0, w, step):
+            o = (row + qx) * bpp
+            if bpp == 4 and px[o + 3] <= 16:
+                continue
+            if bpp == 3 and px[o] + px[o + 1] + px[o + 2] < 24:
+                continue
+            cx = x0 + (qx + 0.5) / w * side
+            cy = y0 + (py + 0.5) / h * side
+            cells.add((int(cx // MASK_CELL), int(cy // MASK_CELL)))
+    return cells
+
+
+def overlap(m1: set, m2: set) -> float:
+    if not m1 or not m2:
+        return 0.0
+    return len(m1 & m2) / min(len(m1), len(m2))
+
+
+def joined_members(anchor, parts, masks, limit=0.25) -> list:
+    """The parts drawn with `anchor`: those that cover little of what the parts already chosen
+    cover. Another floor in the same place, or an overview of the whole, is left out."""
+    chosen = [anchor]
+    for a in sorted(parts, key=lambda a: (-len(masks[id(a)]), a["area_id"])):
+        if a is anchor:
+            continue
+        if all(overlap(masks[id(a)], masks[id(c)]) <= limit for c in chosen):
+            chosen.append(a)
+    return chosen
+
+
+def canvas_frame(members):
+    """The joined picture's frame: capture-space origin, pixels per unit, size."""
+    sq = [square(a) for a in members]
+    x0 = min(q[0] for q in sq)
+    y0 = min(q[1] for q in sq)
+    x1 = max(q[0] + q[2] for q in sq)
+    y1 = max(q[1] + q[2] for q in sq)
+    k = max(a["png_w"] / square(a)[2] for a in members)
+    k = min(k, MAX_CANVAS / max(x1 - x0, y1 - y0))
+    return x0, y0, k, max(1, round((x1 - x0) * k)), max(1, round((y1 - y0) * k))
+
+
+def frame_uv(frame, x, y):
+    x0, y0, k, _, _ = frame
+    return (y - x0) * k, (-x - y0) * k
+
+
+def draw_joined(anchor, members, frame, px_cache) -> tuple[int, int, bytearray]:
+    """Draw the parts onto one RGBA picture: the others dimmed first, the anchor on top."""
+    fx0, fy0, k, cw, ch = frame
+    out = bytearray(cw * ch * 4)
+    order = [a for a in members if a is not anchor] + [anchor]
+    for a in order:
+        w, h, bpp, px = px_cache(a)
+        x0, y0, side = square(a)
+        dx0 = max(0, int((x0 - fx0) * k))
+        dy0 = max(0, int((y0 - fy0) * k))
+        dx1 = min(cw, int((x0 + side - fx0) * k + 0.999))
+        dy1 = min(ch, int((y0 + side - fy0) * k + 0.999))
+        if dx1 <= dx0 or dy1 <= dy0:
+            continue
+        cols = [min(w - 1, max(0, int(((fx0 + (dx + 0.5) / k) - x0) / side * w))) for dx in range(dx0, dx1)]
+        dim = a is not anchor
+        for dy in range(dy0, dy1):
+            sy = min(h - 1, max(0, int(((fy0 + (dy + 0.5) / k) - y0) / side * h)))
+            srow = sy * w
+            drow = (dy * cw + dx0) * 4
+            for n, sx in enumerate(cols):
+                o = (srow + sx) * bpp
+                alpha = px[o + 3] if bpp == 4 else 255
+                if alpha <= 16:
+                    continue
+                if dim:
+                    alpha = int(alpha * DIM_ALPHA)
+                d = drow + n * 4
+                out[d:d + 4] = bytes((px[o], px[o + 1], px[o + 2], alpha))
+    return cw, ch, out
+
+
 def load_areas(table: Path, textures: Path) -> list[dict]:
     """The land capture rows whose picture is in the textures dump, with its path and size. A map
     with only a Debug picture has it as its texture; one whose shipping picture is missing from
@@ -279,6 +383,7 @@ def main(argv=None):
         recs = list(csv.DictReader(f))
     placed = defaultdict(list)          # (pt_loc, area key) -> [(u, v)]: world map entrances
     check_pins = {}                     # check name -> (area key, (u, v))
+    check_xy = {}                       # check name -> world (x, y)
     area_of = {}
     skipped = defaultdict(list)
     loc_maps = defaultdict(set)         # pt_loc -> map ids of its checks
@@ -302,6 +407,7 @@ def main(argv=None):
         key = (a["map_id"], a["area_id"])
         area_of[key] = a
         check_pins[r["name"]] = (key, to_uv(a, x, y))
+        check_xy[r["name"]] = (x, y)
 
     # World map entrances: a door on map 1000 to map M pins every location with checks on M.
     entrances = world_entrances(REPO / "data/game/transitions.tsv")
@@ -364,13 +470,38 @@ def main(argv=None):
         p = Path(a["png"])
         return f"images/maps/{p.parent.name}/{p.name}"
 
+    # Whole-location pictures for every tab off the world map.
+    cache = {}
+
+    def px_cache(a):
+        if id(a) not in cache:
+            cache[id(a)] = png_read(args.textures / a["png"])
+        return cache[id(a)]
+
+    frames, members_of, mask_cache = {}, {}, {}
+    for key in sorted(area_of):
+        if key[0] == WORLD_MAP:
+            continue
+        parts = [b for m in sorted(group.get(key[0], {key[0]})) for b in by_map.get(m, [])
+                 if b["map_id"] == key[0]]
+        for b in parts:
+            if id(b) not in mask_cache:
+                mask_cache[id(b)] = area_mask(b, px_cache)
+        masks = {id(b): mask_cache[id(b)] for b in parts}
+        members = joined_members(area_of[key], parts, masks)
+        members_of[key] = members
+        frames[key] = canvas_frame(members)
+
     maps_json = []
     for key in sorted(area_of):
         a = area_of[key]
-        src = args.textures / a["png"]
         dst = args.pack / img_rel(a)
         dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(src, dst)
+        if key in frames:
+            cw, ch, out = draw_joined(a, members_of[key], frames[key], px_cache)
+            png_write(dst, cw, ch, 4, out)
+        else:
+            shutil.copy2(args.textures / a["png"], dst)
         maps_json.append({"name": tab_name(key), "location_size": 16, "location_border_thickness": 2,
                           "img": img_rel(a)})
     (args.pack / "maps").mkdir(exist_ok=True)
@@ -386,7 +517,17 @@ def main(argv=None):
         u, v = pts[0]
         new[pt_loc].append({"map": tab_name(key), "x": round(u), "y": round(v)})
     for name, (key, (u, v)) in sorted(check_pins.items()):
-        new[name] = [{"map": tab_name(key), "x": round(u), "y": round(v)}]
+        if key not in frames:
+            new[name] = [{"map": tab_name(key), "x": round(u), "y": round(v)}]
+            continue
+        # On every tab whose whole picture shows the check's part, its own tab first.
+        x, y = check_xy[name]
+        tabs_with = [key] + [t for t in sorted(frames) if t != key
+                             and any((m["map_id"], m["area_id"]) == key for m in members_of[t])]
+        new[name] = []
+        for t in tabs_with:
+            u2, v2 = frame_uv(frames[t], x, y)
+            new[name].append({"map": tab_name(t), "x": round(u2), "y": round(v2)})
     coords.update(new)
     coords_path.write_text(json.dumps(coords, indent=2), encoding="utf-8")
 
