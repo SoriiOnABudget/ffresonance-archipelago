@@ -219,6 +219,13 @@ class TestPlacePins(unittest.TestCase):
         self.assertEqual(boss[0]["map"], frag[0]["map"])
         self.assertNotEqual((boss[0]["x"], boss[0]["y"]), (frag[0]["x"], frag[0]["y"]))
 
+    def test_map_audit_runs(self) -> None:
+        """tools/audit_poptracker_maps.py lists each map's whole pictures (the user, 2026-12-20)."""
+        import audit_poptracker_maps
+        lines = audit_poptracker_maps.audit(self.areas, self.work / "textures")
+        self.assertTrue(lines[0].startswith("| map |"))
+        self.assertTrue(any(line.startswith("| 2000 |") for line in lines), lines)
+
     def test_no_pin_on_an_empty_part(self) -> None:
         """tools/check_poptracker_pins.py finds pins on empty parts of their picture (the Cave of
         Waters, the user, 2026-12-20); in the test pack every pin sits on a drawn part."""
