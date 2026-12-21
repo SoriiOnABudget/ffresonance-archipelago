@@ -45,7 +45,7 @@ Say which build you have when you report something.
 
 ## Known limits
 
-- 6 checks have no map pin: 3 on the Crystal Tower's invisible path and 3 radar treasures at sea.
+- Three radar treasures lie out at sea, off every world map picture. Their pins sit on the edge of the nearest picture, on the side the treasure lies.
 - Bosses, sanctum crystals and Crystal Fragments are in lists, not pinned on the maps yet.
 - Siren, Aether and Leviathan show their face, not a full sprite: their sheets have no whole frame.
 - The radar and Tablet Shard icons are stand-ins: the game has no icon for either.

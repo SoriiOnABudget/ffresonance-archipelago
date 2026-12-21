@@ -674,15 +674,30 @@ def load_spatial_lookup(data: Any) -> dict[str, Any]:
         actor_xyz.setdefault((row["map"], row["class"], row["uid"]), (row["x"], row["y"], row["z"]))
     for row in _read_tsv(DATA_DIR / "game" / "transitions.tsv"):
         actor_xyz.setdefault((row["map"], "BP_MapTransitionTrigger_C", row["uid"]), (row["x"], row["y"], row["z"]))
+    # A fight with triggers on two maps takes one inside a picture of its map: Tellus's first
+    # trigger (Wandering Lands, 3270) lies far off its map's only picture, his second on the
+    # Forest Path's (3271), and he had no pin (2026-12-21).
+    boxes: dict[int, list[tuple[float, float, float, float]]] = {}
+    for row in _read_tsv(DATA_DIR / "game" / "land_capture.tsv"):
+        boxes.setdefault(int(row["map"]), []).append(
+            (float(row["world_x"]), float(row["world_y"]), float(row["box_x"]), float(row["box_y"])))
+
+    def in_picture(mid: int, xyz) -> bool:
+        x, y = float(xyz[0]), float(xyz[1])
+        return any(abs(y - bx) <= sx / 2 and abs(-x - by) <= sy / 2 for bx, by, sx, sy in boxes.get(mid, []))
+
     boss_coords: dict[int, tuple[int, str, str, str]] = {}
     for row in _read_tsv(DATA_DIR / "game" / "event_fights.tsv"):
-        if int(row["group"]) in boss_coords or not row["map"].isdigit():
+        group = int(row["group"])
+        if not row["map"].isdigit():
+            continue
+        if group in boss_coords and in_picture(*boss_coords[group][:1], boss_coords[group][1:3]):
             continue
         # The table's own x, y, z (gen_from_dump, 2026-12-20) reach the NPCs too: the cave masters,
         # the Arena's host, Mom Bomb. Before them, only triggers other tables place were found.
         xyz = (row["x"], row["y"], row["z"]) if row.get("x") else actor_xyz.get((row["map"], row["actor"], row["uid"]))
-        if xyz and xyz[0] != "":
-            boss_coords[int(row["group"])] = (int(row["map"]), *xyz)
+        if xyz and xyz[0] != "" and (group not in boss_coords or in_picture(int(row["map"]), xyz)):
+            boss_coords[group] = (int(row["map"]), *xyz)
 
     # A side quest is pinned where its reward row is reached: the person who hands it out
     # (quest_steps.tsv; the user, 2026-12-20). A step with no place (0, 0) is left out.

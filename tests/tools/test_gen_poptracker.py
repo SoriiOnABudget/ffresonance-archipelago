@@ -60,6 +60,12 @@ class TestGenPoptracker(unittest.TestCase):
     def tearDownClass(cls) -> None:
         shutil.rmtree(cls.work, ignore_errors=True)
 
+    def test_fight_takes_trigger_inside_a_picture(self) -> None:
+        # Tellus has a trigger in the Wandering Lands (3270), far off that map's picture, and one on
+        # the Forest Path (3271). The pin goes on the Forest Path (2026-12-21).
+        spatial = gen_poptracker.load_spatial_lookup(self.ap_data)
+        self.assertEqual(spatial["boss_coords"][9048], (3271, "-1215", "40122", "100"))
+
     def test_all_json_files_valid(self) -> None:
         json_files = list(self.out.rglob("*.json"))
         self.assertGreater(len(json_files), 15)

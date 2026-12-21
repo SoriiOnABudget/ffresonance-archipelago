@@ -438,6 +438,20 @@ class TestPlacePins(unittest.TestCase):
                 out[(y * cw + x) * 4 + 3] = 255
         self.assertIsNone(pins.zoom_crop(cw, ch, out))
 
+    def test_sea_treasure_on_nearest_picture_edge(self) -> None:
+        """A radar treasure out at sea, off every world picture, goes on the edge of the nearest
+        picture, on its side (three of them had no pin, 2026-12-21)."""
+        world = [a for a in AREAS if a["map_id"] == 1000]
+        wld6 = next(a for a in world if a["area_id"] == 6)
+        # Far east of Wld_6 (capture X = world y grows east).
+        a, x, y = pins.edge_of_nearest(world, -wld6["world_y"], wld6["world_x"] + 5000)
+        self.assertIs(a, wld6)
+        u, v = pins.to_uv(a, x, y)
+        self.assertGreater(u, 0.9 * a["png_w"])
+        self.assertLess(u, a["png_w"])
+        self.assertAlmostEqual(v, a["png_h"] / 2)
+        self.assertEqual(pins.edge_of_nearest([], 0, 0), (None, 0, 0))
+
     def test_door_moves_to_its_own_continent(self) -> None:
         """Humbaba Cave's door (21232, -5700) lies in Dirnado's and Gronoa's pictures; it was pinned
         on Dirnado's (the user, 2026-12-21). It moves to Gronoa's, which shows land there."""

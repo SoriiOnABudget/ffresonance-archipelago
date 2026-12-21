@@ -141,6 +141,27 @@ def inside(area, x, y, square=False):
     return abs(y - area["world_x"]) <= bx / 2 and abs(-x - area["world_y"]) <= by / 2
 
 
+EDGE_MARGIN = 0.03  # share of the picture's side kept between an edge pin and the edge
+
+
+def edge_of_nearest(cands, x, y):
+    """The area whose square picture lies nearest to (x, y), and the point moved onto that picture,
+    just inside its edge. For a point outside every picture of its map (radar treasures at sea)."""
+    best = None
+    for a in cands:
+        half = max(a["box_x"], a["box_y"]) / 2
+        inner = half * (1 - 2 * EDGE_MARGIN)
+        # capture space: X = world y, Y = -world x
+        cx = min(max(y, a["world_x"] - inner), a["world_x"] + inner)
+        cy = min(max(-x, a["world_y"] - inner), a["world_y"] + inner)
+        d = (cx - y) ** 2 + (cy + x) ** 2
+        if best is None or d < best[0]:
+            best = (d, a, -cy, cx)
+    if best is None:
+        return None, x, y
+    return best[1], best[2], best[3]
+
+
 def pick_area(cands, x, y, z, land=None):
     """The picture a point shows on: inside the area's box (or else its square picture), then the
     lowest camera above the point, then the higher BasePriolity. archipelago.lua does the same.
@@ -1107,6 +1128,10 @@ def main(argv=None):
             skipped["map has no capture picture"].append(r["name"])
             continue
         a = pick_area(cands, x, y, z, land=lambda b, px_, py_: shows_land(b, px_, py_, px_cache))
+        if a is None and mid == WORLD_MAP:
+            # Open sea: three radar treasures lie outside every world picture (2026-12-21). The pin
+            # goes on the edge of the nearest one, on the side the treasure lies.
+            a, x, y = edge_of_nearest(cands, x, y)
         if a is None:
             skipped["outside every capture box of its map"].append(r["name"])
             continue
