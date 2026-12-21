@@ -950,6 +950,17 @@ def build_locations_and_records(
     location_mapping: dict[int, str] = {}
     records: list[dict[str, Any]] = []
     seen_paths: set[str] = set()
+    def child_of(bucket_entry: dict[str, Any], name: str, pins: list) -> dict[str, Any]:
+        for c in bucket_entry.setdefault("children", []):
+            if c["name"] == name:
+                if pins and not c.get("map_locations"):
+                    c["map_locations"] = pins
+                return c
+        c = {"name": name, "sections": []}
+        if pins:
+            c["map_locations"] = pins
+        bucket_entry["children"].append(c)
+        return c
 
     for cat_name, loc_list in categories:
         for loc in loc_list:
@@ -984,9 +995,7 @@ def build_locations_and_records(
                 sec_entry["chest_unopened_img"] = "images/icons/map/ICON_MAP_L_TresureBox.png"
                 sec_entry["chest_opened_img"] = "images/icons/map/ICON_MAP_L_Check.png"
             if own_pins:
-                file_bucket[pt_loc].setdefault("children", []).append(
-                    {"name": pt_sec, "sections": [sec_entry], "map_locations": own_pins}
-                )
+                child_of(file_bucket[pt_loc], pt_sec, own_pins)["sections"].append(sec_entry)
                 # The town's or dungeon's own pin on the world map shows the check too: PopTracker
                 # colours a pin by its own sections only, so a dungeon whose chests are all
                 # children stayed grey with chests still open (Mt. Thunderclap, the user, 2026-12-20).
@@ -1055,6 +1064,31 @@ def build_locations_and_records(
             for child in o.get("children", []):
                 for sec in child["sections"]:
                     add({"name": sec["name"], "ref": f"{other}/{child['name']}/{sec['name']}"})
+
+    # Checks on one spot share the first one's pin (place_poptracker_pins.py's "_stacks"): a cave
+    # master and its Crystal Fragment side by side read as clutter (Pyroviper Cave, the user,
+    # 2026-12-21). The first's pin lists the other's sections as `ref`s; the other has no pin.
+    entry_at: dict[str, dict[str, Any]] = {}   # "Place" and "Place/Child" -> its entry
+    for bucket in files.values():
+        for name, entry in bucket.items():
+            entry_at.setdefault(name, entry)
+            for child in entry.get("children", []):
+                entry_at.setdefault(f"{name}/{child['name']}", child)
+    path_of = {r["name"]: r["poptracker_path"][1:] for r in records}
+    for host, others in sorted((coords.get("_stacks") or {}).items()):
+        if host not in path_of:
+            continue
+        # The host's own location: its child (a check with own pins) or its place (a cave master).
+        parts = path_of[host].split("/")
+        target = entry_at.get("/".join(parts[:2])) if len(parts) == 3 else entry_at.get(parts[0])
+        if target is None:
+            continue
+        seen = {sec.get("ref") for sec in target["sections"]}
+        for other in others:
+            ref = path_of.get(other)
+            if ref and ref not in seen:
+                seen.add(ref)
+                target["sections"].append({"name": ref.rsplit("/", 1)[1], "ref": ref})
 
     json_files = {rel: list(bucket.values()) for rel, bucket in files.items()}
     json_files.setdefault("locations/crystal_tower.json", []).append(goal_entry)

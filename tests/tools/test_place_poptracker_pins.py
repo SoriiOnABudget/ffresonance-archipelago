@@ -194,6 +194,12 @@ class TestPlacePins(unittest.TestCase):
         maps = [p["map"] for p in self.coords["Humbaba Cave"]]
         self.assertTrue(any(m.startswith("World Map") for m in maps), maps)
         self.assertIn("Humbaba Cave 0", maps)
+        # Its Crystal Fragment shares the boss's pin (Pyroviper Cave, the user, 2026-12-21).
+        self.assertEqual(self.coords["Humbaba Cave - Crystal Fragment"], [])
+        cave = next(e for f in (self.pack / "locations").rglob("*.json")
+                    for e in json.loads(f.read_text(encoding="utf-8")) if e["name"] == "Humbaba Cave")
+        self.assertIn("Humbaba Cave - Crystal Fragment/Humbaba Cave - Crystal Fragment",
+                      [s.get("ref") for s in cave["sections"]])
 
     def test_one_pin_per_door_and_side_quests_placed(self) -> None:
         """A town's shops share its door: one pin, the town's, lists their checks (2026-12-20)."""
@@ -219,7 +225,8 @@ class TestPlacePins(unittest.TestCase):
 
     def test_world_map_boss_pinned_at_its_trigger(self) -> None:
         """Ifrit is fought on the world map, at a trigger on the mountain; he had no pin (the user,
-        2026-12-20). His Crystal Fragment stands beside him, not under him."""
+        2026-12-20). His Crystal Fragment shares his pin: side by side they read as clutter
+        (Pyroviper Cave, the user, 2026-12-21)."""
         # A dungeon boss is placed at the trigger in his dungeon too, for its map tab.
         belmodar = next(r for r in self.recs if r["name"] == "Earth Shrine: Belmodar")
         self.assertEqual(belmodar["map_id"], "3000")
@@ -227,9 +234,18 @@ class TestPlacePins(unittest.TestCase):
         rec = next(r for r in self.recs if r["name"] == "World Map: Ifrit")
         self.assertEqual((rec["x"], rec["y"]), ("-11624", "15843"))
         boss = self.coords["World Map: Ifrit"]
-        frag = self.coords["World Map: Ifrit - Crystal Fragment"]
-        self.assertEqual(boss[0]["map"], frag[0]["map"])
-        self.assertNotEqual((boss[0]["x"], boss[0]["y"]), (frag[0]["x"], frag[0]["y"]))
+        self.assertTrue(boss)
+        self.assertEqual(self.coords["World Map: Ifrit - Crystal Fragment"], [])
+        self.assertIn("World Map: Ifrit - Crystal Fragment", self.coords["_stacks"]["World Map: Ifrit"])
+        # The pack's Ifrit pin holds both checks.
+        found = []
+        for f in (self.pack / "locations").glob("*.json"):
+            for entry in json.loads(f.read_text(encoding="utf-8")):
+                for child in entry.get("children", []):
+                    if len(child["sections"]) > 1 and child.get("map_locations") == boss:
+                        found.append([s["name"] for s in child["sections"]])
+        self.assertTrue(found, "no pin holding Ifrit and his fragment")
+        self.assertEqual(len(found[0]), 2)
 
     def test_map_audit_runs(self) -> None:
         """tools/audit_poptracker_maps.py lists each map's whole pictures (the user, 2026-12-20)."""
@@ -439,6 +455,21 @@ class TestPlacePins(unittest.TestCase):
         placed2[("Humbaba Cave", (1000, 6))].append((1, 1))
         self.assertEqual(pins.move_to_own_continent(placed2, door_at, area_of, names.get,
                                                     {"Humbaba Cave": "Gronoa"}, lambda a, x, y: False), 0)
+
+    def test_shops_side_by_side_are_one_pin(self) -> None:
+        """The Airship's three shops stood as three squares in a row (the user, 2026-12-21)."""
+        from collections import defaultdict
+        new = {"Airship Armor Shop": [{"map": "Airship 0", "x": 100, "y": 50}],
+               "Airship Item Shop": [{"map": "Airship 0", "x": 114, "y": 50}],
+               "Airship Weapon Shop": [{"map": "Airship 0", "x": 128, "y": 50},
+                                       {"map": "World Map - Pharm", "x": 5, "y": 5}],
+               "Far Shop": [{"map": "Airship 0", "x": 400, "y": 50}]}
+        groups = defaultdict(set)
+        pins.join_shop_pins(new, set(new), groups)
+        self.assertEqual(groups["Airship Armor Shop"], {"Airship Item Shop", "Airship Weapon Shop"})
+        self.assertEqual(new["Airship Item Shop"], [])
+        self.assertEqual(new["Airship Weapon Shop"], [{"map": "World Map - Pharm", "x": 5, "y": 5}])
+        self.assertEqual(len(new["Far Shop"]), 1)
 
     def test_long_strip_wrapped_into_rows(self) -> None:
         """Eight rooms in a row came out as a thin strip (Cave of Waters, map audit 2026-12-20):

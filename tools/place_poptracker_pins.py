@@ -276,6 +276,7 @@ def snap_to_map(a, x, y, px_cache, radius: int):
 # 2026-12-20). Their pin moves to the nearest floor within this many cells (70 px at 512).
 SNAP_CELLS = 18
 SHOP_NEAR = 20  # pixels: shops' pins this close on one tab become one pin
+STACK_NEAR = 8  # pixels: a check's pins this close to another's of its place become one pin
 SNAPPED = ("SHOPS", "ARENA_BATTLES")
 
 
@@ -813,6 +814,37 @@ def draw_joined(anchor, members, frame, px_cache) -> tuple[int, int, bytearray]:
     return cw, ch, out
 
 
+def join_shop_pins(new: dict, whole, door_groups) -> None:
+    """Shops whose pins stand on one spot of a tab (the Airship's shopkeepers stand side by side)
+    become one pin, the first shop's, listing the others (as `_door_groups`): three squares in a
+    row read as clutter (the user, 2026-12-21)."""
+    shop_pins = [(loc, pin) for loc in sorted(whole) for pin in new.get(loc, [])
+                 if not pin["map"].startswith("World Map")]
+
+    def near(p, q):
+        return p["map"] == q["map"] and abs(q["x"] - p["x"]) <= SHOP_NEAR and abs(q["y"] - p["y"]) <= SHOP_NEAR
+
+    joined = set()
+    for i, (loc, pin) in enumerate(shop_pins):
+        if loc in joined:
+            continue
+        # Grown a pin at a time, so a row of shopkeepers joins although its ends lie apart.
+        spots, others, grew = [pin], set(), True
+        while grew:
+            grew = False
+            for o, q in shop_pins[i + 1:]:
+                if o != loc and o not in joined and o not in others and any(near(sp, q) for sp in spots):
+                    others.add(o)
+                    spots.append(q)
+                    grew = True
+        joined.update(others)
+        if not others:
+            continue
+        door_groups[loc].update(others)
+        for o in others:
+            new[o] = [q for q in new[o] if not any(q is sp for sp in spots)]
+
+
 def move_to_own_continent(placed, door_at, area_of, continent, continent_of_loc, land) -> int:
     """Move a world map door pin to its own continent's picture when that one shows the door too:
     Humbaba Cave's island lies on the edge of Dirnado's picture, and the cave was pinned there,
@@ -1188,31 +1220,36 @@ def main(argv=None):
             door_groups[host].add(other)
             new[other] = [pin for pin in new[other]
                           if (pin["map"], pin["x"], pin["y"]) != spot]
-    # Shops whose pins stand on one spot of a tab (the Airship's shopkeepers stand side by side)
-    # become one pin too, the first shop's, listing the others: three squares in a row read as
-    # clutter (the user, 2026-12-21).
-    shop_pins = [(loc, pin) for loc in sorted(whole) for pin in new.get(loc, [])
-                 if not pin["map"].startswith("World Map")]
-    joined = set()
-    for i, (loc, pin) in enumerate(shop_pins):
-        if loc in joined:
-            continue
-        near = sorted({o for o, q in shop_pins[i + 1:] if o != loc and o not in joined and q["map"] == pin["map"]
-                       and abs(q["x"] - pin["x"]) <= SHOP_NEAR and abs(q["y"] - pin["y"]) <= SHOP_NEAR})
-        joined.update(near)
-        if not near:
-            continue
-        door_groups[loc].update(near)
-        for o in near:
-            new[o] = [q for q in new[o] if not (q["map"] == pin["map"] and abs(q["x"] - pin["x"]) <= SHOP_NEAR
-                                                and abs(q["y"] - pin["y"]) <= SHOP_NEAR)]
+    join_shop_pins(new, whole, door_groups)
     new["_door_groups"] = {h: sorted(o) for h, o in sorted(door_groups.items())}
     # Two checks at one place (a world map boss and its Crystal Fragment) would hide each other:
     # the later one moves right until it is clear. Only check pins: a town's shops all have their
     # own pin on its door, and moved apart they showed as double and triple squares (the user,
     # 2026-12-20).
+    # Two checks on one spot (a cave master and its Crystal Fragment, a world map
+    # boss and its fragment) are one pin, the first check's, listing the other (`_stacks`, which
+    # gen_poptracker.py turns into a section of the first's location). Side by side, they read as
+    # clutter (Pyroviper Cave, the user, 2026-12-21). Only when every pin of the second lies on
+    # the first's; otherwise it moves right until it is clear, as before.
+    def near(p, q):
+        return p["map"] == q["map"] and abs(p["x"] - q["x"]) <= STACK_NEAR and abs(p["y"] - q["y"]) <= STACK_NEAR
+
+    stacks = defaultdict(list)
+    stacked = set()
+    hosts = []
+    for name in sorted(check_pins, key=lambda n: (len(n), n)):
+        host = next((h for h in hosts
+                     if new[name] and all(any(near(p, q) for q in new[h]) for p in new[name])), None)
+        if host is None:
+            hosts.append(name)
+            continue
+        stacks[host].append(name)
+        stacked.add(name)
+        new[name] = []
     taken = set()
     for name in sorted(check_pins):
+        if name in stacked:
+            continue
         for pin in new[name]:
             step = 14
             while (pin["map"], pin["x"], pin["y"]) in taken:
@@ -1221,6 +1258,7 @@ def main(argv=None):
                     step = -14
                 pin["x"] += step
             taken.add((pin["map"], pin["x"], pin["y"]))
+    new["_stacks"] = {h: sorted(o) for h, o in sorted(stacks.items())}
     coords.update(new)
     coords_path.write_text(json.dumps(coords, indent=2), encoding="utf-8")
 
