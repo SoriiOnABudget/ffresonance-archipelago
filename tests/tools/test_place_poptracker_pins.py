@@ -415,6 +415,31 @@ class TestPlacePins(unittest.TestCase):
                 out[(y * cw + x) * 4 + 3] = 255
         self.assertIsNone(pins.zoom_crop(cw, ch, out))
 
+    def test_door_moves_to_its_own_continent(self) -> None:
+        """Humbaba Cave's door (21232, -5700) lies in Dirnado's and Gronoa's pictures; it was pinned
+        on Dirnado's (the user, 2026-12-21). It moves to Gronoa's, which shows land there."""
+        from collections import defaultdict
+
+        def world(aid, wx, wy, side):
+            return dict(map_id=1000, area_id=aid, world_x=wx, world_y=wy, box_x=side, box_y=side,
+                        png_w=512, png_h=512)
+        area_of = {(1000, 6): world(6, -760, -17500, 16500), (1000, 8): world(8, -13200, -15800, 21000)}
+        names = {(1000, 6): "Dirnado", (1000, 8): "Gronoa"}
+        door = (21232.0, -5700.0, 1535.0)
+        placed = defaultdict(list)
+        placed[("Humbaba Cave", (1000, 6))].append(pins.to_uv(area_of[(1000, 6)], door[0], door[1]))
+        door_at = {("Humbaba Cave", (1000, 6)): [door]}
+        n = pins.move_to_own_continent(placed, door_at, area_of, names.get, {"Humbaba Cave": "Gronoa"},
+                                       lambda a, x, y: True)
+        self.assertEqual(n, 1)
+        self.assertNotIn(("Humbaba Cave", (1000, 6)), placed)
+        self.assertEqual(len(placed[("Humbaba Cave", (1000, 8))]), 1)
+        # Not where Gronoa's picture is empty.
+        placed2 = defaultdict(list)
+        placed2[("Humbaba Cave", (1000, 6))].append((1, 1))
+        self.assertEqual(pins.move_to_own_continent(placed2, door_at, area_of, names.get,
+                                                    {"Humbaba Cave": "Gronoa"}, lambda a, x, y: False), 0)
+
     def test_long_strip_wrapped_into_rows(self) -> None:
         """Eight rooms in a row came out as a thin strip (Cave of Waters, map audit 2026-12-20):
         they are wrapped into rows, and a point moves with its room."""

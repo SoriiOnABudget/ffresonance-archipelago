@@ -812,6 +812,31 @@ def draw_joined(anchor, members, frame, px_cache) -> tuple[int, int, bytearray]:
     return cw, ch, out
 
 
+def move_to_own_continent(placed, door_at, area_of, continent, continent_of_loc, land) -> int:
+    """Move a world map door pin to its own continent's picture when that one shows the door too:
+    Humbaba Cave's island lies on the edge of Dirnado's picture, and the cave was pinned there,
+    not on Gronoa's (the user, 2026-12-21). Returns how many pins moved."""
+    world_keys = sorted(k for k in area_of if k[0] == WORLD_MAP)
+    moved_n = 0
+    for (pt_loc, key), hits in sorted(door_at.items()):
+        want = continent_of_loc.get(pt_loc)
+        if not want or continent(key) == want:
+            continue
+        for hit in hits:
+            other = next((k for k in world_keys if k != key and continent(k) == want
+                          and inside(area_of[k], hit[0], hit[1], square=True)
+                          and land(area_of[k], hit[0], hit[1])), None)
+            if other is None:
+                continue
+            uv = to_uv(area_of[key], hit[0], hit[1])
+            placed[(pt_loc, key)] = [p for p in placed[(pt_loc, key)] if p != uv]
+            placed[(pt_loc, other)].append(to_uv(area_of[other], hit[0], hit[1]))
+            moved_n += 1
+        if not placed[(pt_loc, key)]:
+            del placed[(pt_loc, key)]
+    return moved_n
+
+
 def map_links(path: Path) -> dict[int, set[int]]:
     """Map id -> the maps its doors lead to and the maps whose doors lead to it (not the world map)."""
     links: dict[int, set[int]] = defaultdict(set)
@@ -974,6 +999,7 @@ def main(argv=None):
     # World map entrances: a door on map 1000 to map M pins every location with checks on M.
     entrances = world_entrances(REPO / "data/game/transitions.tsv")
     entrance_pins = 0
+    door_at = defaultdict(list)         # (pt_loc, world area key) -> the doors' world points
     links = map_links(REPO / "data/game/transitions.tsv")
     doors = world_doors(REPO / "data/game/transitions.tsv")
     for pt_loc, mids in loc_maps.items():
@@ -987,12 +1013,14 @@ def main(argv=None):
                 hits = [hit] if hit is not None else []
             found = False
             for hit in hits:
-                a = pick_area(by_map[WORLD_MAP], *hit)
+                a = pick_area(by_map[WORLD_MAP], *hit,
+                              land=lambda b, px_, py_: shows_land(b, px_, py_, px_cache))
                 if a is None:
                     continue
                 key = (a["map_id"], a["area_id"])
                 area_of[key] = a
                 placed[(pt_loc, key)].append(to_uv(a, hit[0], hit[1]))
+                door_at[(pt_loc, key)].append(hit)
                 entrance_pins += 1
                 found = True
             if found:
@@ -1051,6 +1079,12 @@ def main(argv=None):
                 return c
         common = [c for c, _ in votes[key].most_common() if c and c != "None"]
         return common[0] if common else "Other"
+
+    # A door that two continents' pictures both show goes on its own continent's: Humbaba Cave's
+    # island lies on the edge of Dirnado's picture, and the cave was pinned there, not on
+    # Gronoa's (the user, 2026-12-21).
+    move_to_own_continent(placed, door_at, area_of, continent, continent_of_loc,
+                          lambda b, x, y: shows_land(b, x, y, px_cache))
 
     # Map tabs. A world map picture takes its continent's name (the user, 2026-12-17).
     used_names = defaultdict(set)
