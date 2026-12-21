@@ -1239,7 +1239,9 @@ def main(argv=None):
         p = Path(a["png"])
         return f"images/maps/{p.parent.name}/{p.name}"
 
-    maps_json, tab_w = [], {}
+    # A picture drawn the same as another of its map is that one's tab: the Airship's four ring
+    # pictures came out alike, and four tabs showed one thing (the user, 2026-12-21).
+    maps_json, tab_w, seen_pictures, same_tab = [], {}, {}, {}
     for key in sorted(area_of):
         a = area_of[key]
         dst = args.pack / img_rel(a)
@@ -1256,6 +1258,12 @@ def main(argv=None):
             if box:
                 out, cw, ch = crop(cw, out, box), box[2], box[3]
             frames[key] = frames[key][:5] + (cols, rows, box)
+            digest = (key[0], cw, ch, zlib.crc32(out), len(out))
+            if digest in seen_pictures:
+                same_tab[key] = seen_pictures[digest]
+                tab_names[key] = tab_names[seen_pictures[digest]]
+                continue
+            seen_pictures[digest] = key
             png_write(dst, cw, ch, 4, out)
             tab_w[tab_name(key)] = cw
         else:
@@ -1322,6 +1330,14 @@ def main(argv=None):
     # the later one moves right until it is clear. Only check pins: a town's shops all have their
     # own pin on its door, and moved apart they showed as double and triple squares (the user,
     # 2026-12-20).
+    # Tabs that share a picture (same_tab) gave a check the same pin twice.
+    for name, pins_ in new.items():
+        if isinstance(pins_, list):
+            uniq = []
+            for pin in pins_:
+                if pin not in uniq:
+                    uniq.append(pin)
+            new[name] = uniq
     # Two checks on one spot (a cave master and its Crystal Fragment, a world map
     # boss and its fragment) are one pin, the first check's, listing the other (`_stacks`, which
     # gen_poptracker.py turns into a section of the first's location). Side by side, they read as
@@ -1375,13 +1391,15 @@ def main(argv=None):
             continue
         per_loc = defaultdict(list)
         for k in groups[g]:
-            per_loc[loc_names.get(k)].append(k)
+            if k not in same_tab:
+                per_loc[loc_names.get(k)].append(k)
         # A place's pictures with no pin go to the end of its row: they are kept only so the
         # tracker can follow the player into them (2026-12-20).
         for ln in per_loc:
             per_loc[ln].sort(key=lambda k: (tab_name(k) not in pinned_tabs, k))
         inner = []
-        for k in sorted(groups[g], key=lambda k: (loc_names.get(k) or tab_name(k), per_loc[loc_names.get(k)].index(k))):
+        for k in sorted((k for k in groups[g] if k not in same_tab),
+                        key=lambda k: (loc_names.get(k) or tab_name(k), per_loc[loc_names.get(k)].index(k))):
             ln = loc_names.get(k)
             if ln is None or len(per_loc[ln]) == 1:
                 inner.append({"title": tab_name(k), "content": {"type": "map", "maps": [tab_name(k)]}})
@@ -1392,6 +1410,9 @@ def main(argv=None):
                 for m in per_loc[ln]:
                     loc_tab[m] = ln
         tabs.append({"title": g, "content": {"type": "tabbed", "tabs": inner}})
+    for k, orig in same_tab.items():
+        if orig in loc_tab:
+            loc_tab[k] = loc_tab[orig]
     tracker = {"tracker_default": {"type": "dock", "dropshadow": True, "content": [
         {"type": "dock", "dock": "left", "v_alignment": "stretch",
          "content": {"type": "layout", "key": "shared_item_grid"}},

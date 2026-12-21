@@ -51,6 +51,13 @@ AREAS = [
          world_x=0, world_y=-3030, box_x=3000, box_y=8000, base_priority=0, camera_height=4000),
     dict(map_id=1000, area_id=7, png=MC + "Wld/Wld_7.png", png_w=256, png_h=256,
          world_x=-5700, world_y=-21232, box_x=2000, box_y=2000, base_priority=18, camera_height=1000),
+    # Two of the Airship's ring pictures: the same box, drawn alike (the user, 2026-12-21).
+    dict(map_id=3281, area_id=0, png=MC + "Dng_10Cry_41/Dng_10Cry_41_0.png", png_w=128, png_h=128,
+         world_x=-38190, world_y=-320, box_x=4000, box_y=4200, base_priority=785, camera_height=2100),
+    dict(map_id=3281, area_id=1, png=MC + "Dng_10Cry_41/Dng_10Cry_41_1.png", png_w=128, png_h=128,
+         world_x=400, world_y=-14100, box_x=6000, box_y=6000, base_priority=22, camera_height=3000),
+    dict(map_id=3281, area_id=2, png=MC + "Dng_10Cry_41/Dng_10Cry_41_2.png", png_w=128, png_h=128,
+         world_x=400, world_y=-14100, box_x=6000, box_y=6000, base_priority=71, camera_height=3000),
     # A world map picture around Ifrit's mountain (made up for the test).
     dict(map_id=1000, area_id=6, png=MC + "Wld/Wld_6.png", png_w=256, png_h=256,
          world_x=15843, world_y=11624, box_x=2000, box_y=2000, base_priority=18, camera_height=1000),
@@ -501,6 +508,15 @@ class TestPlacePins(unittest.TestCase):
             got = self.coords.get(name) or []
             self.assertTrue(got, name)
             self.assertTrue(all(p["map"].startswith("Crystal Tower") for p in got), got)
+
+    def test_pictures_drawn_alike_share_a_tab(self) -> None:
+        """Four Airship tabs showed one picture (the user, 2026-12-21): alike pictures are one tab,
+        and the tracker follows into it from either part."""
+        names = [m["name"] for m in self.maps if "(3281)" in m["name"] or m["name"].startswith("Crystal Tower")]
+        ring = [n for n in names if n.endswith(" 1") or n.endswith(" 2")]
+        self.assertEqual(len(ring), 1, names)
+        lua = (self.pack / "scripts/autotracking/map_areas.lua").read_text(encoding="utf-8")
+        self.assertEqual(lua.count(f'tab = "{ring[0]}"'), 2, "both parts follow to the one tab")
 
     def test_long_strip_wrapped_into_rows(self) -> None:
         """Eight rooms in a row came out as a thin strip (Cave of Waters, map audit 2026-12-20):
