@@ -1039,17 +1039,22 @@ def build_locations_and_records(
     for host, others in sorted((coords.get("_door_groups") or {}).items()):
         if host not in by_name:
             continue
+        # A shop can be a town's and host its neighbour shops (2026-12-21): each check once.
+        seen = {sec.get("ref") for sec in by_name[host]["sections"]}
+
+        def add(sec: dict[str, Any]) -> None:
+            if sec["ref"] not in seen:
+                seen.add(sec["ref"])
+                by_name[host]["sections"].append(sec)
         for other in others:
             o = by_name.get(other)
             if o is None:
                 continue
-            for sec in o["sections"]:
-                by_name[host]["sections"].append(
-                    {"ref": sec["ref"]} if "ref" in sec else {"name": sec["name"], "ref": f"{other}/{sec['name']}"})
+            for sec in list(o["sections"]):
+                add({"ref": sec["ref"]} if "ref" in sec else {"name": sec["name"], "ref": f"{other}/{sec['name']}"})
             for child in o.get("children", []):
                 for sec in child["sections"]:
-                    by_name[host]["sections"].append(
-                        {"name": sec["name"], "ref": f"{other}/{child['name']}/{sec['name']}"})
+                    add({"name": sec["name"], "ref": f"{other}/{child['name']}/{sec['name']}"})
 
     json_files = {rel: list(bucket.values()) for rel, bucket in files.items()}
     json_files.setdefault("locations/crystal_tower.json", []).append(goal_entry)

@@ -275,6 +275,7 @@ def snap_to_map(a, x, y, px_cache, radius: int):
 # picture (21 to 65 px from the floor, 36 shops and Arena ranks with no pin, the user in Duggle,
 # 2026-12-20). Their pin moves to the nearest floor within this many cells (70 px at 512).
 SNAP_CELLS = 18
+SHOP_NEAR = 20  # pixels: shops' pins this close on one tab become one pin
 SNAPPED = ("SHOPS", "ARENA_BATTLES")
 
 
@@ -1187,6 +1188,24 @@ def main(argv=None):
             door_groups[host].add(other)
             new[other] = [pin for pin in new[other]
                           if (pin["map"], pin["x"], pin["y"]) != spot]
+    # Shops whose pins stand on one spot of a tab (the Airship's shopkeepers stand side by side)
+    # become one pin too, the first shop's, listing the others: three squares in a row read as
+    # clutter (the user, 2026-12-21).
+    shop_pins = [(loc, pin) for loc in sorted(whole) for pin in new.get(loc, [])
+                 if not pin["map"].startswith("World Map")]
+    joined = set()
+    for i, (loc, pin) in enumerate(shop_pins):
+        if loc in joined:
+            continue
+        near = sorted({o for o, q in shop_pins[i + 1:] if o != loc and o not in joined and q["map"] == pin["map"]
+                       and abs(q["x"] - pin["x"]) <= SHOP_NEAR and abs(q["y"] - pin["y"]) <= SHOP_NEAR})
+        joined.update(near)
+        if not near:
+            continue
+        door_groups[loc].update(near)
+        for o in near:
+            new[o] = [q for q in new[o] if not (q["map"] == pin["map"] and abs(q["x"] - pin["x"]) <= SHOP_NEAR
+                                                and abs(q["y"] - pin["y"]) <= SHOP_NEAR)]
     new["_door_groups"] = {h: sorted(o) for h, o in sorted(door_groups.items())}
     # Two checks at one place (a world map boss and its Crystal Fragment) would hide each other:
     # the later one moves right until it is clear. Only check pins: a town's shops all have their
