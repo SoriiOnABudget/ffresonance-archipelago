@@ -147,7 +147,9 @@ def bake_label(w: int, h: int, px: bytearray, label: str) -> None:
 # The check counters' background (the user, 2026-12-20: a count of checks in logic and of all
 # checks). A dark bar the Lua writes its numbers on; made here, so it needs no game art.
 COUNTER_IMAGE = "images/icons/counter.png"
-COUNTER_SIZE = (160, 32)
+# PopTracker draws an overlay at the item's bottom and has no vertical alignment, so the bar is as
+# tall as the text: in a 32 px bar the numbers sat low (the user, 2026-12-21).
+COUNTER_SIZE = (160, 25)
 COUNTER_CODES = {"logic": "ffr_count_logic", "done": "ffr_count_done"}
 
 
@@ -2251,10 +2253,10 @@ def _grid(rows: list[list[str]], size: int | str, margin: str = "3,3") -> dict[s
 LAYOUT_SIZES: dict[str, dict[str, Any]] = {
     "standard": {"top": 40, "party": "56,112", "vision": 48, "vision_row": 7, "key": 40,
                  "boss": 64, "boss_row": 7, "gear": 48, "gear_row": 7, "boss_tab": False,
-                 "counter": "160,32"},
+                 "counter": "160,25"},
     "compact": {"top": 32, "party": "36,72", "vision": 36, "vision_row": 9, "key": 32,
                 "boss": 40, "boss_row": 8, "gear": 40, "gear_row": 8, "boss_tab": False,
-                 "counter": "130,26"},
+                 "counter": "130,20"},
 }
 VARIANT_LAYOUT_FILES = {"standard": "layouts/items.json", "compact": "layouts/items_compact.json"}
 
