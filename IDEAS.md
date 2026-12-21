@@ -130,7 +130,7 @@ The chapter-by-chapter progression (party, vehicles, gates, Visions, Espers) is 
 
 **The concern (round 49, 2026-11-09):** the game feels like exploration only: go to an area, get the chests, go to the next. Battles in between are mostly grinding. The user pictures something like FF4 Free Enterprise, where bosses are the real fun and your current setup is what makes each one a puzzle. The hard part is MRP, which needs battles. The likely answer is sliders: grind as much as you like, then turn encounters off until you want more (idea 18).
 
-Boss fights as checks (all 72 bosses, including story bosses, cave masters, optional bosses, espers, Arena ranks and battles, and Chamber of Arms awakenings) are built and archived in [docs/ideas_archive.md](docs/ideas_archive.md) and documented in [docs/bosses.md](docs/bosses.md). Hints bought with gil were dropped on 2026-12-07.
+Boss fights as checks (all 73 bosses, including story bosses, cave masters, optional bosses, espers, Arena ranks and battles, and Chamber of Arms awakenings) are built and archived in [docs/ideas_archive.md](docs/ideas_archive.md) and documented in [docs/bosses.md](docs/bosses.md). Round 215 (the user, 2026-12-21) made Chloe's weapon event a side quest location, which makes Dabih's Bow pedestal the 73rd. Hints bought with gil were dropped on 2026-12-07.
 
 **Still open:**
 1. **Bosses pay for growth.** Enemy and boss scaling and MRP retention are in (v0.31.0); dedicated bonus boss EXP and MRP payouts remain open.
