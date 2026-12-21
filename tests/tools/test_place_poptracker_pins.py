@@ -492,6 +492,16 @@ class TestPlacePins(unittest.TestCase):
         self.assertGreater(alpha(100, 51), 80, "a straight edge stays")
         self.assertEqual(alpha(10, 10), 0)
 
+    def test_crystal_tower_invisible_path_pinned(self) -> None:
+        """The invisible path's chests lie in no capture box and had no pin (the user, 2026-12-21):
+        a panel picture over the path gives them one."""
+        for name in ("Crystal Tower - Middle Reach - Invisible Path East Branch Chest",
+                     "Crystal Tower - Middle Reach - Invisible Path South Ledge Chest",
+                     "Crystal Tower - Middle Reach - Invisible Path West Fork Tablet Shard"):
+            got = self.coords.get(name) or []
+            self.assertTrue(got, name)
+            self.assertTrue(all(p["map"].startswith("Crystal Tower") for p in got), got)
+
     def test_long_strip_wrapped_into_rows(self) -> None:
         """Eight rooms in a row came out as a thin strip (Cave of Waters, map audit 2026-12-20):
         they are wrapped into rows, and a point moves with its room."""

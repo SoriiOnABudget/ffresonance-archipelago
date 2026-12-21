@@ -982,6 +982,40 @@ def map_aliases(by_map: dict, names: dict, with_tabs: set) -> dict[int, int]:
     return out
 
 
+# Pictures the game does not have. The Crystal Tower's invisible path (Middle Reach) lies between
+# two pictures, in no capture box, and the game's map shows nothing there either: its three chests
+# and its tablet shard had no pin, and the tower's tab looked broken (the user, 2026-12-21). A
+# faint panel over the path's box gives them a place, joined to the rooms on either side.
+# (map, area, capture centre X and Y, box X and Y), the box from the checks with a margin,
+# reaching the pictures above and below.
+EXTRA_AREAS = [
+    (3280, 90, -59965.0, -5335.0, 8710.0, 5110.0),
+]
+EXTRA_DIR = "_extra_pictures"
+
+
+def extra_areas(pack: Path) -> list[dict]:
+    """EXTRA_AREAS as land capture rows, with their panel pictures written under the pack."""
+    out = []
+    for mid, aid, wx, wy, bx, by in EXTRA_AREAS:
+        n = 256
+        side = max(bx, by)
+        x0, x1 = round((0.5 - bx / side / 2) * n), round((0.5 + bx / side / 2) * n)
+        y0, y1 = round((0.5 - by / side / 2) * n), round((0.5 + by / side / 2) * n)
+        px = bytearray(n * n * 4)
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                edge = min(x - x0, x1 - 1 - x, y - y0, y1 - 1 - y) < 2
+                px[(y * n + x) * 4:(y * n + x) * 4 + 4] = bytes((170, 140, 230, 200) if edge else (120, 95, 180, 110))
+        path = pack / EXTRA_DIR / f"Extra_{mid}_{aid}.png"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        png_write(path, n, n, 4, px)
+        out.append({"map_id": mid, "area_id": aid, "png": str(path.resolve()), "png_w": n, "png_h": n,
+                    "world_x": wx, "world_y": wy, "box_x": bx, "box_y": by,
+                    "base_priority": 10, "camera_height": max(bx, by) / 2})
+    return out
+
+
 def load_areas(table: Path, textures: Path) -> list[dict]:
     """The land capture rows whose picture is in the textures dump, with its path and size. A map
     with only a Debug picture has it as its texture; one whose shipping picture is missing from
@@ -1018,7 +1052,7 @@ def main(argv=None):
     ap.add_argument("--verbose", action="store_true", help="name every check that got no pin")
     args = ap.parse_args(argv)
 
-    areas = load_areas(args.land_capture, args.textures)
+    areas = load_areas(args.land_capture, args.textures) + extra_areas(args.pack)
     by_map = defaultdict(list)
     for a in areas:
         by_map[a["map_id"]].append(a)
