@@ -471,6 +471,27 @@ class TestPlacePins(unittest.TestCase):
         self.assertEqual(new["Airship Weapon Shop"], [{"map": "World Map - Pharm", "x": 5, "y": 5}])
         self.assertEqual(len(new["Far Shop"]), 1)
 
+    def test_smooth_edges(self) -> None:
+        """The paths' edges looked very rough (the user, 2026-12-21): a square's corners round off,
+        its middle and the dimmed parts' opacity stay."""
+        try:
+            import numpy  # noqa: F401
+        except ImportError:
+            self.skipTest("numpy is not installed")
+        w = h = 200
+        out = bytearray(w * h * 4)
+        for y in range(50, 150):
+            for x in range(50, 150):
+                out[(y * w + x) * 4:(y * w + x) * 4 + 4] = bytes((200, 200, 200, 102))
+        new = pins.smooth_edges(w, h, out)
+
+        def alpha(x, y):
+            return new[(y * w + x) * 4 + 3]
+        self.assertEqual(alpha(100, 100), 102, "the middle keeps the dimmed opacity")
+        self.assertLess(alpha(50, 50), 60, "the corner is rounded off")
+        self.assertGreater(alpha(100, 51), 80, "a straight edge stays")
+        self.assertEqual(alpha(10, 10), 0)
+
     def test_long_strip_wrapped_into_rows(self) -> None:
         """Eight rooms in a row came out as a thin strip (Cave of Waters, map audit 2026-12-20):
         they are wrapped into rows, and a point moves with its room."""

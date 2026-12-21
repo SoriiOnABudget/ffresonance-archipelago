@@ -712,6 +712,67 @@ def zoom_crop(cw: int, ch: int, out: bytearray):
     return wx, wy, w, h
 
 
+# The pictures' edges are smoothed (the user, 2026-12-21: the paths looked very rough; the light
+# version of the example was chosen). The drawn shape is blurred and cut again softly, so corners
+# round off and the stair steps blend; the colour is spread one blur's width out to fill the new
+# edge. Needs numpy; without it the pictures stay as they are.
+SMOOTH_PER_PX = 1 / 400   # blur radius per pixel of the picture's longer side (3 px at 1200)
+
+
+def smooth_edges(cw: int, ch: int, out: bytearray) -> bytearray:
+    try:
+        import numpy as np
+    except ImportError:
+        return out
+    r = max(1, round(max(cw, ch) * SMOOTH_PER_PX))
+    img = np.frombuffer(bytes(out), dtype=np.uint8).reshape(ch, cw, 4).astype(np.float32)
+    alpha = img[..., 3]
+
+    def box(a, rad):
+        # Two box blurs along each axis, about a Gaussian of `rad`.
+        for axis in (0, 1):
+            for _ in range(2):
+                pad = [(0, 0), (0, 0)]
+                pad[axis] = (rad + 1, rad)
+                c = np.cumsum(np.pad(a, pad, mode="edge"), axis=axis)
+                n = a.shape[axis]
+                hi = np.take(c, range(2 * rad + 1, 2 * rad + 1 + n), axis=axis)
+                lo = np.take(c, range(0, n), axis=axis)
+                a = (hi - lo) / (2 * rad + 1)
+        return a
+
+    def grow(a, rad):
+        # The highest value within `rad` pixels (a square), to carry colour and opacity outwards.
+        out_ = a.copy()
+        for dy in range(-rad, rad + 1):
+            for dx in range(-rad, rad + 1):
+                out_ = np.maximum(out_, np.roll(np.roll(a, dy, axis=0), dx, axis=1))
+        return out_
+
+    shape = box((alpha > 16).astype(np.float32), r)
+    t = np.clip((shape - 0.38) / 0.24, 0.0, 1.0)
+    t = t * t * (3 - 2 * t)
+    # Colour from the nearest drawn pixel: the drawn pixels keep theirs.
+    drawn = alpha > 16
+    rgb = img[..., :3]
+    filled = rgb.copy()
+    have = drawn.copy()
+    opacity = np.where(drawn, alpha, 0.0)
+    for _ in range(r + 1):
+        if have.all():
+            break
+        g = grow(np.where(have[..., None], filled, 0.0), 1)
+        gh = grow(have.astype(np.float32), 1) > 0
+        new = gh & ~have
+        filled[new] = g[new]
+        opacity = np.where(new, grow(opacity, 1), opacity)
+        have = gh
+    res = np.empty_like(img)
+    res[..., :3] = filled
+    res[..., 3] = np.minimum(opacity, 255.0) * t
+    return bytearray(np.clip(res, 0, 255).astype(np.uint8).tobytes())
+
+
 def crop(cw: int, out: bytearray, box) -> bytearray:
     x, y, w, h = box
     new = bytearray(w * h * 4)
@@ -1153,6 +1214,7 @@ def main(argv=None):
             drawn = drawn_of[key]
             anchor = next(m for m in drawn if m["area_id"] == a["area_id"])
             cw, ch, out = draw_joined(anchor, drawn, frames[key], px_cache)
+            out = smooth_edges(cw, ch, out)
             cw, ch, out, cols, rows = squeeze(cw, ch, out)
             # Dungeons only: a town's house shown without the town read as "the house is single
             # again" (the user, 2026-12-20).

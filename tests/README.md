@@ -43,6 +43,8 @@ python -m venv .venv-tests
 .venv-tests\Scripts\pip install lupa
 ```
 
+`numpy` there too runs the PopTracker map smoothing test (`pip install numpy`); `tools/place_poptracker_pins.py` smooths the map pictures only when numpy is installed.
+
 The runner finds `.venv-tests` by itself. `FFRAP_LUA_PYTHON` points it at another Python.
 
 **Client and world tests:** these need Archipelago's Python (`FFRAP_AP_PYTHON`, default `C:\Projects\archipelago\venv`) and a scratch copy of an Archipelago checkout:
