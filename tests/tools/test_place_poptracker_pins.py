@@ -492,6 +492,17 @@ class TestPlacePins(unittest.TestCase):
         self.assertEqual(new["Airship Weapon Shop"], [{"map": "World Map - Pharm", "x": 5, "y": 5}])
         self.assertEqual(len(new["Far Shop"]), 1)
 
+    def test_shops_join_on_every_tab(self) -> None:
+        """Shops joined on their first tab stayed apart on the others (the final pass, 2026-12-22)."""
+        from collections import defaultdict
+        new = {"Mitra Armor Shop": [{"map": "Mitra 0", "x": 10, "y": 10}, {"map": "Mitra 3", "x": 200, "y": 90}],
+               "Mitra Item Shop": [{"map": "Mitra 0", "x": 20, "y": 10}, {"map": "Mitra 3", "x": 205, "y": 95}]}
+        groups = defaultdict(set)
+        pins.join_shop_pins(new, set(new), groups)
+        self.assertEqual(groups["Mitra Armor Shop"], {"Mitra Item Shop"})
+        self.assertEqual(new["Mitra Item Shop"], [])
+        self.assertEqual(len(new["Mitra Armor Shop"]), 2)
+
     def test_smooth_edges(self) -> None:
         """The paths' edges looked very rough (the user, 2026-12-21): a square's corners round off,
         its middle and the dimmed parts' opacity stay."""

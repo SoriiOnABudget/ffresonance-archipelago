@@ -906,20 +906,23 @@ def join_shop_pins(new: dict, whole, door_groups) -> None:
     def near(p, q):
         return p["map"] == q["map"] and abs(q["x"] - p["x"]) <= SHOP_NEAR and abs(q["y"] - p["y"]) <= SHOP_NEAR
 
-    joined = set()
+    # Joined per tab: a shop joined on its host's first tab stayed apart on the others (2026-12-22,
+    # the final pass: the Airship's three shops on tabs 2 to 4, two shops in most towns).
+    joined = set()                      # (shop, tab)
     for i, (loc, pin) in enumerate(shop_pins):
-        if loc in joined:
+        if (loc, pin["map"]) in joined:
             continue
         # Grown a pin at a time, so a row of shopkeepers joins although its ends lie apart.
         spots, others, grew = [pin], set(), True
         while grew:
             grew = False
             for o, q in shop_pins[i + 1:]:
-                if o != loc and o not in joined and o not in others and any(near(sp, q) for sp in spots):
+                if o != loc and (o, q["map"]) not in joined and not any(q is sp for sp in spots) \
+                        and any(near(sp, q) for sp in spots):
                     others.add(o)
                     spots.append(q)
                     grew = True
-        joined.update(others)
+        joined.update((o, pin["map"]) for o in others)
         if not others:
             continue
         door_groups[loc].update(others)
