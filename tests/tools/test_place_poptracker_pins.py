@@ -503,6 +503,18 @@ class TestPlacePins(unittest.TestCase):
         self.assertEqual(new["Mitra Item Shop"], [])
         self.assertEqual(len(new["Mitra Armor Shop"]), 2)
 
+    def test_town_zooms_only_on_a_speck(self) -> None:
+        """A town's lit part zooms only under a tenth of the picture (the final pass, 2026-12-22)."""
+        def picture(lit):
+            out = bytearray(1000 * 1000 * 4)
+            for y in range(lit):
+                for x in range(lit):
+                    out[(y * 1000 + x) * 4 + 3] = 255
+            return out
+        self.assertIsNone(pins.zoom_crop(1000, 1000, picture(150), pins.ZOOM_TOWN_BELOW))
+        self.assertIsNotNone(pins.zoom_crop(1000, 1000, picture(150)))
+        self.assertIsNotNone(pins.zoom_crop(1000, 1000, picture(50), pins.ZOOM_TOWN_BELOW))
+
     def test_smooth_edges(self) -> None:
         """The paths' edges looked very rough (the user, 2026-12-21): a square's corners round off,
         its middle and the dimmed parts' opacity stay."""

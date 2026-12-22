@@ -700,6 +700,9 @@ def in_frame(frame, u, v) -> bool:
 # seen around it. Waterfall Way's tall basin and Sanctissimus's big hall made the other parts
 # specks, and the Water Shrine's rooms small islands (the user, 2026-12-20).
 ZOOM_BELOW = 0.25
+# A town zooms only on a speck: its houses keep the town round them, but Grandshelt Castle 8 and
+# Mysidia's small pieces were a few pixels on the whole picture (the final pass, 2026-12-22).
+ZOOM_TOWN_BELOW = 0.1
 ZOOM_FILL = 0.4
 # The window is at least this share of the picture's longer side and this many pixels: a lit
 # part a few pixels wide gave a 28 px tab, blown up and blurred (v28 check, 2026-12-20).
@@ -708,7 +711,7 @@ ZOOM_MIN_PX = 250
 LIT_ALPHA = 110  # the lit part is drawn at full alpha, the others at DIM_ALPHA (at most 102)
 
 
-def zoom_crop(cw: int, ch: int, out: bytearray):
+def zoom_crop(cw: int, ch: int, out: bytearray, below: float = ZOOM_BELOW):
     """The window (x, y, w, h) round the lit part, or None to keep the whole picture."""
     x0 = y0 = None
     x1 = y1 = -1
@@ -723,7 +726,7 @@ def zoom_crop(cw: int, ch: int, out: bytearray):
     if x0 is None:
         return None
     lit = max(x1 - x0 + 1, y1 - y0 + 1)
-    if lit >= ZOOM_BELOW * max(cw, ch):
+    if lit >= below * max(cw, ch):
         return None
     side = max(lit / ZOOM_FILL, ZOOM_MIN_SHARE * max(cw, ch), ZOOM_MIN_PX)
     w, h = min(cw, round(side)), min(ch, round(side))
@@ -738,6 +741,9 @@ def zoom_crop(cw: int, ch: int, out: bytearray):
 # round off and the stair steps blend; the colour is spread one blur's width out to fill the new
 # edge. Needs numpy; without it the pictures stay as they are.
 SMOOTH_PER_PX = 1 / 400   # blur radius per pixel of the picture's longer side (3 px at 1200)
+# At least 2 px: the small caves' pictures (155 x 497) and Kolobos still showed stair steps at 1 px
+# (the final pass, 2026-12-22).
+SMOOTH_MIN_PX = 2
 
 
 def smooth_edges(cw: int, ch: int, out: bytearray) -> bytearray:
@@ -745,7 +751,7 @@ def smooth_edges(cw: int, ch: int, out: bytearray) -> bytearray:
         import numpy as np
     except ImportError:
         return out
-    r = max(1, round(max(cw, ch) * SMOOTH_PER_PX))
+    r = max(SMOOTH_MIN_PX, round(max(cw, ch) * SMOOTH_PER_PX))
     img = np.frombuffer(bytes(out), dtype=np.uint8).reshape(ch, cw, 4).astype(np.float32)
     alpha = img[..., 3]
 
@@ -1280,9 +1286,9 @@ def main(argv=None):
             cw, ch, out = draw_joined(anchor, drawn, frames[key], px_cache)
             out = smooth_edges(cw, ch, out)
             cw, ch, out, cols, rows = squeeze(cw, ch, out)
-            # Dungeons only: a town's house shown without the town read as "the house is single
-            # again" (the user, 2026-12-20).
-            box = zoom_crop(cw, ch, out) if a["map_id"] >= 3000 else None
+            # A town only on a speck: a town's house shown without the town read as "the house is
+            # single again" (the user, 2026-12-20).
+            box = zoom_crop(cw, ch, out, ZOOM_BELOW if a["map_id"] >= 3000 else ZOOM_TOWN_BELOW)
             if box:
                 out, cw, ch = crop(cw, out, box), box[2], box[3]
             frames[key] = frames[key][:5] + (cols, rows, box)
