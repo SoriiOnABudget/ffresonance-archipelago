@@ -448,6 +448,12 @@ def point_of(t: dict) -> int:
     return int(v) if v.lstrip("-").isdigit() else 0
 
 
+def xyz(r: dict) -> tuple:
+    """A door's or arrival point's (x, y, z). The height counts: a Mitra house's two floors have a
+    door each at one (x, y), and the ground floor's door paired with the upper floor (2027-01-01)."""
+    return float(r["x"]), float(r["y"]), float(r.get("z") or 0)
+
+
 def exit_links(transitions: list[dict], points: dict) -> tuple[dict, list, dict]:
     """(door -> its partner door), the doors out to the world map, and (door -> where to draw its
     mark). A door is (map, uid).
@@ -473,6 +479,8 @@ def exit_links(transitions: list[dict], points: dict) -> tuple[dict, list, dict]
             target = mid
         arrival = points.get((target, point_of(t)))
         if arrival:
+            arrival = (tuple(arrival) + (0.0, 0.0))[:3]      # a point with no height is at 0
+        if arrival:
             arrival_of[me] = (target, arrival)
     outside = set(world)
 
@@ -482,10 +490,10 @@ def exit_links(transitions: list[dict], points: dict) -> tuple[dict, list, dict]
         got = arrival_of.get(d)
         if not got or got[0] != me[0]:
             return None
-        dist = math.hypot(got[1][0] - at[me][0], got[1][1] - at[me][1])
+        dist = math.dist(got[1], at[me])
         return dist if dist <= EXIT_NEAR else None
 
-    at = {(int(t["map"]), int(t["uid"])): (float(t["x"]), float(t["y"])) for t in transitions}
+    at = {(int(t["map"]), int(t["uid"])): xyz(t) for t in transitions}
     found, land = {}, {}
     for me, (target, arrival) in arrival_of.items():
         near = []
@@ -494,7 +502,7 @@ def exit_links(transitions: list[dict], points: dict) -> tuple[dict, list, dict]
             # A world exit is never the way back indoors (Mitra's tower top found the town gate).
             if other == me or other in outside:
                 continue
-            dist = math.hypot(float(d["x"]) - arrival[0], float(d["y"]) - arrival[1])
+            dist = math.dist(xyz(d), arrival)
             if dist <= EXIT_NEAR:
                 back = way_back(other, me)
                 near.append((back is None, back or 0.0, dist, other))
@@ -507,6 +515,11 @@ def exit_links(transitions: list[dict], points: dict) -> tuple[dict, list, dict]
     partner = {}
     for a, b in found.items():
         if found.get(b, a) == a:
+            partner[a], partner[b] = b, a
+    # Then a door whose way back found no partner of its own: Mitra's tower top sends the player
+    # to the town gate, but the way up ends at it (2027-01-01).
+    for a, b in sorted(found.items()):
+        if a not in partner and b not in partner:
             partner[a], partner[b] = b, a
     return partner, world, land
 
@@ -535,7 +548,7 @@ def load_points(path: Path) -> dict:
         with open(path, encoding="utf-8") as f:
             for r in csv.DictReader(f, delimiter="\t"):
                 if str(r["map"]).isdigit() and str(r["point"]).lstrip("-").isdigit() and r["x"] != "":
-                    points.setdefault((int(r["map"]), int(r["point"])), (float(r["x"]), float(r["y"])))
+                    points.setdefault((int(r["map"]), int(r["point"])), xyz(r))
     return points
 
 
@@ -1422,14 +1435,15 @@ def main(argv=None):
         door = (int(t["map"]), int(t["uid"]))
         if door not in partner and door not in world_exits:
             continue
-        x, y, z = float(t["x"]), float(t["y"]), float(t["z"] or 0)
-        part = pick_area(by_map.get(door[0], []), x, y, z)
+        x, y, z = xyz(t)
+        # Drawn where the player comes in through it, when that lies close by. That spot picks the
+        # picture too: a door can stand just past its room's box (Mitra's door 12, a lone 3).
+        lx, ly, lz = land.get(door, (x, y, z))
+        if math.hypot(lx - x, ly - y) > EXIT_NEAR / 2:
+            lx, ly, lz = x, y, z
+        part = pick_area(by_map.get(door[0], []), lx, ly, lz) or pick_area(by_map.get(door[0], []), x, y, z)
         if part is None:
             continue
-        # Drawn where the player comes in through it, when that lies close by.
-        lx, ly = land.get(door, (x, y))
-        if math.hypot(lx - x, ly - y) > EXIT_NEAR / 2:
-            lx, ly = x, y
         doors_on[(part["map_id"], part["area_id"])].append((door, lx, ly))
     shown = {door for ds in doors_on.values() for door, _, _ in ds}
     exit_nums = number_exits(partner, lambda m: names.get(m, str(m)), shown)

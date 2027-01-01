@@ -537,7 +537,7 @@ class TestPlacePins(unittest.TestCase):
         self.assertEqual(nums[(3000, 1)], nums[(3000, 2)])
         self.assertNotEqual(nums[(3000, 0)][0], nums[(3000, 1)][0])
         # Door 1's circle is drawn where door 2 lands, inside the room, not at the trigger.
-        self.assertEqual(land[(3000, 1)], (12500, 2600))
+        self.assertEqual(land[(3000, 1)][:2], (12500, 2600))
         # A passage with one end on no tab gets no number (a lone circle says nothing).
         shown = {(3000, 1), (3000, 2), (3000, 0)}
         nums = pins.number_exits(partner, lambda m: "Earth Shrine", shown)
@@ -554,6 +554,20 @@ class TestPlacePins(unittest.TestCase):
         self.assertEqual(partner.get((10, 0)), (11, 0))
         self.assertEqual(partner.get((11, 0)), (10, 0))
         self.assertNotIn((11, 1), partner)
+
+    def test_exit_pairs_by_floor_and_leftover(self) -> None:
+        """A Mitra house has a door on each floor at one (x, y): the height tells them apart. A door
+        whose way back found another door still pairs when both are left over (the tower top)."""
+        doors = [dict(map="30", uid="0", toPoint="1", x="0", y="0", z="0", toMap="", destinations=""),
+                 dict(map="30", uid="1", toPoint="2", x="0", y="9000", z="0", toMap="", destinations=""),
+                 dict(map="30", uid="2", toPoint="3", x="0", y="9000", z="4000", toMap="", destinations=""),
+                 dict(map="30", uid="3", toPoint="4", x="20000", y="0", z="0", toMap="", destinations=""),
+                 dict(map="30", uid="4", toPoint="5", x="0", y="30000", z="0", toMap="", destinations="")]
+        points = {(30, 1): (0, 9100, 4000), (30, 2): (50, 0, 0), (30, 3): (20100, 0, 0),
+                  (30, 4): (0, 30100, 0), (30, 5): (0, 100, 0)}
+        partner, _, _ = pins.exit_links(doors, points)
+        self.assertEqual(partner.get((30, 0)), (30, 2))   # the upper floor, by height
+        self.assertEqual(partner.get((30, 3)), (30, 4))   # 4 lands by door 0, taken already
 
     def test_exit_way_back_wins_over_nearer_door(self) -> None:
         """Mitra's houses land on one spot: the door that leads back wins over a nearer one, and
