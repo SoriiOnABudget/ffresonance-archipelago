@@ -718,6 +718,21 @@ def stripe_centre(cw: int, ch: int, out: bytearray, u: float, v: float, reach: i
             best = patch
     if len(best) < STRIPE_MIN:
         return None
+
+    def is_core(x, y):
+        return (0 < x < cw - 1 and 0 < y < ch - 1 and soft(x, y) and
+                sum(soft(x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy) >= 5)
+
+    # The reach only finds the patch: it is then followed to its ends, as the Entrance Hall's
+    # band is 64 px wide and the cut-off patch leaned right (v36, 2027-01-01).
+    grown, todo = set(best), list(best)
+    while todo and len(grown) < 20000:
+        x, y = todo.pop()
+        for n in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if n not in grown and is_core(*n):
+                grown.add(n)
+                todo.append(n)
+    best = list(grown)
     # The patch's box, not its mean: the band's dashes are drawn opaque and left holes on one
     # side, which pulled the mean 4 px off the Entrance Hall's band (v35, 2027-01-01).
     xs, ys = [x for x, _ in best], [y for _, y in best]
@@ -728,6 +743,11 @@ def clear_spot(u: float, v: float, taken: list, pins: list, size=None) -> tuple[
     """(u, v) moved off the circles already drawn and the check pins PopTracker draws on top (a
     16 px square): Mitra 1's 6 and 9 touched, then 6 sat half under a check (2027-01-01). Each
     step goes straight away from the nearest one in the way."""
+    if size:
+        # Onto the picture first, where draw_circle would put it: Mitra 3's 11 came in left of
+        # the edge, clear of its pin there, and was clamped onto it (v36).
+        u = min(max(EXIT_RADIUS + 1, u), size[0] - EXIT_RADIUS - 2)
+        v = min(max(EXIT_RADIUS + 1, v), size[1] - EXIT_RADIUS - 2)
     for _ in range(12):
         near = [(math.hypot(p[0] - u, p[1] - v), p, EXIT_APART) for p in taken]
         near += [(math.hypot(p[0] - u, p[1] - v), p, PIN_CLEAR) for p in pins]

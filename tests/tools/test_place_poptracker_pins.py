@@ -620,6 +620,9 @@ class TestPlacePins(unittest.TestCase):
         self.assertAlmostEqual(u, 65, delta=1)
         self.assertAlmostEqual(v, 60, delta=1)
         self.assertIsNone(pins.stripe_centre(w, h, out, 40, 10, reach=8))
+        # A band longer than the reach is followed to its ends (the Entrance Hall, v36).
+        u, v = pins.stripe_centre(w, h, out, 75, 48, reach=14)
+        self.assertAlmostEqual(v, 60, delta=1)
 
     def test_floor_picked_by_nav_band(self) -> None:
         """The Arcane Library's ten floors share one capture box; each lift stop shows its own floor."""
@@ -653,6 +656,10 @@ class TestPlacePins(unittest.TestCase):
         u, v = pins.clear_spot(12, 50, [], [(14, 50)], (100, 100))
         self.assertGreaterEqual(u, pins.EXIT_RADIUS + 1)
         self.assertGreaterEqual(math.hypot(u - 14, v - 50), pins.PIN_CLEAR - 0.01)
+        # Left of the edge and clear of the pin there, but not once on the picture (Mitra 3, v36).
+        u, v = pins.clear_spot(4.8, 113.5, [], [(29.3, 107.9)], (200, 200))
+        self.assertGreaterEqual(u, pins.EXIT_RADIUS + 1)
+        self.assertGreaterEqual(math.hypot(u - 29.3, v - 107.9), pins.PIN_CLEAR - 0.01)
 
     def test_crystal_tower_invisible_path_pinned(self) -> None:
         """The invisible path's chests lie in no capture box and had no pin (the user, 2026-12-21):
