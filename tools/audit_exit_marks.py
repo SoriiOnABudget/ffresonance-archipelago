@@ -56,7 +56,7 @@ def audit(transitions: list[dict], points: dict, by_map: dict) -> list[dict]:
     maps = {int(t["map"]) for t in transitions}
     for t in transitions:
         me = (int(t["map"]), int(t["uid"]))
-        target = next(iter(pins.door_targets(t)), me[0])
+        target = pins.main_target(t) or me[0]
         if target not in maps:      # as exit_links: the castle's 31002 is a warp within its own map
             target = me[0]
         got = points.get((target, pins.point_of(t)))
@@ -89,7 +89,7 @@ def audit(transitions: list[dict], points: dict, by_map: dict) -> list[dict]:
                                                               "the other door" if lands_by(b, me) else "neither")
         else:
             row["verdict"] = "no mark"
-            target = next(iter(pins.door_targets(t)), me[0])
+            target = pins.main_target(t) or me[0]
             if me not in arrival:
                 row["why"] = f"arrival point {pins.point_of(t)} on map {target} is not in the dump"
             else:

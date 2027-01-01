@@ -424,6 +424,20 @@ def door_targets(t: dict[str, str]) -> list[int]:
     return out
 
 
+def main_target(t: dict[str, str]) -> int | None:
+    """The map a door leads to in the normal course of play: its destination with no condition,
+    else its first. The capital's south gate reads `5200[{progress:0}==1120]; 1000`, a story scene
+    once and the world map after; taken first, the gate got no globe, and the castle's way down
+    (`2010[UnderFire]; 2011`) no partner (the user, 2027-01-01)."""
+    plain = None
+    for part in (t.get("destinations") or "").split(";"):
+        head = part.strip().split("[", 1)[0].strip()
+        if "[" not in part and head.lstrip("-").isdigit() and int(head) > 0:
+            plain = int(head)
+            break
+    return plain or next(iter(door_targets(t)), None)
+
+
 def world_entrances(path: Path) -> dict[int, tuple[float, float, float]]:
     """Map id -> where its door stands on the world map."""
     entrances: dict[int, tuple[float, float, float]] = {}
@@ -506,7 +520,7 @@ def exit_links(transitions: list[dict], points: dict) -> tuple[dict, list, dict]
         if mid == WORLD_MAP:
             continue
         me = (mid, int(t["uid"]))
-        target = next(iter(door_targets(t)), mid)
+        target = main_target(t) or mid
         if target == WORLD_MAP:
             world.append(me)
             continue
@@ -548,8 +562,14 @@ def exit_links(transitions: list[dict], points: dict) -> tuple[dict, list, dict]
             found[me] = best[3]
             land[best[3]] = arrival
     partner = {}
-    for a, b in found.items():
-        if found.get(b, a) == a:
+    for a, b in sorted(found.items()):
+        if found.get(b) == a:
+            partner[a], partner[b] = b, a
+    # A door that finds no door itself takes the first that finds it. Each used to take the last:
+    # the castle gate (2012 door 8) went to the capital's story copy 2013, whose pair the capital's
+    # own door 14 then could not close, so the gate had no mark on either side (2027-01-01).
+    for a, b in sorted(found.items()):
+        if b not in found and a not in partner and b not in partner:
             partner[a], partner[b] = b, a
     # Then a door whose way back found no partner of its own: Mitra's tower top sends the player
     # to the town gate, but the way up ends at it (2027-01-01).
@@ -588,6 +608,27 @@ def letter_lifts(lifts: list[tuple], place_of) -> dict:
             out[(mid, uid)] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"[count[place]]
             count[place] += 1
     return out
+
+
+def twin_parts(rows, transitions) -> dict:
+    """(map, area) -> the parts of other maps drawn with the same capture box, when the two maps
+    share a door. The capital's pictures 3, 4, 5 and 9 are the Commercial District's and the
+    Colosseum's own; their doors are on those maps, so the capital's tab showed their stripes with
+    no mark (the user, 2027-01-01). Caves and sanctums share boxes too, but no doors."""
+    linked = set()
+    for t in transitions:
+        for m in door_targets(t):
+            linked.add(frozenset((int(t["map"]), m)))
+    same_box = defaultdict(list)
+    for a in rows:
+        same_box[(a["world_x"], a["world_y"], a["box_x"], a["box_y"])].append((a["map_id"], a["area_id"]))
+    twins = defaultdict(list)
+    for parts in same_box.values():
+        for p in parts:
+            for q in parts:
+                if p[0] != q[0] and frozenset((p[0], q[0])) in linked:
+                    twins[p].append(q)
+    return twins
 
 
 def number_exits(partner: dict, place_of, shown=None) -> dict:
@@ -1294,6 +1335,34 @@ def move_to_own_continent(placed, door_at, area_of, continent, continent_of_loc,
     return moved_n
 
 
+# Names for maps that share their place's name, after the apworld's own location names there
+# ("Earth Shrine - Entrance NE Alcove West Chest"). The tabs said "Earth Shrine (3001)", a map id
+# (the user, 2027-01-01: "Why does Earthshrine has a 3000 behind its name?").
+# Sanctums by their hero, as the apworld's crystal locations name them.
+TAB_SUFFIX = {3001: "Entrance", 3210: "Gate", 3211: "Camp", 3212: "Forest", 3272: "Inner Trail",
+              10200: "(Tidus)", 10201: "(Terra)", 10202: "(Noctis)", 10203: "(Warrior of Light)",
+              10205: "(Firion)", 10206: "(Zidane)", 10207: "(Onion Knight)", 10208: "(Cloud)",
+              10209: "(Squall)", 10210: "(Shantotto)", 10211: "(Cecil)", 10212: "(Y'shtola)",
+              10213: "(Bartz)", 10214: "(Lightning)", 10215: "(Vaan)", 10216: "(Clive)"}
+
+
+def shared_name(base: str, mid: int, mids: list[int], parts_of, events=frozenset()) -> str:
+    """A readable, unique name for one of several maps named `base`: its TAB_SUFFIX; a story
+    event's own copy of the map (a 00Eve map) "Story Scene"; else the map with the most pictures
+    keeps the plain name and the others, which the game names no other way, are "part 2",
+    "part 3"... in map id order."""
+    if mid in TAB_SUFFIX:
+        return f"{base} {TAB_SUFFIX[mid]}"
+    scenes = sorted(m for m in mids if m in events and m not in TAB_SUFFIX)
+    if mid in scenes:
+        return f"{base} Story Scene" + (f" {scenes.index(mid) + 1}" if len(scenes) > 1 else "")
+    rest = [m for m in mids if m not in TAB_SUFFIX and m not in events]
+    main = max(rest, key=lambda m: (parts_of.get(m, 0), -m))
+    if mid == main:
+        return base
+    return f"{base}, part {[m for m in rest if m != main].index(mid) + 2}"
+
+
 def map_links(path: Path) -> dict[int, set[int]]:
     """Map id -> the maps its doors lead to and the maps whose doors lead to it (not the world map)."""
     links: dict[int, set[int]] = defaultdict(set)
@@ -1429,9 +1498,11 @@ def main(argv=None):
     by_map = defaultdict(list)
     for a in areas:
         by_map[a["map_id"]].append(a)
-    same_of, names, island = {}, {}, {}
+    same_of, names, island, events = {}, {}, {}, set()
     with open(REPO / "data/game/maps.tsv", encoding="utf-8") as f:
         for r in csv.DictReader(f, delimiter="\t"):
+            if r["key"].startswith("00Eve_"):
+                events.add(int(r["id"]))
             same_of[int(r["id"])] = int(r["same"])
             names[int(r["id"])] = r["name"] or r["key"]
             island[int(r["id"])] = r["island"]
@@ -1600,6 +1671,7 @@ def main(argv=None):
     used_names = defaultdict(set)
     for k in area_of:
         used_names[names.get(k[0], str(k[0]))].add(k[0])
+    parts_of = Counter(k[0] for k in area_of)
     world_names = Counter(spaced(continent(k)) for k in area_of if k[0] == WORLD_MAP)
     tab_names, loc_names = {}, {}
     for key in sorted(area_of):
@@ -1610,7 +1682,7 @@ def main(argv=None):
             continue
         base = names.get(a["map_id"], str(a["map_id"]))
         if len(used_names.get(base, ())) > 1:  # two maps share a name (Fina's Psyche)
-            base = f"{base} ({a['map_id']})"
+            base = shared_name(base, a["map_id"], sorted(used_names[base]), parts_of, events)
         tab_names[key] = f"{base} {a['area_id']}"
         loc_names[key] = base
 
@@ -1645,6 +1717,7 @@ def main(argv=None):
             continue
         doors_on[(part["map_id"], part["area_id"])].append((door, lx, ly))
     shown = {door for ds in doors_on.values() for door, _, _ in ds}
+    twins = twin_parts([a for ms in by_map.values() for a in ms], transitions)
     lifts = load_lifts(args.lifts)
     lift_letters = letter_lifts(lifts, lambda m: names.get(m, str(m)))
     lifts_on = defaultdict(list)            # (map, area) -> (letter, x, y) of each lift stop on it
@@ -1659,7 +1732,14 @@ def main(argv=None):
     for name, (area_key, _) in check_pins.items():
         if name in check_xy:
             checks_on[area_key].append(check_xy[name])
-    exit_nums = number_exits(partner, lambda m: names.get(m, str(m)), shown)
+    # Twin maps count their exits as one place: the capital's tab shows the Commercial District's
+    # and the Colosseum's doors too, and two gold 2s for two passages would read as one.
+    root = {}
+    for p, qs in twins.items():
+        for q in qs:
+            r = min(root.get(p[0], p[0]), root.get(q[0], q[0]))
+            root[p[0]] = root[q[0]] = r
+    exit_nums = number_exits(partner, lambda m: names.get(root.get(m, m), str(m)), shown)
     exit_rows = []
     for key in sorted(area_of):
         a = area_of[key]
@@ -1682,7 +1762,8 @@ def main(argv=None):
             digest = (key[0], cw, ch, zlib.crc32(out), len(out))
             marks = []
             for m in drawn:
-                for door, x, y in doors_on.get((m["map_id"], m["area_id"]), []):
+                here = (m["map_id"], m["area_id"])
+                for door, x, y in [d for part in [here, *twins.get(here, ())] for d in doors_on.get(part, [])]:
                     u, v = frame_uv(frames[key], *moved_xy(plan_of[key], x, y, m["area_id"]))
                     if not in_frame(frames[key], u, v):
                         continue

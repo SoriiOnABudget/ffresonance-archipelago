@@ -784,6 +784,45 @@ class TestPlacePins(unittest.TestCase):
         frame = (0.0, 0.0, 1.0, cw, ch, cols, rows)
         self.assertEqual(pins.frame_uv(frame, -5, 98.5), (6.5, 5.0))
 
+    def test_shared_names_have_no_map_ids(self) -> None:
+        """Maps that share a name get words, not the map id: "Earth Shrine (3000)" puzzled the
+        user (2027-01-01)."""
+        parts = {3000: 5, 3001: 1}
+        self.assertEqual(pins.shared_name("Earth Shrine", 3000, [3000, 3001], parts), "Earth Shrine")
+        self.assertEqual(pins.shared_name("Earth Shrine", 3001, [3000, 3001], parts),
+                         "Earth Shrine Entrance")
+        self.assertEqual(pins.shared_name("Sanctum of Light", 10201, [10020, 10201], {}),
+                         "Sanctum of Light (Terra)")
+        mids, parts = [5010, 10040, 10042], {10042: 4, 10040: 1, 5010: 1}
+        got = [pins.shared_name("Battlefield", m, mids, parts, {5010}) for m in mids]
+        self.assertEqual(got, ["Battlefield Story Scene", "Battlefield, part 2", "Battlefield"])
+        self.assertTrue(all("(" not in n for n in got))
+
+    def test_capital_doors_pair_and_show(self) -> None:
+        """The capital's tab showed the gold 2 and blue 3 with no partner, and its south gate and
+        castle gate had no mark (the user, 2027-01-01)."""
+        gate = {"destinations": "5200[{progress:0}==1120]; 1000", "toMap": "1000"}
+        self.assertEqual(pins.main_target(gate), 1000)
+        self.assertEqual(pins.main_target({"destinations": "2011[a]; 2017[b]", "toMap": "2011"}), 2011)
+        self.assertEqual(pins.main_target({"destinations": "", "toMap": "3020"}), 3020)
+        # Two copies of the capital find the castle gate, which finds no door: the first keeps it.
+        doors = [{"map": m, "uid": u, "toMap": tm, "toPoint": tp, "destinations": "",
+                  "x": x, "y": "0", "z": "0"} for m, u, tm, tp, x in
+                 (("2011", "14", "2012", "0", "12450"), ("2013", "14", "2012", "0", "12450"),
+                  ("2012", "8", "2017", "10", "-15800"), ("2017", "1", "1000", "0", "0"))]
+        partner, _, _ = pins.exit_links(doors, {(2012, 0): (-15700, 0, 0)})
+        self.assertEqual(partner[(2012, 8)], (2011, 14))
+        self.assertEqual(partner[(2011, 14)], (2012, 8))
+        self.assertNotIn((2013, 14), partner)
+        # The capital's picture 3 is the Commercial District's own: its doors are drawn there too.
+        box = {"world_x": 7550.0, "world_y": -26350.0, "box_x": 9700.0, "box_y": 6000.0}
+        rows = [dict(box, map_id=2011, area_id=3), dict(box, map_id=2015, area_id=3),
+                dict(box, map_id=10051, area_id=3)]
+        links = [{"map": "2011", "destinations": "", "toMap": "2015"}]
+        twins = pins.twin_parts(rows, links)
+        self.assertEqual(twins[(2011, 3)], [(2015, 3)])
+        self.assertNotIn((10051, 3), twins)
+
     def test_sanctum_doors_by_destination(self) -> None:
         """The user (2026-12-20): the Warrior of Light's Crystal was pinned on Kolobos's sanctum
         door, red while they stood in it. A door's toMap can be a leftover; its destinations hold."""
