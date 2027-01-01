@@ -586,21 +586,22 @@ class TestPlacePins(unittest.TestCase):
         self.assertEqual(world, [(20, 3)])
 
     def test_exit_marks_drawn(self) -> None:
-        """A circle in its colour with a white rim, and the World Map label in its blue window."""
+        """A circle in its colour with a gold rim, and the world exit's mark."""
         w = h = 80
         out = bytearray(w * h * 4)
         pins.draw_exit_marks(w, h, out, [(20, 20, "pair", 2, (226, 168, 36)), (50, 60, "world", 0, None),
                                          (21, 21, "pair", 3, (60, 150, 230))])
         # Two circles on one spot are moved apart: the second one's colour stands off the first.
-        blue = [(i % w, i // w) for i in range(w * h) if tuple(out[i * 4:i * 4 + 4]) == (60, 150, 230, 255)]
+        blue = [(i % w, i // w) for i in range(w * h) if out[i * 4 + 2] > out[i * 4] + 90 and out[i * 4 + 3] == 255]
         self.assertTrue(blue)
         cx, cy = sum(x for x, _ in blue) / len(blue), sum(y for _, y in blue) / len(blue)
         self.assertGreater(math.hypot(cx - 20, cy - 20), pins.EXIT_APART - 3)
 
-        rim = out[(20 * w + 30) * 4:(20 * w + 30) * 4 + 4]
-        self.assertGreater(min(rim[:3]), 150, "the white rim")
+        rim = out[(20 * w + 31) * 4:(20 * w + 31) * 4 + 4]
+        self.assertTrue(rim[0] > 150 and rim[1] > 100 and rim[2] < rim[0], "the gold rim")
         inside = out[(20 * w + 12) * 4:(20 * w + 12) * 4 + 4]
-        self.assertEqual(tuple(inside), (226, 168, 36, 255))
+        ratios = [g / w for g, w in zip(inside[:3], (226, 168, 36))]
+        self.assertLess(max(ratios) - min(ratios), 0.12, tuple(inside))
         label = out[(60 * w + 50) * 4:(60 * w + 50) * 4 + 4]
         self.assertGreater(label[3], 0)
 
@@ -677,7 +678,10 @@ class TestPlacePins(unittest.TestCase):
         n = 2
         w, h, bpp, px = pins.sprite("mark_2.png")
         i = ((h // 2) * w + 5) * bpp
-        self.assertEqual(tuple(px[i:i + 3]), pins.EXIT_COLOURS[(n - 1) % len(pins.EXIT_COLOURS)])
+        # A shade of the number's colour (the fill is lit at the top): the same hue, darker or lighter.
+        got, want = px[i:i + 3], pins.EXIT_COLOURS[(n - 1) % len(pins.EXIT_COLOURS)]
+        ratios = [g / w for g, w in zip(got, want)]
+        self.assertLess(max(ratios) - min(ratios), 0.12, (tuple(got), want))
 
     def test_exit_circle_clears_check_pins(self) -> None:
         """A circle moves off a check pin PopTracker draws on top (Mitra 1's orange 6, 2027-01-01)."""

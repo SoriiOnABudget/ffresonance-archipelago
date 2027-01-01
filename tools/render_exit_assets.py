@@ -85,10 +85,24 @@ def mark(font_path: Path) -> None:
     texts += [(ch, LIFT_COLOUR) for ch in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"]
     for text, colour in texts:
         pic = Image.new("RGBA", (big, big), (0, 0, 0, 0))
-        dr = ImageDraw.Draw(pic)
-        rim_out, fill_r = (r + 0.5) * k, (r - 1.5) * k
-        dr.ellipse((c - rim_out, c - rim_out, c + rim_out, c + rim_out), fill=(245, 245, 250, 255))
-        dr.ellipse((c - fill_r, c - fill_r, c + fill_r, c + fill_r), fill=colour + (255,))
+        # A gold rim and a shaded fill, light at the top (the user chose this look from the lift
+        # drafts for the numbers too, 2027-01-01). A thin dark line parts the rim from a yellow
+        # or orange fill.
+        rim_out, line_r, fill_r = (r + 0.5) * k, (r - 1.2) * k, (r - 1.6) * k
+        shape, line, inner = (Image.new("L", (big, big), 0) for _ in range(3))
+        for m, rad in ((shape, rim_out), (line, line_r), (inner, fill_r)):
+            ImageDraw.Draw(m).ellipse((c - rad, c - rad, c + rad, c + rad), fill=255)
+        rim, fill = Image.new("RGBA", (big, big)), Image.new("RGBA", (big, big))
+        light = tuple(min(255, round(v * 1.25)) for v in colour)
+        dark = tuple(round(v * 0.6) for v in colour)
+        for y in range(big):
+            t = y / (big - 1)
+            rim.paste(tuple(round(a + (b - a) * t) for a, b in zip((255, 226, 140), (176, 120, 30))) + (255,),
+                      (0, y, big, y + 1))
+            fill.paste(tuple(round(a + (b - a) * t) for a, b in zip(light, dark)) + (255,), (0, y, big, y + 1))
+        pic.paste(rim, (0, 0), shape)
+        pic.paste(Image.new("RGBA", (big, big), (40, 24, 6, 255)), (0, 0), line)
+        pic.paste(fill, (0, 0), inner)
         ink = Image.new("L", (big, big), 0)
         ImageDraw.Draw(ink).text((0, 0), text, font=font, fill=255)
         box = ink.getbbox()
