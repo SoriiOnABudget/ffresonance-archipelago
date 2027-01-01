@@ -643,6 +643,13 @@ class TestPlacePins(unittest.TestCase):
         # A band longer than the reach is followed to its ends (the Entrance Hall, v36).
         u, v = pins.stripe_centre(w, h, out, 75, 48, reach=14)
         self.assertAlmostEqual(v, 60, delta=1)
+        # A number's spot is where the player comes back in, just inside the room: it moves onto
+        # the stripes too (numbers sat at their stripes' inner edge or past it, the user, 2027-01-01).
+        u, v = pins.stripe_centre(w, h, out, 50, 62)
+        self.assertAlmostEqual(u, 65, delta=1)
+        self.assertAlmostEqual(v, 60, delta=1)
+        src = Path(pins.__file__).read_text(encoding="utf-8")
+        self.assertIn('"pair" if hit else "pair, no stripes found"', src)
 
     def test_floor_picked_by_nav_band(self) -> None:
         """The Arcane Library's ten floors share one capture box; each lift stop shows its own floor."""

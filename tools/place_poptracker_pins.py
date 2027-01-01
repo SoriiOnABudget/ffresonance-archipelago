@@ -1802,9 +1802,14 @@ def main(argv=None):
                         marks.append((u, v, "world", 0, None))
                         exit_rows.append((key, door, "world" if hit else "world, no stripes found", 0, None))
                     else:
+                        # On the middle of its stripes too, like the globe: the numbers sat at the
+                        # stripes' inner edge or past it, by differing amounts (the user, 2027-01-01).
+                        hit = stripe_centre(cw, ch, out, u, v)
+                        if hit:
+                            u, v = hit
                         n, colour = exit_nums[door]
                         marks.append((u, v, "pair", n, colour))
-                        exit_rows.append((key, door, "pair", n, partner[door]))
+                        exit_rows.append((key, door, "pair" if hit else "pair, no stripes found", n, partner[door]))
             for m in drawn:
                 for letter, x, y, lift in lifts_on.get((m["map_id"], m["area_id"]), []):
                     u, v = frame_uv(frames[key], *moved_xy(plan_of[key], x, y, m["area_id"]))
