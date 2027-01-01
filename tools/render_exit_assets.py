@@ -183,6 +183,46 @@ def lift_marks(font_path: Path) -> None:
             pic.resize((size, size), Image.BOX).save(OUT / f"lift_{style}_{ch}.png")
 
 
+def number_crystals(font_path: Path) -> None:
+    """A draft for the user ("Maybe crystals as well but with colours?", 2027-01-01): each number
+    as a crystal in its colour, drawn like the lift crystal (num_crystal_<n>.png)."""
+    k, r = 4, BADGE_RADIUS
+    size = 2 * r + 3
+    big = size * k
+    c = big / 2
+    font = ImageFont.truetype(str(font_path), DIGIT_SIZE * k)
+    narrow = ImageFont.truetype(str(font_path), round(DIGIT_SIZE * k * 0.8))   # two digits
+    for n in range(1, MARK_NUMBERS + 1):
+        colour = EXIT_COLOURS[(n - 1) % len(EXIT_COLOURS)]
+        text = str(n)
+        ro, ri = (r + 0.5) * k * 1.12, (r - 1.5) * k * 1.12
+        pic = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+        shape, inner = Image.new("L", (big, big), 0), Image.new("L", (big, big), 0)
+        ImageDraw.Draw(shape).polygon([(c, c - ro), (c + ro, c), (c, c + ro), (c - ro, c)], fill=255)
+        ImageDraw.Draw(inner).polygon([(c, c - ri), (c + ri, c), (c, c + ri), (c - ri, c)], fill=255)
+        fill = Image.new("RGBA", (big, big))
+        light = tuple(min(255, round(v * 1.3)) for v in colour)
+        dark = tuple(round(v * 0.55) for v in colour)
+        for y in range(big):
+            t = y / (big - 1)
+            fill.paste(tuple(round(a + (b - a) * t) for a, b in zip(light, dark)) + (255,), (0, y, big, y + 1))
+        pic.paste(Image.new("RGBA", (big, big), (235, 245, 255, 255)), (0, 0), shape)
+        pic.paste(fill, (0, 0), inner)
+        facet = Image.new("L", (big, big), 0)
+        ImageDraw.Draw(facet).polygon([(c, c - ri), (c - ri, c), (c, c)], fill=70)
+        pic.paste(Image.new("RGBA", (big, big), (255, 255, 255, 255)), (0, 0), facet)
+        ink = Image.new("L", (big, big), 0)
+        ImageDraw.Draw(ink).text((0, 0), text, font=narrow if len(text) > 1 else font, fill=255)
+        box = ink.getbbox()
+        ink = ink.crop(box)
+        mask = Image.new("L", (big, big), 0)
+        mask.paste(ink, (round(c - (box[2] - box[0]) / 2), round(c - (box[3] - box[1]) / 2)))
+        halo = mask.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(1.2 * k))
+        pic.paste(Image.new("RGBA", (big, big), (0, 0, 20, 255)), (0, 0), halo.point(lambda a: a * 0.6))
+        pic.paste(Image.new("RGBA", (big, big), (255, 255, 255, 255)), (0, 0), mask)
+        pic.resize((size, size), Image.BOX).save(OUT / f"num_crystal_{n}.png")
+
+
 def badge() -> None:
     """The world exit as a badge the size of a number circle: the label's blue, its silver rim and a
     small white globe, no text (the user found the label too big and noisy, 2027-01-01). Drawn
@@ -222,6 +262,7 @@ def main() -> None:
     badge()
     mark(args.digit_font)
     lift_marks(args.digit_font)
+    number_crystals(args.digit_font)
     print(f"wrote the digits and the label to {OUT}")
 
 
