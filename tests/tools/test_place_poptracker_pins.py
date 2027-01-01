@@ -604,6 +604,23 @@ class TestPlacePins(unittest.TestCase):
         label = out[(60 * w + 50) * 4:(60 * w + 50) * 4 + 4]
         self.assertGreater(label[3], 0)
 
+    def test_world_badge_on_the_stripes(self) -> None:
+        """The badge goes on the middle of the striped exit the picture shows, not on the trigger
+        box's centre beside it (the user, 2027-01-01). A floor's soft edge is no stripe."""
+        w = h = 120
+        out = bytearray(w * h * 4)
+        for y in range(20, 100):                 # a lit floor with a soft one-pixel edge
+            for x in range(20, 60):
+                out[(y * w + x) * 4:(y * w + x) * 4 + 4] = bytes((240, 240, 240, 255))
+            out[(y * w + 60) * 4 + 3] = 160
+        for y in range(50, 70):                  # stripes past the floor's right side
+            for x in range(61, 69):
+                out[(y * w + x) * 4:(y * w + x) * 4 + 4] = bytes((230, 230, 230, 170))
+        u, v = pins.stripe_centre(w, h, out, 75, 48)
+        self.assertAlmostEqual(u, 65, delta=1)
+        self.assertAlmostEqual(v, 60, delta=1)
+        self.assertIsNone(pins.stripe_centre(w, h, out, 40, 10, reach=8))
+
     def test_exit_circle_clears_check_pins(self) -> None:
         """A circle moves off a check pin PopTracker draws on top (Mitra 1's orange 6, 2027-01-01)."""
         u, v = pins.clear_spot(50, 50, [], [(52, 50)])

@@ -434,6 +434,8 @@ EXIT_RADIUS = 11     # pixels: an exit circle (9 was hard to read in v33)
 # How an exit to the world map is marked: "label" (the blue window saying World Map), "badge" (a
 # blue circle with a globe) or "none". The user found the label too big and noisy (2027-01-01).
 WORLD_MARK = os.environ.get("FFRAP_WORLD_MARK", "badge")   # the user chose the badge, 2027-01-01
+STRIPE_REACH = 30    # pixels: how far from a world exit's trigger its stripes are looked for
+STRIPE_MIN = 12      # pixels: the smallest patch of stripes taken as the exit
 PIN_CLEAR = EXIT_RADIUS + 11  # pixels from a check pin's centre to a circle's (a pin is 16 px)
 DIGIT_PAD = 2        # pixels of shadow room round a digit's ink (render_exit_assets.py)
 EXIT_APART = 2 * EXIT_RADIUS + 3  # pixels: two circles on one tab stand at least this far apart
@@ -608,6 +610,54 @@ def draw_circle(cw: int, ch: int, out: bytearray, cx: float, cy: float, n: int, 
         w, h, _, _ = sprite(f"digit_{d}.png")
         paste(cw, ch, out, f"digit_{d}.png", round(x) - DIGIT_PAD + w / 2, round(cy) - (h - 2 * DIGIT_PAD) / 2 - DIGIT_PAD + h / 2)
         x += ink + 1
+
+
+def stripe_like(a: int) -> bool:
+    """A striped exit is see-through white in the game's picture: alpha 145 to 204 on the lit part
+    (the PC measured the Earth Shrine hall's, 2027-01-01), 40% of that on a dimmed one. Floors are
+    255 lit and 102 dimmed."""
+    return 120 <= a <= 235 or 45 <= a <= 95
+
+
+def stripe_centre(cw: int, ch: int, out: bytearray, u: float, v: float, reach: int = STRIPE_REACH):
+    """The middle of the striped exit near (u, v), or None. The door's stored spot is its trigger
+    box's centre, which lies off the stripes the game draws (the badge sat beside Mitra's exits,
+    the user, 2027-01-01): the stripes are only in the picture. A pixel counts when it and at least
+    five of its eight neighbours look striped, so a floor's soft one-pixel edge does not; the
+    biggest patch within `reach` pixels wins."""
+    x0, x1 = max(1, int(u) - reach), min(cw - 1, int(u) + reach + 1)
+    y0, y1 = max(1, int(v) - reach), min(ch - 1, int(v) + reach + 1)
+    if x0 >= x1 or y0 >= y1:
+        return None
+
+    def soft(x, y):
+        return stripe_like(out[(y * cw + x) * 4 + 3])
+
+    core = set()
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            if (x - u) ** 2 + (y - v) ** 2 > reach * reach or not soft(x, y):
+                continue
+            if sum(soft(x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy) >= 5:
+                core.add((x, y))
+    best, seen = [], set()
+    for start in core:
+        if start in seen:
+            continue
+        patch, todo = [], [start]
+        seen.add(start)
+        while todo:
+            x, y = todo.pop()
+            patch.append((x, y))
+            for n in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if n in core and n not in seen:
+                    seen.add(n)
+                    todo.append(n)
+        if len(patch) > len(best):
+            best = patch
+    if len(best) < STRIPE_MIN:
+        return None
+    return (sum(x for x, _ in best) / len(best) + 0.5, sum(y for _, y in best) / len(best) + 0.5)
 
 
 def clear_spot(u: float, v: float, taken: list, pins: list) -> tuple[float, float]:
@@ -1493,8 +1543,13 @@ def main(argv=None):
                     if door not in world_exits and door not in exit_nums:
                         continue
                     if door in world_exits:
+                        # On the middle of the stripes, when the picture shows them by the door;
+                        # looked for before any mark is drawn over them.
+                        hit = stripe_centre(cw, ch, out, u, v)
+                        if hit:
+                            u, v = hit
                         marks.append((u, v, "world", 0, None))
-                        exit_rows.append((key, door, "world", 0, None))
+                        exit_rows.append((key, door, "world" if hit else "world, no stripes found", 0, None))
                     else:
                         n, colour = exit_nums[door]
                         marks.append((u, v, "pair", n, colour))
