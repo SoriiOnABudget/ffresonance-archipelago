@@ -697,6 +697,8 @@ class TestPlacePins(unittest.TestCase):
         self.assertEqual(spots[0][1], spots[8][1])
         self.assertLess(spots[0][0], spots[8][0])
         self.assertLess(spots[5][1], spots[0][1])                        # capture Y up = higher row
+        for n in range(1, 11):                                          # its floor numbers
+            self.assertLess(pins.sprite(f"floor_{n}.png")[0], pins.EXIT_RADIUS * 2)
         x, y = pins.moved_xy(plan, 29095, 45410, 3)
         self.assertNotEqual((x, y), pins.moved_xy(plan, 29095, 45410, 1))
 

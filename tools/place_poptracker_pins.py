@@ -469,7 +469,7 @@ WORLD_MARK = os.environ.get("FFRAP_WORLD_MARK", "badge")   # the user chose the 
 STRIPE_REACH = 30    # pixels: how far from a world exit's trigger its stripes are looked for
 STRIPE_MIN = 12      # pixels: the smallest patch of stripes taken as the exit
 PIN_CLEAR = EXIT_RADIUS + 11  # pixels from a check pin's centre to a circle's (a pin is 16 px)
-EXIT_APART = 2 * EXIT_RADIUS + 3  # pixels: two circles on one tab stand at least this far apart
+EXIT_APART = 2 * EXIT_RADIUS + 5  # the lift crystals are wider than the circles: D and E touched  # pixels: two circles on one tab stand at least this far apart
 # Twelve colours, so no two numbers of one place share one (Mitra's 1 and 9 were both red in v33).
 EXIT_COLOURS = [(214, 64, 64), (226, 168, 36), (60, 150, 230), (70, 180, 90), (170, 90, 210),
                 (230, 110, 30), (40, 180, 180), (220, 80, 160), (140, 100, 60), (120, 130, 150),
@@ -999,6 +999,7 @@ def compact(members, gap: float = COMPACT_GAP):
 # time"). Value: floors per row.
 SIDE_BY_SIDE = {3190: 4}
 SIDE_GAP = 300.0   # capture units between two floors
+SIDE_DIM_ALPHA = 0.6   # the other floors are brighter there: at 40% they were faint (the user, 2027-01-01)
 
 
 def side_by_side(members, per_row: int, gap: float = SIDE_GAP):
@@ -1202,7 +1203,7 @@ def squeeze(cw: int, ch: int, out: bytearray, gap: int = SQUEEZE_GAP):
     return nw, nh, new, col_map, row_map
 
 
-def draw_joined(anchor, members, frame, px_cache) -> tuple[int, int, bytearray]:
+def draw_joined(anchor, members, frame, px_cache, dim_alpha: float = DIM_ALPHA) -> tuple[int, int, bytearray]:
     """Draw the parts onto one RGBA picture: the others dimmed first, the anchor on top."""
     fx0, fy0, k, cw, ch = frame
     out = bytearray(cw * ch * 4)
@@ -1228,7 +1229,7 @@ def draw_joined(anchor, members, frame, px_cache) -> tuple[int, int, bytearray]:
                 if alpha <= 16:
                     continue
                 if dim:
-                    alpha = int(alpha * DIM_ALPHA)
+                    alpha = int(alpha * dim_alpha)
                 d = drow + n * 4
                 out[d:d + 4] = bytes((px[o], px[o + 1], px[o + 2], alpha))
     return cw, ch, out
@@ -1667,7 +1668,8 @@ def main(argv=None):
         if key in frames:
             drawn = drawn_of[key]
             anchor = next(m for m in drawn if m["area_id"] == a["area_id"])
-            cw, ch, out = draw_joined(anchor, drawn, frames[key], px_cache)
+            cw, ch, out = draw_joined(anchor, drawn, frames[key], px_cache,
+                                      SIDE_DIM_ALPHA if a["map_id"] in SIDE_BY_SIDE else DIM_ALPHA)
             cw, ch, out, cols, rows = squeeze(cw, ch, out)
             # A town only on a speck: a town's house shown without the town read as "the house is
             # single again" (the user, 2026-12-20).
@@ -1704,6 +1706,16 @@ def main(argv=None):
                     if in_frame(frames[key], u, v):
                         marks.append((u, v, "lift", letter, LIFT_COLOUR))
                         exit_rows.append((key, lift, "lift", letter, None))
+            if a["map_id"] in SIDE_BY_SIDE:
+                # Each floor's number by height in its cell's top left corner (1 the lowest), as
+                # nothing said which cell was which floor (the user, 2027-01-01).
+                floor_order = sorted(drawn, key=lambda d: (min((b[4] for b in d.get("bands") or ()), default=0.0),
+                                                     d["area_id"]))
+                for n, d in enumerate(floor_order, 1):
+                    qx, qy, _ = square(d)
+                    u, v = frame_uv(frames[key], -qy, qx)
+                    w, h, _, _ = sprite(f"floor_{n}.png")
+                    paste(cw, ch, out, f"floor_{n}.png", u + 4 + w / 2, v + 4 + h / 2)
             pins_at = []
             for m in drawn:
                 for x, y in checks_on.get((m["map_id"], m["area_id"]), []):

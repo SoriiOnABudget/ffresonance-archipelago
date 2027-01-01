@@ -69,6 +69,17 @@ LIFT_COLOUR = (52, 60, 78)
 MARK_NUMBERS = 40     # numbered circles drawn; a place has at most 11 passages (2027-01-01)
 
 
+def optical_left(ink: Image.Image, c: float) -> int:
+    """Where to put the ink's left edge so it looks centred on c: halfway between its box centre
+    and its weight centre. A D or an E with a heavy straight left side looked too far left with
+    its box centred (the user, 2027-01-01)."""
+    w, h = ink.size
+    px = ink.load()
+    total = sum(px[x, y] for x in range(w) for y in range(h)) or 1
+    weight = sum(x * px[x, y] for x in range(w) for y in range(h)) / total + 0.5
+    return round(c - (w / 2 + weight) / 2)
+
+
 def mark(font_path: Path) -> None:
     """Each finished circle, its number or lift letter in it, as one picture: drawn four times over,
     the text's visible ink centred on the circle's centre, then scaled down. The circle's centre is
@@ -107,7 +118,7 @@ def mark(font_path: Path) -> None:
         ImageDraw.Draw(ink).text((0, 0), text, font=font, fill=255)
         box = ink.getbbox()
         ink = ink.crop(box)
-        left = round(c - (box[2] - box[0]) / 2)
+        left = optical_left(ink, c)
         top = round(c - (box[3] - box[1]) / 2)
         mask = Image.new("L", (big, big), 0)
         mask.paste(ink, (left, top))
@@ -176,11 +187,30 @@ def lift_marks(font_path: Path) -> None:
             box = ink.getbbox()
             ink = ink.crop(box)
             mask = Image.new("L", (big, big), 0)
-            mask.paste(ink, (round(c - (box[2] - box[0]) / 2), round(c - (box[3] - box[1]) / 2)))
+            mask.paste(ink, (optical_left(ink, c), round(c - (box[3] - box[1]) / 2)))
             halo = mask.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(1.2 * k))
             pic.paste(Image.new("RGBA", (big, big), (0, 0, 20, 255)), (0, 0), halo.point(lambda a: a * 0.6))
             pic.paste(Image.new("RGBA", (big, big), (255, 255, 255, 255)), (0, 0), mask)
             pic.resize((size, size), Image.BOX).save(OUT / f"lift_{style}_{ch}.png")
+
+
+def floor_labels(font_path: Path) -> None:
+    """Small floor numbers for the side-by-side floors (floor_<n>.png): light grey, a dark halo,
+    no circle, so no one takes one for an exit."""
+    font = ImageFont.truetype(str(font_path), 11 * 4)
+    for n in range(1, 21):
+        text = str(n)
+        ink = Image.new("L", (200, 100), 0)
+        ImageDraw.Draw(ink).text((10, 10), text, font=font, fill=255)
+        ink = ink.crop(ink.getbbox())
+        w, h = ink.size[0] + 16, ink.size[1] + 16
+        mask = Image.new("L", (w, h), 0)
+        mask.paste(ink, (8, 8))
+        pic = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        halo = mask.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(3))
+        pic.paste(Image.new("RGBA", (w, h), (0, 0, 10, 255)), (0, 0), halo.point(lambda a: a * 0.8))
+        pic.paste(Image.new("RGBA", (w, h), (225, 228, 235, 255)), (0, 0), mask)
+        pic.resize(((w + 3) // 4, (h + 3) // 4), Image.BOX).save(OUT / f"floor_{n}.png")
 
 
 def badge() -> None:
@@ -222,6 +252,7 @@ def main() -> None:
     badge()
     mark(args.digit_font)
     lift_marks(args.digit_font)
+    floor_labels(args.digit_font)
     print(f"wrote the digits and the label to {OUT}")
 
 
