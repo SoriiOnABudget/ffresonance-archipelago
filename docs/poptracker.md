@@ -35,7 +35,7 @@ Say which build you have when you report something.
   Archipelago has hinted is marked. The tab follows you as you move in the game.
 - **Exits.** The game marks an exit with a striped bar. A numbered circle on it shows where it
   leads: the same number and colour marks the other end of that passage, on this tab or another
-  tab of the same place. An exit out to the world map has a small blue globe badge.
+  tab of the same place. An exit out to the world map has a small blue globe badge. A lift has a blue crystal with a letter, the same letter on every floor it stops at.
 - **Colours.** Green: in logic. Red: out of logic, for example past a boss the logic does not think
   you can beat yet. You can still take a red check if you get there; it counts as normal.
 - **Check counters.** At the top of the Items tab: how many checks are in logic and not done, and

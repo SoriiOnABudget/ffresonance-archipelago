@@ -104,8 +104,8 @@ def mark(font_path: Path) -> None:
         pic.resize((size, size), Image.BOX).save(OUT / name)      # an even average, no ringing
 
 
-LIFT_STYLES = ("gold", "crystal", "colours")   # drafts for the user (2027-01-01: "boring and
-# uninspired in grey"); the slate circle stays mark_<letter>.png
+LIFT_STYLES = ("crystal",)   # the user chose the crystal from three drafts (2027-01-01: the grey "boring and
+# uninspired"); gold jewel and a colour per lift were the others. The slate circle stays mark_<letter>.png
 LIFT_HUES = [(200, 60, 80), (40, 140, 200), (60, 160, 90), (200, 120, 40), (140, 80, 190), (30, 160, 160)]
 
 

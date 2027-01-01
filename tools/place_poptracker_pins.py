@@ -561,7 +561,7 @@ def exit_links(transitions: list[dict], points: dict) -> tuple[dict, list, dict]
 
 # The lift marks' look: "slate" (the dark circle), or one of the drafts "gold", "crystal",
 # "colours" (render_exit_assets.py; the user found the slate boring, 2027-01-01).
-LIFT_STYLE = os.environ.get("FFRAP_LIFT_STYLE", "slate")
+LIFT_STYLE = os.environ.get("FFRAP_LIFT_STYLE", "crystal")   # the user chose it, 2027-01-01
 LIFT_COLOUR = (52, 60, 78)   # a lift's circle: dark slate, unlike every exit number's colour
 
 

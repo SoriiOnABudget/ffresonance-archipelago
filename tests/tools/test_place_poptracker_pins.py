@@ -670,7 +670,7 @@ class TestPlacePins(unittest.TestCase):
             for line, n in ((cols, w), (rows, h)):
                 on = [i for i, v in enumerate(line) if v > 0.15 * max(line)]
                 self.assertLessEqual(abs((on[0] + on[-1] + 1) / 2 - n / 2), 0.5, text)
-        for style in ("gold", "crystal", "colours"):       # the lift drafts (2027-01-01)
+        for style in ("crystal",):       # the lift mark the user chose (2027-01-01)
             for ch in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
                 w, h, _, _ = pins.sprite(f"lift_{style}_{ch}.png")
                 self.assertEqual((w, h), pins.sprite("mark_A.png")[:2], (style, ch))
