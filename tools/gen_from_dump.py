@@ -525,7 +525,7 @@ def actors(by_key):
                                     enum(props.get("m_TransitionMovementType", "")),
                                     condition(props) if props.get("m_IsUseCondion") or props.get("m_Condition") else "",
                                     events(props)] + where + [destinations])
-            elif TRANSITION_POINT.search(cls):
+            elif TRANSITION_POINT.search(cls) and str(mid).isdigit():   # an event level has no map id
                 points.append([mid, stem, props.get("m_PointID", 0), enum(props.get("m_Direction", ""))] + where)
             elif GIMMICK_CLASSES.search(cls):
                 gimmicks.append([mid, stem, uid, cls, props.get("m_Id", ""), props.get("m_Description", ""),

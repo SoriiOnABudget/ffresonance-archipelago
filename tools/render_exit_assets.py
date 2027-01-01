@@ -1,12 +1,12 @@
 """Renders the PopTracker exit marks' pictures into tools/poptracker_assets/ (2027-01-01, idea 47).
 
-    python tools/render_exit_assets.py --font <Cinzel-Bold.ttf>
+    python tools/render_exit_assets.py --font <Cinzel-Bold.ttf> --digit-font <Inter-ExtraBold.ttf>
 
 The map tabs mark each exit (place_poptracker_pins.py): two ends of one passage share a numbered
 circle, and an exit to the world map has a "World Map" label in a blue menu window (the user
 picked this look, 2027-01-01). The pins script has no font renderer, so the digits and the label
-are drawn once here, with Pillow and the Cinzel font (SIL Open Font License 1.1, its licence in
-tools/poptracker_assets/OFL.txt), and the pictures are kept in the repository. Run this again
+are drawn once here, with Pillow: the label in Cinzel, the numbers in Inter, as Cinzel's "1" read
+as an "I" in a small circle (both SIL Open Font License 1.1, licences in tools/poptracker_assets/OFL-*.txt), and the pictures are kept in the repository. Run this again
 only to change their look.
 """
 from __future__ import annotations
@@ -17,7 +17,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 OUT = Path(__file__).resolve().parent / "poptracker_assets"
-DIGIT_SIZE = 13      # pixels: the circles' numbers
+DIGIT_SIZE = 14      # pixels: the circles' numbers
 LABEL_SIZE = 12      # pixels: the "World Map" lettering
 LABEL_TEXT = "World Map"
 
@@ -71,9 +71,10 @@ def label(font_path: Path) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--font", type=Path, required=True, help="Cinzel-Bold.ttf (Google Fonts, OFL)")
+    ap.add_argument("--digit-font", type=Path, required=True, help="Inter-ExtraBold.ttf (Google Fonts, OFL)")
     args = ap.parse_args()
     OUT.mkdir(exist_ok=True)
-    digits(args.font)
+    digits(args.digit_font)
     label(args.font)
     print(f"wrote the digits and the label to {OUT}")
 

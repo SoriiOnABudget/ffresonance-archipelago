@@ -522,10 +522,12 @@ class TestPlacePins(unittest.TestCase):
         doors = [dict(map="3000", uid="0", toMap="3001", toPoint="1", destinations="", x="-1000", y="0"),
                  dict(map="3000", uid="1", toMap="", toPoint="1", destinations="", x="13350", y="2600"),
                  dict(map="3000", uid="2", toMap="", toPoint="2", destinations="", x="8430", y="7400"),
-                 dict(map="3001", uid="0", toMap="3000", toPoint="0", destinations="", x="200", y="0"),
+                 # As in the dump: no toPoint (point 0 left out), the target only in destinations.
+                 dict(map="3001", uid="0", toMap="", toPoint="", x="200", y="0",
+                      destinations="3000[!{flag:1170}]; 3000[{flag:1170}]"),
                  dict(map="3001", uid="1", toMap="1000", toPoint="3000", destinations="", x="-900", y="0")]
         points = {(3000, 0): (690, 30), (3000, 1): (9130, 7400), (3000, 2): (12500, 2600), (3001, 1): (300, 0)}
-        partner, world = pins.exit_links(doors, points)
+        partner, world, land = pins.exit_links(doors, points)
         self.assertEqual(partner[(3000, 1)], (3000, 2))
         self.assertEqual(partner[(3000, 2)], (3000, 1))
         self.assertEqual(partner[(3000, 0)], (3001, 0))
@@ -534,15 +536,38 @@ class TestPlacePins(unittest.TestCase):
         self.assertEqual(nums[(3000, 0)][0], nums[(3001, 0)][0])
         self.assertEqual(nums[(3000, 1)], nums[(3000, 2)])
         self.assertNotEqual(nums[(3000, 0)][0], nums[(3000, 1)][0])
+        # Door 1's circle is drawn where door 2 lands, inside the room, not at the trigger.
+        self.assertEqual(land[(3000, 1)], (12500, 2600))
+        # A passage with one end on no tab gets no number (a lone circle says nothing).
+        shown = {(3000, 1), (3000, 2), (3000, 0)}
+        nums = pins.number_exits(partner, lambda m: "Earth Shrine", shown)
+        self.assertNotIn((3000, 0), nums)
+        self.assertEqual(nums[(3000, 1)][0], 1)
+
+    def test_exit_pair_with_one_way_back(self) -> None:
+        """Two doors pair when one finds the other and that one finds no door (its arrival point
+        is not in the dump), but not when it finds a third door."""
+        doors = [dict(map="10", uid="0", toMap="11", toPoint="0", destinations="", x="0", y="0"),
+                 dict(map="11", uid="0", toMap="10", toPoint="5", destinations="", x="100", y="0"),
+                 dict(map="11", uid="1", toMap="10", toPoint="0", destinations="", x="900", y="0")]
+        partner, _, _ = pins.exit_links(doors, {(11, 0): (120, 0), (10, 0): (50, 0)})
+        self.assertEqual(partner.get((10, 0)), (11, 0))
+        self.assertEqual(partner.get((11, 0)), (10, 0))
+        self.assertNotIn((11, 1), partner)
 
     def test_exit_marks_drawn(self) -> None:
         """A circle in its colour with a white rim, and the World Map label in its blue window."""
         w = h = 80
         out = bytearray(w * h * 4)
-        pins.draw_exit_marks(w, h, out, [(20, 20, "pair", 2, (226, 168, 36)), (50, 60, "world", 0, None)])
-        rim = out[(20 * w + 28) * 4:(20 * w + 28) * 4 + 4]
+        pins.draw_exit_marks(w, h, out, [(20, 20, "pair", 2, (226, 168, 36)), (50, 60, "world", 0, None),
+                                         (21, 21, "pair", 3, (60, 150, 230))])
+        # Two circles on one spot are moved apart: the second one's colour stands off the first.
+        blue = [(i % w, i // w) for i in range(w * h) if tuple(out[i * 4:i * 4 + 4]) == (60, 150, 230, 255)]
+        self.assertTrue(blue)
+        self.assertTrue(all(abs(x - 20) + abs(y - 20) > 2 * pins.EXIT_RADIUS for x, y in blue))
+        rim = out[(20 * w + 30) * 4:(20 * w + 30) * 4 + 4]
         self.assertGreater(min(rim[:3]), 150, "the white rim")
-        inside = out[(20 * w + 13) * 4:(20 * w + 13) * 4 + 4]
+        inside = out[(20 * w + 12) * 4:(20 * w + 12) * 4 + 4]
         self.assertEqual(tuple(inside), (226, 168, 36, 255))
         label = out[(60 * w + 50) * 4:(60 * w + 50) * 4 + 4]
         self.assertGreater(label[3], 0)

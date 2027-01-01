@@ -428,49 +428,75 @@ def world_doors(path: Path, near: float = 600.0) -> dict[int, list[tuple[float, 
 
 ASSETS = Path(__file__).resolve().parent / "poptracker_assets"
 EXIT_NEAR = 3000.0   # world units: the way back stands this close to the arrival point at most (Earth Shrine: 1690)
-EXIT_RADIUS = 9      # pixels: an exit circle
+EXIT_RADIUS = 11     # pixels: an exit circle (9 was hard to read in v33)
+EXIT_APART = 2 * EXIT_RADIUS + 3  # pixels: two circles on one tab stand at least this far apart
+# Twelve colours, so no two numbers of one place share one (Mitra's 1 and 9 were both red in v33).
 EXIT_COLOURS = [(214, 64, 64), (226, 168, 36), (60, 150, 230), (70, 180, 90), (170, 90, 210),
-                (230, 110, 30), (40, 180, 180), (220, 80, 160)]
+                (230, 110, 30), (40, 180, 180), (220, 80, 160), (140, 100, 60), (120, 130, 150),
+                (160, 200, 60), (90, 90, 220)]
 
 
-def exit_links(transitions: list[dict], points: dict) -> tuple[dict, list]:
-    """(door -> its partner door), and the doors out to the world map. A door is (map, uid)."""
+def point_of(t: dict) -> int:
+    """A door's arrival point id. The dump leaves out zero values, so an empty one is point 0:
+    the Entrance Hall's door into Earth Shrine lands at point 0 (the v33 review, 2027-01-01)."""
+    v = str(t.get("toPoint") or "").strip()
+    return int(v) if v.lstrip("-").isdigit() else 0
+
+
+def exit_links(transitions: list[dict], points: dict) -> tuple[dict, list, dict]:
+    """(door -> its partner door), the doors out to the world map, and (door -> where to draw its
+    mark). A door is (map, uid).
+
+    A door's arrival point on its target map lies by the way back: the door nearest it. Two doors
+    are partners when each finds the other, or when one finds the other and that one finds no
+    door at all. A mark is drawn where the player arrives coming back through the door, just
+    inside the room (Earth Shrine's circles sat beyond the striped bars at the triggers)."""
     doors = defaultdict(list)
     for t in transitions:
         doors[int(t["map"])].append(t)
-    partner, world = {}, []
+    found, world, land = {}, [], {}
     for t in transitions:
         mid = int(t["map"])
         if mid == WORLD_MAP:
             continue
-        targets = door_targets(t) or [mid]          # no toMap: a warp inside its own map
-        target = targets[0]
         me = (mid, int(t["uid"]))
+        target = next(iter(door_targets(t)), mid)
         if target == WORLD_MAP:
             world.append(me)
             continue
-        arrival = points.get((target, int(t["toPoint"]))) if str(t["toPoint"]).lstrip("-").isdigit() else None
+        if target not in doors:                      # a leftover id (the Water Shrine's "6")
+            target = mid
+        arrival = points.get((target, point_of(t)))
         if not arrival:
             continue
         best = None
-        for d in doors.get(target, []):
-            if (int(d["map"]), int(d["uid"])) == me:
+        for d in doors[target]:
+            other = (int(d["map"]), int(d["uid"]))
+            if other == me:
                 continue
             dist = math.hypot(float(d["x"]) - arrival[0], float(d["y"]) - arrival[1])
             if dist <= EXIT_NEAR and (best is None or dist < best[0]):
-                best = (dist, (int(d["map"]), int(d["uid"])))
+                best = (dist, other)
         if best:
-            partner[me] = best[1]
-    return partner, world
+            found[me] = best[1]
+            land[best[1]] = arrival
+    partner = {}
+    for a, b in found.items():
+        if found.get(b, a) == a:
+            partner[a], partner[b] = b, a
+    return partner, world, land
 
 
-def number_exits(partner: dict, place_of) -> dict:
-    """Door -> (number, colour). A passage is numbered once its two ends name each other, in the
-    place of its first end; numbers count from 1 in each place."""
+def number_exits(partner: dict, place_of, shown=None) -> dict:
+    """Door -> (number, colour). A passage whose two ends are both shown on some tab (`shown`) is
+    numbered in the place of its first end; numbers count from 1 in each place. A lone circle
+    would say nothing, so a passage with an end on no tab gets none."""
     nums, count = {}, Counter()
     for a in sorted(partner):
         b = partner[a]
         if a in nums or b in nums or partner.get(b) != a:
+            continue
+        if shown is not None and (a not in shown or b not in shown):
             continue
         place = place_of(a[0])
         count[place] += 1
@@ -484,7 +510,7 @@ def load_points(path: Path) -> dict:
     if path.is_file():
         with open(path, encoding="utf-8") as f:
             for r in csv.DictReader(f, delimiter="\t"):
-                if str(r["point"]).lstrip("-").isdigit() and r["x"] != "":
+                if str(r["map"]).isdigit() and str(r["point"]).lstrip("-").isdigit() and r["x"] != "":
                     points.setdefault((int(r["map"]), int(r["point"])), (float(r["x"]), float(r["y"])))
     return points
 
@@ -544,7 +570,17 @@ def draw_circle(cw: int, ch: int, out: bytearray, cx: float, cy: float, n: int, 
 
 def draw_exit_marks(cw: int, ch: int, out: bytearray, marks) -> None:
     """marks: (u, v, kind, number, colour); kind "world" draws the label, "pair" a circle."""
+    placed: list = []
     for u, v, kind, n, colour in marks:
+        if kind != "world":
+            # Moved down, then right, off a circle already drawn (Mitra 1's 6 and 9 touched).
+            for _ in range(8):
+                near = [p for p in placed if math.hypot(p[0] - u, p[1] - v) < EXIT_APART]
+                if not near:
+                    break
+                v += EXIT_APART / 2
+                u += EXIT_APART / 2
+            placed.append((u, v))
         if kind == "world":
             paste(cw, ch, out, "world_map_label.png", u, v)
         else:
@@ -1351,18 +1387,24 @@ def main(argv=None):
     # Exit marks (2027-01-01): each door placed on the part that shows it, numbered by passage.
     with open(REPO / "data/game/transitions.tsv", encoding="utf-8") as f:
         transitions = [t for t in csv.DictReader(f, delimiter="\t") if t["x"] != ""]
-    partner, world_exits = exit_links(transitions, load_points(args.points))
-    exit_nums = number_exits(partner, lambda m: names.get(m, str(m)))
+    partner, world_exits, land = exit_links(transitions, load_points(args.points))
     world_exits = set(world_exits)
     doors_on = defaultdict(list)             # (map, area) -> doors drawn on that part
     for t in transitions:
         door = (int(t["map"]), int(t["uid"]))
-        if door not in exit_nums and door not in world_exits:
+        if door not in partner and door not in world_exits:
             continue
         x, y, z = float(t["x"]), float(t["y"]), float(t["z"] or 0)
         part = pick_area(by_map.get(door[0], []), x, y, z)
-        if part is not None:
-            doors_on[(part["map_id"], part["area_id"])].append((door, x, y))
+        if part is None:
+            continue
+        # Drawn where the player comes in through it, when that lies close by.
+        lx, ly = land.get(door, (x, y))
+        if math.hypot(lx - x, ly - y) > EXIT_NEAR / 2:
+            lx, ly = x, y
+        doors_on[(part["map_id"], part["area_id"])].append((door, lx, ly))
+    shown = {door for ds in doors_on.values() for door, _, _ in ds}
+    exit_nums = number_exits(partner, lambda m: names.get(m, str(m)), shown)
     exit_rows = []
     for key in sorted(area_of):
         a = area_of[key]
@@ -1379,11 +1421,15 @@ def main(argv=None):
             if box:
                 out, cw, ch = crop(cw, out, box), box[2], box[3]
             frames[key] = frames[key][:5] + (cols, rows, box)
+            # Alike pictures are told apart before the marks: each tab draws its own.
+            digest = (key[0], cw, ch, zlib.crc32(out), len(out))
             marks = []
             for m in drawn:
                 for door, x, y in doors_on.get((m["map_id"], m["area_id"]), []):
                     u, v = frame_uv(frames[key], *moved_xy(plan_of[key], x, y, m["area_id"]))
                     if not in_frame(frames[key], u, v):
+                        continue
+                    if door not in world_exits and door not in exit_nums:
                         continue
                     if door in world_exits:
                         marks.append((u, v, "world", 0, None))
@@ -1393,7 +1439,6 @@ def main(argv=None):
                         marks.append((u, v, "pair", n, colour))
                         exit_rows.append((key, door, "pair", n, partner[door]))
             draw_exit_marks(cw, ch, out, marks)
-            digest = (key[0], cw, ch, zlib.crc32(out), len(out))
             if digest in seen_pictures:
                 same_tab[key] = seen_pictures[digest]
                 tab_names[key] = tab_names[seen_pictures[digest]]
