@@ -621,6 +621,28 @@ class TestPlacePins(unittest.TestCase):
         self.assertAlmostEqual(v, 60, delta=1)
         self.assertIsNone(pins.stripe_centre(w, h, out, 40, 10, reach=8))
 
+    def test_floor_picked_by_nav_band(self) -> None:
+        """The Arcane Library's ten floors share one capture box; each lift stop shows its own floor."""
+        bands = pins.load_bands(paths.REPO / "data" / "game" / "nav_bands.tsv")
+        cands = [dict(map_id=3190, area_id=i, world_x=46700.0, world_y=-29500.0, box_x=6000.0, box_y=6000.0,
+                      base_priority=p, camera_height=3000.0, bands=bands[(3190, i)])
+                 for i, p in enumerate((5, 22, 47, 59, 77, 114, 125, 68, 14, 31))]
+        for z, area in ((2252, 1), (4056, 2), (5853, 3), (7750, 4)):
+            self.assertEqual(pins.pick_area(cands, 29095, 45410, z)["area_id"], area, z)
+
+    def test_lift_letters(self) -> None:
+        """A lift's stops get one letter, counted in each place; a lift with one stop gets none."""
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "lifts.tsv"
+            path.write_text("map\tlevel\tuid\tclass\tsaved\tinit\tstops\trules\tspots\n"
+                            "3190\tL\t3\tE\ttrue\t0\t4056,5851\t\t31057:46536:4056;31057:46536:5851\n"
+                            "3190\tL\t1\tE\ttrue\t0\t5853,2252\t\t29095:45410:5853;29095:45410:2252\n"
+                            "3190\tL\t9\tE\ttrue\t0\t100\t\t1:1:100\n", encoding="utf-8")
+            lifts = pins.load_lifts(path)
+        self.assertEqual([(m, u) for m, u, _ in lifts], [(3190, 3), (3190, 1)])
+        self.assertEqual(lifts[1][2][1], (29095.0, 45410.0, 2252.0))
+        self.assertEqual(pins.letter_lifts(lifts, lambda m: "Library"), {(3190, 1): "A", (3190, 3): "B"})
+
     def test_exit_circle_clears_check_pins(self) -> None:
         """A circle moves off a check pin PopTracker draws on top (Mitra 1's orange 6, 2027-01-01)."""
         u, v = pins.clear_spot(50, 50, [], [(52, 50)])
@@ -758,6 +780,21 @@ class TestPlacePins(unittest.TestCase):
         self.assertEqual(lua.eval("#HINTS"), n, "another slot's key is ignored")
         lua.execute("HANDLERS.set('ffr_where_0_2', { map = 1000, x = 15100, y = 20200, z = 0 }, nil)")
         self.assertEqual(lua.eval("HINTS[#HINTS]"), "ActivateTab:World Map - Grandshelt")
+        # Stacked floors share one box and camera: the nav volume holding the player's height
+        # picks the floor (the Arcane Library, 2027-01-01), the priority only when none holds it.
+        lua.execute("""
+            SAVED_AREAS = MAP_AREAS
+            MAP_AREAS = { [9] = {
+              { wx = 0, wy = 0, bx = 6000, by = 6000, cam = 3000, prio = 50, tab = "top",
+                bands = { { -3000, 3000, -3000, 3000, 5000, 6000 } } },
+              { wx = 0, wy = 0, bx = 6000, by = 6000, cam = 3000, prio = 5, tab = "ground",
+                bands = { { -3000, 3000, -3000, 3000, 0, 2000 } } } } }
+        """)
+        self.assertEqual(lua.eval("FFR_PickArea(9, 0, 0, 500).tab"), "ground")
+        self.assertEqual(lua.eval("FFR_PickArea(9, 0, 0, 5500).tab"), "top")
+        self.assertEqual(lua.eval("FFR_PickArea(9, 0, 0, 2050).tab"), "ground")   # near the band
+        self.assertEqual(lua.eval("FFR_PickArea(9, 0, 0, 3500).tab"), "top")      # none: priority
+        lua.execute("MAP_AREAS = SAVED_AREAS")
         # A story boss lights up when its location is checked, and goes dark on a new connection.
         boss = next(b for b in gen_poptracker._load_module("d", gen_poptracker.APWORLD_DIR / "data.py").BOSSES
                     if b["kind"] == "story")

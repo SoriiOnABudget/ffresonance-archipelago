@@ -12,7 +12,8 @@ it to a stop when the player arrives at a given point. An arrival with no rule k
 stop. Round 113: the Tower of Mysidia's lift up stayed at its top after a fast travel out.
 
 Prints each level's lifts and writes data/game/lifts.tsv (one row per lift: stops as z heights,
-rules as point:stop). The mod's G.LIFT_RESETS is taken from it (tests/mod/test_game.py).
+rules as point:stop, spots as x:y:z of each stop for the tracker's lift marks). The mod's
+G.LIFT_RESETS is taken from it (tests/mod/test_game.py).
 
     python tools/lift_audit.py
 """
@@ -122,11 +123,12 @@ def main():
                   f"keeps its saved stop on arrival at {unruled or 'none'}")
             table.append([map_id, level, lift["uid"], lift["class"], str(lift["saved"]).lower(), lift["init"],
                           ",".join(f"{s[2]:.0f}" for s in lift["stops"]),
-                          ",".join(f"{pid}:{n}" for pid, n in sorted(lift["rules"].items(), key=lambda kv: kv[0] or 0))])
+                          ",".join(f"{pid}:{n}" for pid, n in sorted(lift["rules"].items(), key=lambda kv: kv[0] or 0)),
+                          ";".join(f"{x:.0f}:{y:.0f}:{z:.0f}" for x, y, z in lift["stops"])])
     table.sort(key=lambda r: (int(r[0]) if r[0].isdigit() else 0, r[1], r[2]))
     with open(GAME / "lifts.tsv", "w", encoding="utf-8", newline="") as f:
         writer = csv.writer(f, delimiter="\t", lineterminator="\n")
-        writer.writerow(["map", "level", "uid", "class", "saved", "init", "stops", "rules"])
+        writer.writerow(["map", "level", "uid", "class", "saved", "init", "stops", "rules", "spots"])
         writer.writerows(table)
     print(f"{len(table)} lifts written to data/game/lifts.tsv")
 

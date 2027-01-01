@@ -2102,6 +2102,21 @@ function FFR_PickArea(map_id, x, y, z)
   if #hits == 0 then
     for _, a in ipairs(cands) do if inside(a, x, y, true) then hits[#hits + 1] = a end end
   end
+  -- The floor whose nav volume holds the player, height and all: a building's floors share one
+  -- picture box and camera (the Arcane Library, 2027-01-01).
+  for _, m in ipairs({ 0, 100 }) do   -- inside first, then near one, as two bands can touch
+    local in_band = {}
+    for _, a in ipairs(hits) do
+      for _, b in ipairs(a.bands or {}) do
+        if x >= b[1] - m and x <= b[2] + m and y >= b[3] - m and y <= b[4] + m
+            and z >= b[5] - m and z <= b[6] + m then
+          in_band[#in_band + 1] = a
+          break
+        end
+      end
+    end
+    if #in_band > 0 then hits = in_band break end
+  end
   local on_land = {}
   for _, a in ipairs(hits) do if drawn(a, x, y) then on_land[#on_land + 1] = a end end
   if #on_land > 0 then hits = on_land end

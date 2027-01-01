@@ -164,6 +164,30 @@ def edge_of_nearest(cands, x, y):
     return best[1], best[2], best[3]
 
 
+BAND_MARGIN = 100.0  # world units round a nav volume that still count as inside it
+
+
+def in_band(a, x, y, z, m: float = 0.0) -> bool:
+    """Whether (x, y, z) lies in one of the area's nav volumes (`bands`, from nav_bands.tsv),
+    grown by m units."""
+    return any(x0 - m <= x <= x1 + m and y0 - m <= y <= y1 + m and z0 - m <= z <= z1 + m
+               for x0, x1, y0, y1, z0, z1 in a.get("bands") or ())
+
+
+def load_bands(path: Path) -> dict:
+    """(map, area) -> its nav volumes' boxes, (x0, x1, y0, y1, z0, z1) in world units. The game
+    tells stacked floors apart by these (CPP_Map_NavMeshBoundsVolume, m_AreaId), not by the
+    capture table."""
+    bands = defaultdict(list)
+    if path.is_file():
+        with open(path, encoding="utf-8") as f:
+            for r in csv.DictReader(f, delimiter="\t"):
+                if str(r["map"]).isdigit():
+                    bands[(int(r["map"]), int(r["area"]))].append(tuple(
+                        float(r[k]) for k in ("x_min", "x_max", "y_min", "y_max", "z_min", "z_max")))
+    return bands
+
+
 def pick_area(cands, x, y, z, land=None):
     """The picture a point shows on: inside the area's box (or else its square picture), then the
     lowest camera above the point, then the higher BasePriolity. archipelago.lua does the same.
@@ -174,6 +198,11 @@ def pick_area(cands, x, y, z, land=None):
         hits = [a for a in cands if inside(a, x, y, square=True)]
     if not hits:
         return None
+    # The floor whose nav volume holds the point, height and all: a building's floors share one
+    # capture box and camera, and the Arcane Library showed its top floor everywhere (2027-01-01).
+    # Inside first, then near one (a chest set on a floor's edge), as two bands can touch.
+    hits = ([a for a in hits if in_band(a, x, y, z)] or [a for a in hits if in_band(a, x, y, z, BAND_MARGIN)]
+            or hits)
     if land is not None:
         hits = [a for a in hits if land(a, x, y)] or hits
     above = [a for a in hits if a["camera_height"] > z]
@@ -356,7 +385,10 @@ def build_map_areas_lua(by_map_tabs: dict[int, list[dict]]) -> str:
                 f"cam = {a['camera_height']:g}, prio = {a['base_priority']}, "
                 f"tab = {lua_str(a['tab'])}, group = {lua_str(a['group'])}"
                 + (f", grid = {lua_str(a['grid'])}" if a.get("grid") else "")
-                + (f", loc = {lua_str(a['loc'])}" if a.get("loc") else "") + " },")
+                + (f", loc = {lua_str(a['loc'])}" if a.get("loc") else "")
+                + (", bands = { " + ", ".join("{ " + ", ".join(f"{v:g}" for v in box) + " }"
+                                                for box in a["bands"]) + " }" if a.get("bands") else "")
+                + " },")
         lines.append("  },")
     lines.append("}")
     return "\n".join(lines) + "\n"
@@ -528,6 +560,34 @@ def exit_links(transitions: list[dict], points: dict) -> tuple[dict, list, dict]
     return partner, world, land
 
 
+LIFT_COLOUR = (52, 60, 78)   # a lift's circle: dark slate, unlike every exit number's colour
+
+
+def load_lifts(path: Path) -> list[tuple]:
+    """(map, uid, [(x, y, z) of each stop]) of every lift with two stops or more (lifts.tsv's
+    `spots`, from lift_audit.py). A lift is no door: the Arcane Library's floors are joined only by
+    its six lifts (the user, 2027-01-01)."""
+    lifts = []
+    if path.is_file():
+        with open(path, encoding="utf-8") as f:
+            for r in csv.DictReader(f, delimiter="\t"):
+                spots = [tuple(float(v) for v in s.split(":")) for s in (r.get("spots") or "").split(";") if s]
+                if str(r["map"]).isdigit() and len(spots) >= 2:
+                    lifts.append((int(r["map"]), int(r["uid"]), spots))
+    return lifts
+
+
+def letter_lifts(lifts: list[tuple], place_of) -> dict:
+    """(map, uid) -> its letter, A on, counted in each place."""
+    out, count = {}, Counter()
+    for mid, uid, _ in sorted(lifts):
+        place = place_of(mid)
+        if count[place] < 26:
+            out[(mid, uid)] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"[count[place]]
+            count[place] += 1
+    return out
+
+
 def number_exits(partner: dict, place_of, shown=None) -> dict:
     """Door -> (number, colour). A passage whose two ends are both shown on some tab (`shown`) is
     numbered in the place of its first end; numbers count from 1 in each place. A lone circle
@@ -602,13 +662,14 @@ def draw_circle(cw: int, ch: int, out: bytearray, cx: float, cy: float, n: int, 
                 edge = min(1.0, r + 0.5 - d)
                 blend(cw, ch, out, x, y, (245, 245, 250, round(255 * edge)))
     text = str(n)
+    sprite_of = (lambda c: f"letter_{c}.png") if text.isalpha() else (lambda c: f"digit_{c}.png")
     # Each digit picture has DIGIT_PAD pixels round its ink, so the ink is centred on the circle
     # (v34: the numbers sat off-centre, the user, 2027-01-01).
-    inks = [sprite(f"digit_{d}.png")[0] - 2 * DIGIT_PAD for d in text]
+    inks = [sprite(sprite_of(d))[0] - 2 * DIGIT_PAD for d in text]
     x = round(cx) - (sum(inks) + len(inks) - 1) / 2
     for d, ink in zip(text, inks):
-        w, h, _, _ = sprite(f"digit_{d}.png")
-        paste(cw, ch, out, f"digit_{d}.png", round(x) - DIGIT_PAD + w / 2, round(cy) - (h - 2 * DIGIT_PAD) / 2 - DIGIT_PAD + h / 2)
+        w, h, _, _ = sprite(sprite_of(d))
+        paste(cw, ch, out, sprite_of(d), round(x) - DIGIT_PAD + w / 2, round(cy) - (h - 2 * DIGIT_PAD) / 2 - DIGIT_PAD + h / 2)
         x += ink + 1
 
 
@@ -1307,6 +1368,10 @@ def main(argv=None):
     ap.add_argument("--land-capture", type=Path, default=REPO / "data" / "game" / "land_capture.tsv")
     ap.add_argument("--pack", type=Path, default=REPO / "dist" / "poptracker")
     ap.add_argument("--textures", type=Path, default=REPO / "dump" / "textures")
+    ap.add_argument("--lifts", type=Path, default=REPO / "data" / "game" / "lifts.tsv",
+                    help="lifts and their stops, for the lettered lift marks (lift_audit.py)")
+    ap.add_argument("--nav-bands", type=Path, default=REPO / "data" / "game" / "nav_bands.tsv",
+                    help="each floor's nav volumes, to tell stacked floors apart")
     ap.add_argument("--points", type=Path, default=REPO / "data" / "game" / "transition_points.tsv",
                     help="arrival points, for the exit circles (gen_from_dump.py)")
     ap.add_argument("--check-dir", type=Path, default=None, help="draw check images both ways")
@@ -1315,6 +1380,10 @@ def main(argv=None):
     args = ap.parse_args(argv)
 
     areas = load_areas(args.land_capture, args.textures) + extra_areas(args.pack)
+    bands = load_bands(args.nav_bands)
+    for a in areas:
+        if bands.get((a["map_id"], a["area_id"])):
+            a["bands"] = bands[(a["map_id"], a["area_id"])]
     by_map = defaultdict(list)
     for a in areas:
         by_map[a["map_id"]].append(a)
@@ -1529,6 +1598,16 @@ def main(argv=None):
             continue
         doors_on[(part["map_id"], part["area_id"])].append((door, lx, ly))
     shown = {door for ds in doors_on.values() for door, _, _ in ds}
+    lifts = load_lifts(args.lifts)
+    lift_letters = letter_lifts(lifts, lambda m: names.get(m, str(m)))
+    lifts_on = defaultdict(list)            # (map, area) -> (letter, x, y) of each lift stop on it
+    for mid, uid, spots in lifts:
+        if (mid, uid) not in lift_letters:
+            continue
+        for x, y, z in spots:
+            part = pick_area(by_map.get(mid, []), x, y, z)
+            if part is not None:
+                lifts_on[(part["map_id"], part["area_id"])].append((lift_letters[(mid, uid)], x, y, (mid, uid)))
     checks_on = defaultdict(list)           # (map, area) -> world (x, y) of its check pins
     for name, (area_key, _) in check_pins.items():
         if name in check_xy:
@@ -1572,6 +1651,12 @@ def main(argv=None):
                         n, colour = exit_nums[door]
                         marks.append((u, v, "pair", n, colour))
                         exit_rows.append((key, door, "pair", n, partner[door]))
+            for m in drawn:
+                for letter, x, y, lift in lifts_on.get((m["map_id"], m["area_id"]), []):
+                    u, v = frame_uv(frames[key], *moved_xy(plan_of[key], x, y, m["area_id"]))
+                    if in_frame(frames[key], u, v):
+                        marks.append((u, v, "lift", letter, LIFT_COLOUR))
+                        exit_rows.append((key, lift, "lift", letter, None))
             pins_at = []
             for m in drawn:
                 for x, y in checks_on.get((m["map_id"], m["area_id"]), []):
@@ -1596,8 +1681,8 @@ def main(argv=None):
         w = csv.writer(f)
         w.writerow(["tab", "map", "door", "mark", "number", "to_map", "to_door"])
         for key, door, kind, n, other in exit_rows:
-            w.writerow([tab_name(key), door[0], door[1], kind, n or "", other[0] if other else WORLD_MAP,
-                        other[1] if other else ""])
+            to = ("", "") if kind == "lift" else (other[0], other[1]) if other else (WORLD_MAP, "")
+            w.writerow([tab_name(key), door[0], door[1], kind, n or "", *to])
 
     # Pins.
     coords_path = args.pack / "map_coords.json"

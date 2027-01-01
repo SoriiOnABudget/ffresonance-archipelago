@@ -70,6 +70,7 @@ Requirements and notes:
 | `field_items.tsv` | Placed field items, events, level, and position |
 | `transitions.tsv` | Map exits: source map, destination map/point, and condition |
 | `transition_points.tsv` | Where a door's point puts the player (map, point id, direction, x, y, z), for the tracker's exit circles |
+| `nav_bands.tsv` | Each floor's nav volumes (map, level, area, x/y/z min and max). The game tells stacked floors apart by these (`CPP_Map_NavMeshBoundsVolume`, `m_AreaId`, in the NAV sublevels), so the tracker follows, pins and marks by them. Made on the user's PC from `assets` dumps of the 158 levels that hold such volumes (2027-01-01); not yet from `gen_from_dump.py` |
 | `gimmicks.tsv` | Blockers, no-entry zones, doors, event triggers, save points, and airship landing points |
 | `lifts.tsv` | Lifts: whether the save keeps their stop, the first-visit stop, the stops' heights, and the arrival rules (`point:stop`). Written by `tools/lift_audit.py` from full level dumps |
 | `shops.tsv` | Shop stock, one row per item |

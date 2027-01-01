@@ -46,6 +46,13 @@ def digits(font_path: Path) -> None:
         pic = shadowed(lambda dr, o, fill: dr.text((o[0] + DIGIT_PAD - box[0], o[1] + DIGIT_PAD - box[1]), d,
                                                    font=font, fill=fill), (w, h))
         pic.save(OUT / f"digit_{d}.png")
+    # Letters for the lifts (the Arcane Library, the user, 2027-01-01), drawn the same way.
+    for d in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
+        box = font.getbbox(d)
+        w, h = box[2] - box[0] + 2 * DIGIT_PAD, box[3] - box[1] + 2 * DIGIT_PAD
+        pic = shadowed(lambda dr, o, fill: dr.text((o[0] + DIGIT_PAD - box[0], o[1] + DIGIT_PAD - box[1]), d,
+                                                   font=font, fill=fill), (w, h))
+        pic.save(OUT / f"letter_{d}.png")
 
 
 def label(font_path: Path) -> None:
