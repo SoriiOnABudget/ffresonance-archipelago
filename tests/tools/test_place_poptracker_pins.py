@@ -683,6 +683,23 @@ class TestPlacePins(unittest.TestCase):
         ratios = [g / w for g, w in zip(got, want)]
         self.assertLess(max(ratios) - min(ratios), 0.12, (tuple(got), want))
 
+    def test_library_floors_side_by_side(self) -> None:
+        """The library's stacked floors go into a grid, lowest at the bottom left (the user,
+        2027-01-01), and a point moves with its floor."""
+        bands = pins.load_bands(paths.REPO / "data" / "game" / "nav_bands.tsv")
+        floors = [dict(map_id=3190, area_id=i, world_x=46700.0, world_y=-29500.0, box_x=6000.0, box_y=6000.0,
+                       base_priority=0, camera_height=3000.0, png_w=512, png_h=512, bands=bands[(3190, i)])
+                  for i in range(10)]
+        plan = pins.side_by_side(floors, 4)
+        spots = {a["area_id"]: (a["world_x"], a["world_y"]) for a in pins.moved(floors, plan)}
+        self.assertEqual(len(set(spots.values())), 10)                  # no two on one spot
+        # Area 0 (lowest) bottom left, area 8 next to it; the top floors (5, 6) a row above.
+        self.assertEqual(spots[0][1], spots[8][1])
+        self.assertLess(spots[0][0], spots[8][0])
+        self.assertLess(spots[5][1], spots[0][1])                        # capture Y up = higher row
+        x, y = pins.moved_xy(plan, 29095, 45410, 3)
+        self.assertNotEqual((x, y), pins.moved_xy(plan, 29095, 45410, 1))
+
     def test_exit_circle_clears_check_pins(self) -> None:
         """A circle moves off a check pin PopTracker draws on top (Mitra 1's orange 6, 2027-01-01)."""
         u, v = pins.clear_spot(50, 50, [], [(52, 50)])

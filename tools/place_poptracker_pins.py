@@ -993,6 +993,32 @@ def compact(members, gap: float = COMPACT_GAP):
             "squares": [(q[0], q[1], q[2], a["area_id"]) for q, a in zip(sq, members)]}
 
 
+# Maps whose stacked floors are drawn side by side on every tab, lowest at the bottom left, the
+# player's floor lit: the Arcane Library's floors share one box, and its lift letters meant
+# nothing with the other end on a hidden tab (the user, 2027-01-01: "show all floors at the same
+# time"). Value: floors per row.
+SIDE_BY_SIDE = {3190: 4}
+SIDE_GAP = 300.0   # capture units between two floors
+
+
+def side_by_side(members, per_row: int, gap: float = SIDE_GAP):
+    """A `compact`-style plan that moves each floor into its own cell of a grid, in height order
+    (the lowest nav volume first), rows from the bottom up."""
+    def low(a):
+        return min((b[4] for b in a.get("bands") or ()), default=0.0)
+    order = sorted(members, key=lambda a: (low(a), a["area_id"]))
+    side = max(square(a)[2] for a in members)
+    rows = (len(order) + per_row - 1) // per_row
+    x0, y0 = min(square(a)[0] for a in members), min(square(a)[1] for a in members)
+    extra = {}
+    for i, a in enumerate(order):
+        col, row = i % per_row, rows - 1 - i // per_row
+        sx, sy, _ = square(a)
+        extra[a["area_id"]] = (x0 + col * (side + gap) - sx, y0 + row * (side + gap) - sy)
+    return {"xs": [], "ys": [], "extra": extra,
+            "squares": [(q[0], q[1], q[2], a["area_id"]) for q, a in ((square(a), a) for a in members)]}
+
+
 def shift_by(spans, v: float) -> float:
     """The shift of the last span that starts at or before v (0 before the first)."""
     d = 0.0
@@ -1529,9 +1555,14 @@ def main(argv=None):
         # Every map joins all its parts and moves them together, towns too: a Felicitas house
         # stood alone on its tab, apart from the town (the user, 2026-12-20). `compact` keeps a
         # town's far-off houses from making a long strip (Mitra, v16).
-        members = joined_members(area_of[key], parts, masks, near_only=False)
-        members_of[key] = members
-        plan_of[key] = compact(members)
+        if key[0] in SIDE_BY_SIDE:
+            members = sorted(parts, key=lambda b: b["area_id"])
+            members_of[key] = members
+            plan_of[key] = side_by_side(members, SIDE_BY_SIDE[key[0]])
+        else:
+            members = joined_members(area_of[key], parts, masks, near_only=False)
+            members_of[key] = members
+            plan_of[key] = compact(members)
         drawn_of[key] = moved(members, plan_of[key])
         frames[key] = canvas_frame(drawn_of[key])
         for m in members:
@@ -1640,7 +1671,8 @@ def main(argv=None):
             cw, ch, out, cols, rows = squeeze(cw, ch, out)
             # A town only on a speck: a town's house shown without the town read as "the house is
             # single again" (the user, 2026-12-20).
-            box = zoom_crop(cw, ch, out, ZOOM_BELOW if a["map_id"] >= 3000 else ZOOM_TOWN_BELOW)
+            # Side-by-side floors stay whole: the point is to see every floor at once.
+            box = None if a["map_id"] in SIDE_BY_SIDE else zoom_crop(cw, ch, out, ZOOM_BELOW if a["map_id"] >= 3000 else ZOOM_TOWN_BELOW)
             if box:
                 out, cw, ch = crop(cw, out, box), box[2], box[3]
             frames[key] = frames[key][:5] + (cols, rows, box)
