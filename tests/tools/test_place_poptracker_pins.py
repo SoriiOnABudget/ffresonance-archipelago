@@ -549,11 +549,26 @@ class TestPlacePins(unittest.TestCase):
         is not in the dump), but not when it finds a third door."""
         doors = [dict(map="10", uid="0", toMap="11", toPoint="0", destinations="", x="0", y="0"),
                  dict(map="11", uid="0", toMap="10", toPoint="5", destinations="", x="100", y="0"),
-                 dict(map="11", uid="1", toMap="10", toPoint="0", destinations="", x="900", y="0")]
-        partner, _, _ = pins.exit_links(doors, {(11, 0): (120, 0), (10, 0): (50, 0)})
+                 dict(map="11", uid="1", toMap="10", toPoint="7", destinations="", x="300", y="0")]
+        partner, _, _ = pins.exit_links(doors, {(11, 0): (120, 0), (10, 0): (50, 0), (10, 7): (9000, 0)})
         self.assertEqual(partner.get((10, 0)), (11, 0))
         self.assertEqual(partner.get((11, 0)), (10, 0))
         self.assertNotIn((11, 1), partner)
+
+    def test_exit_way_back_wins_over_nearer_door(self) -> None:
+        """Mitra's houses land on one spot: the door that leads back wins over a nearer one, and
+        a world exit is never a way back (Mitra's tower top found the town gate, 2027-01-01)."""
+        doors = [dict(map="20", uid="0", toMap="", toPoint="1", destinations="", x="0", y="0"),
+                 dict(map="20", uid="1", toMap="", toPoint="2", destinations="", x="5010", y="0"),
+                 dict(map="20", uid="2", toMap="", toPoint="3", destinations="", x="5000", y="0"),
+                 dict(map="20", uid="3", toMap="1000", toPoint="1", destinations="", x="9000", y="0"),
+                 dict(map="20", uid="4", toMap="", toPoint="4", destinations="", x="20000", y="0")]
+        points = {(20, 1): (5000, 0), (20, 2): (40, 0), (20, 3): (9100, 0), (20, 4): (9050, 0)}
+        partner, world, _ = pins.exit_links(doors, points)
+        self.assertEqual(partner.get((20, 0)), (20, 1))
+        self.assertEqual(partner.get((20, 1)), (20, 0))
+        self.assertNotIn((20, 4), partner)
+        self.assertEqual(world, [(20, 3)])
 
     def test_exit_marks_drawn(self) -> None:
         """A circle in its colour with a white rim, and the World Map label in its blue window."""

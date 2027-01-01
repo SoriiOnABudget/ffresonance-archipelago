@@ -429,6 +429,7 @@ def world_doors(path: Path, near: float = 600.0) -> dict[int, list[tuple[float, 
 ASSETS = Path(__file__).resolve().parent / "poptracker_assets"
 EXIT_NEAR = 3000.0   # world units: the way back stands this close to the arrival point at most (Earth Shrine: 1690)
 EXIT_RADIUS = 11     # pixels: an exit circle (9 was hard to read in v33)
+DIGIT_PAD = 2        # pixels of shadow room round a digit's ink (render_exit_assets.py)
 EXIT_APART = 2 * EXIT_RADIUS + 3  # pixels: two circles on one tab stand at least this far apart
 # Twelve colours, so no two numbers of one place share one (Mitra's 1 and 9 were both red in v33).
 EXIT_COLOURS = [(214, 64, 64), (226, 168, 36), (60, 150, 230), (70, 180, 90), (170, 90, 210),
@@ -454,7 +455,7 @@ def exit_links(transitions: list[dict], points: dict) -> tuple[dict, list, dict]
     doors = defaultdict(list)
     for t in transitions:
         doors[int(t["map"])].append(t)
-    found, world, land = {}, [], {}
+    world, arrival_of = [], {}
     for t in transitions:
         mid = int(t["map"])
         if mid == WORLD_MAP:
@@ -467,19 +468,38 @@ def exit_links(transitions: list[dict], points: dict) -> tuple[dict, list, dict]
         if target not in doors:                      # a leftover id (the Water Shrine's "6")
             target = mid
         arrival = points.get((target, point_of(t)))
-        if not arrival:
-            continue
-        best = None
+        if arrival:
+            arrival_of[me] = (target, arrival)
+    outside = set(world)
+
+    def way_back(d, me):
+        # How far d's own arrival lies from me: a small number says d is my way back, not a door
+        # that happens to stand near my arrival. None when d lands elsewhere or nowhere known.
+        got = arrival_of.get(d)
+        if not got or got[0] != me[0]:
+            return None
+        dist = math.hypot(got[1][0] - at[me][0], got[1][1] - at[me][1])
+        return dist if dist <= EXIT_NEAR else None
+
+    at = {(int(t["map"]), int(t["uid"])): (float(t["x"]), float(t["y"])) for t in transitions}
+    found, land = {}, {}
+    for me, (target, arrival) in arrival_of.items():
+        near = []
         for d in doors[target]:
             other = (int(d["map"]), int(d["uid"]))
-            if other == me:
+            # A world exit is never the way back indoors (Mitra's tower top found the town gate).
+            if other == me or other in outside:
                 continue
             dist = math.hypot(float(d["x"]) - arrival[0], float(d["y"]) - arrival[1])
-            if dist <= EXIT_NEAR and (best is None or dist < best[0]):
-                best = (dist, other)
-        if best:
-            found[me] = best[1]
-            land[best[1]] = arrival
+            if dist <= EXIT_NEAR:
+                back = way_back(other, me)
+                near.append((back is None, back or 0.0, dist, other))
+        if near:
+            # A door that leads back here wins over a nearer one (Mitra's houses 120 and 123 land
+            # on one spot, and the nearer door is the other house's).
+            best = min(near)
+            found[me] = best[3]
+            land[best[3]] = arrival
     partner = {}
     for a, b in found.items():
         if found.get(b, a) == a:
@@ -549,8 +569,8 @@ def paste(cw: int, ch: int, out: bytearray, name: str, cx: float, cy: float) -> 
 
 def draw_circle(cw: int, ch: int, out: bytearray, cx: float, cy: float, n: int, colour) -> None:
     """A filled circle with a white rim and its number in the middle."""
-    cx = min(max(EXIT_RADIUS + 1, cx), cw - EXIT_RADIUS - 2)
-    cy = min(max(EXIT_RADIUS + 1, cy), ch - EXIT_RADIUS - 2)
+    cx = round(min(max(EXIT_RADIUS + 1, cx), cw - EXIT_RADIUS - 2))
+    cy = round(min(max(EXIT_RADIUS + 1, cy), ch - EXIT_RADIUS - 2))
     r = EXIT_RADIUS
     for y in range(int(cy) - r - 2, int(cy) + r + 3):
         for x in range(int(cx) - r - 2, int(cx) + r + 3):
@@ -561,11 +581,14 @@ def draw_circle(cw: int, ch: int, out: bytearray, cx: float, cy: float, n: int, 
                 edge = min(1.0, r + 0.5 - d)
                 blend(cw, ch, out, x, y, (245, 245, 250, round(255 * edge)))
     text = str(n)
-    widths = [sprite(f"digit_{d}.png")[0] for d in text]
-    x = cx - (sum(widths) - len(widths) + 1) / 2
-    for d, w in zip(text, widths):
-        paste(cw, ch, out, f"digit_{d}.png", x + w / 2, cy)
-        x += w - 1
+    # Each digit picture has DIGIT_PAD pixels round its ink, so the ink is centred on the circle
+    # (v34: the numbers sat off-centre, the user, 2027-01-01).
+    inks = [sprite(f"digit_{d}.png")[0] - 2 * DIGIT_PAD for d in text]
+    x = round(cx) - (sum(inks) + len(inks) - 1) / 2
+    for d, ink in zip(text, inks):
+        w, h, _, _ = sprite(f"digit_{d}.png")
+        paste(cw, ch, out, f"digit_{d}.png", round(x) - DIGIT_PAD + w / 2, round(cy) - (h - 2 * DIGIT_PAD) / 2 - DIGIT_PAD + h / 2)
+        x += ink + 1
 
 
 def draw_exit_marks(cw: int, ch: int, out: bytearray, marks) -> None:

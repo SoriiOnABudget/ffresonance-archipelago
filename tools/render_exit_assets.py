@@ -17,6 +17,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 OUT = Path(__file__).resolve().parent / "poptracker_assets"
+DIGIT_PAD = 2        # pixels round a digit's ink (the pins script's DIGIT_PAD)
 DIGIT_SIZE = 14      # pixels: the circles' numbers
 LABEL_SIZE = 12      # pixels: the "World Map" lettering
 LABEL_TEXT = "World Map"
@@ -38,9 +39,11 @@ def shadowed(draw_text, size, offset=(1, 1)) -> Image.Image:
 def digits(font_path: Path) -> None:
     font = ImageFont.truetype(str(font_path), DIGIT_SIZE)
     for d in "0123456789":
+        # The ink with DIGIT_PAD pixels on every side, so the pins script can centre the ink.
         box = font.getbbox(d)
-        w, h = box[2] - box[0] + 2, box[3] - box[1] + 2
-        pic = shadowed(lambda dr, o, fill: dr.text((o[0] - box[0], o[1] - box[1]), d, font=font, fill=fill), (w, h))
+        w, h = box[2] - box[0] + 2 * DIGIT_PAD, box[3] - box[1] + 2 * DIGIT_PAD
+        pic = shadowed(lambda dr, o, fill: dr.text((o[0] + DIGIT_PAD - box[0], o[1] + DIGIT_PAD - box[1]), d,
+                                                   font=font, fill=fill), (w, h))
         pic.save(OUT / f"digit_{d}.png")
 
 
