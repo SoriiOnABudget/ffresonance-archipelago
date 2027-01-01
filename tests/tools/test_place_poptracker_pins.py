@@ -661,6 +661,10 @@ class TestPlacePins(unittest.TestCase):
         got = pins.on_own_stripes([((2, 0), 10, 10, (20, 20)), ((2, 1), 30, 10, (20, 20))],
                                   world_exits={(2, 0), (2, 1)})
         self.assertEqual([g[3] for g in got], [(20, 20), (20, 20)])
+        # One globe and a number on one band: the globe keeps it (Oblivion Palace, v42 check).
+        got = pins.on_own_stripes([((4, 0), 10, 10, (20, 20)), ((4, 1), 30, 10, (20, 20))],
+                                  world_exits={(4, 0)})
+        self.assertEqual([g[3] for g in got], [(20, 20), None])
         # A number never goes over a globe: the globe stays, the number moves off it.
         w = h = 120
         out = bytearray(w * h * 4)

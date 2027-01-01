@@ -806,7 +806,7 @@ def clear_spot(u: float, v: float, taken: list, pins: list, size=None,
     step goes straight away from the nearest one in the way. r is the tab's mark size."""
     # A pin is a 16 px square, so its corner lies 11.3 px from its centre (the Wind Shrine's 2
     # touched one, v41 check).
-    apart, pin_clear = EXIT_APART * r / EXIT_RADIUS, PIN_CLEAR + r - EXIT_RADIUS + 1.5
+    apart, pin_clear = EXIT_APART * r / EXIT_RADIUS + 1, PIN_CLEAR + r - EXIT_RADIUS + 1.5
     if size:
         # Onto the picture first, where draw_circle would put it: Mitra 3's 11 came in left of
         # the edge, clear of its pin there, and was clamped onto it (v36).
@@ -854,7 +854,10 @@ def on_own_stripes(found, world_exits):
     out = []
     for door, u, v, hit in found:
         spot = hit and (round(hit[0]), round(hit[1]))
-        if hit and claims[spot] > 1 and globes[spot] < claims[spot]:
+        # A band one globe shares with numbers stays the globe's: it kept its trigger spot, 45 px
+        # out of Oblivion Palace's hall (v42 check, 2027-01-01). The numbers keep their own spots.
+        mine = hit and door in world_exits and globes[spot] == 1
+        if hit and claims[spot] > 1 and globes[spot] < claims[spot] and not mine:
             out.append((door, u, v, None, ", stripes shared"))
         else:
             out.append((door, u, v, hit, "" if hit else ", no stripes found"))
