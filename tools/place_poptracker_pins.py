@@ -489,7 +489,7 @@ PIN_CLEAR = EXIT_RADIUS + 11  # pixels from a check pin's centre to a circle's (
 # that shows alike on screen: the panel is taken as 1.6 times as wide as tall (the items panel
 # docked left, at 1080p and 1440p alike), and a picture whose fit is 910 px tall (1080p) shows
 # the first size at 19 px, the capital's look, when its extent (`mark_radius`) is MARK_REF.
-MARK_RADII = (7, 9, 11, 13, 16, 19, 23, 27, 32)
+MARK_RADII = (6, 7, 9, 11, 13, 16, 19, 23, 27, 32)   # 6 the least: at 5 the globe blurs (v41 check, 2027-01-01)
 PANEL_ASPECT = 1.6
 MARK_REF = 910 * 25 / 19     # about 1,200 px
 EXIT_APART = 2 * EXIT_RADIUS + 5  # the lift crystals are wider than the circles: D and E touched  # pixels: two circles on one tab stand at least this far apart
@@ -644,16 +644,22 @@ def number_exits(partner: dict, place_of, shown=None) -> dict:
     """Door -> (number, colour). A passage whose two ends are both shown on some tab (`shown`) is
     numbered in the place of its first end; numbers count from 1 in each place. A lone circle
     would say nothing, so a passage with an end on no tab gets none."""
-    nums, count = {}, Counter()
+    nums, used = {}, defaultdict(set)
     for a in sorted(partner):
         b = partner[a]
         if a in nums or b in nums or partner.get(b) != a:
             continue
         if shown is not None and (a not in shown or b not in shown):
             continue
-        place = place_of(a[0])
-        count[place] += 1
-        n = count[place]
+        # The lowest number free in both ends' places: each end's tab shows the other place's
+        # pieces too, and the Dungeon showed two 1s, one counted in the Underground Tunnel (v41
+        # check, 2027-01-01).
+        pa, pb = place_of(a[0]), place_of(b[0])
+        n = 1
+        while n in used[pa] or n in used[pb]:
+            n += 1
+        used[pa].add(n)
+        used[pb].add(n)
         nums[a] = nums[b] = (n, EXIT_COLOURS[(n - 1) % len(EXIT_COLOURS)])
     return nums
 
@@ -798,7 +804,9 @@ def clear_spot(u: float, v: float, taken: list, pins: list, size=None,
     """(u, v) moved off the circles already drawn and the check pins PopTracker draws on top (a
     16 px square): Mitra 1's 6 and 9 touched, then 6 sat half under a check (2027-01-01). Each
     step goes straight away from the nearest one in the way. r is the tab's mark size."""
-    apart, pin_clear = EXIT_APART * r / EXIT_RADIUS, PIN_CLEAR + r - EXIT_RADIUS
+    # A pin is a 16 px square, so its corner lies 11.3 px from its centre (the Wind Shrine's 2
+    # touched one, v41 check).
+    apart, pin_clear = EXIT_APART * r / EXIT_RADIUS, PIN_CLEAR + r - EXIT_RADIUS + 1.5
     if size:
         # Onto the picture first, where draw_circle would put it: Mitra 3's 11 came in left of
         # the edge, clear of its pin there, and was clamped onto it (v36).
@@ -833,12 +841,35 @@ def clear_spot(u: float, v: float, taken: list, pins: list, size=None,
     return u, v
 
 
+def on_own_stripes(found, world_exits):
+    """(door, u, v, hit, note) for each (door, u, v, stripe patch centre or None): a patch that two
+    marks found, not both globes, is no one's, and those marks keep their own spot. Two doors
+    side by side share one striped band, and both numbers went to its middle, one over the other
+    (v41 check, 2027-01-01: Grandshelt Castle's 2, the Phantom Train's 1)."""
+    claims = Counter()
+    for door, u, v, hit in found:
+        if hit:
+            claims[(round(hit[0]), round(hit[1]))] += 1
+    globes = Counter((round(h[0]), round(h[1])) for d, _, _, h in found if h and d in world_exits)
+    out = []
+    for door, u, v, hit in found:
+        spot = hit and (round(hit[0]), round(hit[1]))
+        if hit and claims[spot] > 1 and globes[spot] < claims[spot]:
+            out.append((door, u, v, None, ", stripes shared"))
+        else:
+            out.append((door, u, v, hit, "" if hit else ", no stripes found"))
+    return out
+
+
 def draw_exit_marks(cw: int, ch: int, out: bytearray, marks, pins=(), r: int | None = None) -> int:
     """marks: (u, v, kind, number, colour); kind "world" draws the label, "pair" a circle.
     pins: where the tab's check pins stand, kept clear. r: the mark size, by default the one
     that shows alike on screen (`mark_radius`). Returns the size used."""
     r = r or mark_radius(cw, ch)
-    placed: list = []
+    # The globes first, where they are: a number was drawn over a globe and hid it (v41 check:
+    # Mitra's 10, Oblivion Palace's 1, the Crystal Tower's 2).
+    marks = sorted(marks, key=lambda m: m[2] != "world")
+    placed: list = [(m[0], m[1]) for m in marks if m[2] == "world"]
     for u, v, kind, n, colour in marks:
         if kind != "world":
             u, v = clear_spot(u, v, placed, list(pins), (cw, ch), r)
@@ -1740,7 +1771,10 @@ def main(argv=None):
         if part is None:
             continue
         doors_on[(part["map_id"], part["area_id"])].append((door, lx, ly))
-    shown = {door for ds in doors_on.values() for door, _, _ in ds}
+    # Only doors some tab draws: a door to a map with no tab (Olderion's way to Old Town, 3090)
+    # got a number whose partner no one could see (v41 check, 2027-01-01).
+    on_tabs = set(area_of) | {(m["map_id"], m["area_id"]) for ms in members_of.values() for m in ms}
+    shown = {door for part, ds in doors_on.items() if part in on_tabs for door, _, _ in ds}
     twins = twin_parts([a for ms in by_map.values() for a in ms], transitions)
     lifts = load_lifts(args.lifts)
     lift_letters = letter_lifts(lifts, lambda m: names.get(m, str(m)))
@@ -1785,6 +1819,7 @@ def main(argv=None):
             # Alike pictures are told apart before the marks: each tab draws its own.
             digest = (key[0], cw, ch, zlib.crc32(out), len(out))
             marks = []
+            found = []
             for m in drawn:
                 here = (m["map_id"], m["area_id"])
                 for door, x, y in [d for part in [here, *twins.get(here, ())] for d in doors_on.get(part, [])]:
@@ -1793,23 +1828,18 @@ def main(argv=None):
                         continue
                     if door not in world_exits and door not in exit_nums:
                         continue
-                    if door in world_exits:
-                        # On the middle of the stripes, when the picture shows them by the door;
-                        # looked for before any mark is drawn over them.
-                        hit = stripe_centre(cw, ch, out, u, v)
-                        if hit:
-                            u, v = hit
-                        marks.append((u, v, "world", 0, None))
-                        exit_rows.append((key, door, "world" if hit else "world, no stripes found", 0, None))
-                    else:
-                        # On the middle of its stripes too, like the globe: the numbers sat at the
-                        # stripes' inner edge or past it, by differing amounts (the user, 2027-01-01).
-                        hit = stripe_centre(cw, ch, out, u, v)
-                        if hit:
-                            u, v = hit
-                        n, colour = exit_nums[door]
-                        marks.append((u, v, "pair", n, colour))
-                        exit_rows.append((key, door, "pair" if hit else "pair, no stripes found", n, partner[door]))
+                    # On the middle of the stripes, when the picture shows them by the door; looked
+                    # for before any mark is drawn over them. The numbers too: they sat at their
+                    # stripes' inner edge or past it, by differing amounts (the user, 2027-01-01).
+                    found.append((door, u, v, stripe_centre(cw, ch, out, u, v)))
+            for door, u, v, hit, how in on_own_stripes(found, world_exits):
+                if door in world_exits:
+                    marks.append((hit or (u, v)) + ("world", 0, None))
+                    exit_rows.append((key, door, "world" + how, 0, None))
+                else:
+                    n, colour = exit_nums[door]
+                    marks.append((hit or (u, v)) + ("pair", n, colour))
+                    exit_rows.append((key, door, "pair" + how, n, partner[door]))
             for m in drawn:
                 for letter, x, y, lift in lifts_on.get((m["map_id"], m["area_id"]), []):
                     u, v = frame_uv(frames[key], *moved_xy(plan_of[key], x, y, m["area_id"]))

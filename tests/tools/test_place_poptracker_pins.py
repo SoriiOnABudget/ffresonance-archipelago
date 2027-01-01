@@ -649,7 +649,35 @@ class TestPlacePins(unittest.TestCase):
         self.assertAlmostEqual(u, 65, delta=1)
         self.assertAlmostEqual(v, 60, delta=1)
         src = Path(pins.__file__).read_text(encoding="utf-8")
-        self.assertIn('"pair" if hit else "pair, no stripes found"', src)
+        self.assertIn('"pair" + how', src)
+
+    def test_v41_check_fixes(self) -> None:
+        """The v41 check over every tab (2027-01-01): two numbers on one striped band, a number
+        over a globe, two 1s on the Dungeon's tab, and a number touching a pin's corner."""
+        # Two numbers that find one band keep their own spots; two globes may share one.
+        got = pins.on_own_stripes([((1, 0), 10, 10, (20, 20)), ((1, 1), 30, 10, (20, 20)),
+                                   ((1, 2), 50, 50, (60, 60))], world_exits=set())
+        self.assertEqual([g[3] for g in got], [None, None, (60, 60)])
+        got = pins.on_own_stripes([((2, 0), 10, 10, (20, 20)), ((2, 1), 30, 10, (20, 20))],
+                                  world_exits={(2, 0), (2, 1)})
+        self.assertEqual([g[3] for g in got], [(20, 20), (20, 20)])
+        # A number never goes over a globe: the globe stays, the number moves off it.
+        w = h = 120
+        out = bytearray(w * h * 4)
+        pins.draw_exit_marks(w, h, out, [(60, 60, "pair", 1, None), (60, 60, "world", 0, None)],
+                             r=pins.EXIT_RADIUS)
+        globe = [i for i in range(w * h) if out[i * 4 + 2] > out[i * 4] + 60 and out[i * 4 + 3] == 255]
+        cx = sum(i % w for i in globe) / len(globe)
+        cy = sum(i // w for i in globe) / len(globe)
+        self.assertLess(math.hypot(cx - 60, cy - 60), 3)
+        # Numbers are unique across both ends' places: the Dungeon shows the Tunnel's doors too.
+        partner = {(3150, 11): (3160, 2), (3160, 2): (3150, 11), (3140, 1): (3150, 0), (3150, 0): (3140, 1)}
+        nums = pins.number_exits(partner, str)
+        self.assertNotEqual(nums[(3150, 11)][0], nums[(3150, 0)][0])
+        # A mark keeps clear of a pin's corner, not only its sides.
+        u, v = pins.clear_spot(100, 100, [], [(100 - 14, 100 - 14)], (200, 200))
+        self.assertGreater(math.hypot(u - 86, v - 86),
+                           pins.EXIT_RADIUS + 8 * 2 ** 0.5)
 
     def test_floor_picked_by_nav_band(self) -> None:
         """The Arcane Library's ten floors share one capture box; each lift stop shows its own floor."""

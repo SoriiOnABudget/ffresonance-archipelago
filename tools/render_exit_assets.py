@@ -25,7 +25,7 @@ LABEL_TEXT = "World Map"
 # each map picture to its panel, so a mark of one size in the picture showed about 15 px on the
 # Earth Shrine and 19 px in the capital (the user, 2027-01-01); the pins script picks the size
 # per tab that shows the same on screen (MARK_RADII there).
-MARK_RADII = (7, 9, 11, 13, 16, 19, 23, 27, 32)
+MARK_RADII = (6, 7, 9, 11, 13, 16, 19, 23, 27, 32)
 
 
 def out_dir(r: int) -> Path:
