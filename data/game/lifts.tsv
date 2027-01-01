@@ -1,41 +1,41 @@
-map	level	uid	class	saved	init	stops	rules
-2050	Town_04Dir_20_01	7	BP_MapGimmick_Floor_Elevator_Interact_002_C	true	0	-415,-2017	
-3030	Dng_02Lan_40_01	13	BP_MapGimmick_Floor_Elevator_009_C	false	0	6784,5374	
-3030	Dng_02Lan_40_01	14	BP_MapGimmick_Floor_Elevator_009_C	true	0	4423,3224	
-3060	Dng_04Dir_41_01	80	BP_MapGimmick_Floor_Elevator_Interact_002_C	true	0		
-3060	Dng_04Dir_41_01	81	BP_MapGimmick_Floor_Elevator_Interact_002_C	true	0	30,1638	
-3060	Dng_04Dir_41_01	82	BP_MapGimmick_Floor_Elevator_Interact_002_C	true	0	1638,40	
-3060	Dng_04Dir_41_01	83	BP_MapGimmick_Floor_Elevator_Interact_002_C	false	0	830,2510	
-3060	Dng_04Dir_41_02	72	BP_MapGimmick_Floor_Elevator_Interact_002_C	true	0	30,1638	
-3060	Dng_04Dir_41_02	73	BP_MapGimmick_Floor_Elevator_Interact_002_C	true	0	1630,38	
-3060	Dng_04Dir_41_02	74	BP_MapGimmick_Floor_Elevator_Interact_002_C	false	0	830,2510	
-3060	Dng_04Dir_41_02	75	BP_MapGimmick_Floor_Elevator_Interact_002_C	true	0		
-3060	Dng_04Dir_41_03	61	BP_MapGimmick_Floor_Elevator_Interact_002_C	true	0	1630,38	
-3061	Dng_04Dir_43_01	0	BP_MapGimmick_Floor_Elevator_Interact_002_C	false	0	-10,-2010	
-3070	Dng_04Dir_42_01	41	BP_MapGimmick_Floor_Elevator_Interact2_001_C	true	0	5602,8302	0:0,2:0
-3070	Dng_04Dir_42_01	67	BP_MapGimmick_Floor_Elevator_Interact2_001_C	false	1	-1198,2	3:1
-3070	Dng_04Dir_42_01	68	BP_MapGimmick_Floor_Elevator_Interact2_001_C	true	0	1992,1196	0:0,10000:0,10001:1
-3070	Dng_04Dir_42_01	69	BP_MapGimmick_Floor_Elevator_Interact2_001_C	true	0	2800,3192	0:0,10000:0,10001:1
-3070	Dng_04Dir_42_01	70	BP_MapGimmick_Floor_Elevator_Interact2_001_C	true	0	1592,2392	0:0,10000:0,10001:1
-3070	Dng_04Dir_42_01	71	BP_MapGimmick_Floor_Elevator_Interact2_001_C	true	1	802,2802	
-3070	Dng_04Dir_42_01	72	BP_MapGimmick_Floor_Elevator_Interact2_001_C	true	0	1206,3194,5200	
-3070	Dng_04Dir_42_01	73	BP_MapGimmick_Floor_Elevator_Interact2_001_C	true	0	1203,5203	10001:1
-3070	Dng_04Dir_42_01	74	BP_MapGimmick_Floor_Elevator_Interact2_001_C	true	1	2804,4802	
-3110	Dng_05Old_44_01	72	BP_MapGimmick_Floor_Elevator_Interact2_004_C	true	0	-3507,-6508	0:0,10000:0,10001:1
-3190	Dng_07Mys_42_01	1	BP_MapGimmick_Floor_Elevator_Child_C	true	0	5853,2252	
-3190	Dng_07Mys_42_01	3	BP_MapGimmick_Floor_Elevator_Child_C	true	0	4056,5851	
-3190	Dng_07Mys_42_01	4	BP_MapGimmick_Floor_Elevator_Child_C	true	0	4056,5856	
-3190	Dng_07Mys_42_01	32	BP_MapGimmick_Floor_Elevator_Child_C	true	0	4052,2253	
-3190	Dng_07Mys_42_01	33	BP_MapGimmick_Floor_Elevator_Child_C	true	0	4051,5851	
-3190	Dng_07Mys_42_01	37	BP_MapGimmick_Floor_Elevator_Child_C	true	0	4052,5856	
-3200	Dng_07Mys_43_01	13	BP_MapGimmick_Floor_Elevator_Interact2_004_C	true	0	4586,6586	2:0,10000:0
-3200	Dng_07Mys_43_01	32	BP_MapGimmick_Floor_Elevator_Interact2_004_C	true	0	10765,8365	1:0,10001:0
-3220	Dng_08Gro_40_01	47	BP_MapGimmick_Floor_Elevator001_C	true	0	3180,180	
-3240	Dng_08Gro_42_01	14	BP_MapGimmick_Floor_Elevator_Interact2_002_C	true	0	-5590,-8090	0:0,10000:0,10001:1
-3240	Dng_08Gro_42_01	24	BP_MapGimmick_Floor_Elevator_Interact2_002_C	true	0	-8100,-500	
-3250	Dng_08Gro_43_01	96	BP_MapGimmick_Floor_Elevator_Interact2_003_C	true	0	1145,2145	15:0,18:1
-3250	Dng_08Gro_43_01	116	BP_MapGimmick_Floor_Elevator_Interact2_003_C	true	0	150,650	15:0,18:1
-3250	Dng_08Gro_43_01	117	BP_MapGimmick_Floor_Elevator_Interact2_003_C	true	0	650,2650	15:0,18:1
-3250	Dng_08Gro_43_01	118	BP_MapGimmick_Floor_Elevator_Interact2_003_C	true	0	1650,1150	15:0,18:1
-3250	Dng_08Gro_43_01	119	BP_MapGimmick_Floor_Elevator_Interact2_003_C	true	0	2650,1650	15:0,18:1
-3250	Dng_08Gro_43_01	120	BP_MapGimmick_Floor_Elevator_Interact2_003_C	true	0	2150,3150	15:0,18:1
+map	level	uid	class	saved	init	stops	rules	spots
+2050	Town_04Dir_20_01	7	BP_MapGimmick_Floor_Elevator_Interact_002_C	true	0	-415,-2017		4000:-800:-415;4000:-800:-2017
+3030	Dng_02Lan_40_01	13	BP_MapGimmick_Floor_Elevator_009_C	false	0	6784,5374		9750:2492:6784;9750:2492:5374
+3030	Dng_02Lan_40_01	14	BP_MapGimmick_Floor_Elevator_009_C	true	0	4423,3224		-1855:278:4423;-1855:278:3224
+3060	Dng_04Dir_41_01	80	BP_MapGimmick_Floor_Elevator_Interact_002_C	true	0			
+3060	Dng_04Dir_41_01	81	BP_MapGimmick_Floor_Elevator_Interact_002_C	true	0	30,1638		2000:8000:30;2000:8000:1638
+3060	Dng_04Dir_41_01	82	BP_MapGimmick_Floor_Elevator_Interact_002_C	true	0	1638,40		1200:12000:1638;1200:12000:40
+3060	Dng_04Dir_41_01	83	BP_MapGimmick_Floor_Elevator_Interact_002_C	false	0	830,2510		7600:12000:830;7600:12000:2510
+3060	Dng_04Dir_41_02	72	BP_MapGimmick_Floor_Elevator_Interact_002_C	true	0	30,1638		2000:8000:30;2000:8000:1638
+3060	Dng_04Dir_41_02	73	BP_MapGimmick_Floor_Elevator_Interact_002_C	true	0	1630,38		1200:12000:1630;1237:12000:38
+3060	Dng_04Dir_41_02	74	BP_MapGimmick_Floor_Elevator_Interact_002_C	false	0	830,2510		7600:12000:830;7600:12000:2510
+3060	Dng_04Dir_41_02	75	BP_MapGimmick_Floor_Elevator_Interact_002_C	true	0			
+3060	Dng_04Dir_41_03	61	BP_MapGimmick_Floor_Elevator_Interact_002_C	true	0	1630,38		5200:15200:1630;5200:15200:38
+3061	Dng_04Dir_43_01	0	BP_MapGimmick_Floor_Elevator_Interact_002_C	false	0	-10,-2010		4400:3600:-10;4400:3600:-2010
+3070	Dng_04Dir_42_01	41	BP_MapGimmick_Floor_Elevator_Interact2_001_C	true	0	5602,8302	0:0,2:0	17585:40201:5602;17585:40201:8302
+3070	Dng_04Dir_42_01	67	BP_MapGimmick_Floor_Elevator_Interact2_001_C	false	1	-1198,2	3:1	-518:1:-1198;-518:1:2
+3070	Dng_04Dir_42_01	68	BP_MapGimmick_Floor_Elevator_Interact2_001_C	true	0	1992,1196	0:0,10000:0,10001:1	8000:41330:1992;9115:40200:1196
+3070	Dng_04Dir_42_01	69	BP_MapGimmick_Floor_Elevator_Interact2_001_C	true	0	2800,3192	0:0,10000:0,10001:1	8098:37882:2800;10076:37897:3192
+3070	Dng_04Dir_42_01	70	BP_MapGimmick_Floor_Elevator_Interact2_001_C	true	0	1592,2392	0:0,10000:0,10001:1	11630:38600:1592;13683:40110:2392
+3070	Dng_04Dir_42_01	71	BP_MapGimmick_Floor_Elevator_Interact2_001_C	true	1	802,2802		7202:37000:802;7202:37000:2802
+3070	Dng_04Dir_42_01	72	BP_MapGimmick_Floor_Elevator_Interact2_001_C	true	0	1206,3194,5200		13600:37000:1206;13600:37000:3194;13600:37000:5200
+3070	Dng_04Dir_42_01	73	BP_MapGimmick_Floor_Elevator_Interact2_001_C	true	0	1203,5203	10001:1	10400:40200:1203;10400:40200:5203
+3070	Dng_04Dir_42_01	74	BP_MapGimmick_Floor_Elevator_Interact2_001_C	true	1	2804,4802		14024:43404:2804;14024:43404:4802
+3110	Dng_05Old_44_01	72	BP_MapGimmick_Floor_Elevator_Interact2_004_C	true	0	-3507,-6508	0:0,10000:0,10001:1	-700:32150:-3507;-699:32150:-6508
+3190	Dng_07Mys_42_01	1	BP_MapGimmick_Floor_Elevator_Child_C	true	0	5853,2252		29095:45410:5853;29095:45410:2252
+3190	Dng_07Mys_42_01	3	BP_MapGimmick_Floor_Elevator_Child_C	true	0	4056,5851		31057:46536:4056;31057:46536:5851
+3190	Dng_07Mys_42_01	4	BP_MapGimmick_Floor_Elevator_Child_C	true	0	4056,5856		29600:45319:4056;29600:45319:5856
+3190	Dng_07Mys_42_01	32	BP_MapGimmick_Floor_Elevator_Child_C	true	0	4052,2253		30335:48080:4052;30335:48080:2253
+3190	Dng_07Mys_42_01	33	BP_MapGimmick_Floor_Elevator_Child_C	true	0	4051,5851		30552:47936:4051;30552:47936:5851
+3190	Dng_07Mys_42_01	37	BP_MapGimmick_Floor_Elevator_Child_C	true	0	4052,5856		29092:48186:4052;29092:48186:5856
+3200	Dng_07Mys_43_01	13	BP_MapGimmick_Floor_Elevator_Interact2_004_C	true	0	4586,6586	2:0,10000:0	6960:0:4586;6960:0:6586
+3200	Dng_07Mys_43_01	32	BP_MapGimmick_Floor_Elevator_Interact2_004_C	true	0	10765,8365	1:0,10001:0	4743:0:10765;4743:0:8365
+3220	Dng_08Gro_40_01	47	BP_MapGimmick_Floor_Elevator001_C	true	0	3180,180		-160:19500:3180;-160:19500:180
+3240	Dng_08Gro_42_01	14	BP_MapGimmick_Floor_Elevator_Interact2_002_C	true	0	-5590,-8090	0:0,10000:0,10001:1	-3900:350:-5590;-3900:350:-8090
+3240	Dng_08Gro_42_01	24	BP_MapGimmick_Floor_Elevator_Interact2_002_C	true	0	-8100,-500		300:2550:-8100;300:2550:-500
+3250	Dng_08Gro_43_01	96	BP_MapGimmick_Floor_Elevator_Interact2_003_C	true	0	1145,2145	15:0,18:1	80:103650:1145;80:103650:2145
+3250	Dng_08Gro_43_01	116	BP_MapGimmick_Floor_Elevator_Interact2_003_C	true	0	150,650	15:0,18:1	-450:102750:150;-442:102750:650
+3250	Dng_08Gro_43_01	117	BP_MapGimmick_Floor_Elevator_Interact2_003_C	true	0	650,2650	15:0,18:1	-450:100850:650;-450:100850:2650
+3250	Dng_08Gro_43_01	118	BP_MapGimmick_Floor_Elevator_Interact2_003_C	true	0	1650,1150	15:0,18:1	-450:101350:1650;-450:101350:1150
+3250	Dng_08Gro_43_01	119	BP_MapGimmick_Floor_Elevator_Interact2_003_C	true	0	2650,1650	15:0,18:1	-450:102590:2650;-450:102590:1650
+3250	Dng_08Gro_43_01	120	BP_MapGimmick_Floor_Elevator_Interact2_003_C	true	0	2150,3150	15:0,18:1	-450:101850:2150;-450:101850:3150
