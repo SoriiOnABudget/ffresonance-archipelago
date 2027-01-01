@@ -657,10 +657,13 @@ def stripe_centre(cw: int, ch: int, out: bytearray, u: float, v: float, reach: i
             best = patch
     if len(best) < STRIPE_MIN:
         return None
-    return (sum(x for x, _ in best) / len(best) + 0.5, sum(y for _, y in best) / len(best) + 0.5)
+    # The patch's box, not its mean: the band's dashes are drawn opaque and left holes on one
+    # side, which pulled the mean 4 px off the Entrance Hall's band (v35, 2027-01-01).
+    xs, ys = [x for x, _ in best], [y for _, y in best]
+    return (min(xs) + max(xs) + 1) / 2, (min(ys) + max(ys) + 1) / 2
 
 
-def clear_spot(u: float, v: float, taken: list, pins: list) -> tuple[float, float]:
+def clear_spot(u: float, v: float, taken: list, pins: list, size=None) -> tuple[float, float]:
     """(u, v) moved off the circles already drawn and the check pins PopTracker draws on top (a
     16 px square): Mitra 1's 6 and 9 touched, then 6 sat half under a check (2027-01-01). Each
     step goes straight away from the nearest one in the way."""
@@ -675,6 +678,21 @@ def clear_spot(u: float, v: float, taken: list, pins: list) -> tuple[float, floa
             u, v = p[0], p[1] + need
         else:
             u, v = p[0] + (u - p[0]) * need / d, p[1] + (v - p[1]) * need / d
+        if size:
+            # Kept on the picture. Pushed against its edge, the circle goes round the one in the
+            # way instead (Mitra 3's 11 sat at the left edge on a check, v35).
+            lo, hi_u, hi_v = EXIT_RADIUS + 1, size[0] - EXIT_RADIUS - 2, size[1] - EXIT_RADIUS - 2
+            if not (lo <= u <= hi_u and lo <= v <= hi_v):
+                for k in range(16):
+                    a = k * math.pi / 8
+                    cu, cv = p[0] + need * math.cos(a), p[1] + need * math.sin(a)
+                    if lo <= cu <= hi_u and lo <= cv <= hi_v and all(
+                            math.hypot(q[0] - cu, q[1] - cv) >= r
+                            for q, r in [(t, EXIT_APART) for t in taken] + [(q, PIN_CLEAR) for q in pins]):
+                        u, v = cu, cv
+                        break
+                else:
+                    u, v = min(max(lo, u), hi_u), min(max(lo, v), hi_v)
     return u, v
 
 
@@ -684,7 +702,7 @@ def draw_exit_marks(cw: int, ch: int, out: bytearray, marks, pins=()) -> None:
     placed: list = []
     for u, v, kind, n, colour in marks:
         if kind != "world":
-            u, v = clear_spot(u, v, placed, list(pins))
+            u, v = clear_spot(u, v, placed, list(pins), (cw, ch))
             placed.append((u, v))
         if kind == "world":
             if WORLD_MARK != "none":

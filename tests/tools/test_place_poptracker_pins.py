@@ -627,6 +627,10 @@ class TestPlacePins(unittest.TestCase):
         self.assertGreaterEqual(math.hypot(u - 52, v - 50), pins.PIN_CLEAR - 0.01)
         self.assertLess(u, 52)                  # straight away from the pin
         self.assertEqual(pins.clear_spot(10, 10, [], [(80, 80)]), (10, 10))
+        # At the picture's left edge it goes round the pin, not off the picture (Mitra 3, v35).
+        u, v = pins.clear_spot(12, 50, [], [(14, 50)], (100, 100))
+        self.assertGreaterEqual(u, pins.EXIT_RADIUS + 1)
+        self.assertGreaterEqual(math.hypot(u - 14, v - 50), pins.PIN_CLEAR - 0.01)
 
     def test_crystal_tower_invisible_path_pinned(self) -> None:
         """The invisible path's chests lie in no capture box and had no pin (the user, 2026-12-21):
