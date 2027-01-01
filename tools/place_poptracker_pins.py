@@ -433,7 +433,7 @@ EXIT_NEAR = 1500.0   # world units: the way back stands this close to the arriva
 EXIT_RADIUS = 11     # pixels: an exit circle (9 was hard to read in v33)
 # How an exit to the world map is marked: "label" (the blue window saying World Map), "badge" (a
 # blue circle with a globe) or "none". The user found the label too big and noisy (2027-01-01).
-WORLD_MARK = os.environ.get("FFRAP_WORLD_MARK", "label")
+WORLD_MARK = os.environ.get("FFRAP_WORLD_MARK", "badge")   # the user chose the badge, 2027-01-01
 PIN_CLEAR = EXIT_RADIUS + 11  # pixels from a check pin's centre to a circle's (a pin is 16 px)
 DIGIT_PAD = 2        # pixels of shadow room round a digit's ink (render_exit_assets.py)
 EXIT_APART = 2 * EXIT_RADIUS + 3  # pixels: two circles on one tab stand at least this far apart
