@@ -561,8 +561,6 @@ def exit_links(transitions: list[dict], points: dict) -> tuple[dict, list, dict]
 
 # The lift marks' look: "slate" (the dark circle), or one of the drafts "gold", "crystal",
 # "colours" (render_exit_assets.py; the user found the slate boring, 2027-01-01).
-# The numbers' look: "circle" (gold rim, the user's choice) or the draft "crystal" (2027-01-01).
-NUMBER_STYLE = os.environ.get("FFRAP_NUMBER_STYLE", "circle")
 LIFT_STYLE = os.environ.get("FFRAP_LIFT_STYLE", "crystal")   # the user chose it, 2027-01-01
 LIFT_COLOUR = (52, 60, 78)   # a lift's circle: dark slate, unlike every exit number's colour
 
@@ -657,8 +655,6 @@ def draw_circle(cw: int, ch: int, out: bytearray, cx: float, cy: float, n, colou
     its colour goes with its number), its middle pixel on (cx, cy). Pasted at whole pixels, so a
     number sits the same in every circle (the user, 2027-01-01)."""
     name = f"mark_{n}.png"
-    if not str(n).isalpha() and NUMBER_STYLE == "crystal":
-        name = f"num_crystal_{n}.png"
     if str(n).isalpha() and LIFT_STYLE != "slate":
         name = f"lift_{LIFT_STYLE}_{n}.png"
     w, h, bpp, px = sprite(name)
