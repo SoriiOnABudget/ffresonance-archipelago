@@ -104,6 +104,71 @@ def mark(font_path: Path) -> None:
         pic.resize((size, size), Image.BOX).save(OUT / name)      # an even average, no ringing
 
 
+LIFT_STYLES = ("gold", "crystal", "colours")   # drafts for the user (2027-01-01: "boring and
+# uninspired in grey"); the slate circle stays mark_<letter>.png
+LIFT_HUES = [(200, 60, 80), (40, 140, 200), (60, 160, 90), (200, 120, 40), (140, 80, 190), (30, 160, 160)]
+
+
+def lift_marks(font_path: Path) -> None:
+    """Three looks for the lift marks, drawn the way mark() draws the circles (four times over, the
+    letter's ink centred, scaled down by area average):
+    - gold: a deep blue-violet jewel with a gold rim, like a menu cursor gem;
+    - crystal: a pale blue crystal diamond with a lit facet, the series' crystal;
+    - colours: each lift its own colour, with a gold rim."""
+    k, r = 4, BADGE_RADIUS
+    size = 2 * r + 3
+    big = size * k
+    c = big / 2
+    font = ImageFont.truetype(str(font_path), DIGIT_SIZE * k)
+    gold_hi, gold_lo = (255, 226, 140), (176, 120, 30)
+    for style in LIFT_STYLES:
+        for n, ch in enumerate("ABCDEFGHIJKLMNOPQRSTUVWXYZ"):
+            pic = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+            shape = Image.new("L", (big, big), 0)
+            inner = Image.new("L", (big, big), 0)
+            ro, ri = (r + 0.5) * k, (r - 1.5) * k
+            if style == "crystal":
+                ro, ri = ro * 1.12, ri * 1.12
+                ImageDraw.Draw(shape).polygon([(c, c - ro), (c + ro, c), (c, c + ro), (c - ro, c)], fill=255)
+                ImageDraw.Draw(inner).polygon([(c, c - ri), (c + ri, c), (c, c + ri), (c - ri, c)], fill=255)
+            else:
+                ImageDraw.Draw(shape).ellipse((c - ro, c - ro, c + ro, c + ro), fill=255)
+                ImageDraw.Draw(inner).ellipse((c - ri, c - ri, c + ri, c + ri), fill=255)
+            rim = Image.new("RGBA", (big, big))
+            fill = Image.new("RGBA", (big, big))
+            for y in range(big):
+                t = y / (big - 1)
+                if style == "crystal":
+                    rim_c = (235, 245, 255)
+                    top, bottom = (150, 210, 250), (40, 90, 190)
+                else:
+                    rim_c = tuple(round(a + (b - a) * t) for a, b in zip(gold_hi, gold_lo))
+                    if style == "gold":
+                        top, bottom = (70, 70, 190), (20, 16, 80)
+                    else:
+                        hue = LIFT_HUES[n % len(LIFT_HUES)]
+                        top = tuple(min(255, round(v * 1.25)) for v in hue)
+                        bottom = tuple(round(v * 0.6) for v in hue)
+                rim.paste(rim_c + (255,), (0, y, big, y + 1))
+                fill.paste(tuple(round(a + (b - a) * t) for a, b in zip(top, bottom)) + (255,), (0, y, big, y + 1))
+            pic.paste(rim, (0, 0), shape)
+            pic.paste(fill, (0, 0), inner)
+            if style == "crystal":      # a lit upper-left facet
+                facet = Image.new("L", (big, big), 0)
+                ImageDraw.Draw(facet).polygon([(c, c - ri), (c - ri, c), (c, c)], fill=70)
+                pic.paste(Image.new("RGBA", (big, big), (255, 255, 255, 255)), (0, 0), facet)
+            ink = Image.new("L", (big, big), 0)
+            ImageDraw.Draw(ink).text((0, 0), ch, font=font, fill=255)
+            box = ink.getbbox()
+            ink = ink.crop(box)
+            mask = Image.new("L", (big, big), 0)
+            mask.paste(ink, (round(c - (box[2] - box[0]) / 2), round(c - (box[3] - box[1]) / 2)))
+            halo = mask.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(1.2 * k))
+            pic.paste(Image.new("RGBA", (big, big), (0, 0, 20, 255)), (0, 0), halo.point(lambda a: a * 0.6))
+            pic.paste(Image.new("RGBA", (big, big), (255, 255, 255, 255)), (0, 0), mask)
+            pic.resize((size, size), Image.BOX).save(OUT / f"lift_{style}_{ch}.png")
+
+
 def badge() -> None:
     """The world exit as a badge the size of a number circle: the label's blue, its silver rim and a
     small white globe, no text (the user found the label too big and noisy, 2027-01-01). Drawn
@@ -142,6 +207,7 @@ def main() -> None:
     label(args.font)
     badge()
     mark(args.digit_font)
+    lift_marks(args.digit_font)
     print(f"wrote the digits and the label to {OUT}")
 
 
