@@ -11,6 +11,7 @@ import shutil
 import struct
 import sys
 import tempfile
+import math
 import unittest
 import zlib
 from pathlib import Path
@@ -593,13 +594,22 @@ class TestPlacePins(unittest.TestCase):
         # Two circles on one spot are moved apart: the second one's colour stands off the first.
         blue = [(i % w, i // w) for i in range(w * h) if tuple(out[i * 4:i * 4 + 4]) == (60, 150, 230, 255)]
         self.assertTrue(blue)
-        self.assertTrue(all(abs(x - 20) + abs(y - 20) > 2 * pins.EXIT_RADIUS for x, y in blue))
+        cx, cy = sum(x for x, _ in blue) / len(blue), sum(y for _, y in blue) / len(blue)
+        self.assertGreater(math.hypot(cx - 20, cy - 20), pins.EXIT_APART - 2)
+
         rim = out[(20 * w + 30) * 4:(20 * w + 30) * 4 + 4]
         self.assertGreater(min(rim[:3]), 150, "the white rim")
         inside = out[(20 * w + 12) * 4:(20 * w + 12) * 4 + 4]
         self.assertEqual(tuple(inside), (226, 168, 36, 255))
         label = out[(60 * w + 50) * 4:(60 * w + 50) * 4 + 4]
         self.assertGreater(label[3], 0)
+
+    def test_exit_circle_clears_check_pins(self) -> None:
+        """A circle moves off a check pin PopTracker draws on top (Mitra 1's orange 6, 2027-01-01)."""
+        u, v = pins.clear_spot(50, 50, [], [(52, 50)])
+        self.assertGreaterEqual(math.hypot(u - 52, v - 50), pins.PIN_CLEAR - 0.01)
+        self.assertLess(u, 52)                  # straight away from the pin
+        self.assertEqual(pins.clear_spot(10, 10, [], [(80, 80)]), (10, 10))
 
     def test_crystal_tower_invisible_path_pinned(self) -> None:
         """The invisible path's chests lie in no capture box and had no pin (the user, 2026-12-21):

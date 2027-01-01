@@ -434,6 +434,7 @@ EXIT_RADIUS = 11     # pixels: an exit circle (9 was hard to read in v33)
 # How an exit to the world map is marked: "label" (the blue window saying World Map), "badge" (a
 # blue circle with a globe) or "none". The user found the label too big and noisy (2027-01-01).
 WORLD_MARK = os.environ.get("FFRAP_WORLD_MARK", "label")
+PIN_CLEAR = EXIT_RADIUS + 11  # pixels from a check pin's centre to a circle's (a pin is 16 px)
 DIGIT_PAD = 2        # pixels of shadow room round a digit's ink (render_exit_assets.py)
 EXIT_APART = 2 * EXIT_RADIUS + 3  # pixels: two circles on one tab stand at least this far apart
 # Twelve colours, so no two numbers of one place share one (Mitra's 1 and 9 were both red in v33).
@@ -609,18 +610,31 @@ def draw_circle(cw: int, ch: int, out: bytearray, cx: float, cy: float, n: int, 
         x += ink + 1
 
 
-def draw_exit_marks(cw: int, ch: int, out: bytearray, marks) -> None:
-    """marks: (u, v, kind, number, colour); kind "world" draws the label, "pair" a circle."""
+def clear_spot(u: float, v: float, taken: list, pins: list) -> tuple[float, float]:
+    """(u, v) moved off the circles already drawn and the check pins PopTracker draws on top (a
+    16 px square): Mitra 1's 6 and 9 touched, then 6 sat half under a check (2027-01-01). Each
+    step goes straight away from the nearest one in the way."""
+    for _ in range(12):
+        near = [(math.hypot(p[0] - u, p[1] - v), p, EXIT_APART) for p in taken]
+        near += [(math.hypot(p[0] - u, p[1] - v), p, PIN_CLEAR) for p in pins]
+        near = [n for n in near if n[0] < n[2]]
+        if not near:
+            break
+        d, p, need = min(near)
+        if d < 0.5:                       # right on it: go down
+            u, v = p[0], p[1] + need
+        else:
+            u, v = p[0] + (u - p[0]) * need / d, p[1] + (v - p[1]) * need / d
+    return u, v
+
+
+def draw_exit_marks(cw: int, ch: int, out: bytearray, marks, pins=()) -> None:
+    """marks: (u, v, kind, number, colour); kind "world" draws the label, "pair" a circle.
+    pins: where the tab's check pins stand, kept clear."""
     placed: list = []
     for u, v, kind, n, colour in marks:
         if kind != "world":
-            # Moved down, then right, off a circle already drawn (Mitra 1's 6 and 9 touched).
-            for _ in range(8):
-                near = [p for p in placed if math.hypot(p[0] - u, p[1] - v) < EXIT_APART]
-                if not near:
-                    break
-                v += EXIT_APART / 2
-                u += EXIT_APART / 2
+            u, v = clear_spot(u, v, placed, list(pins))
             placed.append((u, v))
         if kind == "world":
             if WORLD_MARK != "none":
@@ -1447,6 +1461,10 @@ def main(argv=None):
             continue
         doors_on[(part["map_id"], part["area_id"])].append((door, lx, ly))
     shown = {door for ds in doors_on.values() for door, _, _ in ds}
+    checks_on = defaultdict(list)           # (map, area) -> world (x, y) of its check pins
+    for name, (area_key, _) in check_pins.items():
+        if name in check_xy:
+            checks_on[area_key].append(check_xy[name])
     exit_nums = number_exits(partner, lambda m: names.get(m, str(m)), shown)
     exit_rows = []
     for key in sorted(area_of):
@@ -1481,7 +1499,11 @@ def main(argv=None):
                         n, colour = exit_nums[door]
                         marks.append((u, v, "pair", n, colour))
                         exit_rows.append((key, door, "pair", n, partner[door]))
-            draw_exit_marks(cw, ch, out, marks)
+            pins_at = []
+            for m in drawn:
+                for x, y in checks_on.get((m["map_id"], m["area_id"]), []):
+                    pins_at.append(frame_uv(frames[key], *moved_xy(plan_of[key], x, y, m["area_id"])))
+            draw_exit_marks(cw, ch, out, marks, pins_at)
             if digest in seen_pictures:
                 same_tab[key] = seen_pictures[digest]
                 tab_names[key] = tab_names[seen_pictures[digest]]
