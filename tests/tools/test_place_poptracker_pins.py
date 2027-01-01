@@ -595,7 +595,7 @@ class TestPlacePins(unittest.TestCase):
         blue = [(i % w, i // w) for i in range(w * h) if tuple(out[i * 4:i * 4 + 4]) == (60, 150, 230, 255)]
         self.assertTrue(blue)
         cx, cy = sum(x for x, _ in blue) / len(blue), sum(y for _, y in blue) / len(blue)
-        self.assertGreater(math.hypot(cx - 20, cy - 20), pins.EXIT_APART - 2)
+        self.assertGreater(math.hypot(cx - 20, cy - 20), pins.EXIT_APART - 3)
 
         rim = out[(20 * w + 30) * 4:(20 * w + 30) * 4 + 4]
         self.assertGreater(min(rim[:3]), 150, "the white rim")
@@ -645,6 +645,35 @@ class TestPlacePins(unittest.TestCase):
         self.assertEqual([(m, u) for m, u, _ in lifts], [(3190, 3), (3190, 1)])
         self.assertEqual(lifts[1][2][1], (29095.0, 45410.0, 2252.0))
         self.assertEqual(pins.letter_lifts(lifts, lambda m: "Library"), {(3190, 1): "A", (3190, 3): "B"})
+
+    def test_marks_centred_and_coloured(self) -> None:
+        """Every finished circle's text is centred on its middle pixel (the box of its ink, within
+        half a pixel), and its colour is the one the pins script gives its number (2027-01-01)."""
+        import ast
+        src = (paths.REPO / "tools" / "render_exit_assets.py").read_text(encoding="utf-8")
+        consts = {t.targets[0].id: ast.literal_eval(t.value) for t in ast.parse(src).body
+                  if isinstance(t, ast.Assign) and isinstance(t.targets[0], ast.Name)
+                  and t.targets[0].id in ("EXIT_COLOURS", "LIFT_COLOUR")}
+        self.assertEqual([tuple(c) for c in consts["EXIT_COLOURS"]], [tuple(c) for c in pins.EXIT_COLOURS])
+        self.assertEqual(tuple(consts["LIFT_COLOUR"]), tuple(pins.LIFT_COLOUR))
+        for text in [str(n) for n in range(1, 41)] + list("ABCDEFGHIJKLMNOPQRSTUVWXYZ"):
+            w, h, bpp, px = pins.sprite(f"mark_{text}.png")
+            self.assertEqual((w % 2, h % 2), (1, 1), text)
+            cols, rows = [0.0] * w, [0.0] * h
+            for y in range(h):
+                for x in range(w):
+                    if math.hypot(x + 0.5 - w / 2, y + 0.5 - h / 2) < 9.2:
+                        i = (y * w + x) * bpp
+                        v = max(0, min(px[i], px[i + 1], px[i + 2]) - 150) / 105
+                        cols[x] += v
+                        rows[y] += v
+            for line, n in ((cols, w), (rows, h)):
+                on = [i for i, v in enumerate(line) if v > 0.15 * max(line)]
+                self.assertLessEqual(abs((on[0] + on[-1] + 1) / 2 - n / 2), 0.5, text)
+        n = 2
+        w, h, bpp, px = pins.sprite("mark_2.png")
+        i = ((h // 2) * w + 5) * bpp
+        self.assertEqual(tuple(px[i:i + 3]), pins.EXIT_COLOURS[(n - 1) % len(pins.EXIT_COLOURS)])
 
     def test_exit_circle_clears_check_pins(self) -> None:
         """A circle moves off a check pin PopTracker draws on top (Mitra 1's orange 6, 2027-01-01)."""

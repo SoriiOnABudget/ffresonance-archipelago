@@ -17,7 +17,6 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 OUT = Path(__file__).resolve().parent / "poptracker_assets"
-DIGIT_PAD = 2        # pixels round a digit's ink (the pins script's DIGIT_PAD)
 BADGE_RADIUS = 11    # pixels, as EXIT_RADIUS in the pins script
 DIGIT_SIZE = 14      # pixels: the circles' numbers
 LABEL_SIZE = 12      # pixels: the "World Map" lettering
@@ -35,24 +34,6 @@ def shadowed(draw_text, size, offset=(1, 1)) -> Image.Image:
     draw_text(ImageDraw.Draw(text), (0, 0), 255)
     pic.paste(Image.new("RGBA", size, (255, 255, 255, 255)), (0, 0), text)
     return pic
-
-
-def digits(font_path: Path) -> None:
-    font = ImageFont.truetype(str(font_path), DIGIT_SIZE)
-    for d in "0123456789":
-        # The ink with DIGIT_PAD pixels on every side, so the pins script can centre the ink.
-        box = font.getbbox(d)
-        w, h = box[2] - box[0] + 2 * DIGIT_PAD, box[3] - box[1] + 2 * DIGIT_PAD
-        pic = shadowed(lambda dr, o, fill: dr.text((o[0] + DIGIT_PAD - box[0], o[1] + DIGIT_PAD - box[1]), d,
-                                                   font=font, fill=fill), (w, h))
-        pic.save(OUT / f"digit_{d}.png")
-    # Letters for the lifts (the Arcane Library, the user, 2027-01-01), drawn the same way.
-    for d in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
-        box = font.getbbox(d)
-        w, h = box[2] - box[0] + 2 * DIGIT_PAD, box[3] - box[1] + 2 * DIGIT_PAD
-        pic = shadowed(lambda dr, o, fill: dr.text((o[0] + DIGIT_PAD - box[0], o[1] + DIGIT_PAD - box[1]), d,
-                                                   font=font, fill=fill), (w, h))
-        pic.save(OUT / f"letter_{d}.png")
 
 
 def label(font_path: Path) -> None:
@@ -77,6 +58,50 @@ def label(font_path: Path) -> None:
                     (tw + 2, th + 2))
     pic.alpha_composite(text, (pad_x, pad_y))
     pic.save(OUT / "world_map_label.png")
+
+
+# The circles' colours, one per number (number n takes (n - 1) % 12), and the lifts' dark slate.
+# place_poptracker_pins.py has the same lists (tests/tools/test_render_exit_assets.py compares them).
+EXIT_COLOURS = [(214, 64, 64), (226, 168, 36), (60, 150, 230), (70, 180, 90), (170, 90, 210),
+                (230, 110, 30), (40, 180, 180), (220, 80, 160), (140, 100, 60), (120, 130, 150),
+                (160, 200, 60), (90, 90, 220)]
+LIFT_COLOUR = (52, 60, 78)
+MARK_NUMBERS = 40     # numbered circles drawn; a place has at most 11 passages (2027-01-01)
+
+
+def mark(font_path: Path) -> None:
+    """Each finished circle, its number or lift letter in it, as one picture: drawn four times over,
+    the text's visible ink centred on the circle's centre, then scaled down. The circle's centre is
+    the middle of the picture's middle pixel, so it lands the same wherever it is pasted: the text
+    was drawn apart and rounded to whole pixels, and sat up to a pixel off, differently in two
+    circles of one number (the user, 2027-01-01). The text has an even dark halo all round, not a
+    drop shadow to the lower right, which made it look further off."""
+    k, r = 4, BADGE_RADIUS
+    size = 2 * r + 3                      # odd: one middle pixel
+    big = size * k
+    c = big / 2
+    font = ImageFont.truetype(str(font_path), DIGIT_SIZE * k)
+    texts = [(str(n), EXIT_COLOURS[(n - 1) % len(EXIT_COLOURS)]) for n in range(1, MARK_NUMBERS + 1)]
+    texts += [(ch, LIFT_COLOUR) for ch in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"]
+    for text, colour in texts:
+        pic = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+        dr = ImageDraw.Draw(pic)
+        rim_out, fill_r = (r + 0.5) * k, (r - 1.5) * k
+        dr.ellipse((c - rim_out, c - rim_out, c + rim_out, c + rim_out), fill=(245, 245, 250, 255))
+        dr.ellipse((c - fill_r, c - fill_r, c + fill_r, c + fill_r), fill=colour + (255,))
+        ink = Image.new("L", (big, big), 0)
+        ImageDraw.Draw(ink).text((0, 0), text, font=font, fill=255)
+        box = ink.getbbox()
+        ink = ink.crop(box)
+        left = round(c - (box[2] - box[0]) / 2)
+        top = round(c - (box[3] - box[1]) / 2)
+        mask = Image.new("L", (big, big), 0)
+        mask.paste(ink, (left, top))
+        halo = mask.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(1.2 * k))
+        pic.paste(Image.new("RGBA", (big, big), (0, 0, 20, 255)), (0, 0), halo.point(lambda a: a * 0.55))
+        pic.paste(Image.new("RGBA", (big, big), (255, 255, 255, 255)), (0, 0), mask)
+        name = f"mark_{text}.png"
+        pic.resize((size, size), Image.BOX).save(OUT / name)      # an even average, no ringing
 
 
 def badge() -> None:
@@ -114,9 +139,9 @@ def main() -> None:
     ap.add_argument("--digit-font", type=Path, required=True, help="Inter-ExtraBold.ttf (Google Fonts, OFL)")
     args = ap.parse_args()
     OUT.mkdir(exist_ok=True)
-    digits(args.digit_font)
     label(args.font)
     badge()
+    mark(args.digit_font)
     print(f"wrote the digits and the label to {OUT}")
 
 

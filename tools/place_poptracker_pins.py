@@ -469,7 +469,6 @@ WORLD_MARK = os.environ.get("FFRAP_WORLD_MARK", "badge")   # the user chose the 
 STRIPE_REACH = 30    # pixels: how far from a world exit's trigger its stripes are looked for
 STRIPE_MIN = 12      # pixels: the smallest patch of stripes taken as the exit
 PIN_CLEAR = EXIT_RADIUS + 11  # pixels from a check pin's centre to a circle's (a pin is 16 px)
-DIGIT_PAD = 2        # pixels of shadow room round a digit's ink (render_exit_assets.py)
 EXIT_APART = 2 * EXIT_RADIUS + 3  # pixels: two circles on one tab stand at least this far apart
 # Twelve colours, so no two numbers of one place share one (Mitra's 1 and 9 were both red in v33).
 EXIT_COLOURS = [(214, 64, 64), (226, 168, 36), (60, 150, 230), (70, 180, 90), (170, 90, 210),
@@ -648,29 +647,19 @@ def paste(cw: int, ch: int, out: bytearray, name: str, cx: float, cy: float) -> 
                 blend(cw, ch, out, x0 + x, y0 + y, (px[i], px[i + 1], px[i + 2], a))
 
 
-def draw_circle(cw: int, ch: int, out: bytearray, cx: float, cy: float, n: int, colour) -> None:
-    """A filled circle with a white rim and its number in the middle."""
-    cx = round(min(max(EXIT_RADIUS + 1, cx), cw - EXIT_RADIUS - 2))
-    cy = round(min(max(EXIT_RADIUS + 1, cy), ch - EXIT_RADIUS - 2))
-    r = EXIT_RADIUS
-    for y in range(int(cy) - r - 2, int(cy) + r + 3):
-        for x in range(int(cx) - r - 2, int(cx) + r + 3):
-            d = math.hypot(x + 0.5 - cx, y + 0.5 - cy)
-            if d <= r - 1.5:
-                blend(cw, ch, out, x, y, (*colour, 255))
-            elif d <= r + 0.5:
-                edge = min(1.0, r + 0.5 - d)
-                blend(cw, ch, out, x, y, (245, 245, 250, round(255 * edge)))
-    text = str(n)
-    sprite_of = (lambda c: f"letter_{c}.png") if text.isalpha() else (lambda c: f"digit_{c}.png")
-    # Each digit picture has DIGIT_PAD pixels round its ink, so the ink is centred on the circle
-    # (v34: the numbers sat off-centre, the user, 2027-01-01).
-    inks = [sprite(sprite_of(d))[0] - 2 * DIGIT_PAD for d in text]
-    x = round(cx) - (sum(inks) + len(inks) - 1) / 2
-    for d, ink in zip(text, inks):
-        w, h, _, _ = sprite(sprite_of(d))
-        paste(cw, ch, out, sprite_of(d), round(x) - DIGIT_PAD + w / 2, round(cy) - (h - 2 * DIGIT_PAD) / 2 - DIGIT_PAD + h / 2)
-        x += ink + 1
+def draw_circle(cw: int, ch: int, out: bytearray, cx: float, cy: float, n, colour=None) -> None:
+    """The finished circle for a number or lift letter (`mark_<n>.png`, render_exit_assets.py:
+    its colour goes with its number), its middle pixel on (cx, cy). Pasted at whole pixels, so a
+    number sits the same in every circle (the user, 2027-01-01)."""
+    w, h, bpp, px = sprite(f"mark_{n}.png")
+    x0 = int(math.floor(min(max(w // 2, cx), cw - w // 2 - 1))) - w // 2
+    y0 = int(math.floor(min(max(h // 2, cy), ch - h // 2 - 1))) - h // 2
+    for y in range(h):
+        for x in range(w):
+            i = (y * w + x) * bpp
+            a = px[i + 3] if bpp == 4 else 255
+            if a:
+                blend(cw, ch, out, x0 + x, y0 + y, (px[i], px[i + 1], px[i + 2], a))
 
 
 def stripe_like(a: int) -> bool:
