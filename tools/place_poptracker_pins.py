@@ -10,6 +10,7 @@ It reads:
   world_x, world_y, box_x, box_y, priority, camera_height), written by tools/gen_from_dump.py.
   Each picture's size in pixels is read from its PNG in dump/textures.
 - dist/poptracker/reference/locations.csv: every check with its map and (x, y, z).
+- dist/poptracker/reference/exit_marks.csv: every exit circle and World Map label, by tab.
 - data/game/maps.tsv (the `same` column) and data/game/transitions.tsv (world map entrances).
 - dump/textures: the PNGs.
 
@@ -415,6 +416,139 @@ def world_doors(path: Path, near: float = 600.0) -> dict[int, list[tuple[float, 
                 if all(math.hypot(xyz[0] - d[0], xyz[1] - d[1]) >= near for d in doors[m]):
                     doors[m].append(xyz)
     return dict(doors)
+
+
+# ---------- exit marks (the user, 2027-01-01) ----------
+# The game draws an exit as a striped bar, but not where it leads. Each tab now marks its exits:
+# the two ends of one passage share a numbered circle in one colour (no text indoors, the user:
+# "too cluttered"), and an exit to the world map has a "World Map" label in a blue menu window.
+# A door's toPoint names the arrival point on its target map (transition_points.tsv), and the door
+# nearest that point on the target map is the way back, so the two ends are known, not guessed:
+# Earth Shrine's corridor top and its three-chest room were checked this way.
+
+ASSETS = Path(__file__).resolve().parent / "poptracker_assets"
+EXIT_NEAR = 3000.0   # world units: the way back stands this close to the arrival point at most (Earth Shrine: 1690)
+EXIT_RADIUS = 9      # pixels: an exit circle
+EXIT_COLOURS = [(214, 64, 64), (226, 168, 36), (60, 150, 230), (70, 180, 90), (170, 90, 210),
+                (230, 110, 30), (40, 180, 180), (220, 80, 160)]
+
+
+def exit_links(transitions: list[dict], points: dict) -> tuple[dict, list]:
+    """(door -> its partner door), and the doors out to the world map. A door is (map, uid)."""
+    doors = defaultdict(list)
+    for t in transitions:
+        doors[int(t["map"])].append(t)
+    partner, world = {}, []
+    for t in transitions:
+        mid = int(t["map"])
+        if mid == WORLD_MAP:
+            continue
+        targets = door_targets(t) or [mid]          # no toMap: a warp inside its own map
+        target = targets[0]
+        me = (mid, int(t["uid"]))
+        if target == WORLD_MAP:
+            world.append(me)
+            continue
+        arrival = points.get((target, int(t["toPoint"]))) if str(t["toPoint"]).lstrip("-").isdigit() else None
+        if not arrival:
+            continue
+        best = None
+        for d in doors.get(target, []):
+            if (int(d["map"]), int(d["uid"])) == me:
+                continue
+            dist = math.hypot(float(d["x"]) - arrival[0], float(d["y"]) - arrival[1])
+            if dist <= EXIT_NEAR and (best is None or dist < best[0]):
+                best = (dist, (int(d["map"]), int(d["uid"])))
+        if best:
+            partner[me] = best[1]
+    return partner, world
+
+
+def number_exits(partner: dict, place_of) -> dict:
+    """Door -> (number, colour). A passage is numbered once its two ends name each other, in the
+    place of its first end; numbers count from 1 in each place."""
+    nums, count = {}, Counter()
+    for a in sorted(partner):
+        b = partner[a]
+        if a in nums or b in nums or partner.get(b) != a:
+            continue
+        place = place_of(a[0])
+        count[place] += 1
+        n = count[place]
+        nums[a] = nums[b] = (n, EXIT_COLOURS[(n - 1) % len(EXIT_COLOURS)])
+    return nums
+
+
+def load_points(path: Path) -> dict:
+    points = {}
+    if path.is_file():
+        with open(path, encoding="utf-8") as f:
+            for r in csv.DictReader(f, delimiter="\t"):
+                if str(r["point"]).lstrip("-").isdigit() and r["x"] != "":
+                    points.setdefault((int(r["map"]), int(r["point"])), (float(r["x"]), float(r["y"])))
+    return points
+
+
+_sprites: dict = {}
+
+
+def sprite(name: str):
+    if name not in _sprites:
+        w, h, bpp, px = png_read(ASSETS / name)
+        _sprites[name] = (w, h, bpp, px)
+    return _sprites[name]
+
+
+def blend(cw: int, ch: int, out: bytearray, x: int, y: int, rgba) -> None:
+    if 0 <= x < cw and 0 <= y < ch:
+        i = (y * cw + x) * 4
+        a = rgba[3] / 255
+        for c in range(3):
+            out[i + c] = round(out[i + c] * (1 - a) + rgba[c] * a)
+        out[i + 3] = max(out[i + 3], rgba[3])
+
+
+def paste(cw: int, ch: int, out: bytearray, name: str, cx: float, cy: float) -> None:
+    """A picture from the assets, centred on (cx, cy), kept inside the tab."""
+    w, h, bpp, px = sprite(name)
+    x0 = int(min(max(0, round(cx - w / 2)), max(0, cw - w)))
+    y0 = int(min(max(0, round(cy - h / 2)), max(0, ch - h)))
+    for y in range(h):
+        for x in range(w):
+            i = (y * w + x) * bpp
+            a = px[i + 3] if bpp == 4 else 255
+            if a:
+                blend(cw, ch, out, x0 + x, y0 + y, (px[i], px[i + 1], px[i + 2], a))
+
+
+def draw_circle(cw: int, ch: int, out: bytearray, cx: float, cy: float, n: int, colour) -> None:
+    """A filled circle with a white rim and its number in the middle."""
+    cx = min(max(EXIT_RADIUS + 1, cx), cw - EXIT_RADIUS - 2)
+    cy = min(max(EXIT_RADIUS + 1, cy), ch - EXIT_RADIUS - 2)
+    r = EXIT_RADIUS
+    for y in range(int(cy) - r - 2, int(cy) + r + 3):
+        for x in range(int(cx) - r - 2, int(cx) + r + 3):
+            d = math.hypot(x + 0.5 - cx, y + 0.5 - cy)
+            if d <= r - 1.5:
+                blend(cw, ch, out, x, y, (*colour, 255))
+            elif d <= r + 0.5:
+                edge = min(1.0, r + 0.5 - d)
+                blend(cw, ch, out, x, y, (245, 245, 250, round(255 * edge)))
+    text = str(n)
+    widths = [sprite(f"digit_{d}.png")[0] for d in text]
+    x = cx - (sum(widths) - len(widths) + 1) / 2
+    for d, w in zip(text, widths):
+        paste(cw, ch, out, f"digit_{d}.png", x + w / 2, cy)
+        x += w - 1
+
+
+def draw_exit_marks(cw: int, ch: int, out: bytearray, marks) -> None:
+    """marks: (u, v, kind, number, colour); kind "world" draws the label, "pair" a circle."""
+    for u, v, kind, n, colour in marks:
+        if kind == "world":
+            paste(cw, ch, out, "world_map_label.png", u, v)
+        else:
+            draw_circle(cw, ch, out, u, v, n, colour)
 
 
 # ---------- whole-location pictures (the user, 2026-12-20) ----------
@@ -1013,6 +1147,8 @@ def main(argv=None):
     ap.add_argument("--land-capture", type=Path, default=REPO / "data" / "game" / "land_capture.tsv")
     ap.add_argument("--pack", type=Path, default=REPO / "dist" / "poptracker")
     ap.add_argument("--textures", type=Path, default=REPO / "dump" / "textures")
+    ap.add_argument("--points", type=Path, default=REPO / "data" / "game" / "transition_points.tsv",
+                    help="arrival points, for the exit circles (gen_from_dump.py)")
     ap.add_argument("--check-dir", type=Path, default=None, help="draw check images both ways")
     ap.add_argument("--check-maps", default="2000,1000", help="map ids for the check images")
     ap.add_argument("--verbose", action="store_true", help="name every check that got no pin")
@@ -1212,6 +1348,22 @@ def main(argv=None):
     # A picture drawn the same as another of its map is that one's tab: the Airship's four ring
     # pictures came out alike, and four tabs showed one thing (the user, 2026-12-21).
     maps_json, tab_w, seen_pictures, same_tab = [], {}, {}, {}
+    # Exit marks (2027-01-01): each door placed on the part that shows it, numbered by passage.
+    with open(REPO / "data/game/transitions.tsv", encoding="utf-8") as f:
+        transitions = [t for t in csv.DictReader(f, delimiter="\t") if t["x"] != ""]
+    partner, world_exits = exit_links(transitions, load_points(args.points))
+    exit_nums = number_exits(partner, lambda m: names.get(m, str(m)))
+    world_exits = set(world_exits)
+    doors_on = defaultdict(list)             # (map, area) -> doors drawn on that part
+    for t in transitions:
+        door = (int(t["map"]), int(t["uid"]))
+        if door not in exit_nums and door not in world_exits:
+            continue
+        x, y, z = float(t["x"]), float(t["y"]), float(t["z"] or 0)
+        part = pick_area(by_map.get(door[0], []), x, y, z)
+        if part is not None:
+            doors_on[(part["map_id"], part["area_id"])].append((door, x, y))
+    exit_rows = []
     for key in sorted(area_of):
         a = area_of[key]
         dst = args.pack / img_rel(a)
@@ -1227,6 +1379,20 @@ def main(argv=None):
             if box:
                 out, cw, ch = crop(cw, out, box), box[2], box[3]
             frames[key] = frames[key][:5] + (cols, rows, box)
+            marks = []
+            for m in drawn:
+                for door, x, y in doors_on.get((m["map_id"], m["area_id"]), []):
+                    u, v = frame_uv(frames[key], *moved_xy(plan_of[key], x, y, m["area_id"]))
+                    if not in_frame(frames[key], u, v):
+                        continue
+                    if door in world_exits:
+                        marks.append((u, v, "world", 0, None))
+                        exit_rows.append((key, door, "world", 0, None))
+                    else:
+                        n, colour = exit_nums[door]
+                        marks.append((u, v, "pair", n, colour))
+                        exit_rows.append((key, door, "pair", n, partner[door]))
+            draw_exit_marks(cw, ch, out, marks)
             digest = (key[0], cw, ch, zlib.crc32(out), len(out))
             if digest in seen_pictures:
                 same_tab[key] = seen_pictures[digest]
@@ -1242,6 +1408,13 @@ def main(argv=None):
                           "img": img_rel(a)})
     (args.pack / "maps").mkdir(exist_ok=True)
     (args.pack / "maps/maps.json").write_text(json.dumps(maps_json, indent=2), encoding="utf-8")
+    # Every exit mark, for a look over them before a release (the user, 2027-01-01).
+    with open(args.pack / "reference/exit_marks.csv", "w", encoding="utf-8", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["tab", "map", "door", "mark", "number", "to_map", "to_door"])
+        for key, door, kind, n, other in exit_rows:
+            w.writerow([tab_name(key), door[0], door[1], kind, n or "", other[0] if other else WORLD_MAP,
+                        other[1] if other else ""])
 
     # Pins.
     coords_path = args.pack / "map_coords.json"

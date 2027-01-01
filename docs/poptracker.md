@@ -33,6 +33,9 @@ Say which build you have when you report something.
   tab for each. A world map pin holds every check inside its place, its shops too. Side quests sit
   where you get the reward, a shop at its shopkeeper, a boss where the fight starts. A check that
   Archipelago has hinted is marked. The tab follows you as you move in the game.
+- **Exits.** The game marks an exit with a striped bar. A numbered circle on it shows where it
+  leads: the same number and colour marks the other end of that passage, on this tab or another
+  tab of the same place. An exit out to the world map has a "World Map" label.
 - **Colours.** Green: in logic. Red: out of logic, for example past a boss the logic does not think
   you can beat yet. You can still take a red check if you get there; it counts as normal.
 - **Check counters.** At the top of the Items tab: how many checks are in logic and not done, and
@@ -46,7 +49,6 @@ Say which build you have when you report something.
 ## Known limits
 
 - Three radar treasures lie out at sea, off every world map picture. Their pins sit on the edge of the nearest picture, on the side the treasure lies.
-- Bosses, sanctum crystals and Crystal Fragments are in lists, not pinned on the maps yet.
 - Siren, Aether and Leviathan show their face, not a full sprite: their sheets have no whole frame.
 - The radar and Tablet Shard icons are stand-ins: the game has no icon for either.
 

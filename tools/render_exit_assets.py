@@ -1,0 +1,82 @@
+"""Renders the PopTracker exit marks' pictures into tools/poptracker_assets/ (2027-01-01, idea 47).
+
+    python tools/render_exit_assets.py --font <Cinzel-Bold.ttf>
+
+The map tabs mark each exit (place_poptracker_pins.py): two ends of one passage share a numbered
+circle, and an exit to the world map has a "World Map" label in a blue menu window (the user
+picked this look, 2027-01-01). The pins script has no font renderer, so the digits and the label
+are drawn once here, with Pillow and the Cinzel font (SIL Open Font License 1.1, its licence in
+tools/poptracker_assets/OFL.txt), and the pictures are kept in the repository. Run this again
+only to change their look.
+"""
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+OUT = Path(__file__).resolve().parent / "poptracker_assets"
+DIGIT_SIZE = 13      # pixels: the circles' numbers
+LABEL_SIZE = 12      # pixels: the "World Map" lettering
+LABEL_TEXT = "World Map"
+
+
+def shadowed(draw_text, size, offset=(1, 1)) -> Image.Image:
+    """White text with a soft dark drop shadow, on a transparent picture of `size`."""
+    shadow = Image.new("L", size, 0)
+    draw_text(ImageDraw.Draw(shadow), offset, 255)
+    shadow = shadow.filter(ImageFilter.GaussianBlur(0.8))
+    pic = Image.new("RGBA", size, (0, 0, 0, 0))
+    pic.paste(Image.new("RGBA", size, (0, 0, 20, 230)), (0, 0), shadow)
+    text = Image.new("L", size, 0)
+    draw_text(ImageDraw.Draw(text), (0, 0), 255)
+    pic.paste(Image.new("RGBA", size, (255, 255, 255, 255)), (0, 0), text)
+    return pic
+
+
+def digits(font_path: Path) -> None:
+    font = ImageFont.truetype(str(font_path), DIGIT_SIZE)
+    for d in "0123456789":
+        box = font.getbbox(d)
+        w, h = box[2] - box[0] + 2, box[3] - box[1] + 2
+        pic = shadowed(lambda dr, o, fill: dr.text((o[0] - box[0], o[1] - box[1]), d, font=font, fill=fill), (w, h))
+        pic.save(OUT / f"digit_{d}.png")
+
+
+def label(font_path: Path) -> None:
+    """A blue menu window: a dark-to-mid blue gradient, a thin silver rounded border, white serif
+    capitals with a shadow."""
+    font = ImageFont.truetype(str(font_path), LABEL_SIZE)
+    box = font.getbbox(LABEL_TEXT)
+    tw, th = box[2] - box[0], box[3] - box[1]
+    pad_x, pad_y = 6, 4
+    w, h = tw + 2 * pad_x + 2, th + 2 * pad_y + 2
+    grad = Image.new("RGBA", (w, h))
+    for y in range(h):
+        t = y / max(1, h - 1)
+        top, bottom = (36, 62, 170), (10, 18, 72)
+        grad.paste(tuple(round(a + (b - a) * t) for a, b in zip(top, bottom)) + (240,), (0, y, w, y + 1))
+    mask = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, w - 1, h - 1), radius=4, fill=255)
+    pic = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    pic.paste(grad, (0, 0), mask)
+    ImageDraw.Draw(pic).rounded_rectangle((0, 0, w - 1, h - 1), radius=4, outline=(225, 230, 245, 255), width=1)
+    text = shadowed(lambda dr, o, fill: dr.text((o[0] - box[0], o[1] - box[1]), LABEL_TEXT, font=font, fill=fill),
+                    (tw + 2, th + 2))
+    pic.alpha_composite(text, (pad_x, pad_y))
+    pic.save(OUT / "world_map_label.png")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--font", type=Path, required=True, help="Cinzel-Bold.ttf (Google Fonts, OFL)")
+    args = ap.parse_args()
+    OUT.mkdir(exist_ok=True)
+    digits(args.font)
+    label(args.font)
+    print(f"wrote the digits and the label to {OUT}")
+
+
+if __name__ == "__main__":
+    main()

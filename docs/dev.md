@@ -69,6 +69,7 @@ Requirements and notes:
 | `treasure_actors.tsv` | Placed treasure boxes (`m_Id`, level, position) |
 | `field_items.tsv` | Placed field items, events, level, and position |
 | `transitions.tsv` | Map exits: source map, destination map/point, and condition |
+| `transition_points.tsv` | Where a door's point puts the player (map, point id, direction, x, y, z), for the tracker's exit circles |
 | `gimmicks.tsv` | Blockers, no-entry zones, doors, event triggers, save points, and airship landing points |
 | `lifts.tsv` | Lifts: whether the save keeps their stop, the first-visit stop, the stops' heights, and the arrival rules (`point:stop`). Written by `tools/lift_audit.py` from full level dumps |
 | `shops.tsv` | Shop stock, one row per item |

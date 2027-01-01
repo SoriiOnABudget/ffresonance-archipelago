@@ -261,6 +261,9 @@ def make_dump(root):
         {"Type": "BP_MapGimmick_BlockingBox_C", "Properties": {"m_UniqueId": 7, "VisibleCondition": "!{flag:928}"}},
         {"Type": "BP_MapTransitionTrigger_C", "Properties": {"m_UniqueId": 8, "m_MapId": 1000, "m_PointID": 10200,
                                                               "m_IsUseCondion": True, "m_Condition": "{progress:0}>=4000"}},
+        # 2027-01-01: where a door puts the player, for the tracker's exit circles
+        {"Type": "BP_MapTransitionPoint_C", "Properties": {"m_PointID": 2, "m_Direction": "EMapDirection::South"},
+         "RootLocation": {"X": 12500, "Y": 2600, "Z": -1769}},
     ])
     write(root, "maps/" + world, [
         {"Type": "BP_MapGimmick_FieldItem_Medal_C", "Properties": {"m_UniqueId": 4}},
@@ -385,6 +388,8 @@ def main():
         door = next(r for r in trans if r["uid"] == "68")
         assert door["destinations"] == ("10223[{progress:0}>=1095 & {flag:1003}]; 10203[{progress:0}>=1095 & !{flag:1003}]"), door
         assert trans[0]["destinations"] == ""
+        points = tsv(game / "transition_points.tsv")
+        assert [(r["map"], r["point"], r["x"], r["y"]) for r in points] == [("3000", "2", "12500", "2600")], points
 
         gimmicks = {r["class"]: r for r in tsv(game / "gimmicks.tsv")}
         assert gimmicks["BP_MapGimmick_BlockingBox_C"]["condition"] == "!{flag:928}"

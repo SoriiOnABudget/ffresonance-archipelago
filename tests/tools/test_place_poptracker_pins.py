@@ -515,6 +515,38 @@ class TestPlacePins(unittest.TestCase):
         self.assertIsNotNone(pins.zoom_crop(1000, 1000, picture(150)))
         self.assertIsNotNone(pins.zoom_crop(1000, 1000, picture(50), pins.ZOOM_TOWN_BELOW))
 
+    def test_exit_circles_pair_the_two_ends(self) -> None:
+        """Earth Shrine's warp (the user, 2027-01-01): door 1 at the corridor top lands at point 1 in
+        the three-chest room, beside door 2, which lands back at point 2; the two share a number.
+        The Entrance Hall's way out is a World Map label."""
+        doors = [dict(map="3000", uid="0", toMap="3001", toPoint="1", destinations="", x="-1000", y="0"),
+                 dict(map="3000", uid="1", toMap="", toPoint="1", destinations="", x="13350", y="2600"),
+                 dict(map="3000", uid="2", toMap="", toPoint="2", destinations="", x="8430", y="7400"),
+                 dict(map="3001", uid="0", toMap="3000", toPoint="0", destinations="", x="200", y="0"),
+                 dict(map="3001", uid="1", toMap="1000", toPoint="3000", destinations="", x="-900", y="0")]
+        points = {(3000, 0): (690, 30), (3000, 1): (9130, 7400), (3000, 2): (12500, 2600), (3001, 1): (300, 0)}
+        partner, world = pins.exit_links(doors, points)
+        self.assertEqual(partner[(3000, 1)], (3000, 2))
+        self.assertEqual(partner[(3000, 2)], (3000, 1))
+        self.assertEqual(partner[(3000, 0)], (3001, 0))
+        self.assertEqual(world, [(3001, 1)])
+        nums = pins.number_exits(partner, lambda m: "Earth Shrine")
+        self.assertEqual(nums[(3000, 0)][0], nums[(3001, 0)][0])
+        self.assertEqual(nums[(3000, 1)], nums[(3000, 2)])
+        self.assertNotEqual(nums[(3000, 0)][0], nums[(3000, 1)][0])
+
+    def test_exit_marks_drawn(self) -> None:
+        """A circle in its colour with a white rim, and the World Map label in its blue window."""
+        w = h = 80
+        out = bytearray(w * h * 4)
+        pins.draw_exit_marks(w, h, out, [(20, 20, "pair", 2, (226, 168, 36)), (50, 60, "world", 0, None)])
+        rim = out[(20 * w + 28) * 4:(20 * w + 28) * 4 + 4]
+        self.assertGreater(min(rim[:3]), 150, "the white rim")
+        inside = out[(20 * w + 13) * 4:(20 * w + 13) * 4 + 4]
+        self.assertEqual(tuple(inside), (226, 168, 36, 255))
+        label = out[(60 * w + 50) * 4:(60 * w + 50) * 4 + 4]
+        self.assertGreater(label[3], 0)
+
     def test_crystal_tower_invisible_path_pinned(self) -> None:
         """The invisible path's chests lie in no capture box and had no pin (the user, 2026-12-21):
         a panel picture over the path gives them one."""

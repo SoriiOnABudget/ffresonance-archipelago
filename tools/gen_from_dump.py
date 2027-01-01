@@ -16,6 +16,7 @@ Outputs (data/game/):
     chests.tsv       every treasure box row, in the columns of data/chests.tsv
     field_items.tsv  every field item placed on a map, in the columns of data/shinies.tsv
     transitions.tsv  every map exit: from map, to map and point, and its condition
+    transition_points.tsv  where each door's point puts the player (the exit circles, 2027-01-01)
     gimmicks.tsv     blockers, no-entry zones, doors, event triggers, airship landing points
     shops.tsv        every shop's stock, one row per item
     capabilities.tsv what each party member's skills (by level), Vision's (by awakening) and gear's
@@ -67,6 +68,8 @@ GIMMICK_CLASSES = re.compile(
 FIELD_ITEM = re.compile(r"FieldItem")
 TREASURE = re.compile(r"TreasureBox")
 TRANSITION = re.compile(r"TransitionTrigger")
+# Where a door puts the player (2027-01-01): a door's m_PointID names one of these on its map.
+TRANSITION_POINT = re.compile(r"TransitionPoint")
 LAYER_SUFFIX = re.compile(r"_(GD|EV|BG|SD|LT|BG\d*)$")
 MAP_PREFIX = re.compile(r"^(Town|Dng|Com|Event|Btl|Wld)_")
 
@@ -476,7 +479,7 @@ def location(actor):
 
 def actors(by_key):
     classes = Classes()
-    fields, transitions, gimmicks, boxes, starts, shop_npcs = [], [], [], [], [], []
+    fields, transitions, gimmicks, boxes, starts, shop_npcs, points = [], [], [], [], [], [], []
     # Round 141: an NPC's ShopEntry above 10000 is a counter of several lists (DT_VariousShopsList).
     counters = {int(r["ID"]): [r[k] for k in ("ToolShopID", "WeaponShopID", "ArmorShopID", "AccessoryShopID") if r[k] >= 0]
                 for r in table_rows("Shop/DT_VariousShopsList").values()}
@@ -522,6 +525,8 @@ def actors(by_key):
                                     enum(props.get("m_TransitionMovementType", "")),
                                     condition(props) if props.get("m_IsUseCondion") or props.get("m_Condition") else "",
                                     events(props)] + where + [destinations])
+            elif TRANSITION_POINT.search(cls):
+                points.append([mid, stem, props.get("m_PointID", 0), enum(props.get("m_Direction", ""))] + where)
             elif GIMMICK_CLASSES.search(cls):
                 gimmicks.append([mid, stem, uid, cls, props.get("m_Id", ""), props.get("m_Description", ""),
                                  condition(props), events(props)] + where)
@@ -534,6 +539,9 @@ def actors(by_key):
     write_tsv("transitions.tsv", ["map", "level", "uid", "toMap", "toPoint", "auto", "movement", "condition", "events"] + xyz
               + ["destinations"],
               sorted(transitions, key=sort))
+    # The arrival points: a door's toPoint on its map (or its own map for a warp with no toMap).
+    write_tsv("transition_points.tsv", ["map", "level", "point", "direction"] + xyz,
+              sorted(points, key=lambda r: (str(r[0]), int(r[2]) if str(r[2]).lstrip("-").isdigit() else 0, str(r[1]))))
     write_tsv("gimmicks.tsv", ["map", "level", "uid", "class", "id", "description", "condition", "events"] + xyz,
               sorted(gimmicks, key=sort))
     # x, y, z: where the shopkeeper stands, for the PopTracker pins (2026-12-20).
