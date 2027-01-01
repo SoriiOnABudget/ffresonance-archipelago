@@ -428,7 +428,8 @@ def world_doors(path: Path, near: float = 600.0) -> dict[int, list[tuple[float, 
 # Earth Shrine's corridor top and its three-chest room were checked this way.
 
 ASSETS = Path(__file__).resolve().parent / "poptracker_assets"
-EXIT_NEAR = 3000.0   # world units: the way back stands this close to the arrival point at most (Earth Shrine: 1690)
+EXIT_NEAR = 1500.0   # world units: the way back stands this close to the arrival point at most. The game sets
+                     # arrival points 300 to 1,300 units in from the door; 3,000 let in guesses (the audit, 2027-01-01)
 EXIT_RADIUS = 11     # pixels: an exit circle (9 was hard to read in v33)
 # How an exit to the world map is marked: "label" (the blue window saying World Map), "badge" (a
 # blue circle with a globe) or "none". The user found the label too big and noisy (2027-01-01).
@@ -1439,7 +1440,7 @@ def main(argv=None):
         # Drawn where the player comes in through it, when that lies close by. That spot picks the
         # picture too: a door can stand just past its room's box (Mitra's door 12, a lone 3).
         lx, ly, lz = land.get(door, (x, y, z))
-        if math.hypot(lx - x, ly - y) > EXIT_NEAR / 2:
+        if math.hypot(lx - x, ly - y) > EXIT_NEAR:
             lx, ly, lz = x, y, z
         part = pick_area(by_map.get(door[0], []), lx, ly, lz) or pick_area(by_map.get(door[0], []), x, y, z)
         if part is None:
