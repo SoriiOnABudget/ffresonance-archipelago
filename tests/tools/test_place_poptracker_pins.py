@@ -585,12 +585,31 @@ class TestPlacePins(unittest.TestCase):
         self.assertNotIn((20, 4), partner)
         self.assertEqual(world, [(20, 3)])
 
+    def test_marks_show_alike_on_screen(self) -> None:
+        """PopTracker fits each picture to its panel, so one mark size showed 15 px on the Earth
+        Shrine and 19 px in the capital (the user, 2027-01-01). A picture twice as big gets marks
+        about twice as big, and each size is drawn."""
+        small, base, big = pins.mark_radius(600, 500), pins.mark_radius(1900, 1200), pins.mark_radius(1000, 2400)
+        self.assertLess(small, base)
+        self.assertEqual(base, pins.EXIT_RADIUS)
+        self.assertGreaterEqual(big / base, 1.6)
+        for r in pins.MARK_RADII:
+            for name in ("mark_1.png", "mark_40.png", "lift_crystal_Z.png", "world_map_badge.png"):
+                w, h, _, _ = pins.sprite(name, r)
+                self.assertGreaterEqual(w, 2 * r + 2, (r, name))
+        # Drawn at the tab's size: a big tab's circle is bigger.
+        for size, r in ((400, None), (2400, None)):
+            out = bytearray(size * size * 4)
+            used = pins.draw_exit_marks(size, size, out, [(size / 2, size / 2, "pair", 1, None)])
+            ink = sum(1 for i in range(size * size) if out[i * 4 + 3] > 200)
+            self.assertAlmostEqual(ink ** 0.5, 1.8 * used, delta=used)
+
     def test_exit_marks_drawn(self) -> None:
         """A circle in its colour with a gold rim, and the world exit's mark."""
         w = h = 80
         out = bytearray(w * h * 4)
         pins.draw_exit_marks(w, h, out, [(20, 20, "pair", 2, (226, 168, 36)), (50, 60, "world", 0, None),
-                                         (21, 21, "pair", 3, (60, 150, 230))])
+                                         (21, 21, "pair", 3, (60, 150, 230))], r=pins.EXIT_RADIUS)
         # Two circles on one spot are moved apart: the second one's colour stands off the first.
         blue = [(i % w, i // w) for i in range(w * h) if out[i * 4 + 2] > out[i * 4] + 90 and out[i * 4 + 3] == 255]
         self.assertTrue(blue)

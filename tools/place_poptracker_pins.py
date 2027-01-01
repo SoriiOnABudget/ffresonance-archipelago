@@ -483,6 +483,15 @@ WORLD_MARK = os.environ.get("FFRAP_WORLD_MARK", "badge")   # the user chose the 
 STRIPE_REACH = 30    # pixels: how far from a world exit's trigger its stripes are looked for
 STRIPE_MIN = 12      # pixels: the smallest patch of stripes taken as the exit
 PIN_CLEAR = EXIT_RADIUS + 11  # pixels from a check pin's centre to a circle's (a pin is 16 px)
+# The marks' sizes in the picture (render_exit_assets.py draws each; 11 is the first size). PopTracker
+# fits a map picture to its panel, up or down, so one size in every picture showed about 15 px on
+# the Earth Shrine and 19 px in the capital (the user, 2027-01-01). Each tab now takes the size
+# that shows alike on screen: the panel is taken as 1.6 times as wide as tall (the items panel
+# docked left, at 1080p and 1440p alike), and a picture whose fit is 910 px tall (1080p) shows
+# the first size at 19 px, the capital's look, when its extent (`mark_radius`) is MARK_REF.
+MARK_RADII = (7, 9, 11, 13, 16, 19, 23, 27, 32)
+PANEL_ASPECT = 1.6
+MARK_REF = 910 * 25 / 19     # about 1,200 px
 EXIT_APART = 2 * EXIT_RADIUS + 5  # the lift crystals are wider than the circles: D and E touched  # pixels: two circles on one tab stand at least this far apart
 # Twelve colours, so no two numbers of one place share one (Mitra's 1 and 9 were both red in v33).
 EXIT_COLOURS = [(214, 64, 64), (226, 168, 36), (60, 150, 230), (70, 180, 90), (170, 90, 210),
@@ -662,11 +671,19 @@ def load_points(path: Path) -> dict:
 _sprites: dict = {}
 
 
-def sprite(name: str):
-    if name not in _sprites:
-        w, h, bpp, px = png_read(ASSETS / name)
-        _sprites[name] = (w, h, bpp, px)
-    return _sprites[name]
+def sprite(name: str, r: int = EXIT_RADIUS):
+    if (name, r) not in _sprites:
+        w, h, bpp, px = png_read((ASSETS if r == EXIT_RADIUS else ASSETS / f"r{r}") / name)
+        _sprites[(name, r)] = (w, h, bpp, px)
+    return _sprites[(name, r)]
+
+
+def mark_radius(cw: int, ch: int) -> int:
+    """The mark size for a tab of cw x ch pixels that shows alike on screen on every tab: the
+    nearest of MARK_RADII to EXIT_RADIUS scaled by how much PopTracker shrinks the picture."""
+    extent = max(cw / PANEL_ASPECT, ch)
+    want = EXIT_RADIUS * extent / MARK_REF
+    return min(MARK_RADII, key=lambda r: abs(math.log(r / want)))
 
 
 def blend(cw: int, ch: int, out: bytearray, x: int, y: int, rgba) -> None:
@@ -678,9 +695,9 @@ def blend(cw: int, ch: int, out: bytearray, x: int, y: int, rgba) -> None:
         out[i + 3] = max(out[i + 3], rgba[3])
 
 
-def paste(cw: int, ch: int, out: bytearray, name: str, cx: float, cy: float) -> None:
+def paste(cw: int, ch: int, out: bytearray, name: str, cx: float, cy: float, r: int = EXIT_RADIUS) -> None:
     """A picture from the assets, centred on (cx, cy), kept inside the tab."""
-    w, h, bpp, px = sprite(name)
+    w, h, bpp, px = sprite(name, r)
     x0 = int(min(max(0, round(cx - w / 2)), max(0, cw - w)))
     y0 = int(min(max(0, round(cy - h / 2)), max(0, ch - h)))
     for y in range(h):
@@ -691,14 +708,15 @@ def paste(cw: int, ch: int, out: bytearray, name: str, cx: float, cy: float) -> 
                 blend(cw, ch, out, x0 + x, y0 + y, (px[i], px[i + 1], px[i + 2], a))
 
 
-def draw_circle(cw: int, ch: int, out: bytearray, cx: float, cy: float, n, colour=None) -> None:
+def draw_circle(cw: int, ch: int, out: bytearray, cx: float, cy: float, n, colour=None,
+                r: int = EXIT_RADIUS) -> None:
     """The finished circle for a number or lift letter (`mark_<n>.png`, render_exit_assets.py:
     its colour goes with its number), its middle pixel on (cx, cy). Pasted at whole pixels, so a
     number sits the same in every circle (the user, 2027-01-01)."""
     name = f"mark_{n}.png"
     if str(n).isalpha() and LIFT_STYLE != "slate":
         name = f"lift_{LIFT_STYLE}_{n}.png"
-    w, h, bpp, px = sprite(name)
+    w, h, bpp, px = sprite(name, r)
     x0 = int(math.floor(min(max(w // 2, cx), cw - w // 2 - 1))) - w // 2
     y0 = int(math.floor(min(max(h // 2, cy), ch - h // 2 - 1))) - h // 2
     for y in range(h):
@@ -775,18 +793,20 @@ def stripe_centre(cw: int, ch: int, out: bytearray, u: float, v: float, reach: i
     return (min(xs) + max(xs) + 1) / 2, (min(ys) + max(ys) + 1) / 2
 
 
-def clear_spot(u: float, v: float, taken: list, pins: list, size=None) -> tuple[float, float]:
+def clear_spot(u: float, v: float, taken: list, pins: list, size=None,
+               r: int = EXIT_RADIUS) -> tuple[float, float]:
     """(u, v) moved off the circles already drawn and the check pins PopTracker draws on top (a
     16 px square): Mitra 1's 6 and 9 touched, then 6 sat half under a check (2027-01-01). Each
-    step goes straight away from the nearest one in the way."""
+    step goes straight away from the nearest one in the way. r is the tab's mark size."""
+    apart, pin_clear = EXIT_APART * r / EXIT_RADIUS, PIN_CLEAR + r - EXIT_RADIUS
     if size:
         # Onto the picture first, where draw_circle would put it: Mitra 3's 11 came in left of
         # the edge, clear of its pin there, and was clamped onto it (v36).
-        u = min(max(EXIT_RADIUS + 1, u), size[0] - EXIT_RADIUS - 2)
-        v = min(max(EXIT_RADIUS + 1, v), size[1] - EXIT_RADIUS - 2)
+        u = min(max(r + 1, u), size[0] - r - 2)
+        v = min(max(r + 1, v), size[1] - r - 2)
     for _ in range(12):
-        near = [(math.hypot(p[0] - u, p[1] - v), p, EXIT_APART) for p in taken]
-        near += [(math.hypot(p[0] - u, p[1] - v), p, PIN_CLEAR) for p in pins]
+        near = [(math.hypot(p[0] - u, p[1] - v), p, apart) for p in taken]
+        near += [(math.hypot(p[0] - u, p[1] - v), p, pin_clear) for p in pins]
         near = [n for n in near if n[0] < n[2]]
         if not near:
             break
@@ -798,14 +818,14 @@ def clear_spot(u: float, v: float, taken: list, pins: list, size=None) -> tuple[
         if size:
             # Kept on the picture. Pushed against its edge, the circle goes round the one in the
             # way instead (Mitra 3's 11 sat at the left edge on a check, v35).
-            lo, hi_u, hi_v = EXIT_RADIUS + 1, size[0] - EXIT_RADIUS - 2, size[1] - EXIT_RADIUS - 2
+            lo, hi_u, hi_v = r + 1, size[0] - r - 2, size[1] - r - 2
             if not (lo <= u <= hi_u and lo <= v <= hi_v):
                 for k in range(16):
                     a = k * math.pi / 8
                     cu, cv = p[0] + need * math.cos(a), p[1] + need * math.sin(a)
                     if lo <= cu <= hi_u and lo <= cv <= hi_v and all(
-                            math.hypot(q[0] - cu, q[1] - cv) >= r
-                            for q, r in [(t, EXIT_APART) for t in taken] + [(q, PIN_CLEAR) for q in pins]):
+                            math.hypot(q[0] - cu, q[1] - cv) >= need2
+                            for q, need2 in [(t, apart) for t in taken] + [(q, pin_clear) for q in pins]):
                         u, v = cu, cv
                         break
                 else:
@@ -813,19 +833,23 @@ def clear_spot(u: float, v: float, taken: list, pins: list, size=None) -> tuple[
     return u, v
 
 
-def draw_exit_marks(cw: int, ch: int, out: bytearray, marks, pins=()) -> None:
+def draw_exit_marks(cw: int, ch: int, out: bytearray, marks, pins=(), r: int | None = None) -> int:
     """marks: (u, v, kind, number, colour); kind "world" draws the label, "pair" a circle.
-    pins: where the tab's check pins stand, kept clear."""
+    pins: where the tab's check pins stand, kept clear. r: the mark size, by default the one
+    that shows alike on screen (`mark_radius`). Returns the size used."""
+    r = r or mark_radius(cw, ch)
     placed: list = []
     for u, v, kind, n, colour in marks:
         if kind != "world":
-            u, v = clear_spot(u, v, placed, list(pins), (cw, ch))
+            u, v = clear_spot(u, v, placed, list(pins), (cw, ch), r)
             placed.append((u, v))
         if kind == "world":
             if WORLD_MARK != "none":
-                paste(cw, ch, out, f"world_map_{WORLD_MARK}.png", u, v)
+                # The label was drawn at one size only; the badge at each.
+                paste(cw, ch, out, f"world_map_{WORLD_MARK}.png", u, v, r if WORLD_MARK == "badge" else EXIT_RADIUS)
         else:
-            draw_circle(cw, ch, out, u, v, n, colour)
+            draw_circle(cw, ch, out, u, v, n, colour, r)
+    return r
 
 
 # ---------- whole-location pictures (the user, 2026-12-20) ----------
@@ -1740,7 +1764,7 @@ def main(argv=None):
             r = min(root.get(p[0], p[0]), root.get(q[0], q[0]))
             root[p[0]] = root[q[0]] = r
     exit_nums = number_exits(partner, lambda m: names.get(root.get(m, m), str(m)), shown)
-    exit_rows = []
+    exit_rows, mark_sizes = [], Counter()
     for key in sorted(area_of):
         a = area_of[key]
         dst = args.pack / img_rel(a)
@@ -1801,7 +1825,7 @@ def main(argv=None):
             for m in drawn:
                 for x, y in checks_on.get((m["map_id"], m["area_id"]), []):
                     pins_at.append(frame_uv(frames[key], *moved_xy(plan_of[key], x, y, m["area_id"])))
-            draw_exit_marks(cw, ch, out, marks, pins_at)
+            mark_sizes[draw_exit_marks(cw, ch, out, marks, pins_at)] += 1
             if digest in seen_pictures:
                 same_tab[key] = seen_pictures[digest]
                 tab_names[key] = tab_names[seen_pictures[digest]]
@@ -1816,6 +1840,9 @@ def main(argv=None):
                           "img": img_rel(a)})
     (args.pack / "maps").mkdir(exist_ok=True)
     (args.pack / "maps/maps.json").write_text(json.dumps(maps_json, indent=2), encoding="utf-8")
+    if mark_sizes:
+        print("exit mark radius per tab (px in the picture): "
+              + ", ".join(f"{r}: {n} tabs" for r, n in sorted(mark_sizes.items())))
     # Every exit mark, for a look over them before a release (the user, 2027-01-01).
     with open(args.pack / "reference/exit_marks.csv", "w", encoding="utf-8", newline="") as f:
         w = csv.writer(f)

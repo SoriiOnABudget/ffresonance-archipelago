@@ -21,6 +21,15 @@ BADGE_RADIUS = 11    # pixels, as EXIT_RADIUS in the pins script
 DIGIT_SIZE = 14      # pixels: the circles' numbers
 LABEL_SIZE = 12      # pixels: the "World Map" lettering
 LABEL_TEXT = "World Map"
+# Other sizes of the circles, crystals and badge, in poptracker_assets/r<radius>/. PopTracker fits
+# each map picture to its panel, so a mark of one size in the picture showed about 15 px on the
+# Earth Shrine and 19 px in the capital (the user, 2027-01-01); the pins script picks the size
+# per tab that shows the same on screen (MARK_RADII there).
+MARK_RADII = (7, 9, 11, 13, 16, 19, 23, 27, 32)
+
+
+def out_dir(r: int) -> Path:
+    return OUT if r == BADGE_RADIUS else OUT / f"r{r}"
 
 
 def shadowed(draw_text, size, offset=(1, 1)) -> Image.Image:
@@ -80,18 +89,18 @@ def optical_left(ink: Image.Image, c: float) -> int:
     return round(c - (w / 2 + weight) / 2)
 
 
-def mark(font_path: Path) -> None:
+def mark(font_path: Path, r: int = BADGE_RADIUS) -> None:
     """Each finished circle, its number or lift letter in it, as one picture: drawn four times over,
     the text's visible ink centred on the circle's centre, then scaled down. The circle's centre is
     the middle of the picture's middle pixel, so it lands the same wherever it is pasted: the text
     was drawn apart and rounded to whole pixels, and sat up to a pixel off, differently in two
     circles of one number (the user, 2027-01-01). The text has an even dark halo all round, not a
     drop shadow to the lower right, which made it look further off."""
-    k, r = 4, BADGE_RADIUS
+    k, f = 4, r / BADGE_RADIUS
     size = 2 * r + 3                      # odd: one middle pixel
     big = size * k
     c = big / 2
-    font = ImageFont.truetype(str(font_path), DIGIT_SIZE * k)
+    font = ImageFont.truetype(str(font_path), round(DIGIT_SIZE * k * f))
     texts = [(str(n), EXIT_COLOURS[(n - 1) % len(EXIT_COLOURS)]) for n in range(1, MARK_NUMBERS + 1)]
     texts += [(ch, LIFT_COLOUR) for ch in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"]
     for text, colour in texts:
@@ -99,7 +108,7 @@ def mark(font_path: Path) -> None:
         # A gold rim and a shaded fill, light at the top (the user chose this look from the lift
         # drafts for the numbers too, 2027-01-01). A thin dark line parts the rim from a yellow
         # or orange fill.
-        rim_out, line_r, fill_r = (r + 0.5) * k, (r - 1.2) * k, (r - 1.6) * k
+        rim_out, line_r, fill_r = (r + 0.5 * f) * k, (r - 1.2 * f) * k, (r - 1.6 * f) * k
         shape, line, inner = (Image.new("L", (big, big), 0) for _ in range(3))
         for m, rad in ((shape, rim_out), (line, line_r), (inner, fill_r)):
             ImageDraw.Draw(m).ellipse((c - rad, c - rad, c + rad, c + rad), fill=255)
@@ -122,11 +131,13 @@ def mark(font_path: Path) -> None:
         top = round(c - (box[3] - box[1]) / 2)
         mask = Image.new("L", (big, big), 0)
         mask.paste(ink, (left, top))
-        halo = mask.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(1.2 * k))
+        halo = mask.filter(ImageFilter.MaxFilter(odd(5 * f))).filter(ImageFilter.GaussianBlur(1.2 * k * f))
         pic.paste(Image.new("RGBA", (big, big), (0, 0, 20, 255)), (0, 0), halo.point(lambda a: a * 0.55))
         pic.paste(Image.new("RGBA", (big, big), (255, 255, 255, 255)), (0, 0), mask)
+        if r != BADGE_RADIUS and text.isalpha():
+            continue                      # the slate lift circles are only kept at one size
         name = f"mark_{text}.png"
-        pic.resize((size, size), Image.BOX).save(OUT / name)      # an even average, no ringing
+        pic.resize((size, size), Image.BOX).save(out_dir(r) / name)      # an even average, no ringing
 
 
 LIFT_STYLES = ("crystal",)   # the user chose the crystal from three drafts (2027-01-01: the grey "boring and
@@ -134,24 +145,24 @@ LIFT_STYLES = ("crystal",)   # the user chose the crystal from three drafts (202
 LIFT_HUES = [(200, 60, 80), (40, 140, 200), (60, 160, 90), (200, 120, 40), (140, 80, 190), (30, 160, 160)]
 
 
-def lift_marks(font_path: Path) -> None:
+def lift_marks(font_path: Path, r: int = BADGE_RADIUS) -> None:
     """Three looks for the lift marks, drawn the way mark() draws the circles (four times over, the
     letter's ink centred, scaled down by area average):
     - gold: a deep blue-violet jewel with a gold rim, like a menu cursor gem;
     - crystal: a pale blue crystal diamond with a lit facet, the series' crystal;
     - colours: each lift its own colour, with a gold rim."""
-    k, r = 4, BADGE_RADIUS
+    k, f = 4, r / BADGE_RADIUS
     size = 2 * r + 3
     big = size * k
     c = big / 2
-    font = ImageFont.truetype(str(font_path), DIGIT_SIZE * k)
+    font = ImageFont.truetype(str(font_path), round(DIGIT_SIZE * k * f))
     gold_hi, gold_lo = (255, 226, 140), (176, 120, 30)
     for style in LIFT_STYLES:
         for n, ch in enumerate("ABCDEFGHIJKLMNOPQRSTUVWXYZ"):
             pic = Image.new("RGBA", (big, big), (0, 0, 0, 0))
             shape = Image.new("L", (big, big), 0)
             inner = Image.new("L", (big, big), 0)
-            ro, ri = (r + 0.5) * k, (r - 1.5) * k
+            ro, ri = (r + 0.5 * f) * k, (r - 1.5 * f) * k
             if style == "crystal":
                 ro, ri = ro * 1.12, ri * 1.12
                 ImageDraw.Draw(shape).polygon([(c, c - ro), (c + ro, c), (c, c + ro), (c - ro, c)], fill=255)
@@ -188,10 +199,10 @@ def lift_marks(font_path: Path) -> None:
             ink = ink.crop(box)
             mask = Image.new("L", (big, big), 0)
             mask.paste(ink, (optical_left(ink, c), round(c - (box[3] - box[1]) / 2)))
-            halo = mask.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(1.2 * k))
+            halo = mask.filter(ImageFilter.MaxFilter(odd(5 * f))).filter(ImageFilter.GaussianBlur(1.2 * k * f))
             pic.paste(Image.new("RGBA", (big, big), (0, 0, 20, 255)), (0, 0), halo.point(lambda a: a * 0.6))
             pic.paste(Image.new("RGBA", (big, big), (255, 255, 255, 255)), (0, 0), mask)
-            pic.resize((size, size), Image.BOX).save(OUT / f"lift_{style}_{ch}.png")
+            pic.resize((size, size), Image.BOX).save(out_dir(r) / f"lift_{style}_{ch}.png")
 
 
 def floor_labels(font_path: Path) -> None:
@@ -213,11 +224,16 @@ def floor_labels(font_path: Path) -> None:
         pic.resize(((w + 3) // 4, (h + 3) // 4), Image.BOX).save(OUT / f"floor_{n}.png")
 
 
-def badge() -> None:
+def odd(v: float) -> int:
+    """The nearest odd whole number, at least 3: a MaxFilter's size."""
+    return max(3, int(round(v)) // 2 * 2 + 1)
+
+
+def badge(r: int = BADGE_RADIUS) -> None:
     """The world exit as a badge the size of a number circle: the label's blue, its silver rim and a
     small white globe, no text (the user found the label too big and noisy, 2027-01-01). Drawn
     four times over and scaled down, so the edges are smooth."""
-    k, r = 4, BADGE_RADIUS
+    k, f = 4, r / BADGE_RADIUS
     size = (2 * r + 2) * k
     pic = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     grad = Image.new("RGBA", (size, size))
@@ -230,8 +246,8 @@ def badge() -> None:
     ImageDraw.Draw(mask).ellipse((c - r * k, c - r * k, c + r * k, c + r * k), fill=255)
     pic.paste(grad, (0, 0), mask)
     dr = ImageDraw.Draw(pic)
-    dr.ellipse((c - r * k, c - r * k, c + r * k, c + r * k), outline=(245, 245, 250, 255), width=int(1.5 * k))
-    g, line = 6.2 * k, max(1, int(1.1 * k))          # the globe's radius and its lines
+    dr.ellipse((c - r * k, c - r * k, c + r * k, c + r * k), outline=(245, 245, 250, 255), width=round(1.5 * k * f))
+    g, line = 6.2 * k * f, max(1, round(1.1 * k * f))          # the globe's radius and its lines
     white = (255, 255, 255, 255)
     dr.ellipse((c - g, c - g, c + g, c + g), outline=white, width=line)
     dr.ellipse((c - g * 0.45, c - g, c + g * 0.45, c + g), outline=white, width=line)
@@ -239,7 +255,7 @@ def badge() -> None:
     for f in (-0.55, 0.55):
         half = g * (1 - f * f) ** 0.5
         dr.line((c - half, c + f * g, c + half, c + f * g), fill=white, width=line)
-    pic.resize((size // k, size // k), Image.LANCZOS).save(OUT / "world_map_badge.png")
+    pic.resize((size // k, size // k), Image.LANCZOS).save(out_dir(r) / "world_map_badge.png")
 
 
 def main() -> None:
@@ -249,9 +265,11 @@ def main() -> None:
     args = ap.parse_args()
     OUT.mkdir(exist_ok=True)
     label(args.font)
-    badge()
-    mark(args.digit_font)
-    lift_marks(args.digit_font)
+    for r in MARK_RADII:
+        out_dir(r).mkdir(exist_ok=True)
+        badge(r)
+        mark(args.digit_font, r)
+        lift_marks(args.digit_font, r)
     floor_labels(args.digit_font)
     print(f"wrote the digits and the label to {OUT}")
 
