@@ -40,6 +40,7 @@ import argparse
 import csv
 import json
 import math
+import os
 import re
 import shutil
 import struct
@@ -429,6 +430,9 @@ def world_doors(path: Path, near: float = 600.0) -> dict[int, list[tuple[float, 
 ASSETS = Path(__file__).resolve().parent / "poptracker_assets"
 EXIT_NEAR = 3000.0   # world units: the way back stands this close to the arrival point at most (Earth Shrine: 1690)
 EXIT_RADIUS = 11     # pixels: an exit circle (9 was hard to read in v33)
+# How an exit to the world map is marked: "label" (the blue window saying World Map), "badge" (a
+# blue circle with a globe) or "none". The user found the label too big and noisy (2027-01-01).
+WORLD_MARK = os.environ.get("FFRAP_WORLD_MARK", "label")
 DIGIT_PAD = 2        # pixels of shadow room round a digit's ink (render_exit_assets.py)
 EXIT_APART = 2 * EXIT_RADIUS + 3  # pixels: two circles on one tab stand at least this far apart
 # Twelve colours, so no two numbers of one place share one (Mitra's 1 and 9 were both red in v33).
@@ -605,7 +609,8 @@ def draw_exit_marks(cw: int, ch: int, out: bytearray, marks) -> None:
                 u += EXIT_APART / 2
             placed.append((u, v))
         if kind == "world":
-            paste(cw, ch, out, "world_map_label.png", u, v)
+            if WORLD_MARK != "none":
+                paste(cw, ch, out, f"world_map_{WORLD_MARK}.png", u, v)
         else:
             draw_circle(cw, ch, out, u, v, n, colour)
 

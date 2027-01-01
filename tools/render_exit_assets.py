@@ -18,6 +18,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 OUT = Path(__file__).resolve().parent / "poptracker_assets"
 DIGIT_PAD = 2        # pixels round a digit's ink (the pins script's DIGIT_PAD)
+BADGE_RADIUS = 11    # pixels, as EXIT_RADIUS in the pins script
 DIGIT_SIZE = 14      # pixels: the circles' numbers
 LABEL_SIZE = 12      # pixels: the "World Map" lettering
 LABEL_TEXT = "World Map"
@@ -71,6 +72,35 @@ def label(font_path: Path) -> None:
     pic.save(OUT / "world_map_label.png")
 
 
+def badge() -> None:
+    """The world exit as a badge the size of a number circle: the label's blue, its silver rim and a
+    small white globe, no text (the user found the label too big and noisy, 2027-01-01). Drawn
+    four times over and scaled down, so the edges are smooth."""
+    k, r = 4, BADGE_RADIUS
+    size = (2 * r + 2) * k
+    pic = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    grad = Image.new("RGBA", (size, size))
+    for y in range(size):
+        t = y / (size - 1)
+        top, bottom = (36, 62, 170), (10, 18, 72)
+        grad.paste(tuple(round(a + (b - a) * t) for a, b in zip(top, bottom)) + (255,), (0, y, size, y + 1))
+    mask = Image.new("L", (size, size), 0)
+    c = size / 2
+    ImageDraw.Draw(mask).ellipse((c - r * k, c - r * k, c + r * k, c + r * k), fill=255)
+    pic.paste(grad, (0, 0), mask)
+    dr = ImageDraw.Draw(pic)
+    dr.ellipse((c - r * k, c - r * k, c + r * k, c + r * k), outline=(245, 245, 250, 255), width=int(1.5 * k))
+    g, line = 6.2 * k, max(1, int(1.1 * k))          # the globe's radius and its lines
+    white = (255, 255, 255, 255)
+    dr.ellipse((c - g, c - g, c + g, c + g), outline=white, width=line)
+    dr.ellipse((c - g * 0.45, c - g, c + g * 0.45, c + g), outline=white, width=line)
+    dr.line((c - g, c, c + g, c), fill=white, width=line)
+    for f in (-0.55, 0.55):
+        half = g * (1 - f * f) ** 0.5
+        dr.line((c - half, c + f * g, c + half, c + f * g), fill=white, width=line)
+    pic.resize((size // k, size // k), Image.LANCZOS).save(OUT / "world_map_badge.png")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--font", type=Path, required=True, help="Cinzel-Bold.ttf (Google Fonts, OFL)")
@@ -79,6 +109,7 @@ def main() -> None:
     OUT.mkdir(exist_ok=True)
     digits(args.digit_font)
     label(args.font)
+    badge()
     print(f"wrote the digits and the label to {OUT}")
 
 
